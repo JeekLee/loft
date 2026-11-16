@@ -86,12 +86,17 @@ class MessageRaceIT {
         }));
     }
 
-    private void awaitBlockedOnLock(String waitEvent) {
+    /**
+     * Waits until a backend of this test database is blocked on a {@code waitEvent} lock while running a statement
+     * that contains {@code statement} (so a stray waiter of another context or statement cannot release a latch early).
+     */
+    private void awaitBlockedOnLock(String waitEvent, String statement) {
         await().atMost(Duration.ofSeconds(20))
                 .until(() -> jdbc.queryForObject(
-                                "select count(*) from pg_stat_activity where wait_event_type='Lock' and wait_event=?",
+                                "select count(*) from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and wait_event=? and query like ?",
                                 Integer.class,
-                                waitEvent)
+                                waitEvent,
+                                "%" + statement + "%")
                         > 0);
     }
 
@@ -110,7 +115,7 @@ class MessageRaceIT {
         Future<?> deletion = pool.submit(() -> accounts.delete(
                 new com.jeeklee.loft.identity.domain.model.UserId(deleted.id().toString())));
         // The identity delete commits; its cleanup (forget) then waits for the in-flight send's lock.
-        awaitBlockedOnLock("advisory");
+        awaitBlockedOnLock("advisory", "pg_advisory_xact_lock");
         assertThat(deletion.isDone()).isFalse();
         release.countDown();
         send.get(20, TimeUnit.SECONDS);
@@ -163,6 +168,61 @@ class MessageRaceIT {
         assertThat(item.path("counterpart").path("deleted").asBoolean()).isTrue();
         assertThat(item.get("lastMessage").isNull()).isTrue();
         MessageItSupport.assertError(api.send(luna, gone.id(), "있어?"), 404, "MSG-002");
+    }
+
+    /**
+     * N1: the purge holds a deleted old message and next locks the conversation's participant rows (the two steps of
+     * {@code purgeMessages}, run here with a pause between them); the account cleanup runs in between. Under the one
+     * lock order (conversation → message → participant) the cleanup waits on the message while holding no participant
+     * row, so both commit; in the old order (participants first) they deadlocked.
+     */
+    @Test
+    void accountDeletionAndThePurgeOfTheSameConversationBothCommit() throws Exception {
+        Login luna = user("정리루나");
+        Login gone = user("정리떠남");
+        var old = api.sent(gone, luna.id(), "오래된 말");
+        api.sent(gone, luna.id(), "최근 말");
+        String conversation = old.path("conversation").path("id").asText();
+        String oldId = old.path("message").path("id").asText();
+        jdbc.update(
+                "update loft.message set created_at=? where id=?",
+                Timestamp.from(clock.instant().minus(Duration.ofDays(91))),
+                oldId);
+
+        var deleted = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        Future<?> purge = pool.submit(() -> new TransactionTemplate(manager).executeWithoutResult(s -> {
+            // purgeMessages, step 1: the old message rows are deleted (and locked) ...
+            assertThat(jdbc.update("delete from loft.message where id=?", oldId))
+                    .isOne();
+            deleted.countDown();
+            try {
+                assertThat(release.await(30, TimeUnit.SECONDS)).isTrue();
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            // ... step 2: the recount locks the participant rows in (conversation, user) order.
+            jdbc.queryForList(
+                    "select 1 from loft.conversation_participant where conversation_id in (?) order by conversation_id,user_id for update",
+                    conversation);
+        }));
+        assertThat(deleted.await(20, TimeUnit.SECONDS)).isTrue();
+        Future<?> deletion = pool.submit(() -> accounts.delete(
+                new com.jeeklee.loft.identity.domain.model.UserId(gone.id().toString())));
+        // The cleanup reaches the conversation's messages and waits for the purge's deleted row.
+        awaitBlockedOnLock("transactionid", "delete from loft.message where conversation_id in");
+        release.countDown();
+        purge.get(20, TimeUnit.SECONDS);
+        deletion.get(20, TimeUnit.SECONDS);
+
+        assertThat(jdbc.queryForObject("select count(*) from loft.message", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.conversation_participant where user_id=?", Integer.class, gone.id()))
+                .isZero();
+        var item = json(api.conversations(luna)).path("items").get(0);
+        assertThat(item.path("counterpart").path("deleted").asBoolean()).isTrue();
+        assertThat(item.path("unreadCount").asInt()).isZero();
     }
 
     @Test
@@ -222,7 +282,7 @@ class MessageRaceIT {
         assertThat(ready.await(20, TimeUnit.SECONDS)).isTrue();
         Future<MessageRetention.Result> purge = pool.submit(retention::purge);
         // The purge deletes the old message, then waits for the send's participant rows to recount.
-        awaitBlockedOnLock("transactionid");
+        awaitBlockedOnLock("transactionid", "from loft.conversation_participant where conversation_id in");
         release.countDown();
         send.get(20, TimeUnit.SECONDS);
         var result = purge.get(20, TimeUnit.SECONDS);

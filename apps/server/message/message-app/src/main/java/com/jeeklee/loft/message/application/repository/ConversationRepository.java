@@ -7,11 +7,11 @@ import java.util.*;
 /** The conversation aggregate: its participants and messages. */
 public interface ConversationRepository {
     /**
-     * A per-user transaction lock (until commit). A send takes both people's locks in one order (canonical string), so
-     * one sender's quota/clientId checks see committed state and a send cannot interleave with either person's account
-     * deletion ({@link #forget} takes the deleted user's lock first).
+     * Per-user transaction locks (until commit), taken in one exact order whatever the order of {@code users}. A send
+     * takes both people's locks, so one sender's quota/clientId checks see committed state and a send cannot interleave
+     * with either person's account deletion ({@link #forget} takes the deleted user's lock first).
      */
-    void lockUser(UserId user);
+    void lockUsers(Collection<UserId> users);
 
     /**
      * The pair's conversation, locked until commit ({@code for update}, so the purge's {@code skip locked} passes it

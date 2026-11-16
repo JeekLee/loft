@@ -11,7 +11,6 @@ import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.util.*;
-import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -64,11 +63,9 @@ public class MessageService {
         if (budget.isPresent()) throw ExceptionCreator.tooManyRequests(TOO_FAST, budget.get());
         UserId recipient = new UserId(uuid(recipientId));
         UUID client = uuid(clientId);
-        // Both people's locks in one order (no deadlock between A→B and B→A); account deletion takes the same lock.
-        Stream.of(sender, recipient)
-                .distinct()
-                .sorted(Comparator.comparing(UserId::toString))
-                .forEach(conversations::lockUser);
+        // Both people's locks, in the repository's one order (no deadlock between A→B and B→A); account deletion takes
+        // the same lock.
+        conversations.lockUsers(List.of(sender, recipient));
         // Re-checked under the locks: a sender deleted meanwhile (its cleanup already ran) never writes again.
         if (!views.exists(sender)) throw ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED);
         Optional<MessageBody> text = MessageBody.parse(body);

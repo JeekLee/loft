@@ -103,13 +103,11 @@ class MessageServiceTest {
     }
 
     @Test
-    void sendLocksBothPeopleInOneOrder() {
+    void sendLocksBothPeopleTogether() {
+        // The repository orders the locks (by lock key, ADR-0030); the service always asks for both people at once.
         f.send(luna, sol, "hi");
         f.send(sol, luna, "hello");
-        var sorted = java.util.stream.Stream.of(luna, sol)
-                .sorted(java.util.Comparator.comparing(UserId::toString))
-                .toList();
-        assertThat(f.store.locks).containsExactly(sorted.get(0), sorted.get(1), sorted.get(0), sorted.get(1));
+        assertThat(f.store.locks).containsExactly(java.util.Set.of(luna, sol), java.util.Set.of(luna, sol));
     }
 
     @Test
