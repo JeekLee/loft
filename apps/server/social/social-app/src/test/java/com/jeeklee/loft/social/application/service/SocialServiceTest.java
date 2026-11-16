@@ -18,6 +18,7 @@ class SocialServiceTest {
     final Time clock = new Time();
     int lookups;
     boolean presenceFails;
+    Runnable duringLookup = () -> {};
     FriendPresence.Status status = FriendPresence.Status.ONLINE;
     FriendPresence.Performing performing;
     Set<UserId> blocked = new HashSet<>();
@@ -51,6 +52,7 @@ class SocialServiceTest {
             ids -> {
                 lookups++;
                 if (presenceFails) throw new IllegalStateException("actor unavailable");
+                duringLookup.run();
                 Map<UserId, FriendPresence.Presence> result = new HashMap<>();
                 ids.forEach(id -> result.put(
                         id,
@@ -246,6 +248,50 @@ class SocialServiceTest {
         assertThat(lookups).isEqualTo(2);
         repo.unfriend(A, B);
         assertThat(social.list(A).friends()).isEmpty();
+        assertThat(lookups).isEqualTo(2);
+    }
+
+    @Test
+    void performStartReachesTheNextListInsideTheCacheWindow() {
+        repo.befriend(A, B, clock.instant());
+        assertThat(social.list(A).friends().getFirst().presence().performing()).isNull();
+        performing = new FriendPresence.Performing(2, 1);
+        social.performStarted(new UserId(new UUID(0, 9))); // a stranger's perform keeps A's cache
+        clock.now = clock.now.plusSeconds(1);
+        assertThat(social.list(A).friends().getFirst().presence().performing()).isNull();
+        assertThat(lookups).isEqualTo(1);
+        social.performStarted(B);
+        assertThat(social.list(A).friends().getFirst().presence().performing())
+                .isEqualTo(new FriendPresence.Performing(2, 1));
+        assertThat(lookups).isEqualTo(2);
+        social.list(A); // cached again
+        assertThat(lookups).isEqualTo(2);
+    }
+
+    @Test
+    void performEndReachesTheNextListInsideTheCacheWindow() {
+        repo.befriend(A, B, clock.instant());
+        performing = new FriendPresence.Performing(2, 1);
+        assertThat(social.list(A).friends().getFirst().presence().performing()).isNotNull();
+        performing = null;
+        social.performEnded("another-studio"); // nobody A sees performs there
+        clock.now = clock.now.plusSeconds(1);
+        assertThat(social.list(A).friends().getFirst().presence().performing()).isNotNull();
+        assertThat(lookups).isEqualTo(1);
+        social.performEnded("public-1");
+        assertThat(social.list(A).friends().getFirst().presence().performing()).isNull();
+        assertThat(lookups).isEqualTo(2);
+    }
+
+    @Test
+    void aLookupOverlappingAPerformChangeIsNotCached() {
+        repo.befriend(A, B, clock.instant());
+        performing = new FriendPresence.Performing(2, 1);
+        duringLookup = () -> social.performEnded("public-1"); // the actor answered before it saw the end
+        social.list(A);
+        duringLookup = () -> {};
+        performing = null;
+        assertThat(social.list(A).friends().getFirst().presence().performing()).isNull();
         assertThat(lookups).isEqualTo(2);
     }
 

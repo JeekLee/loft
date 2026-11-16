@@ -10,6 +10,7 @@ import com.jeeklee.loft.social.domain.model.*;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -31,7 +32,10 @@ public class SocialService implements FriendVisits {
     private final Map<UserId, Deque<Instant>> windows = new ConcurrentHashMap<>();
     private final Map<UserId, Cached> locations = new ConcurrentHashMap<>();
 
-    private record Cached(Instant at, Map<UserId, FriendPresence.Presence> values) {}
+    /** Bumped by every perform change; a lookup that overlaps one answers its caller but is not kept. */
+    private final AtomicLong presenceChanges = new AtomicLong();
+
+    private record Cached(Instant at, Set<UserId> asked, Map<UserId, FriendPresence.Presence> values) {}
 
     public SocialService(
             SocialRepository repo,
@@ -230,13 +234,17 @@ public class SocialService implements FriendVisits {
         locations.entrySet().removeIf(e -> !e.getValue().at().plusSeconds(5).isAfter(now));
         Cached cached = locations.compute(me, (key, old) -> {
             if (old != null && old.at().plusSeconds(5).isAfter(now)) return old;
+            Set<UserId> asked = Set.copyOf(visible);
+            long changes = presenceChanges.get();
             Map<UserId, FriendPresence.Presence> found;
             try {
-                found = Map.copyOf(presence.locate(Set.copyOf(visible)));
+                found = Map.copyOf(presence.locate(asked));
             } catch (RuntimeException e) {
                 found = Map.of();
             }
-            return new Cached(now, found);
+            // The actor may have answered before a perform change it had not yet applied: use it once, already expired.
+            Instant at = presenceChanges.get() == changes ? now : now.minusSeconds(5);
+            return new Cached(at, asked, found);
         });
         List<SocialView.Friend> friends = new ArrayList<>();
         for (UserId id : visible) {
@@ -267,6 +275,29 @@ public class SocialService implements FriendVisits {
             });
         }
         return new SocialView(List.copyOf(friends), List.copyOf(received), List.copyOf(sent), reads.accepts(me));
+    }
+
+    /**
+     * M22 R20a (#557): {@code performer} began a perform stage. Every viewer whose cached lookup asked for them looks
+     * again on the next list, so the friends row shows "공연 중" on the first refresh after the perform push instead of
+     * up to 5 s later. In-memory only; called on playback's perform-event thread, never under the channel lock.
+     */
+    public void performStarted(UserId performer) {
+        presenceChanges.incrementAndGet();
+        locations.entrySet().removeIf(e -> e.getValue().asked().contains(performer));
+    }
+
+    /**
+     * M22 R20a (#557): the perform stage in studio {@code studioId} ended. A cached performer is always inside the room
+     * of the studio whose stage they hold ({@code WorldActor.performing}), so the entries to drop are those with
+     * someone performing in that room.
+     */
+    public void performEnded(String studioId) {
+        presenceChanges.incrementAndGet();
+        locations
+                .entrySet()
+                .removeIf(e -> e.getValue().values().values().stream()
+                        .anyMatch(p -> p.performing() != null && studioId.equals(p.roomStudioId())));
     }
 
     @Override
