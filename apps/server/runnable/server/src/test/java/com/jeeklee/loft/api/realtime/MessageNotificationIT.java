@@ -52,6 +52,9 @@ class MessageNotificationIT {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    com.jeeklee.loft.message.application.service.MessageAccountDeletion messageDeletion;
+
     LoftHttp http;
     MessageItSupport api;
     final List<StudioTestClient> tabs = new ArrayList<>();
@@ -271,7 +274,8 @@ class MessageNotificationIT {
             assertThat(item.path("message").path("preview").asText()).isEqualTo("뒤");
         });
 
-        // And end to end: two sends at once through REST still leave one unread row.
+        // End-to-end sanity check, not race coverage: two REST sends at once are serialised by the message BC's
+        // advisory locks before they reach the inbox, and still leave one unread row.
         var a = pool.submit(() -> api.sent(luna, sol.id(), "동시 하나"));
         var b = pool.submit(() -> api.sent(luna, sol.id(), "동시 둘"));
         a.get(20, TimeUnit.SECONDS);
@@ -348,5 +352,62 @@ class MessageNotificationIT {
                         Integer.class,
                         luna.id()))
                 .isZero();
+    }
+
+    @Test
+    void aSendInFlightDuringTheMessageForgetEndsWithABlankPreview() throws Exception {
+        // Ruling R32: the deleting user's send passed its checks and holds the message locks; its item (a new row, not
+        // a collapse) is written only at its commit. The message BC's forget waits for that lock, then deletes the
+        // messages and blanks the previews in its own transaction — so the late item cannot keep a copy (R13). The
+        // forget is called directly so the identity-event fallback (NotificationAccountDeletion) plays no part.
+        Login luna = user("지우는루나");
+        Login sol = user("받는솔라");
+        var ready = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        Future<?> send = pool.submit(() -> new TransactionTemplate(manager).executeWithoutResult(s -> {
+            messages.send(
+                    new UserId(luna.id()),
+                    sol.id().toString(),
+                    "지워질 쪽지",
+                    UUID.randomUUID().toString());
+            ready.countDown();
+            try {
+                assertThat(release.await(30, TimeUnit.SECONDS)).isTrue();
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }));
+        assertThat(ready.await(20, TimeUnit.SECONDS)).isTrue();
+        assertThat(rows(sol.id()))
+                .as("the item is written at the send's commit")
+                .isZero();
+        var solTab = tab(sol);
+        Future<?> forget = pool.submit(() -> messageDeletion.delete(new UserId(luna.id())));
+        await().atMost(Duration.ofSeconds(20))
+                .until(() -> jdbc.queryForObject(
+                                "select count(*) from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and wait_event='advisory' and query like ?",
+                                Integer.class,
+                                "%pg_advisory_xact_lock%")
+                        > 0);
+        release.countDown();
+        send.get(20, TimeUnit.SECONDS);
+        forget.get(20, TimeUnit.SECONDS);
+
+        assertThat(jdbc.queryForObject("select count(*) from loft.message", Integer.class))
+                .isZero();
+        var item = messageItems(sol).getFirst();
+        assertThat(item.path("message").path("count").asInt()).isEqualTo(1);
+        assertThat(item.path("message").path("preview").asText()).isEmpty();
+        // Pushes read the committed row after each commit (in order per recipient), so the send's push may already be
+        // blank; either way a blank one arrives and nothing after it brings the preview back.
+        java.util.function.Predicate<ServerMessage> withPreview = m -> m.hasNotificationsChanged()
+                && m.getNotificationsChanged().getUpsertedList().stream()
+                        .anyMatch(i ->
+                                i.hasMessage() && !i.getMessage().getPreview().isEmpty());
+        solTab.next(m -> m.hasNotificationsChanged()
+                && m.getNotificationsChanged().getUpsertedList().stream()
+                        .anyMatch(i ->
+                                i.hasMessage() && i.getMessage().getPreview().isEmpty()));
+        solTab.assertNothing(withPreview, 150);
     }
 }

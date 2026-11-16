@@ -79,4 +79,13 @@ public class MessageNotifications {
         var changed = repository.markUnreadMessagesRead(reader, counterpart, clock.instant());
         if (!changed.isEmpty()) changes.changed(reader, changed);
     }
+
+    /**
+     * Blanks the preview of every message item about {@code sender} and pushes the changed items (account deletion,
+     * rulings R30/R32). Rows, counts and read state stay. Idempotent.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void forgetPreviews(UUID sender) {
+        repository.forgetMessagePreviews(sender).forEach(c -> changes.changed(c.recipient(), List.of(c.id())));
+    }
 }

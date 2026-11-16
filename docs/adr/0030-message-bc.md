@@ -164,11 +164,29 @@ meet on the same row lock: a read that wins makes the row leave the index, and t
 `MessageNotificationIT` races two transactions directly (the second is seen blocked on the first's index entry);
 without the unique index that test fails.
 
-**Deleted sender (R30).** Items whose actor is deleted stay in the recipient's inbox and render neutral (no name, no
-button, as in M20). Because the counterpart keeps no copy of a deleted user's messages (R13), account deletion
-(`UserDeletedEvent` AFTER_COMMIT → `NotificationAccountDeletion` REQUIRES_NEW, the existing cleanup) also blanks the
-`preview` of every MESSAGE_RECEIVED item about that user (index `notification_message_actor_idx`) and pushes them; rows,
-counts and read state stay. W2 shows no preview line when it is empty.
+**Deleted sender (R30, R32).** Items whose actor is deleted stay in the recipient's inbox and render neutral (no name,
+no button, as in M20). Because the counterpart keeps no copy of a deleted user's messages (R13), their previews are
+blanked; rows, counts and read state stay, and the changed items are pushed. W2 shows no preview line when it is empty.
+The blanking happens in the message BC's account-deletion transaction: `MessageAccountDeletion` publishes
+`MessagesForgotten(userId)` after deleting the messages, still holding the deleted user's message locks, and
+`MessageNotificationSource` blanks BEFORE_COMMIT (index `notification_message_actor_idx`). A send by that user which
+was in flight has committed its item before forget got the lock, and every later send is refused, so no preview
+survives (R32; `MessageNotificationIT` holds such a send open and asserts the blank). The earlier
+`UserDeletedEvent` pass in `NotificationAccountDeletion` stays as an idempotent fallback (messages flag off, so no
+consumer bean; or a message cleanup that gave up after its retries).
+
+**Lock order of the blanking.** Forget takes the message locks (ADR-0030's one global order) and then the notification
+rows; a send also holds its message locks when its BEFORE_COMMIT write takes the notification row, and a conversation
+read holds the counterpart's participant row (which forget also updates, under its locks) before its notification row.
+Every path is message locks / participant row → notification row, never the reverse, so no new cycle. The fallback
+takes only notification rows and waits for nothing else; it runs on the same thread as forget (both are AFTER_COMMIT
+listeners of one `UserDeletedEvent`), never concurrently with it.
+
+**Failure is atomic with the send.** The inbox write joins the send transaction (BEFORE_COMMIT, M20 R3), so an inbox
+failure (lock wait, the bounded insert loop giving up, a vanished locked row) rolls back the user's message with a 500.
+Atomicity was chosen deliberately: never a message without its item, never an item without its message. M20 R3's cost
+applies (the write must stay small and indexed). The failure modes are practically unreachable because the message BC
+already serialises one pair's sends.
 
 **Web before W2 (R29).** The regenerated web API types carry the new kind and field. Until W2 (#526) renders message
 rows, the inbox list neither shows MESSAGE_RECEIVED rows nor marks them read on open, and pushes keep dropping kind 7.
