@@ -154,4 +154,27 @@ class MessageNotificationsTest {
         notifications.conversationRead(SOL, LUNA);
         assertThat(pushed).as("nothing left to read: no push").isEmpty();
     }
+
+    @Test
+    void forgettingAUsersMessagesDeletesTheirInboxAndBlanksTheirPreviewsElsewhere() {
+        send(LUNA, SOL, M1, "루나가 솔라에게");
+        send(SOL, LUNA, M2, "솔라가 루나에게");
+        send(EVE, SOL, M3, "이브가 솔라에게");
+        pushed.clear();
+        notifications.messagesForgotten(LUNA);
+        assertThat(inbox(LUNA)).as("the deleted user's own inbox goes").isEmpty();
+        var lunas = inbox(SOL).stream()
+                .filter(n -> Objects.equals(n.actor(), new UserId(LUNA)))
+                .findFirst()
+                .orElseThrow();
+        assertThat(message(lunas)).isEqualTo(new NotificationPayload.Message(CONV, 1, "", M1));
+        assertThat(inbox(SOL).stream().filter(n -> Objects.equals(n.actor(), new UserId(EVE))))
+                .singleElement()
+                .satisfies(n -> assertThat(message(n).preview()).isEqualTo("이브가 솔라에게"));
+        assertThat(pushed).containsOnlyKeys(SOL);
+        assertThat(pushed.get(SOL)).containsExactly(lunas.id().value());
+        pushed.clear();
+        notifications.messagesForgotten(LUNA);
+        assertThat(pushed).as("idempotent").isEmpty();
+    }
 }

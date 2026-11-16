@@ -292,7 +292,24 @@ class FriendPerformAlertsTest {
 
         @Override
         public List<MessageChange> forgetMessagePreviews(UUID actor) {
-            return List.of();
+            List<MessageChange> changed = new ArrayList<>();
+            rows.replaceAll(n -> {
+                if (n.kind() != NotificationKind.MESSAGE_RECEIVED
+                        || !Objects.equals(n.actor(), new UserId(actor))
+                        || ((NotificationPayload.Message) n.payload()).preview().isEmpty()) return n;
+                changed.add(new MessageChange(n.recipient().value(), n.id().value()));
+                var m = (NotificationPayload.Message) n.payload();
+                return new Notification(
+                        n.id(),
+                        n.recipient(),
+                        n.kind(),
+                        n.actor(),
+                        new NotificationPayload.Message(m.conversationId(), m.count(), "", m.lastMessageId()),
+                        n.dedupeKey(),
+                        n.createdAt(),
+                        n.readAt());
+            });
+            return changed;
         }
 
         @Override
@@ -330,7 +347,9 @@ class FriendPerformAlertsTest {
         }
 
         @Override
-        public void deleteInbox(UUID recipient) {}
+        public void deleteInbox(UUID recipient) {
+            rows.removeIf(n -> n.recipient().value().equals(recipient));
+        }
 
         @Override
         public int purgeBefore(Instant cutoff, int limit) {

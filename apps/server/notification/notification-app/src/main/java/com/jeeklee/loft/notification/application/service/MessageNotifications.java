@@ -88,4 +88,15 @@ public class MessageNotifications {
     public void forgetPreviews(UUID sender) {
         repository.forgetMessagePreviews(sender).forEach(c -> changes.changed(c.recipient(), List.of(c.id())));
     }
+
+    /**
+     * The message BC forgot every message of {@code user} (account deletion, under that user's message locks; rulings
+     * R30/R32): their own inbox goes (M20 R10; a send to them that was in flight has committed its item by now) and
+     * the previews of items about them in other inboxes are blanked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void messagesForgotten(UUID user) {
+        repository.deleteInbox(user);
+        forgetPreviews(user);
+    }
 }

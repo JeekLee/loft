@@ -410,4 +410,43 @@ class MessageNotificationIT {
                                 i.hasMessage() && i.getMessage().getPreview().isEmpty()));
         solTab.assertNothing(withPreview, 150);
     }
+
+    @Test
+    void aSendToTheDeletingUserInFlightDuringTheMessageForgetLeavesNothingInTheirInbox() throws Exception {
+        // The mirror window (M20 R10: a deleted user's inbox is deleted): a send *to* the deleting user passed its
+        // checks and holds both users' message locks; its item for the deleting user is written at its commit, after
+        // the identity-event inbox delete may already have run. The forget, under the same locks, deletes it.
+        Login sol = user("보내는솔라");
+        Login luna = user("떠나는루나");
+        var ready = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        Future<?> send = pool.submit(() -> new TransactionTemplate(manager).executeWithoutResult(s -> {
+            messages.send(
+                    new UserId(sol.id()),
+                    luna.id().toString(),
+                    "늦은 쪽지",
+                    UUID.randomUUID().toString());
+            ready.countDown();
+            try {
+                assertThat(release.await(30, TimeUnit.SECONDS)).isTrue();
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }));
+        assertThat(ready.await(20, TimeUnit.SECONDS)).isTrue();
+        Future<?> forget = pool.submit(() -> messageDeletion.delete(new UserId(luna.id())));
+        await().atMost(Duration.ofSeconds(20))
+                .until(() -> jdbc.queryForObject(
+                                "select count(*) from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and wait_event='advisory' and query like ?",
+                                Integer.class,
+                                "%pg_advisory_xact_lock%")
+                        > 0);
+        release.countDown();
+        send.get(20, TimeUnit.SECONDS);
+        forget.get(20, TimeUnit.SECONDS);
+
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.notification where recipient_id=?", Integer.class, luna.id()))
+                .isZero();
+    }
 }
