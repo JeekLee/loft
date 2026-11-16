@@ -12,6 +12,7 @@ const performItem = (id: string, live: boolean, at = Date.now()): Item => ({
   id, kind: "FRIEND_PERFORM_STARTED", read: false, createdAt: new Date(at).toISOString(),
   actor: { userId: DAWN, displayName: "새벽", tag: "0001" }, friendRequest: null, studio: null,
   perform: { studioId: "dawn-room", floor: 3, slot: 2, live },
+  message: null,
 });
 const dawn = { userId: DAWN, nickname: "새벽", tag: "0001", avatar: avatar.default };
 

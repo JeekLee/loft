@@ -7,7 +7,7 @@ import { notificationApi, notificationsQueryOptions, type NotificationItem } fro
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close()); afterEach(() => server.resetHandlers());
-const item = (n: number): NotificationItem => ({ id: String(n), kind: "STUDIO_REJECTED", createdAt: new Date(n * 1000).toISOString(), read: false, actor: null, studio: null, friendRequest: null, perform: null });
+const item = (n: number): NotificationItem => ({ id: String(n), kind: "STUDIO_REJECTED", createdAt: new Date(n * 1000).toISOString(), read: false, actor: null, studio: null, friendRequest: null, perform: null, message: null });
 it("cursor pages list with limit and the shared query's next cursor", async () => {
   server.use(...createNotificationMock({ items: Array.from({ length: 23 }, (_, n) => item(n)) }).handlers);
   const first = await notificationApi.list({ limit: 2 });

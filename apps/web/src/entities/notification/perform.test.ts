@@ -7,6 +7,7 @@ const perform = (id: string, live = true, name: string | null = "새벽"): Notif
   id, kind: "FRIEND_PERFORM_STARTED", createdAt: "2026-11-16T10:00:00Z", read: false,
   actor: { userId: "u-dawn", displayName: name, tag: name ? "0001" : null }, studio: null, friendRequest: null,
   perform: { studioId: "studio-1", floor: 3, slot: 2, live },
+  message: null,
 });
 const alerts = (client: QueryClient) => {
   const seen: string[] = [];

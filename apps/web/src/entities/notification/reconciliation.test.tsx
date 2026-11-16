@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider, InfiniteQueryObserver } from "@tansta
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { applyNotificationsChanged, notificationApi, notificationItems, notificationsQueryKey, notificationsQueryOptions, unreadStudioNotificationsQueryKey, unreadStudioNotificationsQueryOptions, useReadNotifications, type NotificationItem, type NotificationPage, type NotificationsData } from "./index";
-const item = (id: string): NotificationItem => ({ id, createdAt: new Date().toISOString(), read: false, kind: "STUDIO_APPROVED", actor: null, studio: null, friendRequest: null, perform: null });
+const item = (id: string): NotificationItem => ({ id, createdAt: new Date().toISOString(), read: false, kind: "STUDIO_APPROVED", actor: null, studio: null, friendRequest: null, perform: null, message: null });
 const page = (items: NotificationItem[], unreadCount = items.filter(i => !i.read).length, nextBefore: string | null = null): NotificationPage => ({ items, unreadCount, nextBefore });
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done; }); return { promise, resolve }; }
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
