@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { messageApi } from "../api/message-api";
-import { applyMessagesChanged, threadMessages } from "./apply";
+import { applyMessagesChanged, messagesPushVersion, threadMessages } from "./apply";
 import { useThread } from "./queries";
 
 /**
@@ -36,8 +36,9 @@ export function useMarkThreadRead(conversationId: string | null, shown: boolean,
     const upTo = readTarget({ shown, visible, unreadCount: conversation.unreadCount, newestId, requested: requested.current.id === conversationId ? requested.current.upTo : null });
     if (!upTo) return;
     requested.current = { id: conversationId, upTo };
+    const startedAt = messagesPushVersion(client);
     messageApi.read(conversationId, upTo)
-      .then(result => applyMessagesChanged(client, { conversation: result.conversation, added: [], unreadConversations: result.unreadConversations }))
+      .then(result => applyMessagesChanged(client, { conversation: result.conversation, added: [], unreadConversations: result.unreadConversations }, startedAt))
       .catch(() => {});
   }, [client, conversationId, conversation, newestId, shown, visible]);
 }

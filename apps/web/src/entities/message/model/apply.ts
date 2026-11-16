@@ -19,9 +19,12 @@ export type MessagesChange = {
   unreadConversations?: number;
 };
 
-/** UUIDv7 ids compare in time order (S1), as do ISO instants; newest first. */
+/**
+ * UUIDv7 ids compare in time order (S1); newest first. Never sort by `createdAt`: REST instants drop a zero fraction
+ * (`…:00Z`) while pushes always write it (`…:00.000Z`), and `'Z' > '.'` (FWW m2).
+ */
 const newestFirst = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
-const sortKey = (summary: ConversationSummary) => summary.lastMessage?.createdAt ?? "";
+const sortKey = (summary: ConversationSummary) => summary.lastMessage?.id ?? "";
 const laterId = (a: string | null | undefined, b: string | null | undefined) => (!a ? b ?? null : !b ? a : a > b ? a : b);
 
 export function conversationItems(data: ConversationsData | undefined): ConversationSummary[] {
@@ -88,7 +91,7 @@ function patchThread(previous: ThreadData, change: MessagesChange): ThreadData {
       ...page,
       conversation: summary,
       // R13: the counterpart left, every message is gone from the server too (no copy is kept).
-      items: deleted ? [] : index === 0 ? [...added, ...page.items].sort((a, b) => newestFirst(a.createdAt, b.createdAt) || newestFirst(a.id, b.id)) : page.items,
+      items: deleted ? [] : index === 0 ? [...added, ...page.items].sort((a, b) => newestFirst(a.id, b.id)) : page.items,
       counterpartReadUpTo: laterId(page.counterpartReadUpTo, change.counterpartReadUpTo),
       nextBefore: deleted ? null : page.nextBefore,
     })),
@@ -136,16 +139,29 @@ function patch(client: QueryClient, change: MessagesChange) {
   });
 }
 
-/** Upserts by id into the list, the thread and an open "with this person" lookup. Never duplicates (R21). */
-export function applyMessagesChanged(client: QueryClient, change: MessagesChange): void {
-  remember(client, change);
-  patch(client, change);
+const pushVersions = new WeakMap<QueryClient, number>();
+/**
+ * FWW m1 (as M20 `entities/notification`): counts `MessagesChanged` pushes. Read it when a send or read starts and pass
+ * it to `applyMessagesChanged`; `unreadConversations` is a per-user total, so a REST answer computed before any push
+ * that has arrived since may be older than the badge, whatever conversation that push was about.
+ */
+export const messagesPushVersion = (client: QueryClient): number => pushVersions.get(client) ?? 0;
+
+/**
+ * Upserts by id into the list, the thread and an open "with this person" lookup. Never duplicates (R21).
+ * `startedAt`: the `messagesPushVersion` when the REST call that produced this change started (omit for a push).
+ */
+export function applyMessagesChanged(client: QueryClient, change: MessagesChange, startedAt?: number): void {
+  const accepted = startedAt === undefined || startedAt === messagesPushVersion(client) ? change : { ...change, unreadConversations: undefined };
+  remember(client, accepted);
+  patch(client, accepted);
 }
 
 const iso = (ms: bigint) => new Date(Number(ms)).toISOString();
 export function applyMessagePush(client: QueryClient, push: MessagesChanged): void {
   const summary = push.conversation;
   if (!summary?.counterpart) return;
+  pushVersions.set(client, messagesPushVersion(client) + 1);
   applyMessagesChanged(client, {
     conversation: {
       id: summary.id,

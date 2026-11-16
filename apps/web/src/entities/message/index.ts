@@ -4,7 +4,7 @@ export {
   type ReportMessageRequest, type MessageReportFiled,
 } from "./api/message-api";
 export {
-  applyMessagePush, applyMessagesChanged, conversationItems, conversationsQueryKey, conversationWithQueryKey, messageBadgeCount, messageSettingsQueryKey,
+  applyMessagePush, applyMessagesChanged, messagesPushVersion, conversationItems, conversationsQueryKey, conversationWithQueryKey, messageBadgeCount, messageSettingsQueryKey,
   threadMessages, threadQueryKey, type ConversationsData, type MessagesChange, type ThreadData,
 } from "./model/apply";
 export { conversationsQueryOptions, conversationWithQueryOptions, threadQueryOptions, useConversations, useConversationWith, useMessageBadge, useThread } from "./model/queries";
