@@ -215,6 +215,7 @@ function Bubbles({ conversationId, counterpart, name, phone, now }: { conversati
     else if (previous.last === null || previous.bottom || (previous.last !== last && newestOwn)) el.scrollTop = el.scrollHeight;
     anchor.current = { first, last, height: el.scrollHeight, bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 8 };
   }, [first, last, newestOwn]);
+  const menuOrdinals = new Map<string, number>();
   return <div ref={scroller} data-message-thread className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4"
     onScroll={event => {
       const el = event.currentTarget;
@@ -224,16 +225,22 @@ function Bubbles({ conversationId, counterpart, name, phone, now }: { conversati
     {query.isError ? <p role="alert" className="text-sm text-danger">{t("message.loadFailed")}</p> : null}
     {query.isFetchingNextPage ? <p className="text-center text-xs text-text-muted">{t("message.loadingOlder")}</p> : null}
     <div className="mt-auto" />
-    {messages.map(message => <Bubble key={message.id} message={message} own={message.senderId !== counterpart.userId} read={message.id === readMark} now={now} name={name} phone={phone} />)}
+    {messages.map(message => {
+      const own = message.senderId !== counterpart.userId;
+      const time = messageTime(message.createdAt, now);
+      // FWW review M2: the ⋯ is named by its minute; later received bubbles in the same minute get an ordinal.
+      const ordinal = own ? 1 : (menuOrdinals.get(time) ?? 0) + 1;
+      if (!own) menuOrdinals.set(time, ordinal);
+      return <Bubble key={message.id} message={message} own={own} read={message.id === readMark} time={time} ordinal={ordinal} name={name} phone={phone} />;
+    })}
   </div>;
 }
 
-function Bubble({ message, own, read, now, name, phone }: { message: MessageItem; own: boolean; read: boolean; now: () => number; name: string; phone: boolean }) {
+function Bubble({ message, own, read, time, ordinal, name, phone }: { message: MessageItem; own: boolean; read: boolean; time: string; ordinal: number; name: string; phone: boolean }) {
   const { t } = useTranslation();
-  const time = messageTime(message.createdAt, now);
   const text = <p style={{ maxWidth: "72%" }} className={`message-bubble-text border px-3 py-2 text-sm leading-normal ${own ? "border-primary/50 bg-primary/20" : "border-border bg-surface-raised"}`}>{message.body}</p>;
   return <div data-message-id={message.id} data-own={own || undefined} className={`group flex flex-col ${own ? "items-end" : "items-start"}`}>
-    {own ? text : <div className="flex w-full items-center gap-1">{text}<BubbleMenu message={message} name={name} phone={phone} time={time} /></div>}
+    {own ? text : <div className="flex w-full items-center gap-1">{text}<BubbleMenu message={message} name={name} phone={phone} label={ordinal > 1 ? t("message.bubbleMenuForNth", { time, n: ordinal }) : t("message.bubbleMenuFor", { time })} /></div>}
     <time dateTime={message.createdAt} className="mt-1 text-xs text-text-muted">{own && read ? t("message.ownTime", { time }) : time}</time>
   </div>;
 }
@@ -242,7 +249,7 @@ function Bubble({ message, own, read, now, name, phone }: { message: MessageItem
  * R26/R36: a received bubble's ⋯ (쪽지 메뉴) with one item, 신고. Desktop shows it on hover or keyboard focus, a touch
  * screen without hover (FWW m6, `messages-window.css`) and the phone always (48 px target, like the window's other phone targets); it is always in the tab order. Menu keys are the shared menu pattern (people/friends ⋯).
  */
-function BubbleMenu({ message, name, phone, time }: { message: MessageItem; name: string; phone: boolean; time: string }) {
+function BubbleMenu({ message, name, phone, label: triggerLabel }: { message: MessageItem; name: string; phone: boolean; label: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const menuId = useId();
@@ -260,7 +267,7 @@ function BubbleMenu({ message, name, phone, time }: { message: MessageItem; name
   }, [open]);
   const label = t("message.bubbleMenu");
   return <div ref={container} className="relative shrink-0">
-    <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} aria-label={t("message.bubbleMenuFor", { time })}
+    <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} aria-label={triggerLabel}
       onClick={keyboard.onTriggerClick} onKeyDown={keyboard.onTriggerKeyDown}
       className={`flex items-center justify-center text-text-muted hover:bg-surface-raised hover:text-text aria-expanded:bg-surface-raised aria-expanded:text-text ${phone ? "size-12" : "message-bubble-menu size-8 opacity-0 focus:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"}`}>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-4">

@@ -1411,6 +1411,7 @@
     "report": "신고",
     "bubbleMenu": "쪽지 메뉴",
     "bubbleMenuFor": "쪽지 메뉴 · {{time}}",
+    "bubbleMenuForNth": "쪽지 메뉴 · {{time}} ({{n}})",
     "sendTo": "✉ 쪽지 보내기",
     "time": {
       "am": "오전 {{hour}}:{{minute}}",
