@@ -1362,5 +1362,62 @@
       "failed": "알림 설정을 바꾸지 못했어요. 다시 시도해 주세요.",
       "loadFailed": "알림 설정을 불러오지 못했어요."
     }
+  },
+  "message": {
+    "title": "쪽지함",
+    "retention": "90일 지나면 지워져요",
+    "hudButton": "쪽지함 · 안 읽은 대화 {{count}}개",
+    "new": "+ 새 쪽지",
+    "close": "닫기",
+    "back": "뒤로",
+    "list": "대화 목록",
+    "empty": "주고받은 쪽지가 없어요.",
+    "loadFailed": "쪽지를 불러오지 못했어요.",
+    "loading": "불러오는 중…",
+    "loadingOlder": "지난 쪽지를 불러오는 중…",
+    "unread": "안 읽은 쪽지 {{count}}개",
+    "notFriend": "친구 아님",
+    "deletedName": "탈퇴한 사용자",
+    "tombstone": "탈퇴한 사용자와 나눈 쪽지는 지워졌어요.",
+    "placeholder": "쪽지 쓰기 (500자까지)",
+    "counter": "{{count}} / 500",
+    "send": "보내기",
+    "ownTime": "{{time}} · 읽음",
+    "online": "온라인",
+    "hall": "홀",
+    "headerPlace": "{{place}} · {{status}}",
+    "nonFriendBar": "친구가 아닌 사람이에요.",
+    "friendRequest": "친구 신청",
+    "friendRequestSent": "신청 보냄",
+    "block": "차단",
+    "sendTo": "✉ 쪽지 보내기",
+    "time": {
+      "am": "오전 {{hour}}:{{minute}}",
+      "pm": "오후 {{hour}}:{{minute}}",
+      "yesterday": "어제 {{time}}",
+      "date": "{{month}}월 {{day}}일 {{time}}"
+    },
+    "compose": {
+      "title": "새 쪽지",
+      "cancel": "취소",
+      "recipient": "받는 사람",
+      "recipientPlaceholder": "닉네임#태그",
+      "help": "닉네임#태그로 찾아요. 친구가 아니어도 보낼 수 있어요. 상대가 쪽지를 받지 않게 해 두었으면 보낼 수 없어요.",
+      "body": "내용",
+      "format": "닉네임#태그 형식으로 입력해 주세요"
+    },
+    "error": {
+      "MSG-001": "쪽지는 1–500자로 써 주세요",
+      "MSG-002": "찾을 수 없는 사람이에요",
+      "MSG-003": "나에게는 쪽지를 보낼 수 없어요",
+      "MSG-004": "쪽지를 받지 않는 사람이에요",
+      "MSG-005": "친구에게서만 쪽지를 받는 사람이에요",
+      "MSG-006": "차단한 사람에게는 쪽지를 보낼 수 없어요",
+      "MSG-007": "오늘은 친구가 아닌 사람에게 더 보낼 수 없어요. 내일 다시 보내 주세요",
+      "MSG-008": "너무 빨리 보내고 있어요. 잠시 뒤에 보내 주세요",
+      "MSG-009": "대화를 찾을 수 없어요",
+      "MSG-010": "쪽지 요청이 올바르지 않아요",
+      "failed": "쪽지를 보내지 못했어요. 다시 시도해 주세요"
+    }
   }
 }
