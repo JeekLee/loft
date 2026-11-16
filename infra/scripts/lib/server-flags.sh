@@ -16,7 +16,7 @@ flag_state() {
 }
 
 # env_flag_state VALUE: a LOFT_FEATURES_* value from .env.prod. Unset means compose.prod.yml's default, which is true
-# for voice and perform, so it resolves "on"; otherwise like flag_state.
+# for voice, perform and messages, so it resolves "on"; otherwise like flag_state.
 env_flag_state() {
   local state
   state="$(flag_state "$1")"
@@ -37,31 +37,31 @@ for entry in json.loads(sys.stdin.read()):
     print(entry)' <<<"$json"
 }
 
-# server_flags_report HOST CONTAINER_ID [deploy|rollback]: reports voice, perform and storage kind.
-# 0 = voice/perform on; 1 = unreadable env (warning); 2 = off/invalid (deploy failure).
-# Bare application.yml defaults voice/perform false; compose passes both true.
-# Rollback tolerates only an absent perform entry from pre-M6 images, never an explicit off/empty value.
+# server_flags_report HOST CONTAINER_ID [deploy|rollback]: reports voice, perform, messages and storage kind.
+# 0 = voice/perform/messages on; 1 = unreadable env (warning); 2 = off/invalid (deploy failure).
+# Bare application.yml defaults voice/perform/messages false; compose passes all three true.
+# Rollback tolerates only an absent perform entry (pre-M6 images) or an absent messages entry (pre-M22 images), never an
+# explicit off/empty value.
 server_flags_report() {
-  local host="$1" id="$2" mode="${3:-deploy}" env flag value voice perform status=0
+  local host="$1" id="$2" mode="${3:-deploy}" env flag value name since status=0
   if ! env="$(read_server_env "$host" "$id")"; then
     echo "deploy: WARNING: could not read the server's feature flags on $host (container ${id:-none}); the env file check before shipping still applies" >&2
     return 1
   fi
-  for flag in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM LOFT_STORAGE_KIND; do
+  for flag in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM LOFT_FEATURES_MESSAGES LOFT_STORAGE_KIND; do
     value="$(sed -n "s/^$flag=//p" <<<"$env" | tail -n 1)"
     echo "deploy: server $flag=${value:-unset}"
   done
-  voice="$(sed -n 's/^LOFT_FEATURES_VOICE=//p' <<<"$env" | tail -n 1)"
-  if [ "$(flag_state "$voice")" != on ]; then
-    echo "deploy: the running server has LOFT_FEATURES_VOICE=${voice:-unset} (voice off) while the web image has it on" >&2
-    status=2
-  fi
-  perform="$(sed -n 's/^LOFT_FEATURES_PERFORM=//p' <<<"$env" | tail -n 1)"
-  if [ "$mode" = rollback ] && ! grep -q '^LOFT_FEATURES_PERFORM=' <<<"$env"; then
-    echo "deploy: rollback: LOFT_FEATURES_PERFORM absent in pre-M6 server env; skipping only perform flag check"
-  elif [ "$(flag_state "$perform")" != on ]; then
-    echo "deploy: the running server has LOFT_FEATURES_PERFORM=${perform:-unset} (perform off) while the web image has it on" >&2
-    status=2
-  fi
+  for flag in VOICE PERFORM MESSAGES; do
+    name="${flag,,}"
+    value="$(sed -n "s/^LOFT_FEATURES_$flag=//p" <<<"$env" | tail -n 1)"
+    case "$flag" in PERFORM) since=pre-M6 ;; MESSAGES) since=pre-M22 ;; *) since="" ;; esac
+    if [ -n "$since" ] && [ "$mode" = rollback ] && ! grep -q "^LOFT_FEATURES_$flag=" <<<"$env"; then
+      echo "deploy: rollback: LOFT_FEATURES_$flag absent in $since server env; skipping only $name flag check"
+    elif [ "$(flag_state "$value")" != on ]; then
+      echo "deploy: the running server has LOFT_FEATURES_$flag=${value:-unset} ($name off) while the web image has it on" >&2
+      status=2
+    fi
+  done
   return "$status"
 }

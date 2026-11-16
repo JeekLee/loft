@@ -141,13 +141,13 @@ for path in /assets/art/maps/hall-1f.json /assets/art/avatar/avatar-manifest.jso
   grep -qi '^etag:' <<<"$art_headers" && pass "$path has an ETag (revalidation)" || fail "$path has no ETag"
 done
 
-# --- Studio security boundary and retained voice/perform gates ---
+# --- Studio security boundary and retained voice/perform/messages gates ---
 # Anonymous studio requests must return the JSON security response, never a page or 5xx.
 studio_body="$(curl -s --max-time 10 -w '\n%{http_code}' "$base/api/me/studio")"
 studio="$(tail -n 1 <<<"$studio_body")"
 if [ "$studio" = 401 ] && grep -q '"code":"COM-401"' <<<"$studio_body"; then pass "GET /api/me/studio anonymous -> 401 COM-401"
 else fail "GET /api/me/studio anonymous -> $studio (want 401 COM-401)"; fi
-# Voice/perform are build-time gates (Dockerfile ARG/ENV; .dockerignore excludes .env.production).
+# Voice/perform/messages are build-time gates (Dockerfile ARG/ENV; .dockerignore excludes .env.production).
 # The voice token path also occurs in off builds, so check the emitted flag value too.
 if [ -n "$asset" ]; then
   # Fetch entry and modulepreloaded shared chunks: Vite can move the inlined flags into a shared chunk.
@@ -160,10 +160,12 @@ if [ -n "$asset" ]; then
   else fail "$asset lacks the admin studio screens"; fi
   if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_VOICE=true"
   else fail "$asset is built with voice off (want VITE_FEATURE_VOICE=true)"; fi
-  for flag in PERFORM; do
+  for flag in PERFORM MESSAGES; do
     if grep -Eq "VITE_FEATURE_$flag:"'[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_$flag=true"
     elif [ "$flag" = PERFORM ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_PERFORM:' <<<"$entry"; then
       pass "rollback: VITE_FEATURE_PERFORM absent in pre-M6 bundle; skipping only perform flag check"
+    elif [ "$flag" = MESSAGES ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_MESSAGES:' <<<"$entry"; then
+      pass "rollback: VITE_FEATURE_MESSAGES absent in pre-M22 bundle; skipping only messages flag check"
     else fail "$asset is built with $flag off (want VITE_FEATURE_$flag=true)"; fi
   done
   if grep -q '/api/voice/token' <<<"$entry"; then pass "$asset has the voice client (/api/voice/token)"
