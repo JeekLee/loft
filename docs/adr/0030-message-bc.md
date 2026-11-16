@@ -198,6 +198,35 @@ already serialises one pair's sends.
 rows, the inbox list neither shows MESSAGE_RECEIVED rows nor marks them read on open, and pushes keep dropping kind 7.
 The unread badge already counts them in dev/e2e (the flag is off in production).
 
+## 신고 (M22 R, rulings R2, R26, R36)
+
+**Who.** `POST /api/me/messages/{id}/report {reason, detail?}` (flag-gated like every message route). Only the
+participant who did not send the message may report it. The sender, an outsider, an unknown id
+and a message older than 90 days all get the same `404 MSG-011`, so nothing about other people's messages leaks
+(a non-UUID id or unknown reason is `400 MSG-010`, as elsewhere in this API).
+
+**Snapshot, not a reference.** message-app (`MessageReportService`) reads the message and hands moderation a snapshot
+through its port `MessageReports` (message-infra `ModerationMessageReports` → moderation-app
+`ReportService.fileMessage`): message id, conversation id, sender (= the report's target), body exactly as sent and
+sent time. Moderation stores it in `reports` (`subject_kind = 'MESSAGE'` + four snapshot columns) and never reads
+message tables, so the dependency stays `message → moderation` (R2). The snapshot outlives the 90-day purge and the
+sender's account deletion (R13: moderation keeps reports; the admin sees "탈퇴한 사용자" with the text intact). This is
+the only copy of a message that survives deletion, and only an admin sees it.
+
+**Locks.** Reporting only reads message rows in one transaction (no row or advisory lock), so the lock order above is
+not involved. A deletion racing a report either commits first (`MSG-011`, or `MOD-002` when only the account row is
+gone) or the report keeps its snapshot.
+
+**Duplicates and limits (R36).** The same rules as every report subject: no dedupe per (reporter, message); the route
+shares the existing `report` budget with `POST /api/reports` (5 calls of any outcome per 10 minutes per user,
+`429 COM-429`). Reporting does not block, delete or mark anything read; 차단 is its own button.
+
+**Web.** The existing report dialog has a message mode: the sender's name in the title, the reported text quoted as
+plain text (2 lines, R36), reasons and detail unchanged, success toast "신고했어요. 운영자가 확인할게요". It opens from the
+non-friend bar's 신고 (the newest received message among the loaded ones; disabled when there is none) and from the ⋯
+"쪽지 메뉴" of each received bubble (hover/focus on desktop, always shown and 44 px on the phone). The admin reports
+tab shows "쪽지 신고" with the text (pre-wrap), "보낸 사람 name#tag · time" (or 탈퇴한 사용자) and the conversation id.
+
 ## Consequences
 
 Senders get immediate, explicit refusals without learning about blocks. The per-user locks serialize the sends of and

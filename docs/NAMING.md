@@ -33,7 +33,8 @@
 | 내보내기 | `KickFromStudio`, `KickResult`, `StudioExitReason.KICKED` | 주인이 방 안의 다른 사람을 문 앞으로 이동, 성공은 직접 응답 |
 | 입장 금지 | ban (`StudioBanService`, `StudioBanRepository`, `studio_ban`) | 별도 `StudioBan` 도메인 타입은 없음. 0/10/30/60분 중 양수만 저장, 관리자는 금지 면제 |
 | 큐 권한 | `QueuePolicy`, `queuePolicy` / wire `queue_policy` | 누구나 `ANYONE` / 주인과 단골만 `OWNER_AND_REGULARS`, playback 소유 |
-| 신고 대상 | `ReportSubject`, `ReportStudioId`, `ReportSubjectView` | `MEMBER` 또는 `DOOR_PHOTO`; 사진 대상 주인·버전은 서버가 정함 |
+| 신고 대상 | `ReportSubject`, `ReportStudioId`, `ReportSubjectView`, `ReportedMessage` | `MEMBER`, `DOOR_PHOTO` 또는 `MESSAGE`(M22); 사진 대상 주인·버전은 서버가 정함, 쪽지 대상은 message BC 가 넘긴 스냅샷(쪽지 id·대화 id·본문·보낸 시각) |
+| 쪽지 신고 | `MessageReports`(message-app 포트), `MessageReportService`, `ModerationMessageReports`, wire `ReportMessageRequest`/`MessageReportFiled`, 관리자 `AdminReportMessage` | 받은 쪽지를 신고. 보낸 사람이 신고 대상. 관리자 화면 글자 "쪽지 신고" |
 | 비어있음 | `EMPTY` (칸 상태) | 게시판·엘리베이터의 미분양 칸 UI 표시. 배정 규칙의 “빈 칸”은 설명 문구 |
 | 신청 | `StudioApplication` | 분양 신청 애그리거트 |
 | 회수 / 반납 | revoke (`StudioRevoked`) / return (`StudioReturned`) | 관리자가 거둬감 / 주인이 스스로 돌려줌 |
@@ -107,11 +108,11 @@
   | `IDN-005` | 404 | 사용자 없음 | `AccountService.get`(세션은 있는데 계정이 지워진 경우는 가드가 먼저 401) |
   | `IDN-006` | 400 | 아바타 외형 id 가 매니페스트(`avatar-manifest.json`)의 그 축 옵션에 없음 | `PUT /api/me/avatar` |
   | `MOD-001` | 400 | 자기 자신을 차단·해제하려 함 | `PUT`·`DELETE /api/me/blocks/{userId}` |
-  | `MOD-002` | 404 | 대상 사용자 없음(없는 id 또는 탈퇴) | `PUT /api/me/blocks/{userId}`, `POST /api/reports`. `DELETE /api/me/blocks/{userId}` 는 없는 대상에도 204(멱등, 404 없음) |
+  | `MOD-002` | 404 | 대상 사용자 없음(없는 id 또는 탈퇴) | `PUT /api/me/blocks/{userId}`, `POST /api/reports`, 쪽지 신고 중 보낸 사람이 탈퇴(경쟁). `DELETE /api/me/blocks/{userId}` 는 없는 대상에도 204(멱등, 404 없음) |
   | `MOD-003` | 409 | 이미 200명을 차단 중(같은 사람을 다시 차단하는 것은 성공) | `PUT /api/me/blocks/{userId}` |
   | `MOD-004` | 400 | 자기 자신을 신고 | `POST /api/reports` |
-  | `MOD-005` | 400 | 사유가 `OTHER` 인데 설명이 없음(공백만 포함) | `POST /api/reports` |
-  | `MOD-006` | 400 | 신고 설명이 500자(코드 포인트)를 넘음 | `POST /api/reports` |
+  | `MOD-005` | 400 | 사유가 `OTHER` 인데 설명이 없음(공백만 포함) | `POST /api/reports`, `POST /api/me/messages/{id}/report` |
+  | `MOD-006` | 400 | 신고 설명이 500자(코드 포인트)를 넘음 | `POST /api/reports`, `POST /api/me/messages/{id}/report` |
   | `MOD-007` | 400 | 이전 페이지가 준 것이 아닌 커서 | `GET /api/admin/reports` |
   | `MOD-008` | 404 | 신고할 현재 문 사진 없음(공개·종료 작업실 포함) | `POST /api/reports` 문 사진 대상 |
   | `MOD-009` | 400 | 신고 대상 형식 오류·사람/사진 대상 혼합 | `POST /api/reports` |
@@ -300,6 +301,7 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 | MSG-009 | 404 | 대화를 찾을 수 없어요 | Unknown conversation or not mine (identical) |
 | MSG-010 | 400 | 쪽지 요청이 올바르지 않아요 | Malformed id, cursor, limit, handle, setting or body field |
 | MSG-010 | 409 | 쪽지 요청이 올바르지 않아요 | `clientId` already used for another recipient or text (`CLIENT_ID_REUSED`) |
+| MSG-011 | 404 | 쪽지를 찾을 수 없어요 | 신고(R26): a message I did not receive — mine, in a conversation I am not in, unknown, or older than 90 days (identical) (`MESSAGE_NOT_FOUND`). Web copy: "신고할 쪽지가 없어요. 지워졌거나 90일이 지났어요." |
 
 ### Message events and realtime (M22)
 
