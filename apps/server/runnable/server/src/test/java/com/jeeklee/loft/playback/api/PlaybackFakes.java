@@ -194,6 +194,15 @@ class PlaybackFakes {
         }
 
         @Override
+        public List<ChannelId> studioChannelsAfter(String after, int limit) {
+            return channels.keySet().stream()
+                    .filter(c -> !c.isHall() && c.value().compareTo(after) > 0)
+                    .sorted(Comparator.comparing(ChannelId::value))
+                    .limit(limit)
+                    .toList();
+        }
+
+        @Override
         public List<ChannelId> channelsWithUpload(UploadId uploadId) {
             return channels.values().stream()
                     .filter(c -> !c.itemsOfUpload(uploadId).isEmpty())

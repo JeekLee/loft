@@ -18,6 +18,13 @@ public final class InMemoryChannels implements PlaybackChannelRepository {
     private final Map<ChannelId, PlaybackChannel> channels = new ConcurrentHashMap<>();
     private final AtomicInteger locks = new AtomicInteger();
     private volatile boolean failing;
+    private volatile boolean failingDeletes;
+
+    /** From now on every {@link #delete} throws (a database outage) until set back. */
+    public void failDeletes(boolean fail) {
+        failingDeletes = fail;
+    }
+
     public Runnable afterUploadQuery = () -> {};
 
     /** From now on every {@link #lock} throws (a database outage) until set back. */
@@ -51,7 +58,19 @@ public final class InMemoryChannels implements PlaybackChannelRepository {
 
     @Override
     public void delete(ChannelId channel) {
+        if (failingDeletes) {
+            throw new IllegalStateException("database unavailable");
+        }
         channels.remove(channel);
+    }
+
+    @Override
+    public List<ChannelId> studioChannelsAfter(String after, int limit) {
+        return channels.keySet().stream()
+                .filter(c -> !c.isHall() && c.value().compareTo(after) > 0)
+                .sorted(java.util.Comparator.comparing(ChannelId::value))
+                .limit(limit)
+                .toList();
     }
 
     @Override

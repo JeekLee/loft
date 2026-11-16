@@ -108,6 +108,21 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
     }
 
     @Override
+    public List<ChannelId> studioChannelsAfter(String after, int limit) {
+        return entityManager
+                .createQuery(
+                        "select c.channelId from PlaybackChannelJpaEntity c where c.channelId like 'studio:%'"
+                                + " and c.channelId > :after order by c.channelId",
+                        String.class)
+                .setParameter("after", after)
+                .setMaxResults(limit)
+                .getResultList()
+                .stream()
+                .map(ChannelId::new)
+                .toList();
+    }
+
+    @Override
     public List<ChannelId> channelsWithUpload(UploadId uploadId) {
         return items.findChannelsWith(ItemSource.UPLOAD, uploadId.value()).stream()
                 .map(ChannelId::new)
