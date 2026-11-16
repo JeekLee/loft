@@ -85,7 +85,17 @@ test("deleting the account then logging in again starts a new account", async ({
   await openAccountDelete(page);
   await page.getByRole("button", { name: ko.deleteAccount.button }).click();
   const dialog = page.getByRole("alertdialog", { name: ko.deleteAccount.dialog.title });
+  // The app can reach /login before the DELETE response arrives: once the delete commits, its socket
+  // closes 4401 and its in-flight GET /api/me gets 401, while the server is still running the
+  // AFTER_COMMIT cleanups on the DELETE request. That late response expires XSRF-TOKEN, so wait for it
+  // before logging in again, or it wipes the cookie the next login reads (FX3, #575).
+  const deleted = page.waitForResponse(
+    (response) => response.request().method() === "DELETE" && new URL(response.url()).pathname === "/api/me",
+  );
   await dialog.getByRole("button", { name: ko.deleteAccount.dialog.confirm }).click();
+  const deleteResponse = await deleted;
+  expect(deleteResponse.status()).toBe(204);
+  await deleteResponse.finished();
   await expect(page).toHaveURL(/\/login$/u);
   expect((await page.request.get("/api/me")).status()).toBe(401);
 
