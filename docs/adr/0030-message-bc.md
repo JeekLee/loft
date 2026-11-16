@@ -42,19 +42,34 @@ sender's counting messages in the last rolling 24 h; the send that would make it
 unanswered person count once; once they answer, nothing later in that conversation counts. A partial index
 `(sender_id, created_at) where counts_toward_quota` answers it.
 
-**Rate (R9).** 10 sends and 30 recipient lookups per rolling 60 s per user, in memory with the injected `Clock`
-(single instance, ADR-0002; a restart forgets). Only a send that passed every other check takes a permit; lookups count
-every attempt (enumeration brake). MSG-008 carries `Retry-After`. Recipient lookup is exact-only and never returns a
-list.
+**Rate (R9, R28).** 10 sends and 30 recipient lookups per rolling 60 s per user, in memory with the injected `Clock`
+(single instance, ADR-0002; a restart forgets). Only a send that passed every other check takes a send permit; lookups
+count every attempt (enumeration brake). In front of everything, every `POST /api/me/messages` spends one of **60
+requests per rolling minute per user** whatever its outcome (refusals and replays included, ruling R28), so refusal
+codes cannot be probed and the per-sender lock cannot be hammered unthrottled; R9's 10 messages per minute is
+unchanged. All three answer MSG-008 with `Retry-After`. The skill's `@RateLimited` interceptor is not used: it answers
+`COM-429`, while R9 needs MSG-008, and R7 makes the message rate the *last* check (after the policy), which a
+pre-handler interceptor cannot express. Recipient lookup is exact-only and never returns a list.
 
 **Storage (R6).** `conversation`, `conversation_participant`, `message`, `message_setting`, no cross-BC foreign keys.
 Ids are UUIDv7 strings in the `"C"` collation, generated monotonically in this instance (a 12-bit counter within a
 millisecond) with `created_at` = the id's millisecond, so string order, (created_at, id) order and send order agree.
-A send is one transaction: a per-sender advisory lock (quota and clientId checks see committed state), the
-`(sender_id, client_id)` replay check (the same clientId returns the stored message without checks, event or push),
+A send is one transaction: per-user advisory locks on **both** people, taken in one order (the canonical id string,
+so A→B and B→A never deadlock; quota and clientId checks see committed state), then a re-check that the sender still
+exists (else COM-401), the `(sender_id, client_id)` replay check (the same clientId returns the stored message without
+checks, event or push — only for the same recipient and the same text after normalisation; anything else is **409
+MSG-010**, so a client is never told that a different message was delivered),
 the policy, get-or-create the conversation (`insert … on conflict (user_low, user_high) do nothing`, then select: two
 first sends between the same pair converge on one row), the message insert, the conversation's last message (never
-moved back), the counterpart's `unread_count + 1` and the sender's `has_sent`. Read-up-to moves the cursor forward only
+moved back), the counterpart's `unread_count + 1` and the sender's `has_sent`. The conversation row is read
+`for update`: the purge deletes with `for update skip locked`, so it passes a conversation that is being written to; if
+the purge deleted it first, the send simply creates a fresh conversation (no foreign-key failure). Sending into a
+conversation that had gone quiet past 90 days recounts both unread counts exactly (invisible old messages stop
+counting). The `+1` is skipped when the new message sorts at or behind the recipient's read cursor: the two people send
+under different locks, so an id minted earlier can commit after the other side already read past a later one. Every
+writer of several participant rows (append, purge recount, account deletion) first locks them in (conversation, user)
+order, which rules out deadlocks between them and makes a following recount statement start from a snapshot taken
+after the locks (a READ COMMITTED update that waited for a row lock would recount from its pre-wait snapshot). Read-up-to moves the cursor forward only
 and recounts unread exactly in a second statement after the row lock, so a concurrent send's increment is neither lost
 nor doubled.
 
@@ -72,19 +87,25 @@ conversations whose last message is older than 90 days (tombstones included), in
 REQUIRES_NEW transaction, at most 200 batches per run, with SKIP LOCKED; unread counts are recounted where messages
 were removed.
 
-**Account deletion (R13).** On `UserDeletedEvent` (AFTER_COMMIT, REQUIRES_NEW, like the other cleanups) every message
+**Account deletion (R13).** On `UserDeletedEvent` (AFTER_COMMIT, REQUIRES_NEW, like the other cleanups) the cleanup
+first takes the deleted user's advisory lock — the same lock every send by or to that user holds until commit — so an
+in-flight send commits first and its message is deleted with the rest, and any later send re-checks the accounts under
+the lock and is refused (COM-401 for the deleted sender, MSG-002 for the deleted recipient; no orphan participant row).
+Then every message
 of the deleted user's conversations goes (sent and received; the counterpart keeps no copy), with the user's
 participant rows and setting. The counterpart keeps a tombstone conversation (`counterpart_deleted`, no messages,
 unread 0, refusal MSG-002) and gets it pushed; the 90-day purge removes it, keyed on `last_message_at`.
 
 **Text safety (R14).** Plain text, stored as typed except that C0 control characters other than `\n` are stripped
-(CRLF becomes LF), then 1–500 code points and not blank-only (the column checks `char_length` too). Nothing interprets
+(CRLF becomes LF), then 1–500 code points and not blank-only — where blank also means Unicode space separators and the
+invisible fillers U+200B–U+200D, U+2060, U+FEFF, U+115F, U+1160 and U+3164 (only the check ignores them; the body is
+stored as typed) (the column checks `char_length` too). Nothing interprets
 HTML or markdown; previews are one line of at most 80 code points.
 
 ## Consequences
 
-Senders get immediate, explicit refusals without learning about blocks. The per-sender lock serializes one person's
-sends (cheap; sends are small) and makes the quota exact. In-memory rate limits reset on restart and would need a
+Senders get immediate, explicit refusals without learning about blocks. The per-user locks serialize the sends of and
+to one person (cheap; sends are small transactions), make the quota exact and close the deletion race. In-memory rate limits reset on restart and would need a
 shared store with multiple instances (ADR-0002). `canSend` per summary costs a few indexed queries per listed
 conversation (a page is at most 50). Push is best-effort; REST stays the source of truth. Adding a new consumer means a
 new BC edge to message, never message calling out.
