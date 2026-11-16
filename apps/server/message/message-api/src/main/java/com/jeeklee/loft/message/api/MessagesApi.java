@@ -119,7 +119,7 @@ public interface MessagesApi {
             operationId = "findMessageRecipient",
             summary = "Find one person by exact 닉네임#태그 (never a list); 30 per minute")
     @ApiResponse(responseCode = "200", description = "Found")
-    MessageResponses.Recipient recipient(@RequestParam(required = false) @Nullable String handle);
+    MessageResponses.RecipientResponse recipient(@RequestParam(required = false) @Nullable String handle);
 
     @GetMapping("/api/me/message-settings")
     @Operation(operationId = "getMessageSettings", summary = "Who may send me new messages")

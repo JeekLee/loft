@@ -1929,7 +1929,7 @@ export interface components {
         ConversationWithUser: {
             /** @description Null until the first message creates it */
             conversation: components["schemas"]["ConversationSummary"] | null;
-            counterpart: components["schemas"]["Counterpart"];
+            counterpart: components["schemas"]["RecipientCounterpart"];
         };
         /** @description The other person; deleted accounts have no name */
         Counterpart: {
@@ -2182,7 +2182,7 @@ export interface components {
             senderId: string;
         };
         MessageRecipient: {
-            counterpart: components["schemas"]["Counterpart"];
+            counterpart: components["schemas"]["RecipientCounterpart"];
         };
         MessageSettings: {
             /** @enum {string} */
@@ -2462,6 +2462,19 @@ export interface components {
         };
         ReadConversationRequest: {
             upTo: string;
+        };
+        /** @description A person before (or besides) a conversation, with whether I can send to them right now (R33) */
+        RecipientCounterpart: {
+            /** @description Whether I can send to them right now */
+            canSend: boolean;
+            deleted: boolean;
+            displayName: string | null;
+            friend: boolean;
+            /** @description The MSG- code that would refuse my next send; null when canSend */
+            refusal: string | null;
+            tag: string | null;
+            /** Format: uuid */
+            userId: string;
         };
         ReportContext: {
             /** Format: date-time */

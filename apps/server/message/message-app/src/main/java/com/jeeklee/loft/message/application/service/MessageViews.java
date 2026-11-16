@@ -86,6 +86,14 @@ public class MessageViews {
                 false);
     }
 
+    /** Ruling R33: {@code viewer} → {@code other} reachability with no conversation between them (yet). */
+    public Recipient recipient(UserId viewer, Counterpart counterpart, @Nullable Conversation conversation) {
+        Optional<MessageErrorCode> refusal = counterpart.deleted()
+                ? Optional.of(MessageErrorCode.RECIPIENT_NOT_FOUND)
+                : MessagePolicy.refusal(facts(viewer, new UserId(counterpart.userId()), conversation));
+        return new Recipient(counterpart, refusal.isEmpty(), refusal.map(MessageErrorCode::code).orElse(null));
+    }
+
     /** {@code viewer}'s summary of {@code conversation}; {@code viewer} must be a participant. */
     public ConversationSummary summary(UserId viewer, Conversation conversation) {
         Participant me = dao.participant(conversation.id(), viewer)

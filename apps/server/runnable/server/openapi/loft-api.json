@@ -8786,7 +8786,7 @@
             } ]
           },
           "counterpart" : {
-            "$ref" : "#/components/schemas/Counterpart"
+            "$ref" : "#/components/schemas/RecipientCounterpart"
           }
         },
         "required" : [ "conversation", "counterpart" ]
@@ -9472,7 +9472,7 @@
         "type" : "object",
         "properties" : {
           "counterpart" : {
-            "$ref" : "#/components/schemas/Counterpart"
+            "$ref" : "#/components/schemas/RecipientCounterpart"
           }
         },
         "required" : [ "counterpart" ]
@@ -10117,6 +10117,37 @@
           }
         },
         "required" : [ "upTo" ]
+      },
+      "RecipientCounterpart" : {
+        "type" : "object",
+        "description" : "A person before (or besides) a conversation, with whether I can send to them right now (R33)",
+        "properties" : {
+          "canSend" : {
+            "type" : "boolean",
+            "description" : "Whether I can send to them right now"
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "displayName" : {
+            "type" : [ "string", "null" ]
+          },
+          "friend" : {
+            "type" : "boolean"
+          },
+          "refusal" : {
+            "type" : [ "string", "null" ],
+            "description" : "The MSG- code that would refuse my next send; null when canSend"
+          },
+          "tag" : {
+            "type" : [ "string", "null" ]
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "canSend", "deleted", "displayName", "friend", "refusal", "tag", "userId" ]
       },
       "ReportContext" : {
         "type" : "object",

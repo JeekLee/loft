@@ -132,9 +132,11 @@ class MessageQueriesTest {
         }
         var with = f.queries.withUser(luna, sol.toString());
         assertThat(with.conversation()).isNull();
-        assertThat(with.counterpart().displayName()).isEqualTo("솔라");
-        assertThat(with.counterpart().friend()).isFalse();
-        // No conversation yet: canSend is not part of the counterpart, so open it via the first send attempt.
+        assertThat(with.counterpart().counterpart().displayName()).isEqualTo("솔라");
+        assertThat(with.counterpart().counterpart().friend()).isFalse();
+        // Ruling R33: the refusal is known before the first message.
+        assertThat(with.counterpart().canSend()).isFalse();
+        assertThat(with.counterpart().refusal()).isEqualTo("MSG-007");
         assertCode(() -> f.send(luna, sol, "hi"), DAILY_QUOTA);
     }
 
@@ -145,18 +147,46 @@ class MessageQueriesTest {
         var with = f.queries.withUser(sol, luna.toString());
         assertThat(with.conversation().id()).isEqualTo(sent.conversation().id());
         assertThat(with.conversation().unreadCount()).isEqualTo(1);
-        assertThat(with.counterpart().userId()).isEqualTo(luna.value());
+        assertThat(with.counterpart().counterpart().userId()).isEqualTo(luna.value());
+        assertThat(with.counterpart().canSend()).isTrue();
+        assertThat(with.counterpart().refusal()).isNull();
         assertCode(() -> f.queries.withUser(luna, luna.toString()), SELF);
         assertCode(() -> f.queries.withUser(luna, UUID.randomUUID().toString()), RECIPIENT_NOT_FOUND);
         assertCode(() -> f.queries.withUser(luna, "nope"), INVALID_REQUEST);
     }
 
     @Test
+    void lookupsCarryTheRefusalBeforeTheFirstMessage() {
+        String solTag = f.members.get(sol).tag();
+        f.receive(sol, ReceiveSetting.NOBODY);
+        assertReach(luna, solTag, false, "MSG-004");
+        f.receive(sol, ReceiveSetting.FRIENDS);
+        assertReach(luna, solTag, false, "MSG-005");
+        f.befriend(luna, sol);
+        assertReach(luna, solTag, true, null);
+        f.block(sol, luna); // they blocked me: never revealed, same as NOBODY
+        assertReach(luna, solTag, false, "MSG-004");
+        f.block(luna, sol);
+        assertReach(luna, solTag, false, "MSG-006");
+        assertThat(f.queries.withUser(luna, sol.toString()).conversation()).isNull();
+    }
+
+    private void assertReach(UserId viewer, String solTag, boolean canSend, String refusal) {
+        var with = f.queries.withUser(viewer, sol.toString()).counterpart();
+        var found = f.queries.recipient(viewer, "솔라#" + solTag);
+        assertThat(with.canSend()).isEqualTo(canSend);
+        assertThat(with.refusal()).isEqualTo(refusal);
+        assertThat(found.canSend()).isEqualTo(canSend);
+        assertThat(found.refusal()).isEqualTo(refusal);
+    }
+
+    @Test
     void recipientLookupIsExactOnlyAndRateLimited() {
         String solTag = f.members.get(sol).tag();
         var found = f.queries.recipient(luna, "솔라#" + solTag);
-        assertThat(found.userId()).isEqualTo(sol.value());
-        assertThat(found.deleted()).isFalse();
+        assertThat(found.counterpart().userId()).isEqualTo(sol.value());
+        assertThat(found.counterpart().deleted()).isFalse();
+        assertThat(found.canSend()).isTrue();
         assertCode(() -> f.queries.recipient(luna, "솔#" + solTag), RECIPIENT_NOT_FOUND);
         assertCode(() -> f.queries.recipient(luna, "솔라#" + solTag.substring(0, 3) + "9"), RECIPIENT_NOT_FOUND);
         assertCode(() -> f.queries.recipient(luna, "루나#" + f.members.get(luna).tag()), SELF);
@@ -168,7 +198,7 @@ class MessageQueriesTest {
                 .extracting(e -> ((TooManyRequestsException) e).errorCode())
                 .isEqualTo(TOO_FAST);
         f.clock.advance(Duration.ofSeconds(61));
-        assertThat(f.queries.recipient(luna, "솔라#" + solTag).userId()).isEqualTo(sol.value());
+        assertThat(f.queries.recipient(luna, "솔라#" + solTag).counterpart().userId()).isEqualTo(sol.value());
     }
 
     @Test
