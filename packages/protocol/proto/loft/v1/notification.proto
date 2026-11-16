@@ -16,6 +16,8 @@ message NotificationItem {
   FriendRequestState friend_request_state = 7;
   // M22: FRIEND_PERFORM_STARTED only.
   NotificationPerform perform = 8;
+  // M22: MESSAGE_RECEIVED only.
+  NotificationMessage message = 9;
 }
 
 enum NotificationKind {
@@ -26,6 +28,7 @@ enum NotificationKind {
   NOTIFICATION_KIND_FRIEND_REQUEST_RECEIVED = 4;
   NOTIFICATION_KIND_FRIEND_REQUEST_ACCEPTED = 5;
   NOTIFICATION_KIND_FRIEND_PERFORM_STARTED = 6;
+  NOTIFICATION_KIND_MESSAGE_RECEIVED = 7;
 }
 
 message NotificationActor {
@@ -47,6 +50,14 @@ message NotificationPerform {
   uint32 floor_number = 2;
   uint32 slot = 3;
   bool live = 4;
+}
+
+// Unread messages from the item's actor collapsed into one row: how many, and the newest one's conversation and
+// one-line preview (at most 80 code points). Opens that conversation.
+message NotificationMessage {
+  string conversation_id = 1;
+  uint32 count = 2;
+  string preview = 3;
 }
 
 enum FriendRequestState {

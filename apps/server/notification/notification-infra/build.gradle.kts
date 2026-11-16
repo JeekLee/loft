@@ -5,10 +5,12 @@ dependencies {
     implementation(project(":notification:notification-app"))
     implementation(project(":notification:notification-domain"))
     implementation(project(":setting:database"))
-    // Cross-BC adapters follow CONTEXT_MAP: notification -> identity, studio, social, playback (M22 perform events).
+    // Cross-BC adapters follow CONTEXT_MAP: notification -> identity, studio, social, playback (M22 perform events),
+    // message (M22 MessageSent / ConversationRead).
     implementation(project(":identity:identity-app"))
     implementation(project(":studio:studio-app"))
     implementation(project(":social:social-app"))
     implementation(project(":playback:playback-app"))
+    implementation(project(":message:message-app"))
     testImplementation(libs.spring.boot.starter.test)
 }

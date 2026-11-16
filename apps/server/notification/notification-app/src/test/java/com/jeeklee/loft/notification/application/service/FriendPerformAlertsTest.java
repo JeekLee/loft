@@ -259,6 +259,52 @@ class FriendPerformAlertsTest {
     /** The perform queries of the JPA adapter, in memory. */
     static final class Memory implements NotificationRepository {
         final List<Notification> rows = new ArrayList<>();
+        // Simulates a concurrent transaction committing its insert just before ours (the partial unique index race).
+        @Nullable
+        Runnable beforeNextMessageInsert;
+
+        private static boolean unreadMessage(Notification n, UUID recipient, UUID actor) {
+            return n.kind() == NotificationKind.MESSAGE_RECEIVED
+                    && n.readAt() == null
+                    && n.recipient().value().equals(recipient)
+                    && Objects.equals(n.actor(), new UserId(actor));
+        }
+
+        @Override
+        public Optional<Notification> lockUnreadMessage(UUID recipient, UUID actor) {
+            return rows.stream().filter(n -> unreadMessage(n, recipient, actor)).findFirst();
+        }
+
+        @Override
+        public boolean insertUnreadMessage(Notification item) {
+            var race = beforeNextMessageInsert;
+            beforeNextMessageInsert = null;
+            if (race != null) race.run();
+            UUID actor = Objects.requireNonNull(item.actor()).value();
+            if (rows.stream().anyMatch(n -> unreadMessage(n, item.recipient().value(), actor))) return false;
+            return insertIfAbsent(item);
+        }
+
+        @Override
+        public void updateMessage(Notification item) {
+            rows.replaceAll(n -> n.id().equals(item.id()) ? item : n);
+        }
+
+        @Override
+        public List<MessageChange> forgetMessagePreviews(UUID actor) {
+            return List.of();
+        }
+
+        @Override
+        public List<String> markUnreadMessagesRead(UUID recipient, UUID actor, Instant now) {
+            List<String> changed = new ArrayList<>();
+            rows.replaceAll(n -> {
+                if (!unreadMessage(n, recipient, actor)) return n;
+                changed.add(n.id().value());
+                return n.markRead(now);
+            });
+            return changed;
+        }
 
         @Override
         public boolean insertIfAbsent(Notification item) {
@@ -273,7 +319,14 @@ class FriendPerformAlertsTest {
 
         @Override
         public List<String> markRead(UUID recipient, Collection<String> ids, Instant now) {
-            return List.of();
+            List<String> changed = new ArrayList<>();
+            rows.replaceAll(n -> {
+                if (!n.recipient().value().equals(recipient) || !ids.contains(n.id().value()) || n.readAt() != null)
+                    return n;
+                changed.add(n.id().value());
+                return n.markRead(now);
+            });
+            return changed;
         }
 
         @Override

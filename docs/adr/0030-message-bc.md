@@ -129,6 +129,51 @@ invisible fillers U+200B–U+200D, U+2060, U+FEFF, U+115F, U+1160 and U+3164 (on
 stored as typed) (the column checks `char_length` too). Nothing interprets
 HTML or markdown; previews are one line of at most 80 code points.
 
+## 알림 (M22 N, rulings R15, R29, R30)
+
+**Event → item.** message-app publishes `MessageSent` and `ConversationRead` inside the send/read transaction;
+notification-infra `MessageNotificationSource` consumes them `BEFORE_COMMIT` (edge `notification → message`; message
+never calls notification). Storing joins the message transaction, so a rolled-back send leaves no item, and
+`NotificationChanges` pushes once per committed transaction. The consumer bean exists only while
+`loft.features.messages` is on (R4: no item can be created while off, not even by an in-process send).
+
+**Collapse rule.** Unread messages from one sender are one `MESSAGE_RECEIVED` item (kind 7) per (recipient, sender),
+payload `{conversationId, count, preview, lastMessageId}`, actor = sender, dedupe `message:<first messageId>`. A new
+message adds 1 to `count`; when it is newer than `lastMessageId` (UUIDv7 order) it also takes over `preview`,
+`lastMessageId`, `conversationId` and moves `created_at` to its send time, so the item sorts to the top and "3분 전" is
+the latest message's age (`Notification.addMessage`). The id stays, so the web updates the row in place. An unread
+item older than the 30-day inbox (not yet purged) is retired (marked read) instead of swallowing the new message.
+REST `message: {conversationId, count, preview} | null`; proto `NotificationMessage message = 9`.
+
+**Read sync, and why the two reads differ.** Opening the inbox marks the visible rows read (M20 R14): it means "I have
+seen that X wrote", not "I read the messages", so the conversation's unread count does not change, and the next
+message starts a new row. Reading the conversation up to the latest message (`ConversationRead.readToLatest`) marks that
+sender's unread item read and pushes it; a partial read (something from the sender still unread) keeps it. The
+conversation read is the stronger signal and covers the inbox; the inbox read never moves the message read cursor, so
+"읽음" receipts only ever mean the thread was shown.
+
+**Race safety.** A partial unique index `notification_message_unread_uniq (recipient_id, actor_id) where kind =
+'MESSAGE_RECEIVED' and read_at is null` holds at most one unread item per pair. The writer locks that row
+(`select … for update`) and collapses into it; with no row it inserts with `on conflict (…) where … do nothing`. A
+concurrent insert of the same pair makes the second insert wait for the first transaction; if that commits, the second
+inserts nothing, loops, locks the committed row and collapses (bounded to 3 rounds). Chosen over a plain row lock
+because nothing exists to lock before the first insert, and over one `insert … on conflict do update` statement because
+the collapse rule then stays in the domain (unit-tested) instead of in SQL. The message BC already serialises one
+pair's sends (its per-user advisory locks), but the inbox does not rely on another BC's lock. Mark-read and collapse
+meet on the same row lock: a read that wins makes the row leave the index, and the waiting send inserts a new item.
+`MessageNotificationIT` races two transactions directly (the second is seen blocked on the first's index entry);
+without the unique index that test fails.
+
+**Deleted sender (R30).** Items whose actor is deleted stay in the recipient's inbox and render neutral (no name, no
+button, as in M20). Because the counterpart keeps no copy of a deleted user's messages (R13), account deletion
+(`UserDeletedEvent` AFTER_COMMIT → `NotificationAccountDeletion` REQUIRES_NEW, the existing cleanup) also blanks the
+`preview` of every MESSAGE_RECEIVED item about that user (index `notification_message_actor_idx`) and pushes them; rows,
+counts and read state stay. W2 shows no preview line when it is empty.
+
+**Web before W2 (R29).** The regenerated web API types carry the new kind and field. Until W2 (#526) renders message
+rows, the inbox list neither shows MESSAGE_RECEIVED rows nor marks them read on open, and pushes keep dropping kind 7.
+The unread badge already counts them in dev/e2e (the flag is off in production).
+
 ## Consequences
 
 Senders get immediate, explicit refusals without learning about blocks. The per-user locks serialize the sends of and

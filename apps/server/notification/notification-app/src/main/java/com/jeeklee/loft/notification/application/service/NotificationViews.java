@@ -41,8 +41,11 @@ public class NotificationViews {
                     var perform = n.payload() instanceof NotificationPayload.Perform p
                             ? new NotificationItem.Perform(p.studioId(), p.floor(), p.slot(), p.live())
                             : null;
+                    var message = n.payload() instanceof NotificationPayload.Message p
+                            ? new NotificationItem.Message(p.conversationId(), p.count(), p.preview())
+                            : null;
                     return new NotificationItem(
-                            n.id().value(), n.kind(), n.createdAt(), n.readAt() != null, a, s, f, perform);
+                            n.id().value(), n.kind(), n.createdAt(), n.readAt() != null, a, s, f, perform, message);
                 })
                 .toList();
     }

@@ -1,0 +1,82 @@
+package com.jeeklee.loft.notification.application.service;
+
+import com.jeeklee.loft.notification.application.repository.NotificationRepository;
+import com.jeeklee.loft.notification.domain.model.Notification;
+import com.jeeklee.loft.notification.domain.model.NotificationId;
+import com.jeeklee.loft.notification.domain.model.NotificationKind;
+import com.jeeklee.loft.notification.domain.model.NotificationPayload;
+import com.jeeklee.loft.notification.domain.model.UserId;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Message inbox items (M22 R15, ADR-0030 "알림"). Unread messages from one sender are one MESSAGE_RECEIVED item: a new
+ * message collapses into the unread item of (recipient, sender) or starts a new one. Reading the conversation up to
+ * the latest message marks that item read. Both run inside the message BC's transaction, so a rollback leaves nothing
+ * and {@link NotificationChanges} pushes once after commit.
+ */
+@Service
+public class MessageNotifications {
+    /** A lost insert race means the other send's item now exists; the second round always finds it. */
+    static final int ATTEMPTS = 3;
+
+    private final NotificationRepository repository;
+    private final NotificationChanges changes;
+    private final Clock clock;
+
+    public MessageNotifications(NotificationRepository repository, NotificationChanges changes, Clock clock) {
+        this.repository = repository;
+        this.changes = changes;
+        this.clock = clock;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void received(
+            UUID recipient, UUID sender, String conversationId, String messageId, String preview, Instant sentAt) {
+        Instant now = clock.instant();
+        Instant inboxStart = now.minus(Duration.ofDays(30));
+        for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+            Notification unread =
+                    repository.lockUnreadMessage(recipient, sender).orElse(null);
+            if (unread != null && !unread.createdAt().isAfter(inboxStart)) {
+                // Past the 30-day inbox the item is invisible (the daily purge has not reached it yet): retire it
+                // instead of hiding the new message in it.
+                repository.markRead(recipient, List.of(unread.id().value()), now);
+                unread = null;
+            }
+            if (unread != null) {
+                repository.updateMessage(unread.addMessage(messageId, conversationId, preview, sentAt));
+                changes.changed(recipient, List.of(unread.id().value()));
+                return;
+            }
+            var item = new Notification(
+                    new NotificationId(NotificationWriter.newId(clock)),
+                    new UserId(recipient),
+                    NotificationKind.MESSAGE_RECEIVED,
+                    new UserId(sender),
+                    new NotificationPayload.Message(conversationId, 1, preview, messageId),
+                    "message:" + messageId,
+                    sentAt,
+                    null);
+            if (repository.insertUnreadMessage(item)) {
+                changes.changed(recipient, List.of(item.id().value()));
+                return;
+            }
+            // A concurrent send from the same sender committed its item first: lock that one and collapse into it.
+        }
+        throw new IllegalStateException("message item for one sender kept racing");
+    }
+
+    /** {@code reader} read the conversation with {@code counterpart} up to its latest message. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void conversationRead(UUID reader, UUID counterpart) {
+        var changed = repository.markUnreadMessagesRead(reader, counterpart, clock.instant());
+        if (!changed.isEmpty()) changes.changed(reader, changed);
+    }
+}

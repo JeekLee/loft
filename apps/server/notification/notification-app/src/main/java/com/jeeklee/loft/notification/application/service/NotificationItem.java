@@ -13,7 +13,8 @@ public record NotificationItem(
         @Nullable Actor actor,
         @Nullable Studio studio,
         @Nullable FriendRequest friendRequest,
-        @Nullable Perform perform) {
+        @Nullable Perform perform,
+        @Nullable Message message) {
     public record Actor(
             UUID userId,
             @Nullable String displayName,
@@ -28,4 +29,6 @@ public record NotificationItem(
     public record FriendRequest(FriendRequestState state) {}
 
     public record Perform(String studioId, int floor, int slot, boolean live) {}
+
+    public record Message(String conversationId, int count, String preview) {}
 }

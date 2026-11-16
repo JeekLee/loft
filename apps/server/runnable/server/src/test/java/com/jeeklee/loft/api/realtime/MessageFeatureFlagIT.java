@@ -36,6 +36,9 @@ class MessageFeatureFlagIT {
     @Autowired
     MessageService messages;
 
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     @Test
     void everyEndpointIs404AndNothingIsPushed() throws Exception {
         var http = new LoftHttp(port);
@@ -64,6 +67,11 @@ class MessageFeatureFlagIT {
                     UUID.randomUUID().toString());
             lunaTab.assertNothing(ServerMessage::hasMessagesChanged, 200);
             solTab.assertNothing(ServerMessage::hasMessagesChanged, 200);
+            // M22 N: nor does it create a MESSAGE_RECEIVED item (ruling R4: none can be created while off).
+            solTab.assertNothing(ServerMessage::hasNotificationsChanged, 100);
+            assertThat(jdbc.queryForObject(
+                            "select count(*) from loft.notification where kind='MESSAGE_RECEIVED'", Integer.class))
+                    .isZero();
         } finally {
             lunaTab.close();
             solTab.close();

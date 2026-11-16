@@ -35,11 +35,7 @@ public class NotificationWriter {
             @Nullable UUID actor,
             NotificationPayload payload,
             String dedupeKey) {
-        UUID random = UUID.randomUUID();
-        String id = new UUID(
-                        (clock.millis() << 16) | 0x7000L | (random.getMostSignificantBits() & 0xfffL),
-                        random.getLeastSignificantBits())
-                .toString();
+        String id = newId(clock);
         var item = new Notification(
                 new NotificationId(id),
                 new UserId(recipient),
@@ -50,5 +46,14 @@ public class NotificationWriter {
                 clock.instant(),
                 null);
         if (repository.insertIfAbsent(item)) changes.changed(recipient, List.of(id));
+    }
+
+    /** A UUIDv7 string from {@code clock}: ids compare in creation order. */
+    static String newId(Clock clock) {
+        UUID random = UUID.randomUUID();
+        return new UUID(
+                        (clock.millis() << 16) | 0x7000L | (random.getMostSignificantBits() & 0xfffL),
+                        random.getLeastSignificantBits())
+                .toString();
     }
 }

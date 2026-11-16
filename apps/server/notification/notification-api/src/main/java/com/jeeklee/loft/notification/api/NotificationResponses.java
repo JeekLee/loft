@@ -55,12 +55,16 @@ public final class NotificationResponses {
             FriendRequest friendRequest,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
-            Perform perform) {
+            Perform perform,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            Message message) {
         static Item of(NotificationItem item) {
             var a = item.actor();
             var s = item.studio();
             var f = item.friendRequest();
             var p = item.perform();
+            var m = item.message();
             return new Item(
                     item.id(),
                     item.kind(),
@@ -69,7 +73,8 @@ public final class NotificationResponses {
                     a == null ? null : new Actor(a.userId(), a.displayName(), a.tag()),
                     s == null ? null : new Studio(s.name(), s.floor(), s.slot(), s.reason()),
                     f == null ? null : new FriendRequest(f.state()),
-                    p == null ? null : new Perform(p.studioId(), p.floor(), p.slot(), p.live()));
+                    p == null ? null : new Perform(p.studioId(), p.floor(), p.slot(), p.live()),
+                    m == null ? null : new Message(m.conversationId(), m.count(), m.preview()));
         }
     }
 
@@ -113,6 +118,20 @@ public final class NotificationResponses {
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             boolean live) {}
+
+    @Schema(
+            name = "NotificationMessage",
+            description = "Unread messages from the actor collapsed into one item: how many, the newest one's"
+                    + " conversation and one-line preview (at most 80 code points)")
+    public record Message(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            String conversationId,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            int count,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            String preview) {}
 
     @Schema(name = "NotificationPreferences")
     public record Preferences(

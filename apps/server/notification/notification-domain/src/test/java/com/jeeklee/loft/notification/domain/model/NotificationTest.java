@@ -55,4 +55,78 @@ class NotificationTest {
         assertThatThrownBy(() -> new NotificationPayload.Perform("studio-1", 0, 2, "item-1", true))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    static final String M1 = "0190a000-0000-7000-8000-000000000001",
+            M2 = "0190a000-0000-7000-8000-000000000002",
+            M3 = "0190a000-0000-7000-8000-000000000003";
+
+    static Notification message(@org.jspecify.annotations.Nullable UserId actor) {
+        return new Notification(
+                new NotificationId(UUID.randomUUID().toString()),
+                new UserId(UUID.randomUUID()),
+                NotificationKind.MESSAGE_RECEIVED,
+                actor,
+                new NotificationPayload.Message("conv-1", 1, "안녕", M1),
+                "message:" + M1,
+                Instant.parse("2026-11-16T10:00:00Z"),
+                null);
+    }
+
+    @Test
+    void aMessageItemNeedsItsSenderAndAMessagePayload() {
+        assertThatThrownBy(() -> message(null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new NotificationPayload.Message("conv-1", 0, "x", M1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Notification(
+                        new NotificationId(UUID.randomUUID().toString()),
+                        new UserId(UUID.randomUUID()),
+                        NotificationKind.FRIEND_REQUEST_ACCEPTED,
+                        new UserId(UUID.randomUUID()),
+                        new NotificationPayload.Message("conv-1", 1, "x", M1),
+                        "bad",
+                        Instant.EPOCH,
+                        null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aNewerMessageCollapsesIntoTheUnreadItemAndBumpsItToTheMessageTime() {
+        var item = message(new UserId(UUID.randomUUID()));
+        var at = Instant.parse("2026-11-16T10:03:00Z");
+        var added = item.addMessage(M2, "conv-1", "두 번째", at);
+        assertThat(added.id()).isEqualTo(item.id());
+        assertThat(added.dedupeKey()).isEqualTo(item.dedupeKey());
+        assertThat(added.payload()).isEqualTo(new NotificationPayload.Message("conv-1", 2, "두 번째", M2));
+        assertThat(added.createdAt()).isEqualTo(at);
+        assertThat(added.readAt()).isNull();
+        assertThat(item.payload()).as("immutable").isEqualTo(new NotificationPayload.Message("conv-1", 1, "안녕", M1));
+    }
+
+    @Test
+    void anOlderMessageStillCountsButNeverReplacesTheLatestPreviewOrTime() {
+        var item = message(new UserId(UUID.randomUUID()))
+                .addMessage(M3, "conv-1", "세 번째", Instant.parse("2026-11-16T10:05:00Z"));
+        var late = item.addMessage(M2, "conv-1", "두 번째", Instant.parse("2026-11-16T10:03:00Z"));
+        assertThat(late.payload()).isEqualTo(new NotificationPayload.Message("conv-1", 3, "세 번째", M3));
+        assertThat(late.createdAt()).isEqualTo(Instant.parse("2026-11-16T10:05:00Z"));
+    }
+
+    @Test
+    void onlyAnUnreadMessageItemCollapses() {
+        var item = message(new UserId(UUID.randomUUID()));
+        var read = item.markRead(Instant.parse("2026-11-16T11:00:00Z"));
+        assertThatThrownBy(() -> read.addMessage(M2, "conv-1", "x", Instant.EPOCH))
+                .isInstanceOf(IllegalStateException.class);
+        var perform = new Notification(
+                new NotificationId(UUID.randomUUID().toString()),
+                new UserId(UUID.randomUUID()),
+                NotificationKind.FRIEND_PERFORM_STARTED,
+                new UserId(UUID.randomUUID()),
+                new NotificationPayload.Perform("studio-1", 3, 2, "item-1", true),
+                "perform:item-1:x",
+                Instant.EPOCH,
+                null);
+        assertThatThrownBy(() -> perform.addMessage(M2, "conv-1", "x", Instant.EPOCH))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }

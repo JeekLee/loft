@@ -38,4 +38,30 @@ public sealed interface NotificationPayload {
             return new Perform(studioId, floor, slot, itemId, false);
         }
     }
+
+    /**
+     * Unread messages from one sender (M22 R15): how many, and the newest one's conversation, preview (one line, at
+     * most 80 code points) and id. UUIDv7 message ids compare in send order.
+     */
+    record Message(String conversationId, int count, String preview, String lastMessageId)
+            implements NotificationPayload {
+        public Message {
+            Objects.requireNonNull(conversationId);
+            Objects.requireNonNull(preview);
+            Objects.requireNonNull(lastMessageId);
+            if (count < 1) throw new IllegalArgumentException("a message item counts at least one message");
+        }
+
+        /** True when {@code messageId} was sent after the newest message this item knows. */
+        public boolean olderThan(String messageId) {
+            return messageId.compareTo(lastMessageId) > 0;
+        }
+
+        /** One more message: always counted; preview and conversation follow the newest message only. */
+        public Message plus(String messageId, String conversationId, String preview) {
+            return olderThan(messageId)
+                    ? new Message(conversationId, count + 1, preview, messageId)
+                    : new Message(this.conversationId, count + 1, this.preview, lastMessageId);
+        }
+    }
 }
