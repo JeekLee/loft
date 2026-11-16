@@ -85,7 +85,8 @@ function fixture() {
       const url = new URL(route.request().url()),
         path = url.pathname,
         method = route.request().method();
-      if (path.startsWith("/api/me/notifications")) return route.fallback();
+      // M22: the ✉ badge list is answered by the hermetic default stub.
+      if (path.startsWith("/api/me/notifications") || path.startsWith("/api/me/conversations")) return route.fallback();
       if (!path.startsWith("/api/")) return route.fallback();
       if (path.endsWith("/announcements")) return route.fallback();
       if (error && path.endsWith(error.path))

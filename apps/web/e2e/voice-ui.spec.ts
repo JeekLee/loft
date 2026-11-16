@@ -101,7 +101,8 @@ test("phone width: the people drawer's ⋯ menu opens inside the screen with tou
   await expect(menu).toBeVisible();
   await expectInside(menu);
   const items = menu.getByRole("menuitem");
-  await expect(items).toHaveText([ko.friends.person.request, ko.world.people.menu.mute, ko.world.people.menu.block, ko.world.people.menu.report]);
+  // M22 R22: "✉ 쪽지 보내기" is the first item while the messages flag is on (e2e).
+  await expect(items).toHaveText([ko.message.sendTo, ko.friends.person.request, ko.world.people.menu.mute, ko.world.people.menu.block, ko.world.people.menu.report]);
   for (const item of await items.all()) {
     const itemBox = await expectInside(item);
     expect(itemBox.height).toBeGreaterThanOrEqual(44);
