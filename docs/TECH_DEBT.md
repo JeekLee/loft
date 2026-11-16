@@ -39,7 +39,7 @@
 
 ### TD-003: Galmuri 를 통째로 번들(부분 집합 없음)
 
-- 상태: Open
+- 상태: 상환됨 (2026-11-16, PR #TBD, 이슈 [#533](https://github.com/JeekLee/loft/issues/533))
 - 영역: frontend
 - 위치: `apps/web/src/app/fonts.css`, `apps/web/package.json`(`galmuri`)
 - 내용: 픽셀 폰트 Galmuri11(약 505 kB)·Galmuri9(약 430 kB) woff2 를 npm 패키지에서 그대로 번들한다. 로그인 화면은 Galmuri11 을, 홈은 Galmuri9 를 처음 쓸 때 통째로 받는다(첫 로드에서 가장 큰 자산). Pretendard 는 패키지의 unicode-range 부분 집합을 쓰므로 해당 없음.
