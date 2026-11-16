@@ -198,7 +198,8 @@ class MessageQueriesTest {
                 .extracting(e -> ((TooManyRequestsException) e).errorCode())
                 .isEqualTo(TOO_FAST);
         f.clock.advance(Duration.ofSeconds(61));
-        assertThat(f.queries.recipient(luna, "솔라#" + solTag).counterpart().userId()).isEqualTo(sol.value());
+        assertThat(f.queries.recipient(luna, "솔라#" + solTag).counterpart().userId())
+                .isEqualTo(sol.value());
     }
 
     @Test

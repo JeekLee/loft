@@ -91,7 +91,10 @@ public class MessageViews {
         Optional<MessageErrorCode> refusal = counterpart.deleted()
                 ? Optional.of(MessageErrorCode.RECIPIENT_NOT_FOUND)
                 : MessagePolicy.refusal(facts(viewer, new UserId(counterpart.userId()), conversation));
-        return new Recipient(counterpart, refusal.isEmpty(), refusal.map(MessageErrorCode::code).orElse(null));
+        return new Recipient(
+                counterpart,
+                refusal.isEmpty(),
+                refusal.map(MessageErrorCode::code).orElse(null));
     }
 
     /** {@code viewer}'s summary of {@code conversation}; {@code viewer} must be a participant. */

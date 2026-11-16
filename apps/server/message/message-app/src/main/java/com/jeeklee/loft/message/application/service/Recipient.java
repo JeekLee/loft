@@ -7,4 +7,5 @@ import org.jspecify.annotations.Nullable;
  * right now, the per-minute rate aside (the same computation as {@link ConversationSummary#canSend()}). "They blocked
  * me" stays MSG-004, indistinguishable from "receives from nobody".
  */
-public record Recipient(Counterpart counterpart, boolean canSend, @Nullable String refusal) {}
+public record Recipient(
+        Counterpart counterpart, boolean canSend, @Nullable String refusal) {}
