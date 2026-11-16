@@ -288,16 +288,17 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 
 | Code | HTTP | 화면 글자 | Meaning |
 |---|---|---|---|
-| MSG-001 | 400 | 쪽지는 1–500자로 써 주세요 | Empty, blank-only or over 500 code points (C0 controls except `\n` are removed first) |
+| MSG-001 | 400 | 쪽지는 1–500자로 써 주세요 | Empty, blank-only (whitespace, `\p{Z}`, zero-width and Hangul fillers) or over 500 code points (C0 controls except `\n` are removed first) |
 | MSG-002 | 404 | 찾을 수 없는 사람이에요 | Recipient missing or deleted (no handle match, too) |
 | MSG-003 | 400 | 나에게는 쪽지를 보낼 수 없어요 | Self |
 | MSG-004 | 403 | 쪽지를 받지 않는 사람이에요 | Recipient blocked me **or** receives from nobody (identical: the block is never revealed) |
 | MSG-005 | 403 | 친구에게서만 쪽지를 받는 사람이에요 | Recipient receives from friends only, and we are not friends |
 | MSG-006 | 403 | 차단한 사람에게는 쪽지를 보낼 수 없어요 | I blocked the recipient |
 | MSG-007 | 429 | 오늘은 친구가 아닌 사람에게 더 보낼 수 없어요. 내일 다시 보내 주세요 | 20 distinct unanswered non-friend conversations in the last 24 h |
-| MSG-008 | 429 | 너무 빨리 보내고 있어요. 잠시 뒤에 보내 주세요 | 10 sends or 30 recipient lookups per rolling minute (`Retry-After`) |
+| MSG-008 | 429 | 너무 빨리 보내고 있어요. 잠시 뒤에 보내 주세요 | 10 sends, 60 send requests of any outcome (R28) or 30 recipient lookups per rolling minute (`Retry-After`) |
 | MSG-009 | 404 | 대화를 찾을 수 없어요 | Unknown conversation or not mine (identical) |
 | MSG-010 | 400 | 쪽지 요청이 올바르지 않아요 | Malformed id, cursor, limit, handle, setting or body field |
+| MSG-010 | 409 | 쪽지 요청이 올바르지 않아요 | `clientId` already used for another recipient or text (`CLIENT_ID_REUSED`) |
 
 ### Message events and realtime (M22)
 
