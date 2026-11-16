@@ -197,6 +197,33 @@ async function reconnect(user: VoiceUser & { route: WorldSocketRoute }) {
   await expect(user.page.getByTestId("connection-indicator")).toHaveAttribute("data-status", "open", { timeout: 15_000 });
 }
 
+/**
+ * Samples S's voice hook inside the page (every task turn, no Node round trip) until a set is applied, keeping every
+ * non-empty allow list seen while the version is still "0" (no set since the world socket closed). A client that put
+ * its last allow list back on reconnect, before the first new set, shows up here however short that window is.
+ */
+async function watchAllowsBeforeFirstSet(page: Page) {
+  await page.evaluate(() => {
+    type Hook = { version(): string; allowedIds(): string[] };
+    const g = globalThis as unknown as { __loftVoice?: Hook; __loftAllowsBeforeSet?: string[][] };
+    const seen: string[][] = [];
+    g.__loftAllowsBeforeSet = seen;
+    const timer = setInterval(() => {
+      const hook = g.__loftVoice;
+      if (!hook) return;
+      if (hook.version() !== "0") {
+        clearInterval(timer);
+        return;
+      }
+      const allowed = hook.allowedIds();
+      if (allowed.length > 0) seen.push(allowed);
+    }, 0);
+  });
+}
+
+const allowsBeforeFirstSet = (page: Page) =>
+  page.evaluate(() => (globalThis as unknown as { __loftAllowsBeforeSet?: string[][] }).__loftAllowsBeforeSet ?? null);
+
 test.describe.configure({ mode: "serial" });
 
 test("a speaker whose world socket alone drops allows nobody at once; LiveKit stays up; the next set reopens", async ({ browser, baseURL }) => {
@@ -227,14 +254,17 @@ test("a speaker whose world socket alone drops allows nobody at once; LiveKit st
   // let L in here. Only a later set (L walks back) reopens.
   expect(await voice(s.page, "version"), "S applied no set while cut").toBe("0");
   await walkTo(l.page, l.id, cell(12, 5));
+  await watchAllowsBeforeFirstSet(s.page);
   await reconnect(s);
   await expect.poll(() => voice(s.page, "version"), { message: "S applied its first set after the reconnect", timeout: 20_000 }).not.toBe("0");
+  expect(await allowsBeforeFirstSet(s.page), "S allowed nobody from the reconnect until its first set").toEqual([]);
   expect(await allowedOf(s.page), "S's first set after the reconnect does not hold far L").not.toContain(l.id);
   await notAllowed(l.page, s.id, "LiveKit still refuses far L S's track");
-  const lFar = await audioBytes(l.page);
   const sent = await audioBytesSent(s.page);
   await expect.poll(() => audioBytesSent(s.page), { message: "S keeps publishing after the reconnect", timeout: 15_000 }).toBeGreaterThan(sent + 8_000);
-  expect(await audioBytes(l.page), "far L got no byte after S's reconnect").toBe(lFar);
+  // Against the baseline taken while S was cut, not after the first set: a stale list that reopened until that set
+  // would have let bytes through in between.
+  expect(await audioBytes(l.page), "far L got no byte from the cut through S's reconnect and first set").toBe(lBytes);
 
   // L walks back: the next set reopens S to L.
   await walkTo(l.page, l.id, cell(5, 4));
