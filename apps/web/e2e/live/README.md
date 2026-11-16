@@ -93,5 +93,8 @@ is not judged, the recorder's labels can start whole 512-frame blocks off). The 
   playback/perform hooks (`playback-page.ts`, `perform-page.ts`), the DOM, or a console event read from the Node
   side. No fixed sleeps for readiness. The remaining timers are pacing, not readiness: `live-client.ts` walks at
   100 px/s and spaces actor barriers 500 ms apart (the server's rate limit), and `worstGap` samples 400 ms apart.
+- Voice: the shared helpers (fake-tone joins, the in-page inbound/outbound audio byte counter, `__loftVoice` readers,
+  hostile `forceSubscribe`) live in `voice-page.ts`. `voice-world-drop.spec.ts` cuts, silences and restores only the
+  world `/ws` with `routeWebSocket` (LiveKit untouched) to prove KI-024's fail-closed rules live.
 - Contexts you open: `track(page)` and `test.afterEach(closeOpened)` (it also collects the failure diagnostics
   before the pages close).

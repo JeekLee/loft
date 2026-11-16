@@ -89,6 +89,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 | 클라이언트 테스트 | `pnpm --filter @loft/web test` |
 | 라이브 e2e(두 브라우저, 이동·말풍선·이모지·엘리베이터·4409) | 루트 `corepack pnpm e2e:live` (`apps/web/e2e/live/world.spec.ts`) |
 | 라이브 음성 e2e(진짜 LiveKit: 거리·차단·층·마이크, 먼 사람 0 바이트) | 루트 `corepack pnpm e2e:live e2e/live/voice.spec.ts` (`apps/web/e2e/live/voice.spec.ts`) |
+| 라이브 음성 e2e 월드 소켓만 끊김(KI-024: 발화자 닫힘 ①·반쯤 열림 → Pong 감시·듣는 사람 V2b, 새 집합으로만 다시 열림) | 루트 `corepack pnpm e2e:live voice-world-drop.spec.ts` (`apps/web/e2e/live/voice-world-drop.spec.ts`, 헬퍼 `voice-page.ts`) |
 | 음성 부하 스모크(LiveKit CPU, `lk load-test`) | 루트 `corepack pnpm voice:smoke` (`infra/scripts/voice-smoke.sh`, `docs/load-smoke.md` "음성") |
 | 부하 스모크(가짜 클라이언트 50개, 틱 시간·PositionsBatch 지연) | 루트 `corepack pnpm load:smoke` (`apps/web/e2e/load/world-load.smoke.ts`, 방법·최근 수치 `docs/load-smoke.md`) |
 | 작업실 부하 스모크(작업실 4개 × 8 + 복도 10명, 범위 밖 프레임) | 루트 `corepack pnpm load:smoke:studios` (`apps/web/e2e/load/studio-load.smoke.ts`) |
