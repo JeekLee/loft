@@ -19,7 +19,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>"Gone" is only ever the studio BC's authoritative answer: {@link StudioDirectoryView#studio} reads the studio row
  * from the database on every call (no cache), and an ended studio never becomes active again — a new allocation gets
- * a new id (UUID v7, {@code StudioIdGenerator}). A lookup that fails is skipped, never read as gone. A live studio's
+ * a new id (UUID v7, {@code StudioIdGenerator}). A lookup that fails, or an id the studio BC rejects
+ * ({@link StudioDirectoryView#wellFormed}), is skipped with a warning, never read as gone. A live studio's
  * channel is never cleared: channels are only created by changes that first found the studio active.
  *
  * <p>Clearing goes through {@link QueueService#clear} ({@link PlaybackEngine#close}): the channel's engine lock, then
@@ -91,6 +92,13 @@ public class StudioChannelReconciler {
         String studioId = channel.studioId().orElseThrow();
         Optional<StudioDirectoryView.StudioRef> studio;
         try {
+            if (!studios.wellFormed(studioId)) {
+                // studio() is empty for an id the studio BC rejects too: that is not an ended studio (review M1).
+                LOG.log(
+                        System.Logger.Level.WARNING,
+                        "Studio channel " + channel + " has an id the studio BC rejects; its queue stays");
+                return false;
+            }
             studio = studios.studio(studioId);
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Could not look up studio " + studioId + "; its queue stays", e);

@@ -40,6 +40,16 @@ class PlaybackStudioDirectory implements StudioDirectoryView {
     }
 
     @Override
+    public boolean wellFormed(String studioId) {
+        try {
+            new StudioId(studioId);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    @Override
     public Optional<StudioRef> studio(String studioId) {
         StudioId id;
         try {
