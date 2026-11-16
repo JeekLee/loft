@@ -32,7 +32,7 @@ import type { Interaction } from "../model/interaction";
 import type { MapModel, Rect, TileImage } from "../model/map-format";
 import { createMapSession, type MapRenderer, type MapSession, type MapStatus } from "../model/map-session";
 import { createSpeakingRings, type SpeakingRings, type SpeakingSource } from "../model/speaking-rings";
-import { CANVAS_FONTS, createPixelGlyphs, PHASER_METRICS_TEXT, PIXEL_TAG_FAMILY, PIXEL_TAG_FONT } from "../model/pixel-glyphs";
+import { BUBBLE_FONT, CANVAS_FONTS, createCanvasGlyphs, PHASER_METRICS_TEXT, PIXEL_TAG_FAMILY, PIXEL_TAG_FONT } from "../model/pixel-glyphs";
 import { startLoading } from "../model/texture-load";
 
 /**
@@ -125,6 +125,27 @@ const DIRECTIONS: Record<Facing, AvatarDirection> = {
 };
 /** One walk-cycle frame lasts this long (4 frames ≈ one step pair at 4 tiles/s). */
 const WALK_FRAME_MS = 140;
+
+/** The texts a canvas font is drawn in, and the loader that redraws them once missing faces arrive (TD-003). */
+type CanvasGlyphs = { texts: Set<Phaser.GameObjects.Text>; request(text: string): void; flush(): void };
+
+/** A text that asks its font for the glyphs of every string it is given, so they can arrive and be redrawn. */
+class GlyphText extends Phaser.GameObjects.Text {
+  private readonly glyphs: CanvasGlyphs;
+
+  constructor(scene: Phaser.Scene, style: Phaser.Types.GameObjects.Text.TextStyle, glyphs: CanvasGlyphs) {
+    super(scene, 0, 0, "", style);
+    this.glyphs = glyphs;
+    glyphs.texts.add(this);
+    this.once(Phaser.GameObjects.Events.DESTROY, () => glyphs.texts.delete(this));
+  }
+
+  override setText(value: string | string[]) {
+    // The base constructor calls setText("") before `glyphs` is assigned.
+    this.glyphs?.request(Array.isArray(value) ? value.join("\n") : value);
+    return super.setText(value);
+  }
+}
 const LIGHT_TEXTURE = "loft:light";
 /** Edge shading inside the map frame ("outside the building" reads darker towards the edge). */
 const VIGNETTE_X_TEXTURE = "loft:vignette-x";
@@ -233,10 +254,9 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private boardDot: Phaser.GameObjects.Container | null = null;
   private boardBadge: ReturnType<typeof attachNotificationBadge> | null = null;
   private readonly motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  /** Loads the pixel font's secondary file for texts that need it, then redraws (TD-003). */
-  private readonly glyphs = createPixelGlyphs(document.fonts, PIXEL_TAG_FONT, () => this.redrawPixelText());
-  /** Live texts in the pixel font (other fonts, e.g. the Pretendard bubble, are never redrawn by `glyphs`). */
-  private readonly pixelTexts = new Set<Phaser.GameObjects.Text>();
+  /** Pixel-font texts (tags, plates, intros) and Pretendard bubbles: each redrawn when its missing faces arrive. */
+  private readonly pixelGlyphs = this.canvasGlyphs(PIXEL_TAG_FONT);
+  private readonly bubbleGlyphs = this.canvasGlyphs(BUBBLE_FONT);
 
   /** Camera zoom: texts are sized in screen pixels (scale 1 / zoom), so tags stay 10 px at any zoom. */
   private zoom = 1;
@@ -609,37 +629,33 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     return promise;
   }
 
-  /** A text sized in screen pixels (`fontSize` px whatever the zoom). */
-  private makeText(fontSize: number, style: Phaser.Types.GameObjects.Text.TextStyle = {}) {
-    const text = this.add
-      .text(0, 0, "", {
-        fontFamily: `${PIXEL_TAG_FAMILY}, Pretendard Variable, sans-serif`,
-        fontSize: `${fontSize}px`,
-        color: color.text.DEFAULT,
-        resolution: window.devicePixelRatio || 1,
-        ...style,
-      })
+  /** A text sized in screen pixels (`fontSize` px whatever the zoom), in the pixel font unless `glyphs` says. */
+  private makeText(fontSize: number, style: Phaser.Types.GameObjects.Text.TextStyle = {}, glyphs = this.pixelGlyphs) {
+    return this.add.existing(new GlyphText(this, {
+      fontFamily: `${PIXEL_TAG_FAMILY}, Pretendard Variable, sans-serif`,
+      fontSize: `${fontSize}px`,
+      color: color.text.DEFAULT,
+      resolution: window.devicePixelRatio || 1,
+      ...style,
+    }, glyphs))
       .setOrigin(0.5, 1)
       .setScale(1 / this.zoom);
-    if (style.fontFamily === undefined) {
-      // Every pixel text asks for its glyphs (names, plates, intros can hold any Hangul, TD-003).
-      this.pixelTexts.add(text);
-      text.once(Phaser.GameObjects.Events.DESTROY, () => this.pixelTexts.delete(text));
-      const setText = text.setText.bind(text);
-      text.setText = (value: string | string[]) => {
-        this.glyphs.request(Array.isArray(value) ? value.join("\n") : value);
-        return setText(value);
-      };
-    }
-    return text;
   }
 
-  /** A secondary pixel-font file arrived: redraw the pixel texts and re-fit the measured ones (plates, door intro). */
-  private redrawPixelText() {
-    if (!this.sys.isActive()) return;
-    for (const text of this.pixelTexts) text.updateText();
-    this.appliedSlots = null;
-    if (this.intro) this.intro.layoutKey = "";
+  /**
+   * Canvas text never redraws by itself: once faces that `font`'s texts asked for arrive, redraw those texts and
+   * re-fit the measured ones (plates, door intro). Missed while the scene is inactive: `update` flushes it.
+   */
+  private canvasGlyphs(font: string): CanvasGlyphs {
+    const texts = new Set<Phaser.GameObjects.Text>();
+    const glyphs = createCanvasGlyphs(document.fonts, font, () => {
+      if (!this.sys.isActive()) return false;
+      for (const text of texts) text.updateText();
+      this.appliedSlots = null;
+      if (this.intro) this.intro.layoutKey = "";
+      return true;
+    });
+    return { texts, request: text => glyphs.request(text), flush: () => glyphs.flush() };
   }
 
   private createAvatar(userId: string): AvatarObjects {
@@ -654,7 +670,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       padding: { x: 6, y: 3 },
       wordWrap: { width: 180, useAdvancedWrap: true },
       align: "center",
-    }).setVisible(false);
+    }, this.bubbleGlyphs).setVisible(false);
     const emote = this.makeText(20).setVisible(false);
     let phase = 0;
     for (const ch of userId) phase = (phase * 31 + ch.charCodeAt(0)) % 997;
@@ -669,6 +685,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.frameTimes.push(delta);
     if (this.frameTimes.length > 600) this.frameTimes.shift();
     const started = performance.now();
+    this.pixelGlyphs.flush();
+    this.bubbleGlyphs.flush();
     this.updateScene(time, delta);
     this.workTimes.push(performance.now() - started);
     if (this.workTimes.length > 600) this.workTimes.shift();

@@ -8,8 +8,10 @@ export const PIXEL_TAG_FONT = `10px ${PIXEL_TAG_FAMILY}`;
  * must be in before any canvas text exists: the pixel font's primary file holds it (`subset.config.json`).
  */
 export const PHASER_METRICS_TEXT = "|MÃ‰qgy";
+/** Speech-bubble font (Pretendard, also served as unicode-range subsets by its package). */
+export const BUBBLE_FONT = '12px "Pretendard Variable"';
 /** Fonts the scene's texts are made with (pixel tags; Pretendard speech bubbles). */
-export const CANVAS_FONTS = [PIXEL_TAG_FONT, '12px "Pretendard Variable"'] as const;
+export const CANVAS_FONTS = [PIXEL_TAG_FONT, BUBBLE_FONT] as const;
 
 export type GlyphFonts = Pick<FontFaceSet, "check" | "load">;
 
@@ -17,20 +19,29 @@ export type GlyphFonts = Pick<FontFaceSet, "check" | "load">;
 const MEMO_LIMIT = 512;
 
 /**
- * Canvas text is drawn once and never redraws when a web font arrives later (TD-003). The pixel font is split by
- * unicode-range into a primary file (loaded before the scene draws) and a secondary file for everything else, so a
- * name with a syllable outside KS X 1001 would stay in the fallback font. `request(text)` loads the faces `text`
- * needs when they are not in yet and calls `onLoaded` after they arrive, so the scene can redraw and re-fit texts.
+ * Canvas text is drawn once and never redraws when a web font arrives later. Both canvas fonts are split by
+ * unicode-range (the pixel font into a primary file, loaded before the scene draws, and a secondary file, TD-003;
+ * Pretendard by its package), so a name or bubble with a rare syllable would stay in the fallback font.
+ * `request(text)` loads the faces `text` needs when they are not in yet and calls `redraw` after they arrive.
+ * `redraw` returns false when it cannot draw now (scene inactive); `flush()`, called while the scene runs, then
+ * redraws once. A failed load forgets `text`, so its next `request` tries again.
  */
-export function createPixelGlyphs(fonts: GlyphFonts | undefined, font: string, onLoaded: () => void) {
+export function createCanvasGlyphs(fonts: GlyphFonts | undefined, font: string, redraw: () => boolean) {
   const known = new Set<string>();
+  let missed = false;
   return {
     request(text: string) {
       if (!fonts || text === "" || known.has(text)) return;
       if (known.size >= MEMO_LIMIT) known.clear();
       known.add(text);
       if (fonts.check(font, text)) return;
-      fonts.load(font, text).then(() => onLoaded(), () => undefined);
+      fonts.load(font, text).then(
+        () => { if (!redraw()) missed = true; },
+        () => { known.delete(text); },
+      );
+    },
+    flush() {
+      if (missed && redraw()) missed = false;
     },
   };
 }
