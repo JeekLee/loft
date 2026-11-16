@@ -18,7 +18,9 @@ export function bindFriendsSession(queryClient: QueryClient, client: Pick<Socket
     if (message.body.case === "friendsChanged") scheduleRefresh();
     if (message.body.case === "notificationsChanged"
       && message.body.value.upserted.some(item => item.kind === NotificationKind.FRIEND_REQUEST_RECEIVED
-        || item.kind === NotificationKind.FRIEND_REQUEST_ACCEPTED)) scheduleRefresh();
+        || item.kind === NotificationKind.FRIEND_REQUEST_ACCEPTED
+        // M22 R20a: a perform start/end changes the friend's "공연 중" row.
+        || item.kind === NotificationKind.FRIEND_PERFORM_STARTED)) scheduleRefresh();
   });
   const offStatus = client.onStatus(status => {
     if (status === "open") scheduleRefresh();

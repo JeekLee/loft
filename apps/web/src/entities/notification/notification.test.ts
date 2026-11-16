@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { applyNotificationsChanged, notificationBadge, notificationRelativeTime, notificationsQueryKey, notificationItems, type NotificationItem, type NotificationsData } from "./index";
-const item = (id: string, createdAt = "2026-11-12T00:00:00Z"): NotificationItem => ({ id, createdAt, read: false, kind: "STUDIO_APPROVED", actor: null, studio: null, friendRequest: null });
+const item = (id: string, createdAt = "2026-11-12T00:00:00Z"): NotificationItem => ({ id, createdAt, read: false, kind: "STUDIO_APPROVED", actor: null, studio: null, friendRequest: null, perform: null });
 describe("notification cache", () => {
   it("upserts in newest order across pages without duplicate ids and survives 30 pushes", () => {
     const client = new QueryClient();

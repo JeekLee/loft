@@ -5,7 +5,7 @@ import type { components } from "../src/shared/api/http/schema";
 import { fakeWorld, gotoWorld, reloadWorld } from "./support";
 type Item = components["schemas"]["NotificationItem"];
 const evidence = process.env.LOFT_E2E_EVIDENCE_DIR;
-const sample = (id: string, kind: Item["kind"]): Item => ({ id, kind, read: false, createdAt: new Date(Date.now() - 60_000).toISOString(), actor: kind.startsWith("FRIEND") ? { userId: "friend", displayName: "루나", tag: "1234" } : null, friendRequest: kind === "FRIEND_REQUEST_RECEIVED" ? { state: "PENDING" } : null, studio: kind.startsWith("STUDIO") ? { name: "밤 작업실", floor: 2, slot: 3, reason: "이름이 겹쳐요.\n다른 이름으로 신청해 주세요." } : null });
+const sample = (id: string, kind: Item["kind"]): Item => ({ id, kind, read: false, createdAt: new Date(Date.now() - 60_000).toISOString(), actor: kind.startsWith("FRIEND") ? { userId: "friend", displayName: "루나", tag: "1234" } : null, friendRequest: kind === "FRIEND_REQUEST_RECEIVED" ? { state: "PENDING" } : null, studio: kind.startsWith("STUDIO") ? { name: "밤 작업실", floor: 2, slot: 3, reason: "이름이 겹쳐요.\n다른 이름으로 신청해 주세요." } : null, perform: null });
 async function setup(page: Page, items: Item[]) {
   await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "me@example.com", role: "USER", nickname: { name: "지우", tag: "8400", display: "지우#8400" }, avatar: avatar.default, onboarding: "COMPLETE" } }));
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: { id: "my-room", name: "밤 작업실", floor: 2, slot: 3, locked: false, intro: "" }, application: null } }));

@@ -3,15 +3,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
-import { createModerationMock, createFriendsMock } from "@/shared/api/mocks";
+import { createModerationMock, createFriendsMock, mockFriendsSnapshot } from "@/shared/api/mocks";
 import { FriendsPanel } from "@/widgets/friends-panel";
 vi.mock("@/entities/avatar", () => ({ AvatarPreview: () => null, useAvatarManifest: () => ({ data: undefined }) }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => { cleanup(); server.resetHandlers(); });
 afterAll(() => server.close());
-function setup() {
-  const mock = createFriendsMock();
+function setup(snapshot?: ReturnType<typeof mockFriendsSnapshot>) {
+  const mock = createFriendsMock(snapshot ? { snapshot } : {});
   server.use(...mock.handlers);
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><FriendsPanel now={() => 0} onVisit={vi.fn()} /></QueryClientProvider>);
   return mock;
@@ -25,6 +25,13 @@ it("shows location, hides requests until expanded and accepts a received request
   fireEvent.click(screen.getAllByRole("button", { name: "수락" })[0]!);
   await waitFor(() => expect(mock.snapshot().received).toHaveLength(1));
   expect(screen.getByText("수락 기다리는 중")).toBeTruthy();
+});
+it("a friend performing live in their own studio says where, in the live colour", async () => {
+  const snapshot = mockFriendsSnapshot();
+  snapshot.friends[0] = { ...snapshot.friends[0]!, presence: { ...snapshot.friends[0]!.presence, performing: { floor: 3, slot: 2 } } };
+  setup(snapshot);
+  const row = await screen.findByText("3층 2번 작업실에서 공연 중");
+  expect(row.className).toContain("text-live");
 });
 it("sends an exact handle and displays the result inline", async () => {
   setup();

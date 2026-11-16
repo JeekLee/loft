@@ -14,7 +14,7 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 afterEach(() => { cleanup(); server.resetHandlers(); vi.restoreAllMocks(); });
-const item = (id = "n1", kind: NotificationItem["kind"] = "FRIEND_REQUEST_RECEIVED"): NotificationItem => ({ id, kind, createdAt: "2026-11-12T00:00:00Z", read: false, actor: kind.startsWith("FRIEND_") ? { userId: "u1", displayName: "루나", tag: "1234" } : null, friendRequest: kind === "FRIEND_REQUEST_RECEIVED" ? { state: "PENDING" } : null, studio: kind.startsWith("STUDIO_") ? { name: "밤", floor: 2, slot: 3, reason: "첫 줄\n<script>둘째</script>" } : null });
+const item = (id = "n1", kind: NotificationItem["kind"] = "FRIEND_REQUEST_RECEIVED"): NotificationItem => ({ id, kind, createdAt: "2026-11-12T00:00:00Z", read: false, actor: kind.startsWith("FRIEND_") ? { userId: "u1", displayName: "루나", tag: "1234" } : null, friendRequest: kind === "FRIEND_REQUEST_RECEIVED" ? { state: "PENDING" } : null, studio: kind.startsWith("STUDIO_") ? { name: "밤", floor: 2, slot: 3, reason: "첫 줄\n<script>둘째</script>" } : null, perform: null });
 function mount(items: NotificationItem[], { cards = false, mine = false, pending = false, studioItems = [] }: { cards?: boolean; mine?: boolean; pending?: boolean; studioItems?: NotificationItem[] } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
   const mock = createNotificationMock({ items: [...items, ...studioItems] });
@@ -23,12 +23,36 @@ function mount(items: NotificationItem[], { cards = false, mine = false, pending
   if (mine) client.setQueryData(["studio", "me"], { studio: { id: "my-room", name: "밤", floor: 2, slot: 3 }, application: null });
   const world = createWorld({ now: () => Date.parse("2026-11-12T01:00:00Z") });
   const visit = vi.fn(() => true);
-  Object.assign(world, { visitOwnStudio: visit });
+  const visitFriend = vi.fn(() => true);
+  Object.assign(world, { visitOwnStudio: visit, visitFriendStudio: visitFriend });
   const friends = vi.fn();
   render(<QueryClientProvider client={client}><WorldProvider world={world}><NotificationInbox onOpenFriends={friends} />{cards ? <StudioNoticeCards /> : null}</WorldProvider></QueryClientProvider>);
-  return { client, mock, world, visit, friends };
+  return { client, mock, world, visit, visitFriend, friends };
 }
 const open = () => fireEvent.click(screen.getByRole("button", { name: /^알림 \d+개$/ }));
+const performItem = (id: string, live: boolean, name: string | null = "새벽"): NotificationItem => ({ id, kind: "FRIEND_PERFORM_STARTED", createdAt: "2026-11-12T00:00:00Z", read: false, actor: { userId: "u-dawn", displayName: name, tag: name ? "0001" : null }, friendRequest: null, studio: null, perform: { studioId: "studio-1", floor: 3, slot: 2, live } });
+describe("friend perform rows", () => {
+  it("a live row names the place and visits the friend's studio, closing the inbox", async () => {
+    const { visitFriend } = mount([performItem("live", true)]);
+    open();
+    const row = document.querySelector('[data-notification-id="live"]') as HTMLElement;
+    expect(row.textContent).toContain("친구 새벽님이 작업실(3층 2번)에서 공연을 시작했어요");
+    expect(row.querySelector("strong")?.textContent).toBe("새벽");
+    fireEvent.click(within(row).getByRole("button", { name: "작업실로 가기 ›" }));
+    expect(visitFriend).toHaveBeenCalledWith(expect.objectContaining({ userId: "u-dawn", owner: "새벽", floorNumber: 3 }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("an ended row says so and has no action; a deleted friend has no action either", () => {
+    mount([performItem("ended", false), performItem("gone", true, null)]);
+    open();
+    const ended = document.querySelector('[data-notification-id="ended"]') as HTMLElement;
+    expect(ended.textContent).toContain("· 끝났어요");
+    expect(within(ended).queryByRole("button")).toBeNull();
+    const gone = document.querySelector('[data-notification-id="gone"]') as HTMLElement;
+    expect(gone.textContent).toContain("탈퇴한 사용자");
+    expect(within(gone).queryByRole("button")).toBeNull();
+  });
+});
 describe("notification inbox", () => {
   it("marks just opening ids read; arrival stays unread until reopened", async () => {
     const { client } = mount([item()]);

@@ -16,6 +16,7 @@ import { tokens, phoneLayoutQuery, wideLayoutQuery } from "@/shared/ui/tokens";
 import { GameWindow } from "@/shared/ui/window";
 
 import { FriendSettingsSection } from "./FriendSettingsSection";
+import { NotificationSettingsSection } from "./NotificationSettingsSection";
 import { BlockListSection } from "./BlockListSection";
 import { MicSection } from "./MicSection";
 
@@ -75,7 +76,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
     setViewer(queryClient, next);
     setRenamedTo(next.nickname?.display ?? null);
   };
-  const tabs = (["profile", "friends", "blocks", ...(features.perform ? ["perform" as const] : []), "account"] as const).map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
+  const tabs = (["profile", "friends", ...(features.perform ? ["notifications" as const] : []), "blocks", ...(features.perform ? ["perform" as const] : []), "account"] as const).map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
   return <GameWindow
     historyOwner={historyOwner}
     title={t("settingsWindow.title")}
@@ -109,6 +110,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
         {features.voice ? <Section title={t("settings.mic.heading")}><MicSection calibration={false} /></Section> : null}
       </div> : null}
       {shell.tab === "friends" ? <FriendSettingsSection /> : null}
+      {shell.tab === "notifications" && features.perform ? <NotificationSettingsSection /> : null}
       {shell.tab === "blocks" && features.voice ? <Section title={t("settings.blocks.heading")} hideHeading><BlockListSection /></Section> : null}
       {shell.tab === "perform" && features.perform ? <Section title={t("settingsWindow.calibration")}><CalibrationSettingsRow /></Section> : null}
       {shell.tab === "account" ? <>

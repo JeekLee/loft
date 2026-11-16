@@ -64,7 +64,7 @@ it("repairs the cached badge and relationship on socket reopen and takeover with
   query.clear();
 });
 
-it.each([NotificationKind.FRIEND_REQUEST_RECEIVED, NotificationKind.FRIEND_REQUEST_ACCEPTED])("coalesces friend notification kind %s", async (kind) => {
+it.each([NotificationKind.FRIEND_REQUEST_RECEIVED, NotificationKind.FRIEND_REQUEST_ACCEPTED, NotificationKind.FRIEND_PERFORM_STARTED])("coalesces friend notification kind %s", async (kind) => {
   vi.useFakeTimers();
   const query = new QueryClient();
   const invalidate = vi.spyOn(query, "invalidateQueries").mockResolvedValue();

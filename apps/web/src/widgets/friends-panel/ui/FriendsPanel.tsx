@@ -65,8 +65,8 @@ function UserAvatar({ user, status }: { user: FriendUser; status?: Friend["prese
     {status && status !== "OFFLINE" ? <span className={`absolute bottom-0 right-0 size-3 border-2 border-surface ${status === "ONLINE" ? "bg-live" : "bg-warm"}`} /> : null}
   </span>;
 }
-function UserIdentity({ user, subtitle, status }: { user: FriendUser; subtitle?: string; status?: Friend["presence"]["status"] }) {
-  return <><UserAvatar user={user} status={status} /><span className="min-w-0 flex-1 text-left"><span className="block truncate text-sm">{user.nickname}<span className="text-text-muted">{`#${user.tag}`}</span></span>{subtitle ? <span className="block truncate text-xs text-text-muted">{subtitle}</span> : null}</span></>;
+function UserIdentity({ user, subtitle, status, live = false }: { user: FriendUser; subtitle?: string; status?: Friend["presence"]["status"]; live?: boolean }) {
+  return <><UserAvatar user={user} status={status} /><span className="min-w-0 flex-1 text-left"><span className="block truncate text-sm">{user.nickname}<span className="text-text-muted">{`#${user.tag}`}</span></span>{subtitle ? <span data-friend-performing={live || undefined} className={`block truncate text-xs ${live ? "text-live" : "text-text-muted"}`}>{subtitle}</span> : null}</span></>;
 }
 function FriendRow({ friend, onVisit, onRemove, onBlock }: { friend: Friend; onVisit: () => void; onRemove: () => void; onBlock: () => void }) {
   const { t } = useTranslation();
@@ -89,7 +89,9 @@ function FriendRow({ friend, onVisit, onRemove, onBlock }: { friend: Friend; onV
   }, [open, phone]);
   const presence = friend.presence;
   const status = t(presence.status === "OFFLINE" ? "friends.status.offline" : presence.status === "AWAY" ? "friends.status.away" : "friends.status.online");
-  const subtitle = presence.status === "OFFLINE" || !presence.floor ? status : t("friends.status.location", { status, floor: presence.floor.number, studio: presence.studio ? ` ${presence.studio.name}${presence.studio.locked ? t("friends.status.locked") : ""}` : "" });
+  // M22 R20a: a friend performing live in their own studio says where, in the live colour.
+  const performing = presence.status !== "OFFLINE" ? presence.performing : null;
+  const subtitle = performing ? t("friends.status.performing", { floor: performing.floor, slot: performing.slot }) : presence.status === "OFFLINE" || !presence.floor ? status : t("friends.status.location", { status, floor: presence.floor.number, studio: presence.studio ? ` ${presence.studio.name}${presence.studio.locked ? t("friends.status.locked") : ""}` : "" });
   const close = keyboard.close;
   useEffect(() => {
     if (!open || phone) return;
@@ -103,7 +105,7 @@ function FriendRow({ friend, onVisit, onRemove, onBlock }: { friend: Friend; onV
     <button type="button" role={phone ? undefined : "menuitem"} tabIndex={phone ? undefined : -1} className="min-h-12 border-t border-border px-3 text-left text-sm text-danger hover:bg-surface" onClick={() => { close(); onBlock(); }}>{t("world.people.menu.block")}</button>
   </>;
   return <li ref={container} className="relative flex items-center gap-2 border-b border-border px-3 py-1">
-    {phone ? <button type="button" className="flex min-h-12 min-w-0 flex-1 items-center gap-2" onClick={() => setOpen(true)}><UserIdentity user={friend.user} subtitle={subtitle} status={presence.status} /></button> : <UserIdentity user={friend.user} subtitle={subtitle} status={presence.status} />}
+    {phone ? <button type="button" className="flex min-h-12 min-w-0 flex-1 items-center gap-2" onClick={() => setOpen(true)}><UserIdentity user={friend.user} subtitle={subtitle} status={presence.status} live={!!performing} /></button> : <UserIdentity user={friend.user} subtitle={subtitle} status={presence.status} live={!!performing} />}
     {!phone && friend.studio ? <button type="button" className={`${control} border-primary text-primary`} onClick={onVisit}>{t("friends.visit")}</button> : null}
     <button ref={trigger} type="button" aria-label={t("world.people.menu.open", { name: friend.user.nickname })} aria-expanded={open} aria-haspopup={phone ? "dialog" : "menu"} aria-controls={open && !phone ? id : undefined} className={phone ? "flex size-12 shrink-0 items-center justify-center text-text-muted" : control} onClick={keyboard.onTriggerClick} onKeyDown={keyboard.onTriggerKeyDown}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
     {open && phone ? <Modal title={`${friend.user.nickname}#${friend.user.tag}`} phoneSheet hideCloseButton headerDetail={{ leading: <UserAvatar user={friend.user} />, subtitle, handle: true }} onClose={close}><div className="flex flex-col gap-2">{actions}</div></Modal> : null}

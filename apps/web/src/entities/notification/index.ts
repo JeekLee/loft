@@ -101,15 +101,48 @@ function patchInbox(client: QueryClient, change: { upserted: NotificationItem[];
     return { pages: next, pageParams: previous?.pageParams ?? [null] };
   });
 }
+/** M22 R20c: ids of perform items this tab has already seen (loaded or pushed), so a toast fires once per new id. */
+const performSeen = new WeakMap<QueryClient, Set<string>>();
+const performListeners = new WeakMap<QueryClient, Set<(item: NotificationItem) => void>>();
+function seenPerforms(client: QueryClient): Set<string> {
+  let seen = performSeen.get(client);
+  if (seen) return seen;
+  const known = seen = new Set<string>();
+  performSeen.set(client, known);
+  // REST loads (first load, reconnect, resume refetch) only ever make ids known; they never alert.
+  client.getQueryCache().subscribe(event => {
+    if (event.type !== "updated" || event.action.type !== "success" || event.query.queryKey[0] !== notificationsQueryKey[0] || event.query.queryKey[1] !== notificationsQueryKey[1]) return;
+    const data = event.query.state.data as NotificationsData | NotificationPage | undefined;
+    const items = data && "pages" in data ? data.pages.flatMap(page => page.items) : data?.items ?? [];
+    for (const item of items) known.add(item.id);
+  });
+  for (const item of notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey))) known.add(item.id);
+  return known;
+}
+/** Pushed FRIEND_PERFORM_STARTED items that are live and whose id this tab never saw before (no re-point, no resume). */
+export function subscribePerformAlerts(client: QueryClient, listener: (item: NotificationItem) => void) {
+  seenPerforms(client);
+  let listeners = performListeners.get(client);
+  if (!listeners) { listeners = new Set(); performListeners.set(client, listeners); }
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+export const isLivePerform = (item: NotificationItem | undefined): boolean => item?.kind === "FRIEND_PERFORM_STARTED" && item.perform?.live === true;
 export function applyNotificationsChanged(client: QueryClient, change: Change): void {
   bookkeeping(client).pushVersion++;
+  const seen = seenPerforms(client);
+  const cached = new Set(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).map(item => item.id));
+  const fresh = change.upserted.filter(item => isLivePerform(item) && !seen.has(item.id) && !cached.has(item.id));
+  for (const item of change.upserted) if (item.kind === "FRIEND_PERFORM_STARTED") seen.add(item.id);
   recordChange(client, change);
   pushListeners.get(client)?.forEach(listener => listener(change.upserted));
   patchStudio(client, change);
   patchInbox(client, change);
+  const newest = fresh.at(-1);
+  if (newest) performListeners.get(client)?.forEach(listener => listener(newest));
 }
 export function applyNotificationPush(client: QueryClient, change: NotificationsChanged): void {
-  const kinds = [null, "STUDIO_APPROVED", "STUDIO_REJECTED", "STUDIO_REVOKED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED"] as const;
+  const kinds = [null, "STUDIO_APPROVED", "STUDIO_REJECTED", "STUDIO_REVOKED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED", "FRIEND_PERFORM_STARTED"] as const;
   const states = [null, "PENDING", "ACCEPTED", "DECLINED", "CANCELLED"] as const;
   applyNotificationsChanged(client, {
     unreadCount: change.unreadCount,
@@ -120,7 +153,8 @@ export function applyNotificationPush(client: QueryClient, change: Notifications
       return [{ id: item.id, kind, createdAt: new Date(Number(item.createdAtMs)).toISOString(), read: item.read,
         actor: item.actor ? { userId: item.actor.userId, displayName: item.actor.displayName ?? null, tag: item.actor.tag ?? null } : null,
         studio: item.studio ? { name: item.studio.name, floor: item.studio.floorNumber ?? null, slot: item.studio.slot ?? null, reason: item.studio.reason ?? null } : null,
-        friendRequest: state ? { state } : null }];
+        friendRequest: state ? { state } : null,
+        perform: item.perform ? { studioId: item.perform.studioId, floor: item.perform.floorNumber, slot: item.perform.slot, live: item.perform.live } : null }];
     }),
   });
 }
@@ -150,6 +184,30 @@ export function useReadNotifications() {
     }
   } });
 }
+export type NotificationPreferences = components["schemas"]["NotificationPreferences"];
+export const notificationPreferencesQueryKey = ["me", "notification-preferences"] as const;
+export const notificationPreferencesApi = {
+  get: (signal?: AbortSignal) => http.get<NotificationPreferences>("/api/me/notification-preferences", { signal }),
+  update: (next: NotificationPreferences) => http.put<NotificationPreferences>("/api/me/notification-preferences", next),
+};
+export const useNotificationPreferences = () => useQuery({ queryKey: notificationPreferencesQueryKey, queryFn: ({ signal }) => notificationPreferencesApi.get(signal) });
+/** Optimistic switch; a failed PUT restores the previous value (M22 R20b). */
+export function useUpdateNotificationPreferences() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: notificationPreferencesApi.update,
+    onMutate: async (next: NotificationPreferences) => {
+      await client.cancelQueries({ queryKey: notificationPreferencesQueryKey });
+      const previous = client.getQueryData<NotificationPreferences>(notificationPreferencesQueryKey);
+      client.setQueryData(notificationPreferencesQueryKey, next);
+      return { previous };
+    },
+    onError: (_error, _next, context) => {
+      if (context?.previous) client.setQueryData(notificationPreferencesQueryKey, context.previous);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: notificationPreferencesQueryKey }),
+  });
+}
 export const notificationBadge = (count: number): string | null => count === 0 ? null : count > 9 ? "9+" : String(count);
 export function notificationRelativeTime(createdAt: string, now: () => number): string {
   const timestamp = Date.parse(createdAt);
@@ -165,6 +223,7 @@ export function notificationRelativeTime(createdAt: string, now: () => number): 
 }
 export function notificationSentence(item: NotificationItem): string {
   const name = item.actor?.displayName ?? t("notification.deletedActor");
-  const location = item.studio?.floor != null && item.studio.slot != null ? t("notification.location", { floor: item.studio.floor, slot: item.studio.slot }) : "";
+  const place = item.perform ?? item.studio;
+  const location = place?.floor != null && place.slot != null ? t("notification.location", { floor: place.floor, slot: place.slot }) : "";
   return t(`notification.kind.${item.kind}`, { name, location }).replace(/ · $/, "");
 }

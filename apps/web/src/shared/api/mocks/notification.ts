@@ -5,13 +5,22 @@ type Item = components["schemas"]["NotificationItem"];
 /** Same REST/push state for dev, component and hermetic scenarios. */
 export function createNotificationMock(options: { items?: Item[]; enabled?: boolean; onChanged?: (message: ReturnType<typeof notificationChangedMessage>) => void } = {}) {
   let items = structuredClone(options.items ?? []);
+  let preferences = { friendPerform: true };
   const sorted = () => [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
   const unreadCount = () => items.filter(i => !i.read).length;
   const notify = (upserted: Item[]) => options.onChanged?.(notificationChangedMessage(upserted, unreadCount()));
   return {
     items: () => sorted(),
     upsert: (item: Item) => { items = items.filter(i => i.id !== item.id); items.push(item); notify([item]); },
+    preferences: () => preferences,
     handlers: [
+      http.get("/api/me/notification-preferences", () => HttpResponse.json(preferences)),
+      http.put("/api/me/notification-preferences", async ({ request }) => {
+        const body = await request.json() as { friendPerform?: unknown };
+        if (typeof body.friendPerform !== "boolean") return HttpResponse.json({ code: "NTF-003" }, { status: 400 });
+        preferences = { friendPerform: body.friendPerform };
+        return HttpResponse.json(preferences);
+      }),
       http.get("/api/me/notifications", ({ request }) => {
         if (options.enabled === false) return new HttpResponse(null, { status: 404 });
         const url = new URL(request.url);
@@ -37,7 +46,7 @@ export function createNotificationMock(options: { items?: Item[]; enabled?: bool
   };
 }
 export function notificationChangedMessage(items: Item[], unreadCount: number) {
-  const kinds = { STUDIO_APPROVED: 1, STUDIO_REJECTED: 2, STUDIO_REVOKED: 3, FRIEND_REQUEST_RECEIVED: 4, FRIEND_REQUEST_ACCEPTED: 5 } as const;
+  const kinds = { STUDIO_APPROVED: 1, STUDIO_REJECTED: 2, STUDIO_REVOKED: 3, FRIEND_REQUEST_RECEIVED: 4, FRIEND_REQUEST_ACCEPTED: 5, FRIEND_PERFORM_STARTED: 6 } as const;
   const states = { PENDING: 1, ACCEPTED: 2, DECLINED: 3, CANCELLED: 4 } as const;
-  return create(ServerMessageSchema, { body: { case: "notificationsChanged", value: { unreadCount, upserted: items.map(i => ({ id: i.id, kind: kinds[i.kind], createdAtMs: BigInt(Date.parse(i.createdAt)), read: i.read, actor: i.actor ? { userId: i.actor.userId, displayName: i.actor.displayName ?? undefined, tag: i.actor.tag ?? undefined } : undefined, studio: i.studio ? { name: i.studio.name, floorNumber: i.studio.floor ?? undefined, slot: i.studio.slot ?? undefined, reason: i.studio.reason ?? undefined } : undefined, friendRequestState: i.friendRequest ? states[i.friendRequest.state] : 0 })) } } });
+  return create(ServerMessageSchema, { body: { case: "notificationsChanged", value: { unreadCount, upserted: items.map(i => ({ id: i.id, kind: kinds[i.kind], createdAtMs: BigInt(Date.parse(i.createdAt)), read: i.read, actor: i.actor ? { userId: i.actor.userId, displayName: i.actor.displayName ?? undefined, tag: i.actor.tag ?? undefined } : undefined, studio: i.studio ? { name: i.studio.name, floorNumber: i.studio.floor ?? undefined, slot: i.studio.slot ?? undefined, reason: i.studio.reason ?? undefined } : undefined, friendRequestState: i.friendRequest ? states[i.friendRequest.state] : 0, perform: i.perform ? { studioId: i.perform.studioId, floorNumber: i.perform.floor, slot: i.perform.slot, live: i.perform.live } : undefined })) } } });
 }
