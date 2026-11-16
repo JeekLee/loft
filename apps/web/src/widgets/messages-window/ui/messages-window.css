@@ -1,2 +1,9 @@
 /* R14: plain text as typed — keep line breaks, wrap Korean by words, break long URLs anywhere. */
 .message-bubble-text { white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+/*
+ * FWW m6: a touch screen wider than the phone layout (a tablet) has no hover, so keep the received bubble's ⋯ visible
+ * there. Two selectors' worth of specificity so it beats the `opacity-0` utility whatever the stylesheet order.
+ */
+@media (hover: none), (pointer: coarse) {
+  .message-bubble-menu[aria-haspopup] { opacity: 1; }
+}
