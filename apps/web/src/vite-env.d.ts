@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_VOICE?: string;
   /** "true" turns M5 playback on: the synced player, hall music, playback screens (src/shared/config/client-env.ts `ClientFeatures`). */
   readonly VITE_FEATURE_PERFORM?: string;
+  /** "true" turns M22 messages (쪽지) on: ✉ HUD button, 쪽지함, popover item (src/shared/config/client-env.ts `ClientFeatures`). */
+  readonly VITE_FEATURE_MESSAGES?: string;
 }
 
 /** True only in `pnpm dev` with VITE_LOFT_MOCKS=true (vite.config.ts `define`): run against the MSW mocks. */

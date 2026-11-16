@@ -15,7 +15,7 @@ export interface ClientEnv {
 }
 
 /**
- * Only voice and perform remain build-time switches (M20b B1). Voice depends on LiveKit
+ * Voice and perform remain build-time switches (M20b B1); messages (M22) is a launch flag until LAUNCH. Voice depends on LiveKit
  * configuration, so environments without it can stay off. Perform depends on voice/LiveKit
  * and browser capabilities (ADR-0021). Each is enabled only by the exact value `"true"`.
  */
@@ -30,18 +30,25 @@ export interface ClientFeatures {
    * Shipped on in the production image together with the server perform flag.
    */
   readonly perform: boolean;
+  /**
+   * M22 쪽지 (ruling R4): the ✉ HUD button, 쪽지함 window, popover/⋯ item and every message request. Off by default;
+   * on in dev, e2e and vitest, and turned on in production at LAUNCH.
+   */
+  readonly messages: boolean;
 }
 
 export interface RawClientEnv {
   readonly VITE_WS_URL?: string;
   readonly VITE_FEATURE_VOICE?: string;
   readonly VITE_FEATURE_PERFORM?: string;
+  readonly VITE_FEATURE_MESSAGES?: string;
 }
 
 export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
   return {
     voice: raw.VITE_FEATURE_VOICE === "true",
     perform: raw.VITE_FEATURE_PERFORM === "true",
+    messages: raw.VITE_FEATURE_MESSAGES === "true",
   };
 }
 
