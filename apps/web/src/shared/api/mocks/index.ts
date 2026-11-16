@@ -52,4 +52,5 @@ export { createFriendsMock, mockFriendsSnapshot, mockFriendUsers, type FriendsMo
 export { createStudioPlaylistMock } from "./studio-playlist";
 export { createStudioAnnouncementMock, createStudioAnnouncementVisitorMock } from './studio-announcement';
 
+export { createMessageSettingsMock } from "./message";
 export { createNotificationMock, notificationChangedMessage } from "./notification";

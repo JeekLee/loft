@@ -37,3 +37,14 @@ it.each([
   expect(settingsTabs()).toEqual(tabs);
   expect(settingsTab("notifications")).toBe(perform || messages ? "notifications" : "profile");
 });
+
+it("openSettings narrows a tab this build does not have (both flags off: no 알림, no Perform)", () => {
+  Object.assign(flags.features, { perform: false, messages: false });
+  openSettings("notifications");
+  expect(activeWindowStore.getState().active).toEqual({ kind: "settings", tab: "profile" });
+  openSettings("perform");
+  expect(activeWindowStore.getState().active).toEqual({ kind: "settings", tab: "profile" });
+  Object.assign(flags.features, { messages: true });
+  openSettings("notifications");
+  expect(activeWindowStore.getState().active).toEqual({ kind: "settings", tab: "notifications" });
+});

@@ -5,6 +5,7 @@ import { setupWorker } from "msw/browser";
 import { loadAvatarManifest } from "@/entities/avatar";
 import {
   createIdentityMock,
+  createMessageSettingsMock,
   createNotificationMock,
   createFriendsMock,
   createLibraryMock,
@@ -105,6 +106,7 @@ export async function startDevMocks(): Promise<void> {
     ...createAdminNoticeMock({ isAdmin: () => identity.viewer?.role === "ADMIN" }).handlers,
     // No LiveKit behind the mocks: the token endpoint answers 404, so voice stays "unavailable" (M3 V6).
     ...notifications.handlers,
+    ...createMessageSettingsMock().handlers,
     ...createVoiceTokenMock({ unavailable: true }).handlers,
     ...createModerationMock({ selfUserId: viewer.id, onBlocked: friends.removeUser }).handlers,
     ...playback.handlers,

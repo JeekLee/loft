@@ -87,7 +87,8 @@ for (const phone of [false, true]) {
     const gets = requests.notificationGets;
     push(world, messageItem("m1", 1, lines[0]!.body, lines[0]!.createdAt), 1);
     await expect(bell(page, 1)).toBeVisible();
-    // The second message collapses into the same unread row (R15): the badge stays at one.
+    // The second message collapses into the same unread row (R15). Nothing on screen changes while the inbox is closed
+    // (the server's count stays 1), so the collapse is proven by the row below: one row, · 2개, the newer preview.
     push(world, messageItem("m1", 2, lines[1]!.body, lines[1]!.createdAt), 1);
     await bell(page, 1).click();
     const row = inbox(page).locator('[data-notification-id="m1"]');
@@ -153,6 +154,9 @@ for (const phone of [false, true]) {
     await page.setViewportSize(size);
     let stored: Receive = "EVERYONE";
     let fail = false;
+    // After the failed save, the refetch is held: only the client's rollback can show the old choice until released.
+    let releaseReload = () => {};
+    const reload = new Promise<void>(resolve => { releaseReload = resolve; });
     const puts: unknown[] = [];
     await page.route("**/api/me/message-settings", async route => {
       if (route.request().method() === "PUT") {
@@ -160,7 +164,7 @@ for (const phone of [false, true]) {
         puts.push(body);
         if (fail) return route.fulfill({ status: 500, json: { code: "COM-500" } });
         stored = body.receive;
-      }
+      } else if (fail) await reload;
       await route.fulfill({ json: { receive: stored } });
     });
     await setup(page, { url: "/settings?tab=notifications" });
@@ -191,5 +195,7 @@ for (const phone of [false, true]) {
     await expect(page.getByRole("dialog", { name: "시스템 설정" }).getByRole("alert")).toHaveText("쪽지 받기 설정을 바꾸지 못했어요. 다시 시도해 주세요.");
     await expect(page.getByRole("dialog", { name: "시스템 설정" }).getByRole("radio", { name: "받지 않기" })).toBeChecked();
     expect(puts.at(-1)).toEqual({ receive: "EVERYONE" });
+    releaseReload();
+    await expect(page.getByRole("dialog", { name: "시스템 설정" }).getByRole("radio", { name: "받지 않기" })).toBeChecked();
   });
 }
