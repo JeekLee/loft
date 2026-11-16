@@ -1,24 +1,10 @@
 /*
- * Self-hosted fonts, bundled by Vite from npm packages (prod CSP: font-src 'self').
- * Pretendard (body/UI): variable font split by unicode-range, so browsers fetch only the
- * subsets a page uses. Galmuri (pixel, logo and in-world canvas text only):
- * the package has no subsets; declaring just these two faces, woff2 only, keeps the other
- * Galmuri files and the TrueType fallbacks out of the build. Browsers fetch a face on first use.
+ * Self-hosted fonts, bundled by Vite (prod CSP: font-src 'self').
+ * Pretendard (body/UI): the npm package's variable font split by unicode-range, so browsers fetch only the
+ * subsets a page uses. Loft Pixel 11/9 (pixel, logo and in-world canvas text only): Galmuri11/9 split losslessly
+ * per family into a small primary file (ASCII, KS X 1001 Hangul, every app string) and a secondary file (every
+ * other glyph), declared with disjoint unicode-range in the generated `fonts/loft-pixel.css`
+ * (`scripts/subset-pixel-fonts.py`, TD-003). Renamed because Galmuri reserves its name (OFL, `fonts/NOTICE.md`).
  */
 @import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
-
-@font-face {
-  font-family: "Galmuri11";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("galmuri/dist/Galmuri11.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Galmuri9";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("galmuri/dist/Galmuri9.woff2") format("woff2");
-}
+@import "./fonts/loft-pixel.css";
