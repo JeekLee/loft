@@ -238,7 +238,8 @@ test("a reported message reaches the admin reports page with its snapshot", asyn
   // Desktop shows the ⋯ on hover/focus: hover the received bubble as a person would.
   await theirs.getByText(`싸게 팔아요 ${run}`).hover();
   // R36: the bubble ⋯ menu → 신고 opens the report dialog in message mode.
-  await theirs.getByRole("button", { name: ko.message.bubbleMenu, exact: true }).click();
+  // FWW m5: each ⋯ is named "쪽지 메뉴 · <time>"; take the one on this bubble.
+  await theirs.locator(`[data-message-id="${message.message.id}"]`).getByRole("button", { name: ko.message.bubbleMenu }).click();
   await b.page.getByRole("menuitem", { name: ko.message.report, exact: true }).click();
   const dialog = b.page.getByRole("dialog", { name: t(ko.report.title, { name: c.name }), exact: true });
   await dialog.getByRole("radio", { name: ko.report.reasons.SPAM, exact: true }).check();

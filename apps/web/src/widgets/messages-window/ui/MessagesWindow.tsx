@@ -233,7 +233,7 @@ function Bubble({ message, own, read, now, name, phone }: { message: MessageItem
   const time = messageTime(message.createdAt, now);
   const text = <p style={{ maxWidth: "72%" }} className={`message-bubble-text border px-3 py-2 text-sm leading-normal ${own ? "border-primary/50 bg-primary/20" : "border-border bg-surface-raised"}`}>{message.body}</p>;
   return <div data-message-id={message.id} data-own={own || undefined} className={`group flex flex-col ${own ? "items-end" : "items-start"}`}>
-    {own ? text : <div className="flex w-full items-center gap-1">{text}<BubbleMenu message={message} name={name} phone={phone} /></div>}
+    {own ? text : <div className="flex w-full items-center gap-1">{text}<BubbleMenu message={message} name={name} phone={phone} time={time} /></div>}
     <time dateTime={message.createdAt} className="mt-1 text-xs text-text-muted">{own && read ? t("message.ownTime", { time }) : time}</time>
   </div>;
 }
@@ -242,7 +242,7 @@ function Bubble({ message, own, read, now, name, phone }: { message: MessageItem
  * R26/R36: a received bubble's ⋯ (쪽지 메뉴) with one item, 신고. Desktop shows it on hover or keyboard focus, the phone
  * always (48 px target, like the window's other phone targets); it is always in the tab order. Menu keys are the shared menu pattern (people/friends ⋯).
  */
-function BubbleMenu({ message, name, phone }: { message: MessageItem; name: string; phone: boolean }) {
+function BubbleMenu({ message, name, phone, time }: { message: MessageItem; name: string; phone: boolean; time: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const menuId = useId();
@@ -260,7 +260,7 @@ function BubbleMenu({ message, name, phone }: { message: MessageItem; name: stri
   }, [open]);
   const label = t("message.bubbleMenu");
   return <div ref={container} className="relative shrink-0">
-    <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} aria-label={label}
+    <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} aria-label={t("message.bubbleMenuFor", { time })}
       onClick={keyboard.onTriggerClick} onKeyDown={keyboard.onTriggerKeyDown}
       className={`flex items-center justify-center text-text-muted hover:bg-surface-raised hover:text-text aria-expanded:bg-surface-raised aria-expanded:text-text ${phone ? "size-12" : "size-8 opacity-0 focus:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"}`}>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-4">
