@@ -28,7 +28,9 @@ class StudioApplicationDeletionCleanup {
         try {
             int removed =
                     applications.deletePendingOf(new MemberId(event.userId().value()));
-            log.info("Account deleted, {} pending studio application(s) removed", removed);
+            if (removed > 0) {
+                log.info("Account deleted, its pending studio application removed");
+            }
         } catch (RuntimeException e) {
             // The delete has committed and the client got its answer. The leftover row shows as "탈퇴한 사용자" in
             // the admin queue and approve refuses it (STU-040). An unexpected infra failure, so error.

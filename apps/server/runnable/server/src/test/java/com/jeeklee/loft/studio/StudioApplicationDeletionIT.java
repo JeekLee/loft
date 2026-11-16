@@ -5,8 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AccountService;
-import com.jeeklee.loft.identity.domain.model.GoogleAccount;
-import com.jeeklee.loft.identity.domain.model.User;
 import com.jeeklee.loft.identity.domain.model.UserId;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
@@ -16,7 +14,7 @@ import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.ApplicationId;
 import com.jeeklee.loft.studio.domain.model.MemberId;
 import com.jeeklee.loft.support.IntegrationTest;
-import java.time.Instant;
+import com.jeeklee.loft.support.TestAccounts;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,10 +50,10 @@ class StudioApplicationDeletionIT {
 
     @Test
     void deletingAnAccountDeletesOnlyItsPendingApplication() {
-        MemberId leaving = register("leaving");
-        MemberId staying = register("staying");
-        MemberId rejected = register("rejected");
-        MemberId approved = register("approved");
+        MemberId leaving = register();
+        MemberId staying = register();
+        MemberId rejected = register();
+        MemberId approved = register();
 
         ApplicationId leavingPending = applications.submit(leaving, "떠나는방", "소개");
         ApplicationId stayingPending = applications.submit(staying, "남는방", "");
@@ -76,7 +74,7 @@ class StudioApplicationDeletionIT {
 
     @Test
     void approvingTheApplicationOfADeletedAccountIsRefusedAndAllocatesNothing() {
-        MemberId gone = register("gone");
+        MemberId gone = register();
         accounts.delete(new UserId(gone.value()));
         // A missed or late cleanup: the pending row exists although the account does not.
         ApplicationId pending = applications.submit(gone, "유령방", "");
@@ -94,13 +92,8 @@ class StudioApplicationDeletionIT {
         assertThat(count("select count(*) from loft.studio_floor")).isEqualTo(floorsBefore);
     }
 
-    private MemberId register(String subject) {
-        String unique = subject + "-" + UUID.randomUUID();
-        User user = users.save(User.register(
-                new UserId(UUID.randomUUID().toString()),
-                new GoogleAccount(unique, unique + "@example.com", true),
-                Instant.parse("2026-11-16T00:00:00Z")));
-        return new MemberId(user.id().value());
+    private MemberId register() {
+        return new MemberId(TestAccounts.register(users));
     }
 
     private String status(ApplicationId id) {

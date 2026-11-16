@@ -54,8 +54,10 @@ export function studioErrorMessage(error: unknown): string {
 }
 
 /** The server's state no longer matches what the screen showed: refetch after this error. */
+const staleStudioCodes: ReadonlySet<string> = new Set(["STU-008", "STU-012", "STU-013", "STU-040"]);
+
 export function isStaleStudioError(error: unknown): boolean {
-  return isApiError(error) && (error.code === "STU-012" || error.code === "STU-013" || error.code === "STU-008" || error.code === "STU-040");
+  return isApiError(error) && error.code !== null && staleStudioCodes.has(error.code);
 }
 
 /** "3층 2호". */

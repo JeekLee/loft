@@ -93,11 +93,14 @@ public class StudioAllocationService {
      * then {@link FloorAdded} if a floor was added, then {@link StudioAllocated}. Concurrent approvals are
      * serialized by the allocation lock ({@link StudioFloorRepository#lockForAllocation()}).
      *
+     * <p>The applicant must still exist, checked under the allocation lock. An account deletion that commits while
+     * this approval is in flight is serialized by the same lock ({@link #returnStudioOfDeletedAccount}).
+     *
      * @throws com.jeeklee.loft.shared.exception.AbstractException {@code COM-404} for an unknown application,
      *     {@code STU-013} when it is not pending, {@code STU-040} when the applicant's account no longer exists
-     *     (the account-deletion cleanup deletes such applications; this guards a missed or late cleanup). (An applicant who already owns an active studio cannot reach
-     *     here, since submitting is refused then; if it happened anyway, the owner index would refuse the save
-     *     with {@code STU-008}.)
+     *     (the account-deletion cleanup deletes such applications; this guards a missed or late cleanup). (An
+     *     applicant who already owns an active studio cannot reach here, since submitting is refused then; if it
+     *     happened anyway, the owner index would refuse the save with {@code STU-008}.)
      */
     @Transactional
     public AllocatedStudio approve(ApplicationId applicationId, MemberId admin) {
@@ -188,8 +191,27 @@ public class StudioAllocationService {
      */
     @Transactional
     public void returnStudio(MemberId owner) {
-        Studio studio = studios.lockById(owned(owner).id())
-                .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
+        returnOwned(owner, owned(owner).id());
+    }
+
+    /**
+     * Returns the active studio of a deleted account, if any, inside the deleting transaction (TD-015). Takes the
+     * allocation lock <em>before</em> looking for the studio, so it serializes with an in-flight {@link #approve}
+     * of the same account: if the approval holds the lock, this waits for it to commit and then sees (and returns)
+     * the new studio; if this holds it, the approval waits and then fails its existence check ({@code STU-040}).
+     * Lock order here is user row (the delete) → allocation lock → studio row; {@link #approve} takes the
+     * allocation lock and never a user row (it only reads users, and nothing it writes has a foreign key to them),
+     * so the two cannot deadlock.
+     */
+    @Transactional
+    public void returnStudioOfDeletedAccount(MemberId owner) {
+        floors.lockForAllocation();
+        studios.findActiveByOwner(owner).ifPresent(studio -> returnOwned(owner, studio.id()));
+    }
+
+    private void returnOwned(MemberId owner, StudioId studioId) {
+        Studio studio =
+                studios.lockById(studioId).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
         Studio ended = studio.returnStudio(clock.instant());
         doors.cleanup(studio.id());
         announcements.clearForLifecycle(studio.id());
