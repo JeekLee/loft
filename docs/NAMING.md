@@ -18,6 +18,13 @@
 | 공지 | `Notice`, `NoticeReader` (`bulletin`) | 게시판 공지와 사용자별 마지막 확인 시각. 분양 결과는 notification BC 소유 |
 | 작업실 공지 | `StudioAnnouncement`, `studio_announcement`, REST `/announcements`, 웹 `studio-announcement` | 작업실 방문자용 공지. 분양 결과 알림 및 게시판 `Notice`와 별개. 항상 제공한다 |
 | 작업실 컴퓨터 | studio computer | 작업실 안 주인 관리 / 읽기 전용 작업실 정보 창 |
+| 쪽지 | `Message` (`message` BC), `MessageItem` | 한 사람이 다른 한 사람에게 보내는 일반 텍스트(1–500자). HTML·자동 링크 없음 |
+| 대화 | `Conversation`, `ConversationSummary` | 순서 없는 두 사람 쌍마다 하나. 첫 쪽지에 생긴다(`initiator`) |
+| 쪽지함 | messages window (웹), REST `/api/me/conversations` | 내 대화 목록 + 대화. 화면 이름 "쪽지함" |
+| 읽음 위치 | `last_read_message_id`, `counterpartReadUpTo` | 참가자별 읽은 마지막 쪽지. 뒤로 가지 않는다. 상대 쪽 "읽음" |
+| 쪽지 받기 | `ReceiveSetting` (`EVERYONE`/`FRIENDS`/`NOBODY`, 모두/친구만/받지 않기) | 누가 나에게 새 쪽지를 보낼 수 있는지. 행 없음 = 모두 |
+| 보내기 규칙 | `MessagePolicy` | 서버가 보낼 때마다 거는 검사(MSG-001…008 순서) |
+| 탈퇴한 사용자 대화 | tombstone (`counterpart_deleted`, `Counterpart.deleted`) | 상대가 탈퇴한 뒤 남는 빈 대화. 쪽지는 지워진다 |
 | 문 사진 | `DoorPhoto`, `DoorPhotoStore`, `StudioDoorService` | 원본을 보내지 않는 20×20 팔레트 PNG, 객체 키·버전 |
 | 명판 색 | `DoorPlateColor` | 8색 enum, null은 칸 번호 기본색 |
 | 한 줄 소개 | `DoorIntro`, `doorIntro` | 공개 문/게시판용 0–80 코드 포인트, NFC·한 줄 |
@@ -273,6 +280,33 @@
 | `notification_preference` | Per-user settings; absent row = defaults (`friendPerform` true). REST `GET|PUT /api/me/notification-preferences {friendPerform}` |
 | `StudioOccupancy` | Notification port "is user X inside studio S now", implemented by `api.realtime.WorldStudioOccupancy` from the world's room-membership copy |
 | `FriendPerforming` | Friends REST `presence.performing: {floor, slot} | null` while the friend holds a live stage in their allocated studio |
+
+## Message (M22) error codes
+
+`message` BC (ADR-0030). MSG-001…008 are the send refusals in ruling R7's order (first failure wins). The copy is the
+user-facing Korean text (`MessageErrorCode`, the web shows it as is).
+
+| Code | HTTP | 화면 글자 | Meaning |
+|---|---|---|---|
+| MSG-001 | 400 | 쪽지는 1–500자로 써 주세요 | Empty, blank-only or over 500 code points (C0 controls except `\n` are removed first) |
+| MSG-002 | 404 | 찾을 수 없는 사람이에요 | Recipient missing or deleted (no handle match, too) |
+| MSG-003 | 400 | 나에게는 쪽지를 보낼 수 없어요 | Self |
+| MSG-004 | 403 | 쪽지를 받지 않는 사람이에요 | Recipient blocked me **or** receives from nobody (identical: the block is never revealed) |
+| MSG-005 | 403 | 친구에게서만 쪽지를 받는 사람이에요 | Recipient receives from friends only, and we are not friends |
+| MSG-006 | 403 | 차단한 사람에게는 쪽지를 보낼 수 없어요 | I blocked the recipient |
+| MSG-007 | 429 | 오늘은 친구가 아닌 사람에게 더 보낼 수 없어요. 내일 다시 보내 주세요 | 20 distinct unanswered non-friend conversations in the last 24 h |
+| MSG-008 | 429 | 너무 빨리 보내고 있어요. 잠시 뒤에 보내 주세요 | 10 sends or 30 recipient lookups per rolling minute (`Retry-After`) |
+| MSG-009 | 404 | 대화를 찾을 수 없어요 | Unknown conversation or not mine (identical) |
+| MSG-010 | 400 | 쪽지 요청이 올바르지 않아요 | Malformed id, cursor, limit, handle, setting or body field |
+
+### Message events and realtime (M22)
+
+| Term | Meaning |
+|---|---|
+| `MessageSent` | A message was stored (in the send transaction): messageId, conversationId, senderId, recipientId, preview (≤80 code points, one line), sentAt. Not for an idempotent replay |
+| `ConversationRead` | A participant read up to a message (in the read transaction): conversationId, readerId, counterpartId, upToMessageId (cursor after the request), readToLatest |
+| `MessagesChanged` | ServerMessage 230, direct seq 0, after commit, to both participants' connections, each with their own `ConversationSummary` |
+| counting message (`counts_toward_quota`) | Sent to a non-friend who had never sent in that conversation (fixed at send time) |
 
 ### Social notification events (M20)
 
