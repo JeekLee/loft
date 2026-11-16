@@ -126,6 +126,22 @@ describe("쪽지함 window (⑤)", () => {
     expect((field as HTMLTextAreaElement).value).toBe("");
   });
 
+  it("FWW m3: a send clears only the text it sent; what was typed while it was pending stays", async () => {
+    setup({ list: [summary({ unreadCount: 0 })], thread: { conversation: summary({ unreadCount: 0 }) } });
+    let answer: () => void = () => {};
+    vi.spyOn(messageApi, "send").mockImplementation(body => new Promise(resolve => { answer = () => resolve({ message: item("m9", "me", body.body, "2026-11-16T09:59:30Z"), conversation: summary({ unreadCount: 0 }) }); }));
+    act(() => openMessages({ conversationId: "c1" }));
+    const field = await screen.findByRole("textbox", { name: "쪽지 쓰기 (500자까지)" }) as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: "첫 줄" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() => expect(messageApi.send).toHaveBeenCalledTimes(1));
+    // A fast typer keeps going during the round trip.
+    fireEvent.change(field, { target: { value: "첫 줄다음 줄" } });
+    await act(async () => { answer(); });
+    await screen.findByText("첫 줄", { selector: "p" });
+    await waitFor(() => expect(field.value).toBe("다음 줄"));
+  });
+
   it("shows a standing refusal before typing and a refused send's copy (R24)", async () => {
     setup({ list: [summary({ unreadCount: 0, canSend: false, refusal: "MSG-004" })], thread: { conversation: summary({ unreadCount: 0, canSend: false, refusal: "MSG-004" }) } });
     act(() => openMessages({ conversationId: "c1" }));

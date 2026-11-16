@@ -27,6 +27,15 @@ export function createSendAttempts(newId: () => string = () => crypto.randomUUID
   };
 }
 
+/**
+ * FWW m3: the field after a send succeeded. The field stays editable while a send is pending, so clear only the text
+ * that was sent: what was typed after it stays (a leading line break dropped); an edit inside the sent text keeps all.
+ */
+export function afterSent(current: string, sent: string): string {
+  if (current === sent) return "";
+  return current.startsWith(sent) ? current.slice(sent.length).replace(/^\n/, "") : current;
+}
+
 /** "닉네임#태그" (four-digit tag), the only way to find someone (R10: exact match, no list). */
 export function parseHandle(input: string): { name: string; tag: string } | null {
   const match = /^(.+)#(\d{4})$/u.exec(input.trim());
