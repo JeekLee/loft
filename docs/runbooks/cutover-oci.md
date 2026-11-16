@@ -298,7 +298,7 @@ corepack pnpm run deploy
 
 ## 롤백
 
-이 절은 **호스트**를 되돌린다(OCI → 집). 같은 VM 에서 **코드**만 이전 버전으로 되돌릴 때는 `bash infra/scripts/deploy.sh --rollback <sha>` 를 쓴다(R9, 최근 3 SHA, `--status` 가 목록을 보여 준다). 마커와 DB 는 그대로다. **V25 적용 후 pre-M20b 코드로 돌아갈 때는 서버를 멈추고 배포 전 백업을 복원한 다음 이전 이미지를 시작한다(ADR-0029, [복원 절차](db-backup-restore.md)). 복원한 V24 DB에 새 서버를 먼저 띄우지 않는다.** 최신 compose에서 출시 플래그 env를 빼도 229fdb70의 해당 기본값은 모두 true다. 스모크는 voice/perform만 검사하고 pre-M6 perform 항목이 없을 때만 해당 검사를 생략한다.
+이 절은 **호스트**를 되돌린다(OCI → 집). 같은 VM 에서 **코드**만 이전 버전으로 되돌릴 때는 `bash infra/scripts/deploy.sh --rollback <sha>` 를 쓴다(R9, 최근 3 SHA, `--status` 가 목록을 보여 준다). 마커와 DB 는 그대로다. **V25 적용 후 pre-M20b 코드로 돌아갈 때는 서버를 멈추고 배포 전 백업을 복원한 다음 이전 이미지를 시작한다(ADR-0029, [복원 절차](db-backup-restore.md)). 복원한 V24 DB에 새 서버를 먼저 띄우지 않는다.** **M22(V26–V29) 적용 후 pre-M22 코드로 돌아갈 때는 서버를 멈추고 친구 공연·쪽지 알림 행과 쪽지 신고를 정리 SQL 로 치운 다음 이전 이미지를 시작한다(ADR-0030, ADR-0031, [M22 코드 롤백](db-backup-restore.md#m22-코드-롤백-v26v29-적용-후-pre-m22-이미지-adr-0030adr-0031)). 백업 복원은 DB 가 깨졌을 때만 쓴다.** 최신 compose에서 출시 플래그 env를 빼도 229fdb70의 해당 기본값은 모두 true다. 스모크는 voice/perform만 검사하고 pre-M6 perform 항목이 없을 때만 해당 검사를 생략한다.
 
 
 ### A. 컷오버 중 (5단계 전에 실패)
