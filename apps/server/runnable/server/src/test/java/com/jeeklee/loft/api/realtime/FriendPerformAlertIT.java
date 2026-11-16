@@ -252,6 +252,32 @@ class FriendPerformAlertIT {
         assertThat(inbox(singer)).isEmpty();
     }
 
+    JsonNode performingOf(StudioTestClient viewer) throws Exception {
+        var response = http.get("/api/friends", viewer.cookie);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return json.readTree(response.body())
+                .path("friends")
+                .get(0)
+                .path("presence")
+                .path("performing");
+    }
+
+    /** #557: the friends list fetched right after the perform push shows it, inside the 5 s presence cache window. */
+    @Test
+    void theFriendsListFollowsThePerformOnTheFirstFetchAfterEachPush() throws Exception {
+        var friend = user("friend");
+        befriend(singer, friend);
+        assertThat(performingOf(friend).isNull()).isTrue(); // cached: not performing
+
+        var item = perform();
+        pushedPerform(friend);
+        assertThat(performingOf(friend).path("slot").asInt()).isEqualTo(slot());
+
+        stop(item);
+        assertThat(pushedPerform(friend).getPerform().getLive()).isFalse();
+        assertThat(performingOf(friend).isNull()).isTrue();
+    }
+
     @Test
     void withinThirtyMinutesANewPerformRepointsTheItemAndAfterwardsANewOneIsCreated() throws Exception {
         var friend = user("friend");
