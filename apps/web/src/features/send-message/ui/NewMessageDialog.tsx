@@ -1,6 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
-import { conversationWithQueryOptions, messageApi, messageErrorKey, messageRefusalKey, type Counterpart } from "@/entities/message";
+import { messageApi, messageErrorKey, messageRefusalKey, type RecipientCounterpart } from "@/entities/message";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 import { OverlayPanel } from "@/shared/ui/overlay-panel";
@@ -9,7 +8,7 @@ import { parseHandle } from "../model/composer";
 import { useSendMessage } from "../model/use-send-message";
 import { MessageTextarea } from "./MessageTextarea";
 
-type Lookup = { handle: string; counterpart: Counterpart; refusal: string | null } | { handle: string; error: string };
+type Lookup = { handle: string; counterpart: RecipientCounterpart; refusal: string | null } | { handle: string; error: string };
 
 /**
  * 새 쪽지 (mockup ④): find the recipient by exact 닉네임#태그 (R10, no list), show who it is and a standing refusal,
@@ -17,7 +16,6 @@ type Lookup = { handle: string; counterpart: Counterpart; refusal: string | null
  */
 export function NewMessageDialog({ onClose, onSent }: { onClose: () => void; onSent: (conversationId: string) => void }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const titleId = useId(), helpId = useId(), resultId = useId();
   const recipientField = useRef<HTMLInputElement>(null);
   const [handle, setHandle] = useState("");
@@ -27,29 +25,30 @@ export function NewMessageDialog({ onClose, onSent }: { onClose: () => void; onS
   const send = useSendMessage();
   const current = lookup?.handle === handle.trim() ? lookup : null;
 
-  const find = async (): Promise<Lookup | null> => {
+  // M2: blur, Enter and 보내기 share one lookup per handle (no double request, no lost click).
+  const inFlight = useRef<{ handle: string; promise: Promise<Lookup | null> } | null>(null);
+  const find = (): Promise<Lookup | null> => {
     const value = handle.trim();
-    if (!value) return null;
-    if (lookup?.handle === value) return lookup;
+    if (!value) return Promise.resolve(null);
+    if (lookup?.handle === value) return Promise.resolve(lookup);
+    if (inFlight.current?.handle === value) return inFlight.current.promise;
     const parsed = parseHandle(value);
-    if (!parsed) { const result = { handle: value, error: t("message.compose.format") }; setLookup(result); return result; }
+    if (!parsed) { const result = { handle: value, error: t("message.compose.format") }; setLookup(result); return Promise.resolve(result); }
     setLooking(true);
-    try {
-      const { counterpart } = await messageApi.recipient(`${parsed.name}#${parsed.tag}`);
-      const { conversation } = await client.fetchQuery(conversationWithQueryOptions(counterpart.userId));
-      const result = { handle: value, counterpart, refusal: conversation && !conversation.canSend ? conversation.refusal : null };
-      setLookup(result);
-      return result;
-    } catch (error) {
-      const result = { handle: value, error: t(messageErrorKey(error)) };
-      setLookup(result);
-      return result;
-    } finally {
-      setLooking(false);
-    }
+    const promise = messageApi.recipient(`${parsed.name}#${parsed.tag}`)
+      // R33: the lookup says whether I can send to them right now, even before any conversation.
+      .then(({ counterpart }): Lookup => ({ handle: value, counterpart, refusal: counterpart.canSend ? null : counterpart.refusal }))
+      .catch((error: unknown): Lookup => ({ handle: value, error: t(messageErrorKey(error)) }))
+      .then(result => {
+        if (inFlight.current?.promise === promise) { inFlight.current = null; setLooking(false); }
+        setLookup(result);
+        return result;
+      });
+    inFlight.current = { handle: value, promise };
+    return promise;
   };
   const submit = async () => {
-    if (send.isPending || looking || !body.trim()) return;
+    if (send.isPending || !body.trim()) return;
     const found = await find();
     if (!found || "error" in found || found.refusal) return;
     send.mutate({ recipientId: found.counterpart.userId, body }, { onSuccess: sent => onSent(sent.conversation.id) });
@@ -64,7 +63,7 @@ export function NewMessageDialog({ onClose, onSent }: { onClose: () => void; onS
     <form className="flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-5" onSubmit={event => { event.preventDefault(); void submit(); }}>
       <label className="flex flex-col gap-2 text-sm text-text-muted">{t("message.compose.recipient")}
         <input ref={recipientField} value={handle} autoComplete="off" spellCheck={false} placeholder={t("message.compose.recipientPlaceholder")}
-          aria-describedby={`${helpId}${current ? ` ${resultId}` : ""}`} aria-invalid={current && "error" in current ? true : undefined}
+          aria-describedby={`${helpId}${current ? ` ${resultId}` : ""}`} aria-invalid={current && "error" in current ? true : undefined} aria-busy={looking || undefined}
           onChange={event => { setHandle(event.target.value); if (send.isError) send.reset(); }}
           onBlur={() => void find()}
           onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); void find(); } }}
@@ -80,7 +79,7 @@ export function NewMessageDialog({ onClose, onSent }: { onClose: () => void; onS
         <span aria-hidden="true">{t("message.compose.body")}</span>
         <MessageTextarea value={body} onChange={value => { setBody(value); if (send.isError) send.reset(); }} onSubmit={() => void submit()} rows={5} label={t("message.compose.body")} />
       </div>
-      <button type="submit" disabled={send.isPending || looking || !body.trim() || !!(current && ("error" in current || current.refusal))} className={`${buttonClass("primary")} min-h-12 self-end`}>{t("message.send")}</button>
+      <button type="submit" disabled={send.isPending || !body.trim() || !!(current && ("error" in current || current.refusal))} className={`${buttonClass("primary")} min-h-12 self-end`}>{t("message.send")}</button>
     </form>
   </OverlayPanel>;
 }

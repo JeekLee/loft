@@ -35,18 +35,34 @@ export function threadMessages(data: ThreadData | undefined): MessageItem[] {
 }
 export const messageBadgeCount = (data: ConversationsData | undefined): number => data?.pages[0]?.unreadConversations ?? 0;
 
+/**
+ * I1: summaries arrive out of order (a read or send answer after a newer push; pushes from different server threads).
+ * The newer one is the one with the later last message (UUIDv7 ids sort by time); a tombstone always wins; for the
+ * same last message unread only goes down (reads), so the lower count is the newer state.
+ */
+type Merge = { summary: ConversationSummary; current: boolean };
+function merge(incoming: ConversationSummary, cached: ConversationSummary | undefined): Merge {
+  if (!cached || (incoming.counterpart.deleted && !cached.counterpart.deleted)) return { summary: incoming, current: true };
+  if (cached.counterpart.deleted && !incoming.counterpart.deleted) return { summary: cached, current: false };
+  const a = incoming.lastMessage?.id ?? "", b = cached.lastMessage?.id ?? "";
+  if (a > b) return { summary: incoming, current: true };
+  if (a < b) return { summary: cached, current: false };
+  return incoming.unreadCount <= cached.unreadCount ? { summary: incoming, current: true } : { summary: { ...incoming, unreadCount: cached.unreadCount }, current: false };
+}
+
 function patchList(previous: ConversationsData, change: MessagesChange): ConversationsData {
-  const incoming = change.conversation;
-  const pageIndex = previous.pages.findIndex(page => page.items.some(item => item.id === incoming.id));
-  const position = pageIndex < 0 ? null : { page: pageIndex, index: previous.pages[pageIndex]!.items.findIndex(item => item.id === incoming.id) };
-  const before = position ? previous.pages[position.page]!.items[position.index]! : null;
-  const pages = previous.pages.map(page => ({
+  const pageIndex = previous.pages.findIndex(page => page.items.some(item => item.id === change.conversation.id));
+  const position = pageIndex < 0 ? null : { page: pageIndex, index: previous.pages[pageIndex]!.items.findIndex(item => item.id === change.conversation.id) };
+  const before = position ? previous.pages[position.page]!.items[position.index]! : undefined;
+  const { summary: incoming, current } = merge(change.conversation, before);
+  const pages = previous.pages.map((page, index) => ({
     ...page,
-    unreadConversations: change.unreadConversations ?? page.unreadConversations,
+    // M6: only the first page carries the badge; a stale answer never moves it (I1).
+    unreadConversations: index === 0 && current ? change.unreadConversations ?? page.unreadConversations : page.unreadConversations,
     items: page.items.filter(item => item.id !== incoming.id),
   }));
   if (position && before && (incoming.lastMessage === null || sortKey(incoming) === sortKey(before))) {
-    // Nothing new to sort by (read receipt, tombstone): keep its place.
+    // Nothing new to sort by (read receipt, tombstone, stale answer): keep its place.
     pages[position.page]!.items.splice(position.index, 0, incoming);
   } else {
     // Newest first: insert before the first loaded conversation that is older (else at the end of the loaded pages).
@@ -61,14 +77,16 @@ function patchList(previous: ConversationsData, change: MessagesChange): Convers
 }
 
 function patchThread(previous: ThreadData, change: MessagesChange): ThreadData {
-  const deleted = change.conversation.counterpart.deleted;
+  const { summary } = merge(change.conversation, previous.pages[0]?.conversation);
+  const deleted = summary.counterpart.deleted;
   const known = new Set(previous.pages.flatMap(page => page.items.map(item => item.id)));
-  const added = change.added.filter(item => item.conversationId === change.conversation.id && !known.has(item.id) && !!known.add(item.id));
+  // Bubbles and the read receipt are facts, never stale: merge them even from an old summary.
+  const added = change.added.filter(item => item.conversationId === summary.id && !known.has(item.id) && !!known.add(item.id));
   return {
     ...previous,
     pages: previous.pages.map((page, index) => ({
       ...page,
-      conversation: change.conversation,
+      conversation: summary,
       // R13: the counterpart left, every message is gone from the server too (no copy is kept).
       items: deleted ? [] : index === 0 ? [...added, ...page.items].sort((a, b) => newestFirst(a.createdAt, b.createdAt) || newestFirst(a.id, b.id)) : page.items,
       counterpartReadUpTo: laterId(page.counterpartReadUpTo, change.counterpartReadUpTo),
@@ -111,7 +129,11 @@ function remember(client: QueryClient, change: MessagesChange) {
 function patch(client: QueryClient, change: MessagesChange) {
   client.setQueryData<ConversationsData>(conversationsQueryKey, previous => previous?.pages.length ? patchList(previous, change) : previous);
   client.setQueryData<ThreadData>(threadQueryKey(change.conversation.id), previous => previous?.pages.length ? patchThread(previous, change) : previous);
-  client.setQueryData<ConversationWithUser>(conversationWithQueryKey(change.conversation.counterpart.userId), previous => previous ? { conversation: change.conversation, counterpart: change.conversation.counterpart } : previous);
+  client.setQueryData<ConversationWithUser>(conversationWithQueryKey(change.conversation.counterpart.userId), previous => {
+    if (!previous) return previous;
+    const { summary } = merge(change.conversation, previous.conversation ?? undefined);
+    return { conversation: summary, counterpart: { ...summary.counterpart, canSend: summary.canSend, refusal: summary.refusal } };
+  });
 }
 
 /** Upserts by id into the list, the thread and an open "with this person" lookup. Never duplicates (R21). */

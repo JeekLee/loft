@@ -74,6 +74,7 @@ for (const phone of [false, true]) {
     await expect(panel.getByText("신청 보냄")).toBeVisible();
     await panel.getByRole("button", { name: "별빛 메뉴" }).click();
     // M22 R22: "✉ 쪽지 보내기" comes first; the relationship action follows.
+    await expect(page.getByRole("menuitem").first()).toHaveText("✉ 쪽지 보내기");
     await expect(page.getByRole("menuitem").nth(1)).toHaveText("신청 취소");
     if (process.env.LOFT_F2_EVIDENCE) await page.screenshot({ path: `${process.env.LOFT_F2_EVIDENCE}/people-${phone ? "phone" : "desktop"}.png` });
   });

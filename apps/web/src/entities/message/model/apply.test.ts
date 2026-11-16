@@ -90,4 +90,46 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
     expect(thread.pages[0]!.counterpartReadUpTo).toBe("m1");
     expect(messageBadgeCount(client.getQueryData(conversationsQueryKey))).toBe(3);
   });
+
+  it("I1: a read answer that arrives after a newer push never rolls the summary, the badge or unread back", () => {
+    const client = setup();
+    const newer = summary("b", { unreadCount: 1, lastMessage: { id: "m3", senderIsMe: false, preview: "m3", createdAt: "2026-11-16T04:00:00.000Z" } });
+    applyMessagesChanged(client, { conversation: newer, added: [message("m3", "b", "2026-11-16T04:00:00.000Z")], unreadConversations: 1 });
+    // The HTTP answer to "read up to m2" was computed before m3 existed.
+    const stale = summary("b", { unreadCount: 0, lastMessage: { id: "m2", senderIsMe: false, preview: "m2", createdAt: "2026-11-16T02:00:00.000Z" } });
+    applyMessagesChanged(client, { conversation: stale, added: [], unreadConversations: 0 });
+    const row = conversationItems(client.getQueryData(conversationsQueryKey))[0]!;
+    expect([row.id, row.lastMessage?.id, row.unreadCount]).toEqual(["b", "m3", 1]);
+    expect(messageBadgeCount(client.getQueryData(conversationsQueryKey))).toBe(1);
+    expect(client.getQueryData<ThreadData>(threadQueryKey("b"))!.pages[0]!.conversation.unreadCount).toBe(1);
+  });
+
+  it("I1: a late push still adds its bubble and read receipt but not its older summary", () => {
+    const client = setup();
+    applyMessagesChanged(client, { conversation: summary("b", { unreadCount: 0, lastMessage: { id: "m4", senderIsMe: true, preview: "m4", createdAt: "2026-11-16T05:00:00.000Z" } }), added: [message("m4", "b", "2026-11-16T05:00:00.000Z", "me")], unreadConversations: 0 });
+    applyMessagesChanged(client, { conversation: summary("b", { unreadCount: 1, lastMessage: { id: "m3", senderIsMe: false, preview: "m3", createdAt: "2026-11-16T04:00:00.000Z" } }), added: [message("m3", "b", "2026-11-16T04:00:00.000Z")], counterpartReadUpTo: "m2", unreadConversations: 1 });
+    const thread = client.getQueryData<ThreadData>(threadQueryKey("b"))!;
+    expect(threadMessages(thread).map(m => m.id)).toEqual(["m4", "m3", "m2", "m1"]);
+    expect(thread.pages[0]!.counterpartReadUpTo).toBe("m2");
+    expect(thread.pages[0]!.conversation.lastMessage?.id).toBe("m4");
+    expect(conversationItems(client.getQueryData(conversationsQueryKey))[0]!.lastMessage?.id).toBe("m4");
+    expect(messageBadgeCount(client.getQueryData(conversationsQueryKey))).toBe(0);
+  });
+
+  it("I1: for the same last message, a read (lower unread) is newer than an earlier push", () => {
+    const client = setup();
+    const last = { id: "m3", senderIsMe: false, preview: "m3", createdAt: "2026-11-16T04:00:00.000Z" };
+    applyMessagesChanged(client, { conversation: summary("b", { unreadCount: 0, lastMessage: last }), added: [], unreadConversations: 0 });
+    applyMessagesChanged(client, { conversation: summary("b", { unreadCount: 1, lastMessage: last }), added: [message("m3", "b", last.createdAt)], unreadConversations: 1 });
+    expect(conversationItems(client.getQueryData(conversationsQueryKey))[0]!.unreadCount).toBe(0);
+    expect(messageBadgeCount(client.getQueryData(conversationsQueryKey))).toBe(0);
+  });
+
+  it("M6: the badge count lives on the first page only", () => {
+    const client = setup();
+    client.setQueryData<ConversationsData>(conversationsQueryKey, previous => ({ ...previous!, pages: [...previous!.pages, { items: [], unreadConversations: 0, nextBefore: null }], pageParams: [null, "x"] }));
+    applyMessagesChanged(client, { conversation: summary("c", { lastMessage: { id: "c-m9", senderIsMe: false, preview: "x", createdAt: "2026-11-16T09:00:00.000Z" }, unreadCount: 1 }), added: [], unreadConversations: 4 });
+    const data = client.getQueryData<ConversationsData>(conversationsQueryKey)!;
+    expect(data.pages.map(page => page.unreadConversations)).toEqual([4, 0]);
+  });
 });

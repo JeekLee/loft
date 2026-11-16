@@ -2,6 +2,8 @@ import { http, type components } from "@/shared/api/http";
 
 export type ConversationSummary = components["schemas"]["ConversationSummary"];
 export type Counterpart = components["schemas"]["Counterpart"];
+/** A person with whether I can send to them right now, also before any conversation (R33). */
+export type RecipientCounterpart = components["schemas"]["RecipientCounterpart"];
 export type MessageItem = components["schemas"]["MessageItem"];
 export type ConversationPage = components["schemas"]["ConversationPage"];
 export type ConversationThread = components["schemas"]["ConversationThread"];
