@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.User;
+import com.jeeklee.loft.identity.domain.model.UserId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import java.net.http.HttpResponse;
@@ -502,10 +503,18 @@ class StudioApiIT {
         String pending = group(
                 ID,
                 post(luna, "/api/studio-applications", application("유령 신청", "")).body());
-        users.delete(
-                users.findByGoogleSubject("dev:luna@example.com").orElseThrow().id());
+        String lunaId = users.findByGoogleSubject("dev:luna@example.com")
+                .orElseThrow()
+                .id()
+                .value();
+        users.delete(new UserId(lunaId));
 
         assertCode(post(admin, "/api/admin/studio-applications/" + pending + "/approve", null), 409, "STU-040");
+        // Nothing changed: the leftover row is still pending, shown with a null name (R23), and no studio exists.
+        assertThat(http.get("/api/admin/studio-applications", admin).body())
+                .matches("\\[\\{\"id\":\"" + pending + "\",\"applicant\":\\{\"userId\":\"" + lunaId
+                        + "\",\"name\":null,\"tag\":null},\"name\":\"유령 신청\",\"intro\":\"\",\"submittedAt\":"
+                        + TIME + "}]");
         assertThat(http.get("/api/admin/studios", admin).body()).doesNotContain("유령 신청");
     }
 

@@ -58,6 +58,9 @@ class StudioRegularDeletionRaceIT {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    org.springframework.transaction.PlatformTransactionManager transactionManager;
+
     @MockitoSpyBean
     StudioRegularsRepository repository;
 
@@ -259,6 +262,86 @@ class StudioRegularDeletionRaceIT {
                 Integer.class,
                 studio.value(),
                 member.value());
+    }
+
+    /** Where the in-flight approval waits while the account is deleted. */
+    enum ApprovePause {
+        /** After the STU-040 existence check, before anything is saved. */
+        AFTER_EXISTS_CHECK,
+        /** After the studio and the approved application are saved, before the approval commits. */
+        BEFORE_COMMIT
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(ApprovePause.class)
+    void accountDeletedWhileItsApprovalIsInFlightLeavesNoStudioOwnedByTheDeletedAccount(ApprovePause pause)
+            throws Exception {
+        // TD-015 fix round 1: the account is deleted while its approval is in flight. Whichever commits first, no
+        // ALLOCATED studio may stay with the deleted id (the approval may succeed and be returned, or be refused).
+        var application = applications.submit(victim, "경쟁신청", "");
+        var paused = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var armed = new AtomicBoolean(true);
+        if (pause == ApprovePause.AFTER_EXISTS_CHECK) {
+            doAnswer(invocation -> {
+                        Object exists = invocation.callRealMethod();
+                        if (victim.equals(invocation.getArgument(0)) && armed.compareAndSet(true, false)) {
+                            paused.countDown();
+                            await(resume);
+                        }
+                        return exists;
+                    })
+                    .when(members)
+                    .exists(any());
+        }
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var approve = executor.submit(() -> transaction.executeWithoutResult(status -> {
+                allocation.approve(application, other);
+                if (pause == ApprovePause.BEFORE_COMMIT) {
+                    paused.countDown();
+                    try {
+                        await(resume);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(e);
+                    }
+                }
+            }));
+            java.util.concurrent.Future<?> delete;
+            try {
+                await(paused);
+                delete = executor.submit(() -> accounts.delete(new UserId(victim.value())));
+                // The delete either finishes without the approval or waits on a lock it holds; both are observable.
+                org.awaitility.Awaitility.await()
+                        .atMost(10, TimeUnit.SECONDS)
+                        .until(() -> delete.isDone() || lockWaiters() > 0);
+            } finally {
+                resume.countDown();
+            }
+            try {
+                approve.get(10, TimeUnit.SECONDS);
+            } catch (java.util.concurrent.ExecutionException refused) {
+                assertThat(refused.getCause())
+                        .as("an approval that loses the race is refused, not broken")
+                        .isInstanceOf(com.jeeklee.loft.shared.exception.AbstractException.class);
+            }
+            delete.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(users.findById(new UserId(victim.value()))).isEmpty();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.studio where owner_id=? and status='ALLOCATED'",
+                        Integer.class,
+                        victim.value()))
+                .as("ALLOCATED studios owned by the deleted account")
+                .isZero();
+    }
+
+    private int lockWaiters() {
+        Integer n = jdbc.queryForObject(
+                "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()",
+                Integer.class);
+        return n == null ? 0 : n;
     }
 
     private static void await(CountDownLatch barrier) throws InterruptedException {

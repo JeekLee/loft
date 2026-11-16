@@ -2,6 +2,7 @@ package com.jeeklee.loft.api.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.protocol.v1.FloorSummary;
 import com.jeeklee.loft.protocol.v1.NotificationKind;
 import com.jeeklee.loft.protocol.v1.PresenceLeftReason;
@@ -16,6 +17,7 @@ import com.jeeklee.loft.studio.application.service.StudioApplicationService;
 import com.jeeklee.loft.studio.domain.model.MemberId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.support.TestAccounts;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
@@ -432,22 +434,10 @@ class StudioRealtimeIT {
     }
 
     @Autowired
-    com.jeeklee.loft.identity.application.repository.UserRepository users;
-
-    /** Approve refuses an applicant whose account does not exist ({@code STU-040}): register it first. */
-    private void registered(String id) {
-        var userId = new com.jeeklee.loft.identity.domain.model.UserId(id);
-        if (users.findById(userId).isEmpty()) {
-            users.save(com.jeeklee.loft.identity.domain.model.User.register(
-                    userId,
-                    new com.jeeklee.loft.identity.domain.model.GoogleAccount(
-                            "it-" + id, "it-" + id + "@example.com", true),
-                    java.time.Instant.parse("2026-11-16T00:00:00Z")));
-        }
-    }
+    UserRepository users;
 
     private AllocatedStudio approve(MemberId applicant, String name) {
-        registered(applicant.value());
+        TestAccounts.ensure(users, applicant.value());
         return allocation.approve(applications.submit(applicant, name, ""), ADMIN);
     }
 
