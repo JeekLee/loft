@@ -88,7 +88,12 @@ deletes of rows it already holds. Read-up-to: 4 only (one row). Message purge: 3
 Conversation purge: 2 (`for update skip locked`) → its cascade into 3 and 4. A transaction only ever waits for a lock
 at a level at or after the levels it holds, except where `skip locked` makes it not wait at all (the purges skip what a
 send or a deletion holds), so no wait cycle can form. Each level uses its own key space, so the comparators of different
-levels (lock key, conversation id, (conversation, user)) never need to agree. Read-only queries take no row locks.
+levels (lock key, conversation id, (conversation, user)) never need to agree. One exception to "waits only at later levels": the
+conversation purge's `on delete cascade` removes participant rows (4) before message rows (3). That is safe because the
+cascade only reaches rows of conversations the purge itself locked through `skip locked` (no send or deletion holds
+those), and because the two purges run **sequentially** in one job (messages first, then conversations). They must never
+run concurrently — no second instance of the job and no parallel batches — or the cascade's 4→3 and the message purge's
+3→4 could form a cycle. Read-only queries take no row locks.
 `MessageRaceIT` holds the purge between deleting an old message and locking participants while the deletion cleanup
 runs: in the earlier order (participants before messages) PostgreSQL chose the cleanup as deadlock victim and a
 message survived; now both commit. As a belt-and-braces measure the `UserDeletedEvent` cleanup retries a lost lock race
