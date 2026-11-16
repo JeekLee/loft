@@ -15,6 +15,9 @@ public interface PlaybackChannelRepository {
      * The channel with its items, its row locked for the rest of the transaction ({@code FOR UPDATE}); a channel
      * never stored before is created with the default delay. Serializes every change of one channel in the
      * database, also across instances of the engine.
+     *
+     * @throws com.jeeklee.loft.shared.exception.AbstractException {@code PLY-010} the channel was deleted
+     *     ({@link #delete}) while this lock waited for it; it is not created again.
      */
     PlaybackChannel lock(ChannelId channel);
 

@@ -511,8 +511,8 @@
 - 영역: backend / test
 - 근거: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/playback/application/service/StudioPlaylistPersistenceIT.java`, M18 진행 레저 `.superpowers/sdd/2026-11-11-m18-studio-designs/progress.md`의 R1 merge gate·Deadlock classification 기록.
 - 증상: R1 merge gate에서 IT 340개 중 1개가 `playback_channel` 삭제 중 PostgreSQL deadlock으로 실패했다. R1은 playback 코드를 변경하지 않았다. `97c74ef8`의 깨끗한 detached 체크아웃에서 해당 IT만 순차·격리 실행한 유효 재검증은 3/3 통과했다(`main-playlistIT-{1,2,3}.log`). 그 전 두 실행 루프가 겹친 재시도는 유효한 격리 근거에서 제외한다.
-- 원인: 미확정. 관측된 테스트 신뢰성 한계이며 이 증거만으로 M18 런타임 회귀나 특정 잠금 경합 원인을 확정하지 않는다.
-- 진단: 다른 Gradle 실행을 끝내고 한 번에 하나의 Gradle 프로세스로 해당 IT만 격리하여 `apps/server`에서 순차 실행한다(`./gradlew :runnable:server:integrationTest --tests '*StudioPlaylistPersistenceIT' --no-daemon`, 무거운 실행은 공통 heavy runner 사용). 실패 로그·PostgreSQL deadlock 상세·트랜잭션/잠금 순서와 실행 커밋을 보존해 원인을 조사한다. 3회 통과는 향후 실패를 면제하는 근거가 아니며 일괄 재시도나 검증 생략으로 실패를 숨기지 않는다.
+- 원인: `PlaybackChannelRepositoryImpl.delete`(`PlaybackEngine.close`, 작업실 반납·회수)가 `playback_item` 행을 먼저 지우고 `playback_channel` 행을 나중에 지워, 채널 행을 먼저 잠그는(`lock` 의 `FOR UPDATE`) 뒤 아이템을 쓰는 변경(`lock` → `save`)과 잠금 순서가 거꾸로였다. 한 엔진 안에서는 채널별 slot 잠금이 둘을 직렬화하지만, 엔진이 둘이면 겹친다: IT 에서는 캐시된 Spring 컨텍스트마다 1초 스윕 엔진이 모든 업로드 참조를 재확인(`reconcileUploads`)하고, 이 IT 는 따로 엔진을 만든다. R1 당시 픽스처에는 `loft.uploads` 행이 없어 스윕이 아이템을 삭제된 업로드로 보고 같은 채널을 변경했고, 테스트 엔진의 `close` 와 교착했다(7ae71dd4 가 업로드 행을 넣어 트리거만 가렸다). 원래 실패 로그는 m18-r1 worktree 와 함께 사라졌다.
+- 수정: `delete` 가 채널 행을 먼저 `FOR UPDATE` 로 잠근다(모든 쓰기: channel → item 한 순서). 삭제를 기다리던 `lock` 은 행이 사라졌으면 다시 만들지 않고 `PLY-010` 으로 실패한다. `PlaybackChannelLockOrderIT` 가 수정 전 같은 교착(`delete from loft.playback_channel` 중 `deadlock detected`)과 NPE 를 결정적으로 재현했다(TD1 U548).
 
 
 ### KI-056: settings-window의 legacy studio arrival 테스트가 전체 실행 중 한 번 실패했다 (M19)
