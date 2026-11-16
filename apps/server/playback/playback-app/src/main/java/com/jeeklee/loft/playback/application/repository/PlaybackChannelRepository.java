@@ -27,7 +27,10 @@ public interface PlaybackChannelRepository {
     /** Stores {@code channel} as it is: its delay, its items (added, removed, moved) and nothing else. */
     void save(PlaybackChannel channel);
 
-    /** Forgets the channel and its items (a revoked or returned studio). */
+    /**
+     * Forgets the channel and its items (a revoked or returned studio). Locks the channel first, then its items, the
+     * order {@link #lock} and {@link #save} take them in (KI-055).
+     */
     void delete(ChannelId channel);
 
     /** The channels that have an item playing upload {@code uploadId}. */

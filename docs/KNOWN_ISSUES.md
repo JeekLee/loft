@@ -507,7 +507,7 @@
 
 ### KI-055: StudioPlaylistPersistenceIT에서 PostgreSQL deadlock이 간헐적으로 발생한다 (M17 IT, M18 관측)
 
-- 상태: Open (원인 미확정)
+- 상태: 상환됨 (2026-11-16, PR #TBD, [#548](https://github.com/JeekLee/loft/issues/548))
 - 영역: backend / test
 - 근거: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/playback/application/service/StudioPlaylistPersistenceIT.java`, M18 진행 레저 `.superpowers/sdd/2026-11-11-m18-studio-designs/progress.md`의 R1 merge gate·Deadlock classification 기록.
 - 증상: R1 merge gate에서 IT 340개 중 1개가 `playback_channel` 삭제 중 PostgreSQL deadlock으로 실패했다. R1은 playback 코드를 변경하지 않았다. `97c74ef8`의 깨끗한 detached 체크아웃에서 해당 IT만 순차·격리 실행한 유효 재검증은 3/3 통과했다(`main-playlistIT-{1,2,3}.log`). 그 전 두 실행 루프가 겹친 재시도는 유효한 격리 근거에서 제외한다.
