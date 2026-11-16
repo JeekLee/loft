@@ -27,7 +27,7 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   const dialog = useRef<HTMLElement>(null);
   const id = useId();
   const badge = notificationBadge(query.data?.pages[0]?.unreadCount ?? 0);
-  const items = notificationItems(query.data);
+  const items = notificationItems(query.data).filter(shownUntilMessageRows);
   // The set is a snapshot of loaded ids at open. Push arrivals never enter it.
   const eligible = useRef(new Set<string>());
   const attempted = useRef(new Set<string>());
@@ -63,7 +63,7 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
     const offFetch = client.getQueryCache().subscribe(event => {
       if (!openRef.current || event.type !== "updated" || event.query.queryKey.length !== notificationsQueryKey.length || event.query.queryKey.some((key: unknown, index: number) => key !== notificationsQueryKey[index]) || event.action.type !== "success" || event.action.manual) return;
       const data = event.query.state.data as typeof query.data;
-      markRef.current(notificationItems(data).filter(item => !item.read && !arrivals.current.has(item.id)).map(item => item.id));
+      markRef.current(notificationItems(data).filter(shownUntilMessageRows).filter(item => !item.read && !arrivals.current.has(item.id)).map(item => item.id));
     });
     return () => { offPush(); offFetch(); };
   }, [client]);
@@ -97,8 +97,11 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   </div>;
 }
 
-const icons = { STUDIO_APPROVED: "M1 5h2v2h2V5h2V3h2V1H7v2H5v2H3V3H1z", STUDIO_REJECTED: "M1 1h2v2h2V1h2v2H5v2h2v2H5V5H3v2H1V5h2V3H1z", STUDIO_REVOKED: "M3 0h2v5H3zM3 7h2v2H3z", FRIEND_REQUEST_RECEIVED: "M3 0h2v3h3v2H5v3H3V5H0V3h3z", FRIEND_REQUEST_ACCEPTED: "M0 1h3v1h2V1h3v4H6v2H5v1H3V7H2V5H0z", FRIEND_PERFORM_STARTED: "M5 0h4v2H7v6H6V9H2V6h3z" };
-const colors = { STUDIO_APPROVED: "text-live", STUDIO_REJECTED: "text-danger", STUDIO_REVOKED: "text-warm", FRIEND_REQUEST_RECEIVED: "text-primary", FRIEND_REQUEST_ACCEPTED: "text-accent", FRIEND_PERFORM_STARTED: "text-live" };
+// M22 R29: MESSAGE_RECEIVED rows arrive from the server before W2 (#526) renders them. Until then the inbox neither
+// shows them nor marks them read by opening; their icon/color entries below are placeholders that never render.
+const shownUntilMessageRows = (item: NotificationItem): boolean => item.kind !== "MESSAGE_RECEIVED";
+const icons = { STUDIO_APPROVED: "M1 5h2v2h2V5h2V3h2V1H7v2H5v2H3V3H1z", STUDIO_REJECTED: "M1 1h2v2h2V1h2v2H5v2h2v2H5V5H3v2H1V5h2V3H1z", STUDIO_REVOKED: "M3 0h2v5H3zM3 7h2v2H3z", FRIEND_REQUEST_RECEIVED: "M3 0h2v3h3v2H5v3H3V5H0V3h3z", FRIEND_REQUEST_ACCEPTED: "M0 1h3v1h2V1h3v4H6v2H5v1H3V7H2V5H0z", FRIEND_PERFORM_STARTED: "M5 0h4v2H7v6H6V9H2V6h3z", MESSAGE_RECEIVED: "" };
+const colors = { STUDIO_APPROVED: "text-live", STUDIO_REJECTED: "text-danger", STUDIO_REVOKED: "text-warm", FRIEND_REQUEST_RECEIVED: "text-primary", FRIEND_REQUEST_ACCEPTED: "text-accent", FRIEND_PERFORM_STARTED: "text-live", MESSAGE_RECEIVED: "" };
 function NotificationRow({ item, emphasized, onClose, onOpenFriends }: { item: NotificationItem; emphasized: boolean; onClose: () => void; onOpenFriends: () => void }) {
   const { t } = useTranslation();
   const read = useReadNotifications();

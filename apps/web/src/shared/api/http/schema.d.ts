@@ -2301,10 +2301,18 @@ export interface components {
             friendRequest: components["schemas"]["NotificationFriendRequest"] | null;
             id: string;
             /** @enum {string} */
-            kind: "STUDIO_APPROVED" | "STUDIO_REJECTED" | "STUDIO_REVOKED" | "FRIEND_REQUEST_RECEIVED" | "FRIEND_REQUEST_ACCEPTED" | "FRIEND_PERFORM_STARTED";
+            kind: "STUDIO_APPROVED" | "STUDIO_REJECTED" | "STUDIO_REVOKED" | "FRIEND_REQUEST_RECEIVED" | "FRIEND_REQUEST_ACCEPTED" | "FRIEND_PERFORM_STARTED" | "MESSAGE_RECEIVED";
+            message: components["schemas"]["NotificationMessage"] | null;
             perform: components["schemas"]["NotificationPerform"] | null;
             read: boolean;
             studio: components["schemas"]["NotificationStudio"] | null;
+        };
+        /** @description Unread messages from the actor collapsed into one item: how many, the newest one's conversation and one-line preview (at most 80 code points) */
+        NotificationMessage: {
+            conversationId: string;
+            /** Format: int32 */
+            count: number;
+            preview: string;
         };
         NotificationPage: {
             items: components["schemas"]["NotificationItem"][];

@@ -10,6 +10,7 @@ const perform = (id: string, live = true, name = "새벽"): NotificationItem => 
   id, kind: "FRIEND_PERFORM_STARTED", createdAt: "2026-11-16T10:00:00Z", read: false,
   actor: { userId: `u-${name}`, displayName: name, tag: "0001" }, studio: null, friendRequest: null,
   perform: { studioId: "studio-1", floor: 3, slot: 2, live },
+  message: null,
 });
 
 function mount(loaded: NotificationItem[] = []) {

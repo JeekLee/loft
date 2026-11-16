@@ -14,7 +14,7 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 afterEach(() => { cleanup(); server.resetHandlers(); vi.restoreAllMocks(); });
-const item = (id = "n1", kind: NotificationItem["kind"] = "FRIEND_REQUEST_RECEIVED"): NotificationItem => ({ id, kind, createdAt: "2026-11-12T00:00:00Z", read: false, actor: kind.startsWith("FRIEND_") ? { userId: "u1", displayName: "루나", tag: "1234" } : null, friendRequest: kind === "FRIEND_REQUEST_RECEIVED" ? { state: "PENDING" } : null, studio: kind.startsWith("STUDIO_") ? { name: "밤", floor: 2, slot: 3, reason: "첫 줄\n<script>둘째</script>" } : null, perform: null });
+const item = (id = "n1", kind: NotificationItem["kind"] = "FRIEND_REQUEST_RECEIVED"): NotificationItem => ({ id, kind, createdAt: "2026-11-12T00:00:00Z", read: false, actor: kind.startsWith("FRIEND_") ? { userId: "u1", displayName: "루나", tag: "1234" } : null, friendRequest: kind === "FRIEND_REQUEST_RECEIVED" ? { state: "PENDING" } : null, studio: kind.startsWith("STUDIO_") ? { name: "밤", floor: 2, slot: 3, reason: "첫 줄\n<script>둘째</script>" } : null, perform: null, message: null });
 function mount(items: NotificationItem[], { cards = false, mine = false, pending = false, studioItems = [] }: { cards?: boolean; mine?: boolean; pending?: boolean; studioItems?: NotificationItem[] } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
   const mock = createNotificationMock({ items: [...items, ...studioItems] });
@@ -30,7 +30,7 @@ function mount(items: NotificationItem[], { cards = false, mine = false, pending
   return { client, mock, world, visit, visitFriend, friends };
 }
 const open = () => fireEvent.click(screen.getByRole("button", { name: /^알림 \d+개$/ }));
-const performItem = (id: string, live: boolean, name: string | null = "새벽"): NotificationItem => ({ id, kind: "FRIEND_PERFORM_STARTED", createdAt: "2026-11-12T00:00:00Z", read: false, actor: { userId: "u-dawn", displayName: name, tag: name ? "0001" : null }, friendRequest: null, studio: null, perform: { studioId: "studio-1", floor: 3, slot: 2, live } });
+const performItem = (id: string, live: boolean, name: string | null = "새벽"): NotificationItem => ({ id, kind: "FRIEND_PERFORM_STARTED", createdAt: "2026-11-12T00:00:00Z", read: false, actor: { userId: "u-dawn", displayName: name, tag: name ? "0001" : null }, friendRequest: null, studio: null, perform: { studioId: "studio-1", floor: 3, slot: 2, live }, message: null });
 describe("friend perform rows", () => {
   it("a live row names the place and visits the friend's studio, closing the inbox", async () => {
     const { visitFriend } = mount([performItem("live", true)]);
@@ -51,6 +51,16 @@ describe("friend perform rows", () => {
     const gone = document.querySelector('[data-notification-id="gone"]') as HTMLElement;
     expect(gone.textContent).toContain("탈퇴한 사용자");
     expect(within(gone).queryByRole("button")).toBeNull();
+  });
+});
+describe("message rows before W2 (M22 R29)", () => {
+  it("hides MESSAGE_RECEIVED rows and opening the inbox does not mark them read", async () => {
+    const message: NotificationItem = { id: "m1", kind: "MESSAGE_RECEIVED", createdAt: "2026-11-12T00:30:00Z", read: false, actor: { userId: "u-luna", displayName: "루나", tag: "1234" }, friendRequest: null, studio: null, perform: null, message: { conversationId: "c1", count: 2, preview: "안녕" } };
+    const { client } = mount([item("f1"), message]);
+    open();
+    await waitFor(() => expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).find(i => i.id === "f1")?.read).toBe(true));
+    expect(document.querySelector('[data-notification-id="m1"]')).toBeNull();
+    expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).find(i => i.id === "m1")?.read).toBe(false);
   });
 });
 describe("notification inbox", () => {
