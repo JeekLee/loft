@@ -54,6 +54,10 @@ class MessageFeatureFlagIT {
         assertError(api.recipient(luna, sol.handle()), 404, "COM-404");
         assertError(http.get("/api/me/message-settings", luna.cookie()), 404, "COM-404");
         assertError(api.receive(luna, "NOBODY"), 404, "COM-404");
+        assertError(
+                http.send("POST", "/api/me/messages/" + some + "/report", luna.cookie(), "{\"reason\":\"SPAM\"}", true),
+                404,
+                "COM-404");
         assertThat(http.get("/api/me", luna.cookie()).statusCode()).isEqualTo(200);
 
         // Even a committed change (only reachable in-process while off) pushes nothing.

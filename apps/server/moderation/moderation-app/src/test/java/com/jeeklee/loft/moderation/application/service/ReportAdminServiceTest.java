@@ -13,6 +13,8 @@ import com.jeeklee.loft.moderation.domain.model.MemberId;
 import com.jeeklee.loft.moderation.domain.model.ReportContext;
 import com.jeeklee.loft.moderation.domain.model.ReportId;
 import com.jeeklee.loft.moderation.domain.model.ReportReason;
+import com.jeeklee.loft.moderation.domain.model.ReportSubject;
+import com.jeeklee.loft.moderation.domain.model.ReportedMessage;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorCode;
@@ -61,6 +63,25 @@ class ReportAdminServiceTest {
         assertThat(subject.studioName()).isEqualTo("밥의 방");
         assertThat(subject.floor()).isEqualTo(2);
         assertThat(subject.slot()).isEqualTo(1);
+    }
+
+    @Test
+    void aMessageReportShowsItsSnapshotAfterTheSenderIsGone() {
+        ReportedMessage message = new ReportedMessage(
+                "0190f5a0-0000-7000-8000-000000000001",
+                "0190f5a0-0000-7000-8000-000000000002",
+                "광고 보세요",
+                Instant.parse("2026-11-05T09:00:00Z"));
+        filing.fileMessage(alice, bob, message, ReportReason.SPAM, null);
+        members.delete(bob);
+
+        ReportView view = service.page(admin, null, null).items().get(0);
+        assertThat(view.targetId()).isEqualTo(bob);
+        assertThat(view.targetName()).isNull();
+        assertThat(view.context().targetNickname()).isEqualTo("밥#0002");
+        assertThat(view.subject().kind()).isEqualTo(ReportSubject.Kind.MESSAGE);
+        assertThat(view.subject().message()).isEqualTo(message);
+        assertThat(view.subject().studioId()).isNull();
     }
 
     @Test

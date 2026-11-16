@@ -39,9 +39,23 @@ public record ReportSubjectResponse(
         @Nullable
         Long photoVersion,
 
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long currentPhotoVersion) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long currentPhotoVersion,
+
+        @Schema(
+                requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "The reported 쪽지 as filed (kind MESSAGE); null for the other kinds")
+        @Nullable
+        ReportMessageResponse message) {
     public static ReportSubjectResponse of(ReportSubjectView v) {
+        var message = v.message();
         return new ReportSubjectResponse(
-                v.kind(), v.studioId(), v.studioName(), v.floor(), v.slot(), v.photoVersion(), v.currentPhotoVersion());
+                v.kind(),
+                v.studioId(),
+                v.studioName(),
+                v.floor(),
+                v.slot(),
+                v.photoVersion(),
+                v.currentPhotoVersion(),
+                message == null ? null : ReportMessageResponse.of(message));
     }
 }

@@ -17,7 +17,12 @@ public enum MessageErrorCode implements ErrorCode {
     CONVERSATION_NOT_FOUND("MSG-009", "대화를 찾을 수 없어요", ErrorType.NOT_FOUND),
     INVALID_REQUEST("MSG-010", "쪽지 요청이 올바르지 않아요", ErrorType.BAD_REQUEST),
     /** A clientId already used for another recipient or text (the same code as a 409: never "delivered" by mistake). */
-    CLIENT_ID_REUSED("MSG-010", "쪽지 요청이 올바르지 않아요", ErrorType.CONFLICT);
+    CLIENT_ID_REUSED("MSG-010", "쪽지 요청이 올바르지 않아요", ErrorType.CONFLICT),
+    /**
+     * Reporting (ruling R26): a message the caller did not receive — their own, one in a conversation they are not in,
+     * an unknown or purged one. One 404, so nothing about other people's messages is revealed.
+     */
+    MESSAGE_NOT_FOUND("MSG-011", "쪽지를 찾을 수 없어요", ErrorType.NOT_FOUND);
     private final String code, message;
     private final ErrorType type;
 

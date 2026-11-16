@@ -100,7 +100,8 @@ public class ReportAdminService {
                 current == null ? null : current.floor(),
                 current == null ? null : current.slot(),
                 subject.photoVersion(),
-                current == null ? 0 : current.photoVersion());
+                current == null ? 0 : current.photoVersion(),
+                subject.message());
     }
 
     private static @Nullable String displayName(Map<MemberId, Member> found, MemberId id) {

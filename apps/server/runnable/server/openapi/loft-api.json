@@ -4619,6 +4619,107 @@
         "tags" : [ "Messages" ]
       }
     },
+    "/api/me/messages/{id}/report" : {
+      "post" : {
+        "operationId" : "reportMessage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportMessageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageReportFiled"
+                }
+              }
+            },
+            "description" : "Filed"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401 authentication required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-002 no such person; MSG-009 no such conversation (or not mine)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 5 calls in 600 s (budget 'report', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Report a message I received; moderation keeps a snapshot of it",
+        "tags" : [ "Messages" ]
+      }
+    },
     "/api/me/nickname" : {
       "put" : {
         "description" : "A change keeps the current tag when the new name with that tag is free; otherwise the server assigns a random free tag.",
@@ -8325,6 +8426,26 @@
         },
         "required" : [ "context", "createdAt", "detail", "id", "reason", "reporterId", "reporterName", "subject", "targetId", "targetName" ]
       },
+      "AdminReportMessage" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "description" : "The text exactly as sent (plain text)"
+          },
+          "conversationId" : {
+            "type" : "string"
+          },
+          "messageId" : {
+            "type" : "string"
+          },
+          "sentAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "body", "conversationId", "messageId", "sentAt" ]
+      },
       "AdminReportPage" : {
         "type" : "object",
         "properties" : {
@@ -8354,7 +8475,15 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MEMBER", "DOOR_PHOTO" ]
+            "enum" : [ "MEMBER", "DOOR_PHOTO", "MESSAGE" ]
+          },
+          "message" : {
+            "description" : "The reported 쪽지 as filed (kind MESSAGE); null for the other kinds",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/AdminReportMessage"
+            }, {
+              "type" : "null"
+            } ]
           },
           "photoVersion" : {
             "type" : [ "integer", "null" ],
@@ -8371,7 +8500,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "currentPhotoVersion", "floor", "kind", "photoVersion", "slot", "studioId", "studioName" ]
+        "required" : [ "currentPhotoVersion", "floor", "kind", "message", "photoVersion", "slot", "studioId", "studioName" ]
       },
       "AdminStudio" : {
         "type" : "object",
@@ -9477,6 +9606,16 @@
         },
         "required" : [ "counterpart" ]
       },
+      "MessageReportFiled" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "The new report's id (UUID v7 string)"
+          }
+        },
+        "required" : [ "id" ]
+      },
       "MessageSettings" : {
         "type" : "object",
         "properties" : {
@@ -10207,6 +10346,21 @@
           }
         },
         "required" : [ "id" ]
+      },
+      "ReportMessageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "detail" : {
+            "type" : [ "string", "null" ],
+            "description" : "What happened, at most 500 characters; trimmed, blank = none. Required for OTHER."
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "HARASSMENT (괴롭힘·욕설), SEXUAL (성적인 내용), SPAM (스팸·광고), OTHER (기타: detail required)",
+            "enum" : [ "HARASSMENT", "SEXUAL", "SPAM", "OTHER" ]
+          }
+        },
+        "required" : [ "reason" ]
       },
       "ReportRequest" : {
         "type" : "object",
