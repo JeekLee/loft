@@ -131,7 +131,7 @@ M12 K1/K2 추가:
 
 M12 K5의 `V17__moderation_report_subject.sql`은 `reports.subject_kind`·`subject_studio_id`·`subject_photo_version`와 대상 조합 체크를 추가한다. 기존 nullable kind는 `MEMBER`로 읽는다. 사진 신고 요청은 `subject: {kind: "DOOR_PHOTO", studioId}`이며 주인·버전은 서버가 조회한다. `ReportSubjectView`는 신고 당시 버전과 현재 버전을 함께 반환한다. 현재 사진만 제공하며 교체된 사진의 증거 보관은 하지 않는다(TD-035). 사진 삭제는 moderation이 수행하지 않고 studio의 관리자 API가 맡는다.
 
-M22 R26 의 `V963__message_reports.sql`(오케스트레이터가 다음 빈 번호로 바꾼다)은 `reports.subject_message_id`·`subject_conversation_id`·`subject_message_body`·`subject_message_sent_at` 와 `MESSAGE` 대상 체크(스냅샷 네 열은 `MESSAGE` 일 때만, 모두)를 추가한다. `ReportSubject.Kind.MESSAGE` 는 `ReportedMessage` 스냅샷(쪽지 id·대화 id·보낸 그대로의 본문·보낸 시각, 보낸 사람 = `target_id`)을 갖는다. 접수는 `ReportService.fileMessage` 하나로, message BC 가 부른다(`message → moderation`; moderation 은 쪽지를 읽지 않고 message 를 모른다, R2). 스냅샷은 쪽지 90일 정리와 보낸 사람 탈퇴 뒤에도 남는다. `POST /api/reports` 는 `MESSAGE` 대상을 받지 않는다(`MOD-009`). 관리자 목록의 `AdminReportSubject.message` 가 스냅샷이다(다른 대상은 null).
+M22 R26 의 `V29__message_reports.sql` 은 `reports.subject_message_id`·`subject_conversation_id`·`subject_message_body`·`subject_message_sent_at` 와 `MESSAGE` 대상 체크(스냅샷 네 열은 `MESSAGE` 일 때만, 모두)를 추가한다. `ReportSubject.Kind.MESSAGE` 는 `ReportedMessage` 스냅샷(쪽지 id·대화 id·보낸 그대로의 본문·보낸 시각, 보낸 사람 = `target_id`)을 갖는다. 접수는 `ReportService.fileMessage` 하나로, message BC 가 부른다(`message → moderation`; moderation 은 쪽지를 읽지 않고 message 를 모른다, R2). 스냅샷은 쪽지 90일 정리와 보낸 사람 탈퇴 뒤에도 남는다. `POST /api/reports` 는 `MESSAGE` 대상을 받지 않는다(`MOD-009`). 관리자 목록의 `AdminReportSubject.message` 가 스냅샷이다(다른 대상은 null).
 
 ## voice (M3 V4 에서 구현)
 
