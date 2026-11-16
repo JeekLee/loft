@@ -239,8 +239,8 @@ function Bubble({ message, own, read, now, name, phone }: { message: MessageItem
 }
 
 /**
- * R26/R36: a received bubble's ⋯ (쪽지 메뉴) with one item, 신고. Desktop shows it on hover or keyboard focus, the phone
- * always (48 px target, like the window's other phone targets); it is always in the tab order. Menu keys are the shared menu pattern (people/friends ⋯).
+ * R26/R36: a received bubble's ⋯ (쪽지 메뉴) with one item, 신고. Desktop shows it on hover or keyboard focus, a touch
+ * screen without hover (FWW m6, `messages-window.css`) and the phone always (48 px target, like the window's other phone targets); it is always in the tab order. Menu keys are the shared menu pattern (people/friends ⋯).
  */
 function BubbleMenu({ message, name, phone, time }: { message: MessageItem; name: string; phone: boolean; time: string }) {
   const { t } = useTranslation();
@@ -262,7 +262,7 @@ function BubbleMenu({ message, name, phone, time }: { message: MessageItem; name
   return <div ref={container} className="relative shrink-0">
     <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} aria-label={t("message.bubbleMenuFor", { time })}
       onClick={keyboard.onTriggerClick} onKeyDown={keyboard.onTriggerKeyDown}
-      className={`flex items-center justify-center text-text-muted hover:bg-surface-raised hover:text-text aria-expanded:bg-surface-raised aria-expanded:text-text ${phone ? "size-12" : "size-8 opacity-0 focus:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"}`}>
+      className={`flex items-center justify-center text-text-muted hover:bg-surface-raised hover:text-text aria-expanded:bg-surface-raised aria-expanded:text-text ${phone ? "size-12" : "message-bubble-menu size-8 opacity-0 focus:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"}`}>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-4">
         <rect x="4" y="11" width="3" height="3" />
         <rect x="10.5" y="11" width="3" height="3" />

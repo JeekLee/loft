@@ -415,3 +415,18 @@ test("desktop 1920: the bubble ⋯ menu is keyboard reachable (Tab, ArrowDown, E
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "루나 신고" })).toBeVisible();
 });
+
+/** FWW m6: a touch tablet wider than the phone layout has no hover, so the received bubble's ⋯ stays visible. */
+test.describe("tablet 1024 touch", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
+  test("the bubble ⋯ is visible without a hover", async ({ page }) => {
+    await setup(page);
+    expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(true);
+    await envelope(page, 2).click();
+    const dialog = messagesDialog(page);
+    await dialog.getByRole("button", { name: /루나/ }).tap();
+    const menuButton = dialog.getByRole("region", { name: "루나" }).getByRole("button", { name: "쪽지 메뉴" });
+    await expect(menuButton).toHaveCount(1);
+    await expect(menuButton).toHaveCSS("opacity", "1");
+  });
+});
