@@ -1,8 +1,8 @@
 package com.jeeklee.loft.upload.application.service;
 
-import com.jeeklee.loft.upload.application.port.ImageWriteJournal;
 import com.jeeklee.loft.upload.application.port.ObjectStore;
 import com.jeeklee.loft.upload.application.port.ObjectStoreException;
+import com.jeeklee.loft.upload.application.port.ObjectWriteJournal;
 import com.jeeklee.loft.upload.application.repository.UploadRepository;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,14 +23,14 @@ public class ImageObjects {
     public static final Duration ORPHAN_GRACE = Duration.ofHours(1);
     private final ObjectStore objects;
     private final UploadRepository uploads;
-    private final ImageWriteJournal journal;
+    private final ObjectWriteJournal journal;
     private final Clock clock;
     private final TransactionTemplate independent;
 
     public ImageObjects(
             ObjectStore objects,
             UploadRepository uploads,
-            ImageWriteJournal journal,
+            ObjectWriteJournal journal,
             Clock clock,
             PlatformTransactionManager transactions) {
         this.objects = objects;

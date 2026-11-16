@@ -8,6 +8,7 @@ import com.jeeklee.loft.upload.application.event.UploadDeleted;
 import com.jeeklee.loft.upload.application.support.MutableClock;
 import com.jeeklee.loft.upload.application.support.RecordingEvents;
 import com.jeeklee.loft.upload.application.testing.FakeObjectStore;
+import com.jeeklee.loft.upload.application.testing.InMemoryObjectWriteJournal;
 import com.jeeklee.loft.upload.application.testing.InMemoryUploadRepository;
 import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.upload.application.testing.StubMp3Probe;
@@ -45,6 +46,7 @@ class UploadServiceTest {
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z"));
     private final InMemoryUploadRepository uploads = new InMemoryUploadRepository();
     private final FakeObjectStore objects = new FakeObjectStore(clock);
+    private final InMemoryObjectWriteJournal journal = new InMemoryObjectWriteJournal();
     private final StubMp3Probe probe = new StubMp3Probe();
     private final RecordingEvents events = new RecordingEvents();
     private UploadService service;
@@ -54,6 +56,7 @@ class UploadServiceTest {
         service = new UploadService(
                 uploads,
                 objects,
+                journal,
                 probe,
                 new UploadIdGenerator(clock, new SplittableRandom(7)),
                 events,
@@ -332,6 +335,7 @@ class UploadServiceTest {
         UploadService raced = new UploadService(
                 uploads,
                 racing,
+                journal,
                 probe,
                 new UploadIdGenerator(clock, new SplittableRandom(8)),
                 events,
@@ -343,6 +347,109 @@ class UploadServiceTest {
                 () -> raced.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(Mp3Fixtures.png(50)))),
                 "UPL-004");
         assertThat(racing.objects()).isEmpty();
+    }
+
+    // TD-024: every object is journaled (committed) before it is written, and the row's transaction claims it.
+
+    @Test
+    void everyObjectIsJournaledBeforeItIsWrittenAndClaimedWithTheRow() {
+        List<String> journaledAtPut = new java.util.ArrayList<>();
+        UploadService checked = serviceOver(new FakeObjectStore(clock) {
+            @Override
+            public void put(String key, Path file, String contentType) {
+                assertThat(journal.intents()).as("intent before put").containsKey(key);
+                journaledAtPut.add(key);
+                super.put(key, file, contentType);
+            }
+        });
+
+        UploadView view =
+                checked.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(10))));
+
+        String firstCover = coverKey(view);
+        assertThat(journaledAtPut).containsExactly(audioKey(view), firstCover);
+        assertThat(journal.intents()).isEmpty();
+
+        UploadView replaced = checked.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(Mp3Fixtures.png(20))));
+
+        assertThat(journaledAtPut).containsExactly(audioKey(view), firstCover, coverKey(replaced));
+        assertThat(journal.intents()).isEmpty();
+    }
+
+    @Test
+    void aFailedRowCommitWhoseCleanupAlsoFailsLeavesTheIntentsForTheSweep() {
+        seed(LUNA, 200 * MIB - Mp3Fixtures.FRAME_128 - 10 - 20);
+        // Another tab fills the quota while this one writes: the row's transaction then refuses (UPL-003).
+        UploadService racing = serviceOver(new FakeObjectStore(clock) {
+            @Override
+            public void put(String key, Path file, String contentType) {
+                super.put(key, file, contentType);
+                if (key.startsWith("covers/")) {
+                    seed(LUNA, 25);
+                    failDeletes(true);
+                    uploads.failQueueing(true);
+                }
+            }
+        });
+
+        assertCode(
+                () -> racing.upload(
+                        LUNA, mp3(1), "b.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(10)))),
+                "UPL-003");
+
+        assertThat(uploads.byOwner(LUNA))
+                .noneMatch(upload -> upload.title().value().equals("b"));
+        // Neither the immediate delete nor the removal queue took them: the durable intents name both objects.
+        assertThat(journal.intents())
+                .hasSize(2)
+                .allSatisfy((key, at) -> assertThat(at).isEqualTo(clock.instant()));
+        assertThat(journal.intents().keySet())
+                .anyMatch(key -> key.startsWith("uploads/"))
+                .anyMatch(key -> key.startsWith("covers/"));
+    }
+
+    @Test
+    void aFailedRowCommitQueuesWhatItCannotDeleteAndForgetsTheIntentsTogether() {
+        seed(LUNA, 200 * MIB - Mp3Fixtures.FRAME_128 - 20);
+        UploadService racing = serviceOver(new FakeObjectStore(clock) {
+            @Override
+            public void put(String key, Path file, String contentType) {
+                super.put(key, file, contentType);
+                seed(LUNA, 25);
+                failDeletes(true);
+            }
+        });
+
+        assertCode(() -> racing.upload(LUNA, mp3(1), "b.mp3", UploadMeta.empty(), null), "UPL-003");
+
+        assertThat(uploads.removalQueue()).hasSize(1).allMatch(key -> key.startsWith("uploads/"));
+        assertThat(journal.intents()).isEmpty();
+    }
+
+    @Test
+    void anUploadWhoseIntentTheSweepAlreadyTookIsRefused() {
+        // The sweep (grace one hour) took the intent of a write that outlived it: committing the row now would name
+        // an object that is about to be removed.
+        journal.beforeClaim = () -> journal.intents().keySet().forEach(journal::remove);
+
+        assertCode(() -> service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null), "UPL-008");
+
+        // (The row's rollback is the database's: UploadOrphanRecoveryIT. These fakes have no transactions.)
+        assertThat(objects.objects()).isEmpty();
+        assertThat(journal.intents()).isEmpty();
+    }
+
+    private UploadService serviceOver(FakeObjectStore store) {
+        return new UploadService(
+                uploads,
+                store,
+                journal,
+                probe,
+                new UploadIdGenerator(clock, new SplittableRandom(11)),
+                events,
+                clock,
+                TransactionOperations.withoutTransaction(),
+                staging);
     }
 
     @Test

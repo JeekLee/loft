@@ -21,6 +21,12 @@ public final class InMemoryUploadRepository implements UploadRepository {
     private final Set<String> removalQueue = new LinkedHashSet<>();
     private final List<MemberId> locks = new ArrayList<>();
     private int finds;
+    private boolean failQueueing;
+
+    /** From now on {@link #queueObjectRemoval} throws (the database refuses the write) until set back. */
+    public void failQueueing(boolean fail) {
+        failQueueing = fail;
+    }
 
     @Override
     public void lockOwner(MemberId owner) {
@@ -70,6 +76,9 @@ public final class InMemoryUploadRepository implements UploadRepository {
 
     @Override
     public void queueObjectRemoval(Collection<String> keys) {
+        if (failQueueing) {
+            throw new IllegalStateException("removal queue unavailable (test)");
+        }
         removalQueue.addAll(keys);
     }
 
