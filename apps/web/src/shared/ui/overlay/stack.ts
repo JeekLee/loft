@@ -66,8 +66,11 @@ function onKeyDown(event: KeyboardEvent) {
   }
 }
 
+/** Disposes the registration; `setDismissOnBack` turns phone Back on or off without re-registering (FWW m7). */
+export type OverlayHandle = (() => void) & { setDismissOnBack: (value: boolean) => void };
+
 /** Register after the portal is attached. Only the last registered overlay owns input. */
-export function pushOverlay(overlay: Overlay): () => void {
+export function pushOverlay(overlay: Overlay): OverlayHandle {
   // Record ownership while the opener is still connected; React removes portal children before effect cleanup.
   const entry: Entry = {
     ...overlay,
@@ -84,30 +87,43 @@ export function pushOverlay(overlay: Overlay): () => void {
   }
   let disposed = false;
   let ownsHistory = false;
+  let armed = false;
+  let generation = 0;
   const historyKey = crypto.randomUUID();
   const onBack = () => {
     if (!ownsHistory || top() !== entry || window.history.state?.loftOverlay === historyKey) return;
     ownsHistory = false;
     entry.onClose();
   };
-  if (overlay.dismissOnBack) {
-    // StrictMode replays setup/cleanup; only the surviving registration gets an entry.
+  const arm = () => {
+    if (armed) return;
+    armed = true;
+    const token = ++generation;
+    // StrictMode replays setup/cleanup; only the surviving registration (and the latest arm) gets an entry.
     queueMicrotask(() => {
-      if (disposed) return;
+      if (disposed || generation !== token) return;
       window.history.pushState({ ...window.history.state, loftOverlay: historyKey }, "");
       ownsHistory = true;
       window.addEventListener("popstate", onBack);
     });
-  }
+  };
+  const disarm = () => {
+    if (!armed) return;
+    armed = false;
+    generation++;
+    window.removeEventListener("popstate", onBack);
+    if (ownsHistory && window.history.state?.loftOverlay === historyKey) window.history.back();
+    ownsHistory = false;
+  };
+  if (overlay.dismissOnBack) arm();
   stack.push(entry);
   sync();
   const initial = entry.initialFocus();
   if (initial && !initial.matches(":disabled") && !initial.closest("[hidden],[inert]")) initial.focus();
   else entry.panel.focus();
-  return () => {
+  const dispose = () => {
+    disarm();
     disposed = true;
-    window.removeEventListener("popstate", onBack);
-    if (ownsHistory && window.history.state?.loftOverlay === historyKey) window.history.back();
     const index = stack.indexOf(entry);
     if (index < 0) return;
     const wasTop = top() === entry;
@@ -138,4 +154,5 @@ export function pushOverlay(overlay: Overlay): () => void {
     )
       entry.returnFocus.focus();
   };
+  return Object.assign(dispose, { setDismissOnBack: (value: boolean) => { if (!disposed) (value ? arm : disarm)(); } });
 }
