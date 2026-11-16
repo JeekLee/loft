@@ -104,6 +104,9 @@ class ReportJpaEntity {
 
     ReportSubject subject() {
         if (subjectKind == null) return ReportSubject.member();
+        // Invariant (V29 reports_message_snapshot_check): a MESSAGE row has all four snapshot columns and any other row
+        // has none, so `message` is null exactly when the kind is not MESSAGE. Without that CHECK a partial MESSAGE row
+        // would make ReportSubject throw INVALID_REPORT_SUBJECT and turn the whole admin reports list into a 4xx.
         ReportedMessage message = subjectMessageId == null
                         || subjectConversationId == null
                         || subjectMessageBody == null
