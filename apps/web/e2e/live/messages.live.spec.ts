@@ -2,8 +2,7 @@ import { expect, test } from "./support/diagnostics";
 import { E2E_ADMIN_EMAIL } from "./admin-email";
 import { devLogin } from "./dev-login";
 import { ApiSession } from "./live-client";
-import { bell, befriend, composeTo, conversations, DESKTOP, envelope, inbox, inboxRow, ko, lookup, messagesWindow, notifications, openConversation, openMessages, person, PHONE, refusalCopy, sendMessage, sent, setReceive, shot, sizes, t, thread } from "./messages-page";
-import { dropSocket } from "./notifications-page";
+import { bell, befriend, composeTo, conversations, DESKTOP, envelope, holdSocket, inbox, inboxRow, ko, lookup, messagesWindow, notifications, openConversation, openMessages, person, PHONE, refusalCopy, releaseSocket, sendMessage, sent, setReceive, shot, sizes, t, thread } from "./messages-page";
 import { closeOpened, runId, track } from "./playback-page";
 import { pageApi } from "./world-page";
 
@@ -195,14 +194,14 @@ test("resume after a dropped socket shows one row and server-matching badges", a
   await expect(envelope(b.page, 1)).toBeVisible();
   await expect(bell(b.page, 1)).toBeVisible();
 
-  await b.page.context().setOffline(true);
-  await dropSocket(b.page);
+  // B has no socket while C sends: the push has nobody to reach, so only the resume can show it.
+  await holdSocket(b.page);
   await sent(c.page, b.id, meanwhile);
   const from = b.wire.length;
   // (Re)connect is not an event (M19 R18): the web refetches page one of both lists.
   const listed = b.page.waitForResponse(r => new URL(r.url()).pathname === "/api/me/conversations" && r.request().method() === "GET" && r.ok());
   const inboxed = b.page.waitForResponse(r => new URL(r.url()).pathname === "/api/me/notifications" && !new URL(r.url()).searchParams.has("filter") && r.request().method() === "GET" && r.ok());
-  await b.page.context().setOffline(false);
+  await releaseSocket(b.page);
   await expect.poll(() => b.wire.slice(from).some(f => f.body.case === "snapshot"), { timeout: 20_000 }).toBe(true);
   await Promise.all([listed, inboxed]);
   expect(b.wire.slice(from).some(f => f.body.case === "messagesChanged"), "nothing replayed on the new socket").toBe(false);

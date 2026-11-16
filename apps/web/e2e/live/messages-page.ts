@@ -12,7 +12,7 @@ import { gotoWorld } from "../support";
 import { devLogin, fetchViewer, uniqueEmail } from "./dev-login";
 import { t, track } from "./playback-page";
 import { settingsEntry } from "./support/settings";
-import { captureSocket } from "./notifications-page";
+import { dropSocket } from "./notifications-page";
 import { pageApi, recordWire } from "./world-page";
 
 // Shared helpers of the M22 L live specs (쪽지 and friend perform alerts): people made through the API, the ✉/🔔 HUD,
@@ -41,13 +41,52 @@ export async function person(browser: Browser, baseURL: string | undefined, name
   const tag = viewer.nickname?.tag ?? "";
   // Before the first navigation: every /ws frame decoded, and (on request) the app socket kept for dropSocket.
   const wire = recordWire(page);
-  if (socket) await captureSocket(page);
+  if (socket) await gateSocket(page);
   await gotoWorld(page, { mapId: "hall-1f" });
   await expect(page.getByTestId("connection-indicator")).toHaveAttribute("data-status", "open");
   // "Without a reload": document loads after the world loaded (history entries of phone sheets are not loads).
   let navigations = 0;
   page.on("load", () => navigations++);
   return { page, id: viewer.id, name, tag, handle: `${name}#${tag}`, wire, navigations: () => navigations };
+}
+
+/**
+ * notifications-page's `captureSocket` (the app socket kept for `dropSocket`) plus a gate on new app sockets: while
+ * held, a new `/ws` goes to `/ws-held`, which the server refuses at once, so the client stays disconnected on its
+ * normal backoff and nothing reaches it until `releaseSocket`. Why not `context.setOffline`: offline also drops the
+ * server's reply to the test's close, and Chromium then reports the close only after its 60 s closing-handshake
+ * timeout (L full run: offline 13:23:52, close and proxy ECONNRESET 13:24:53), while the client's pong watchdog and
+ * offline reconnects grow its backoff to the 30 s cap. Here the drop runs online and closes in milliseconds.
+ */
+async function gateSocket(page: Page) {
+  await page.addInitScript(() => {
+    const Native = WebSocket;
+    const held = window as unknown as { __holdSockets?: boolean };
+    globalThis.WebSocket = class extends Native {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        const target = new URL(String(url), location.href);
+        const app = target.pathname === "/ws";
+        if (app && held.__holdSockets) target.pathname = "/ws-held";
+        super(app ? target : url, protocols);
+        if (app) Object.assign(window, { __notificationSocket: this });
+      }
+    };
+  });
+}
+/**
+ * Closes the app socket (online) and keeps the client from reconnecting until `releaseSocket`. Returns once the
+ * client's first reconnect was refused: from then on it is disconnected and backing off.
+ */
+export async function holdSocket(page: Page) {
+  await page.evaluate(() => { (window as unknown as { __holdSockets?: boolean }).__holdSockets = true; });
+  const refused = page.waitForEvent("websocket", socket => new URL(socket.url()).pathname === "/ws-held");
+  await dropSocket(page);
+  const attempt = await refused;
+  // The refusal surfaces as a handshake `socketerror` (then `close`); either one ends the attempt.
+  if (!attempt.isClosed()) await new Promise<void>(resolve => { attempt.once("socketerror", () => resolve()); attempt.once("close", () => resolve()); });
+}
+export async function releaseSocket(page: Page) {
+  await page.evaluate(() => { (window as unknown as { __holdSockets?: boolean }).__holdSockets = false; });
 }
 
 /** `from` asks `to`, `to` accepts: friends through the real REST paths (friends*.live pattern). */

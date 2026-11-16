@@ -3,8 +3,8 @@ import { type Page } from "@playwright/test";
 
 import { expect, test } from "./support/diagnostics";
 import { ApiSession, revokeAllNamed } from "./live-client";
-import { bell, befriend, inbox, inboxRow, ko, notifications, performToast, person, type Person, shot, sizes, t } from "./messages-page";
-import { allocate, dropSocket, resultCard } from "./notifications-page";
+import { bell, befriend, holdSocket, inbox, inboxRow, ko, notifications, performToast, person, type Person, releaseSocket, shot, sizes, t } from "./messages-page";
+import { allocate, resultCard } from "./notifications-page";
 import { participant, queuePerform, stage, uploadPerform } from "./perform-page";
 import { closeOpened, runId } from "./playback-page";
 import { mapView, pageApi } from "./world-page";
@@ -84,11 +84,10 @@ for (const { phone, size, tag } of sizes) {
     await expect(performToast(e.page)).toHaveCount(0);
 
     // Scenario 7 (perform half): a dropped socket refetches the inbox and never toasts the old start again.
-    await b.page.context().setOffline(true);
-    await dropSocket(b.page);
+    await holdSocket(b.page);
     const from = b.wire.length;
     const refetched = b.page.waitForResponse(r => new URL(r.url()).pathname === "/api/me/notifications" && !new URL(r.url()).searchParams.has("filter") && r.request().method() === "GET" && r.ok());
-    await b.page.context().setOffline(false);
+    await releaseSocket(b.page);
     await expect.poll(() => b.wire.slice(from).some(f => f.body.case === "snapshot"), { timeout: 20_000 }).toBe(true);
     await refetched;
     // Nothing about the perform came on the new socket before the inbox opens (opening it pushes the read rows).
