@@ -9,26 +9,40 @@ import { NotificationSettingsSection } from "./NotificationSettingsSection";
 const flags = vi.hoisted(() => ({ features: { voice: true, perform: true, messages: true } }));
 vi.mock("@/shared/config/features", () => flags);
 const server = setupServer();
-/** `GET|PUT /api/me/message-settings` (R10): `get` fails the load with that status; `put` may hold or replace the PUT answer. */
-function messageSettings(initial: "EVERYONE" | "FRIENDS" | "NOBODY" = "EVERYONE", { put, get }: { put?: () => Promise<Response | undefined>; get?: number } = {}) {
-  const state = { receive: initial, puts: [] as unknown[] };
+type Receive = "EVERYONE" | "FRIENDS" | "NOBODY";
+/**
+ * `GET|PUT /api/me/message-settings` (R10). `get` fails the load with that status; `put(body, n)` may hold or replace
+ * the n-th PUT answer; `reload` holds every GET after the first PUT arrived until it resolves.
+ */
+function messageSettings(initial: Receive = "EVERYONE", { put, get, reload }: { put?: (body: { receive: Receive }, n: number) => Promise<Response | undefined>; get?: number; reload?: Promise<void> } = {}) {
+  const state = { receive: initial, puts: [] as unknown[], applied: [] as Receive[] };
   server.use(
-    http.get("*/api/me/message-settings", () => get ? HttpResponse.json({ code: "COM-500" }, { status: get }) : HttpResponse.json({ receive: state.receive })),
+    http.get("*/api/me/message-settings", async () => {
+      if (get) return HttpResponse.json({ code: "COM-500" }, { status: get });
+      if (reload && state.puts.length) await reload;
+      return HttpResponse.json({ receive: state.receive });
+    }),
     http.put("*/api/me/message-settings", async ({ request }) => {
-      const body = await request.json() as { receive: typeof initial };
+      const body = await request.json() as { receive: Receive };
       state.puts.push(body);
-      const answer = await put?.();
+      const answer = await put?.(body, state.puts.length - 1);
       if (answer) return answer;
       state.receive = body.receive;
+      state.applied.push(body.receive);
       return HttpResponse.json({ receive: state.receive });
     }),
   );
   return state;
 }
+const deferred = () => { let release!: () => void; const promise = new Promise<void>(resolve => { release = resolve; }); return { promise, release }; };
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => { cleanup(); server.resetHandlers(); Object.assign(flags.features, { perform: true, messages: true }); });
 afterAll(() => server.close());
-const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><NotificationSettingsSection /></QueryClientProvider>);
+const mount = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(<QueryClientProvider client={client}><NotificationSettingsSection /></QueryClientProvider>);
+  return client;
+};
 
 it("shows the friend perform switch on by default with its help text and saves a change", async () => {
   messageSettings();
@@ -95,16 +109,43 @@ describe("쪽지 받기 (M22 R20b)", () => {
 
   it("optimistically moves the choice, then rolls back a failed PUT with its own inline error", async () => {
     server.use(...createNotificationMock().handlers);
-    let release!: () => void;
-    const pending = new Promise<void>(resolve => { release = resolve; });
-    messageSettings("EVERYONE", { put: async () => { await pending; return HttpResponse.json({ code: "COM-500" }, { status: 500 }); } });
+    const failing = deferred();
+    // The refetch after the failure is held: only the rollback (onError) can bring 모두 back before it is released.
+    const reload = deferred();
+    messageSettings("EVERYONE", { put: async () => { await failing.promise; return HttpResponse.json({ code: "COM-500" }, { status: 500 }); }, reload: reload.promise });
     mount();
     await waitFor(() => expect(radios()[0]!.disabled).toBe(false));
     fireEvent.click(screen.getByRole("radio", { name: "받지 않기" }));
     await waitFor(() => expect((screen.getByRole("radio", { name: "받지 않기" }) as HTMLInputElement).checked).toBe(true));
-    release();
+    failing.release();
     expect((await screen.findByRole("alert")).textContent).toBe("쪽지 받기 설정을 바꾸지 못했어요. 다시 시도해 주세요.");
     await waitFor(() => expect((screen.getByRole("radio", { name: "모두" }) as HTMLInputElement).checked).toBe(true));
+    reload.release();
+  });
+
+  it("two quick choices are written in order, the server keeps the last, and the radio never goes back to the first (I1)", async () => {
+    server.use(...createNotificationMock().handlers);
+    const first = deferred();
+    const state = messageSettings("EVERYONE", { put: async (_body, n) => { if (n === 0) await first.promise; return undefined; } });
+    const client = mount();
+    await waitFor(() => expect(radios()[0]!.disabled).toBe(false));
+    fireEvent.click(screen.getByRole("radio", { name: "친구만" }));
+    await waitFor(() => expect(state.puts).toEqual([{ receive: "FRIENDS" }]));
+    fireEvent.click(screen.getByRole("radio", { name: "받지 않기" }));
+    await waitFor(() => expect((screen.getByRole("radio", { name: "받지 않기" }) as HTMLInputElement).checked).toBe(true));
+    // From the second choice on, every value the radio can show (the cache) is recorded.
+    const shown: (string | undefined)[] = [];
+    const off = client.getQueryCache().subscribe(event => { if (event.query.queryKey[1] === "message-settings") shown.push((event.query.state.data as { receive?: string } | undefined)?.receive); });
+    // The second PUT waits (paused in the mutation scope) for the first: it has not reached the server.
+    await waitFor(() => expect(client.getMutationCache().getAll().map(mutation => mutation.state.isPaused)).toEqual([false, true]));
+    expect(state.puts).toEqual([{ receive: "FRIENDS" }]);
+    first.release();
+    await waitFor(() => expect(state.applied).toEqual(["FRIENDS", "NOBODY"]));
+    await waitFor(() => expect(client.isFetching() + client.isMutating()).toBe(0));
+    off();
+    expect(state.receive).toBe("NOBODY");
+    expect((screen.getByRole("radio", { name: "받지 않기" }) as HTMLInputElement).checked).toBe(true);
+    expect(shown).not.toContain("FRIENDS");
   });
 
   it("a failed load says so and offers a retry", async () => {

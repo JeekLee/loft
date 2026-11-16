@@ -16,7 +16,8 @@ export function settingsTab(value: string | null): SettingsTab {
   return value === "blocks" || value === "account" ? value : "profile";
 }
 export function openSettings(tab: SettingsTab = "profile") {
-  activeWindowStore.getState().open({ kind: "settings", tab });
+  // A tab this build does not have (e.g. 알림 with perform and messages off) opens profile, never an empty pane.
+  activeWindowStore.getState().open({ kind: "settings", tab: settingsTab(tab) });
 }
 export function closeSettings() {
   activeWindowStore.getState().close("settings");
