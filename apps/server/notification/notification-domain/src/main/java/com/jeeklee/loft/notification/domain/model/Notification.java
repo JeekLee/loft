@@ -46,7 +46,7 @@ public record Notification(
         if (kind != NotificationKind.MESSAGE_RECEIVED || readAt != null)
             throw new IllegalStateException("only an unread message item collapses");
         var current = (NotificationPayload.Message) payload;
-        Instant at = current.olderThan(messageId) ? sentAt : createdAt;
+        Instant at = current.isNewer(messageId) ? sentAt : createdAt;
         return new Notification(
                 id, recipient, kind, actor, current.plus(messageId, conversationId, preview), dedupeKey, at, null);
     }

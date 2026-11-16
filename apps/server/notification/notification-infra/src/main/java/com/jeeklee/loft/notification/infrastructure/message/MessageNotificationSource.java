@@ -2,6 +2,7 @@ package com.jeeklee.loft.notification.infrastructure.message;
 
 import com.jeeklee.loft.message.application.event.ConversationRead;
 import com.jeeklee.loft.message.application.event.MessageSent;
+import com.jeeklee.loft.message.application.event.MessagesForgotten;
 import com.jeeklee.loft.notification.application.service.MessageNotifications;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -33,5 +34,15 @@ class MessageNotificationSource {
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void read(ConversationRead e) {
         if (e.readToLatest()) notifications.conversationRead(e.readerId(), e.counterpartId());
+    }
+
+    /**
+     * Ruling R32: inside the message BC's account-deletion transaction, under the deleted user's message locks, so an
+     * item written by a send that was in flight is blanked too. Lock order stays message locks → notification rows,
+     * the same as a send's own BEFORE_COMMIT write (ADR-0030 "알림").
+     */
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void forgotten(MessagesForgotten e) {
+        notifications.forgetPreviews(e.userId());
     }
 }

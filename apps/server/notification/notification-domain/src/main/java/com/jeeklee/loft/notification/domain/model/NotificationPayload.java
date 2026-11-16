@@ -53,13 +53,13 @@ public sealed interface NotificationPayload {
         }
 
         /** True when {@code messageId} was sent after the newest message this item knows. */
-        public boolean olderThan(String messageId) {
+        public boolean isNewer(String messageId) {
             return messageId.compareTo(lastMessageId) > 0;
         }
 
         /** One more message: always counted; preview and conversation follow the newest message only. */
         public Message plus(String messageId, String conversationId, String preview) {
-            return olderThan(messageId)
+            return isNewer(messageId)
                     ? new Message(conversationId, count + 1, preview, messageId)
                     : new Message(this.conversationId, count + 1, this.preview, lastMessageId);
         }

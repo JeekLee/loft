@@ -306,6 +306,7 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 |---|---|
 | `MessageSent` | A message was stored (in the send transaction): messageId, conversationId, senderId, recipientId, preview (≤80 code points, one line), sentAt. Not for an idempotent replay |
 | `ConversationRead` | A participant read up to a message (in the read transaction): conversationId, readerId, counterpartId, upToMessageId (cursor after the request), readToLatest |
+| `MessagesForgotten` | Account deletion removed every message of a user's conversations (in that transaction, under the user's message locks): userId. Consumers drop copies, e.g. inbox previews (R32) |
 | `MessagesChanged` | ServerMessage 230, direct seq 0, after commit, to both participants' connections, each with their own `ConversationSummary` |
 | counting message (`counts_toward_quota`) | Sent to a non-friend who had never sent in that conversation (fixed at send time) |
 
