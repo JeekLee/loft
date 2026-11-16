@@ -163,8 +163,11 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
 
     @Override
     public Participant markRead(ConversationId id, UserId reader, MessageId upTo, Instant cutoff) {
-        // Statement 1 moves the cursor forward only and takes the row lock; statement 2 then recounts from a fresh
-        // snapshot, so a concurrent send's +1 is either counted here or applied after (never lost or doubled).
+        // Lock the participant rows first (level 4 of ADR-0030; a read holds no other message lock), even when the
+        // cursor will not move: an update that matches no row takes no lock, and the recount would then wait on a
+        // concurrent send's row lock and recount from its pre-wait snapshot, overwriting the send's +1 (serverA I1).
+        // After the lock, the cursor move and the recount see every committed send, so a +1 is never lost or doubled.
+        lockParticipants(List.of(id.value()));
         em.createNativeQuery(
                         "update loft.conversation_participant set last_read_message_id=:upTo where conversation_id=:id and user_id=:reader and (last_read_message_id is null or last_read_message_id<:upTo)")
                 .setParameter("upTo", upTo.value())
