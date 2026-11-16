@@ -2,9 +2,11 @@ import { features } from "@/shared/config/features";
 
 import { activeWindowStore, useActiveWindow } from "./active-window";
 
-export type SettingsTab = "profile" | "friends" | "blocks" | "perform" | "account";
+export type SettingsTab = "profile" | "friends" | "notifications" | "blocks" | "perform" | "account";
 export function settingsTab(value: string | null): SettingsTab {
   if (value === "friends") return "friends";
+  // M22: 알림 holds the friend perform switch, so it exists only with the perform capability (W2 adds messages).
+  if (value === "notifications") return features.perform ? "notifications" : "profile";
   if (value === "studio" || value === "perform") return features.perform ? "perform" : "profile";
   return value === "blocks" || value === "account" ? value : "profile";
 }

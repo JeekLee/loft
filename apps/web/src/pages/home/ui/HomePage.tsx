@@ -22,6 +22,7 @@ import { InventoryWindowHost } from "@/widgets/inventory-window";
 import { ConnectionIndicator } from "@/widgets/connection-indicator";
 import { MiniPlayer } from "@/widgets/now-playing";
 import { PerformTurnNotice } from "@/widgets/perform-stage";
+import { PerformAlertToast } from "@/widgets/perform-alert";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
 import { WorldLayout } from "@/widgets/world-layout";
 import { WorldMap } from "@/widgets/world-map";
@@ -63,6 +64,7 @@ export function HomePage() {
         map={insets => <WorldMap onPersonClicked={(userId, anchor) => setPersonClick({ userId, anchor })} safeInsets={insets} onReportDoorPhoto={openReportDoorPhoto} />}
         overlay={
           <div className="flex flex-col items-center gap-2">
+            {features.perform ? <PerformAlertToast /> : null}
             <StartAudioPill />
             {features.perform ? <PerformTurnNotice /> : null}
           </div>

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { acknowledgeNotificationVisit, subscribeNotificationPushes, notificationBadge, notificationItems, notificationRelativeTime, notificationSentence, notificationsQueryKey, useNotifications, useReadNotifications, type NotificationItem } from "@/entities/notification";
 import { refreshFriends, useFriendMutations } from "@/entities/friend";
+import { useVisitPerformingFriend } from "@/features/friend-visit";
 import { useMyStudio } from "@/entities/studio";
 import { useWorld, useWorldState } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -96,8 +97,8 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   </div>;
 }
 
-const icons = { STUDIO_APPROVED: "M1 5h2v2h2V5h2V3h2V1H7v2H5v2H3V3H1z", STUDIO_REJECTED: "M1 1h2v2h2V1h2v2H5v2h2v2H5V5H3v2H1V5h2V3H1z", STUDIO_REVOKED: "M3 0h2v5H3zM3 7h2v2H3z", FRIEND_REQUEST_RECEIVED: "M3 0h2v3h3v2H5v3H3V5H0V3h3z", FRIEND_REQUEST_ACCEPTED: "M0 1h3v1h2V1h3v4H6v2H5v1H3V7H2V5H0z" };
-const colors = { STUDIO_APPROVED: "text-live", STUDIO_REJECTED: "text-danger", STUDIO_REVOKED: "text-warm", FRIEND_REQUEST_RECEIVED: "text-primary", FRIEND_REQUEST_ACCEPTED: "text-accent" };
+const icons = { STUDIO_APPROVED: "M1 5h2v2h2V5h2V3h2V1H7v2H5v2H3V3H1z", STUDIO_REJECTED: "M1 1h2v2h2V1h2v2H5v2h2v2H5V5H3v2H1V5h2V3H1z", STUDIO_REVOKED: "M3 0h2v5H3zM3 7h2v2H3z", FRIEND_REQUEST_RECEIVED: "M3 0h2v3h3v2H5v3H3V5H0V3h3z", FRIEND_REQUEST_ACCEPTED: "M0 1h3v1h2V1h3v4H6v2H5v1H3V7H2V5H0z", FRIEND_PERFORM_STARTED: "M5 0h4v2H7v6H6V9H2V6h3z" };
+const colors = { STUDIO_APPROVED: "text-live", STUDIO_REJECTED: "text-danger", STUDIO_REVOKED: "text-warm", FRIEND_REQUEST_RECEIVED: "text-primary", FRIEND_REQUEST_ACCEPTED: "text-accent", FRIEND_PERFORM_STARTED: "text-live" };
 function NotificationRow({ item, emphasized, onClose, onOpenFriends }: { item: NotificationItem; emphasized: boolean; onClose: () => void; onOpenFriends: () => void }) {
   const { t } = useTranslation();
   const read = useReadNotifications();
@@ -107,6 +108,7 @@ function NotificationRow({ item, emphasized, onClose, onOpenFriends }: { item: N
   const mine = useMyStudio().data?.studio;
   const client = useQueryClient();
   const mutations = useFriendMutations();
+  const visitFriend = useVisitPerformingFriend();
   const [expanded, setExpanded] = useState(false);
   const [optimistic, setOptimistic] = useState<{ source: NotificationItem; state: "ACCEPTED" | "DECLINED" } | null>(null);
   const state = optimistic !== null && optimistic.source.friendRequest?.state === item.friendRequest?.state ? optimistic.state : item.friendRequest?.state;
@@ -125,12 +127,15 @@ function NotificationRow({ item, emphasized, onClose, onOpenFriends }: { item: N
   const name = item.actor?.displayName ?? t("notification.deletedActor");
   const strongText = item.actor ? name : item.studio?.floor != null && item.studio.slot != null ? t("notification.location", { floor: item.studio.floor, slot: item.studio.slot }) : "";
   const index = strongText ? sentence.indexOf(strongText) : -1;
-  const text = index < 0 ? sentence : <>{sentence.slice(0, index)}<strong className="font-semibold">{strongText}</strong>{sentence.slice(index + strongText.length)}</>;
+  const performEnded = item.kind === "FRIEND_PERFORM_STARTED" && item.perform?.live === false;
+  const text = <>{index < 0 ? sentence : <>{sentence.slice(0, index)}<strong className="font-semibold">{strongText}</strong>{sentence.slice(index + strongText.length)}</>}{performEnded ? <span className="text-text-muted">{` ${t("notification.performEnded")}`}</span> : null}</>;
+  const perform = item.kind === "FRIEND_PERFORM_STARTED" && item.perform?.live && item.actor?.displayName != null ? { actor: { userId: item.actor.userId, displayName: item.actor.displayName }, floor: item.perform.floor } : null;
   return <li data-notification-id={item.id} data-unread={unreadLook || undefined} className={`notification-row wrap-anywhere flex gap-2.5 border-b border-border px-3 py-3 text-sm ${!unreadLook ? "text-text-muted" : "bg-primary/10 text-text"}`} style={{ wordBreak: "keep-all" }}>
     <span aria-hidden="true" className={`mt-3 size-2 shrink-0 ${!unreadLook ? "" : "bg-primary"}`} />
     <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center border border-current bg-bg ${colors[item.kind]}`}><svg className="size-4" viewBox="0 0 10 10" fill="currentColor" shapeRendering="crispEdges"><path d={icons[item.kind]} /></svg></span>
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       {item.kind === "FRIEND_REQUEST_ACCEPTED" && actorActive ? <button type="button" className="min-h-8 text-left hover:text-primary" onClick={() => { onClose(); onOpenFriends(); }}>{text}</button> : <p>{text}</p>}
+      {perform ? <button type="button" className="inline-flex min-h-8 items-center self-start border border-live px-3 text-sm text-live hover:bg-live/10" onClick={() => { visitFriend(perform.actor, perform.floor); onClose(); }}>{t("notification.performVisit")}</button> : null}
       {canVisit ? <button type="button" className={`${buttonClass("secondary")} min-h-8 self-start`} onClick={() => { acknowledgeNotificationVisit(() => world.visitOwnStudio(), () => read.mutate([item.id])); onClose(); }}>{t("notification.visit")}</button> : null}
       {item.kind === "STUDIO_REJECTED" || item.kind === "STUDIO_REVOKED" ? <>
         <button type="button" aria-expanded={expanded} className="min-h-8 self-start text-primary" onClick={() => setExpanded(!expanded)}>{t("notification.reason")}<svg aria-hidden="true" className="ml-1 inline size-3" viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d={expanded ? "m2 7 3-3 3 3" : "m2 3 3 3 3-3"} /></svg></button>

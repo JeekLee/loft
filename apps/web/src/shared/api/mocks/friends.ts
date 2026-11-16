@@ -6,13 +6,13 @@ const user = (userId: string, nickname: string, tag: string): FriendUser => ({ u
 export const mockFriendUsers = [user("00000000-0000-4000-8000-000000000100", "민트", "0415"), user("00000000-0000-4000-8000-000000000101", "가람", "7781"), user("00000000-0000-4000-8000-000000000102", "솔", "3012"), user("00000000-0000-4000-8000-000000000103", "루나", "5520"), user("00000000-0000-4000-8000-000000000104", "하늘", "0907"), user("00000000-0000-4000-8000-000000000105", "별빛", "1204"), user("00000000-0000-4000-8000-000000000106", "노을", "8830"), user("00000000-0000-4000-8000-000000000107", "하람", "4471"), user("00000000-0000-4000-8000-000000000108", "새벽노래", "2620")];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const at = "2026-11-09T00:00:00Z";
-const offline = (user: FriendUser): Friend => ({ user, presence: { status: "OFFLINE", floor: null, studio: null }, studio: null });
+const offline = (user: FriendUser): Friend => ({ user, presence: { status: "OFFLINE", floor: null, studio: null, performing: null }, studio: null });
 export function mockFriendsSnapshot(): FriendsSnapshot {
   const [mint, garam, sol, luna, sky, star, sunset, haram] = mockFriendUsers as [FriendUser, FriendUser, FriendUser, FriendUser, FriendUser, FriendUser, FriendUser, FriendUser];
   return { acceptsRequests: true, friends: [
-    { user: mint, presence: { status: "ONLINE", floor: { id: "2", number: 2 }, studio: { id: "mint-room", name: "민트의 작업실", locked: false } }, studio: { id: "mint-room", name: "민트의 작업실", floorNumber: 2, locked: false } },
-    { user: garam, presence: { status: "ONLINE", floor: { id: "3", number: 3 }, studio: { id: "garam-room", name: "루프탑 작업실", locked: true } }, studio: { id: "garam-room", name: "루프탑 작업실", floorNumber: 3, locked: true } },
-    { user: sol, presence: { status: "AWAY", floor: { id: "1", number: 1 }, studio: { id: "public-1", name: "공개 작업실 1", locked: false } }, studio: null },
+    { user: mint, presence: { status: "ONLINE", floor: { id: "2", number: 2 }, studio: { id: "mint-room", name: "민트의 작업실", locked: false }, performing: null }, studio: { id: "mint-room", name: "민트의 작업실", floorNumber: 2, locked: false } },
+    { user: garam, presence: { status: "ONLINE", floor: { id: "3", number: 3 }, studio: { id: "garam-room", name: "루프탑 작업실", locked: true }, performing: null }, studio: { id: "garam-room", name: "루프탑 작업실", floorNumber: 3, locked: true } },
+    { user: sol, presence: { status: "AWAY", floor: { id: "1", number: 1 }, studio: { id: "public-1", name: "공개 작업실 1", locked: false }, performing: null }, studio: null },
     { ...offline(luna), studio: { id: "luna-room", name: "루나의 작업실", floorNumber: 2, locked: false } }, offline(sky),
   ], received: [star, sunset].map((user) => ({ user, createdAt: at })), sent: [{ user: haram, createdAt: at }] };
 }

@@ -126,9 +126,11 @@
       "blocks": "차단 목록",
       "perform": "Perform",
       "account": "계정",
-      "friends": "친구"
+      "friends": "친구",
+      "notifications": "알림"
     },
-    "friends": "친구"
+    "friends": "친구",
+    "notifications": "알림"
   },
   "settings": {
     "nickname": {
@@ -1194,7 +1196,8 @@
       "away": "자리 비움",
       "offline": "오프라인",
       "location": "{{status}} · {{floor}}F{{studio}}",
-      "locked": " (잠김)"
+      "locked": " (잠김)",
+      "performing": "{{floor}}층 {{slot}}번 작업실에서 공연 중"
     },
     "settings": {
       "label": "친구 신청 받기",
@@ -1337,7 +1340,8 @@
       "STUDIO_REJECTED": "작업실 신청이 거절됐어요",
       "STUDIO_REVOKED": "작업실이 회수됐어요 · {{location}}",
       "FRIEND_REQUEST_RECEIVED": "{{name}}님이 친구 요청을 보냈어요",
-      "FRIEND_REQUEST_ACCEPTED": "{{name}}님이 친구 요청을 수락했어요"
+      "FRIEND_REQUEST_ACCEPTED": "{{name}}님이 친구 요청을 수락했어요",
+      "FRIEND_PERFORM_STARTED": "친구 {{name}}님이 작업실({{location}})에서 공연을 시작했어요"
     },
     "time": {
       "now": "방금",
@@ -1347,6 +1351,15 @@
       "date": "{{month}}월 {{day}}일"
     },
     "loadFailed": "알림을 불러오지 못했어요.",
-    "loading": "불러오는 중…"
+    "loading": "불러오는 중…",
+    "performEnded": "· 끝났어요",
+    "performVisit": "작업실로 가기 ›",
+    "performToast": "친구 {{name}}님이 작업실에서 공연을 시작했어요",
+    "performToastClose": "닫기",
+    "settings": {
+      "friendPerform": "친구 작업실 공연 알림",
+      "friendPerformHelp": "친구가 자기 작업실에서 공연을 시작하면 알려요. 같은 친구는 30분에 한 번만 알려요.",
+      "failed": "알림 설정을 바꾸지 못했어요. 다시 시도해 주세요."
+    }
   }
 }

@@ -807,6 +807,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My notification settings (defaults when unset) */
+        get: operations["getNotificationPreferences"];
+        /** Switch friend studio perform alerts on or off */
+        put: operations["updateNotificationPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/notifications": {
         parameters: {
             query?: never;
@@ -1825,8 +1843,16 @@ export interface components {
             createdAt: string;
             user: components["schemas"]["FriendUser"];
         };
+        /** @description The friend performs live in their own studio here */
+        FriendPerforming: {
+            /** Format: int32 */
+            floor: number;
+            /** Format: int32 */
+            slot: number;
+        };
         FriendPresence: {
             floor: components["schemas"]["FriendPresenceFloor"] | null;
+            performing: components["schemas"]["FriendPerforming"] | null;
             /** @enum {string} */
             status: "ONLINE" | "AWAY" | "OFFLINE";
             studio: components["schemas"]["FriendPresenceStudio"] | null;
@@ -2085,7 +2111,8 @@ export interface components {
             friendRequest: components["schemas"]["NotificationFriendRequest"] | null;
             id: string;
             /** @enum {string} */
-            kind: "STUDIO_APPROVED" | "STUDIO_REJECTED" | "STUDIO_REVOKED" | "FRIEND_REQUEST_RECEIVED" | "FRIEND_REQUEST_ACCEPTED";
+            kind: "STUDIO_APPROVED" | "STUDIO_REJECTED" | "STUDIO_REVOKED" | "FRIEND_REQUEST_RECEIVED" | "FRIEND_REQUEST_ACCEPTED" | "FRIEND_PERFORM_STARTED";
+            perform: components["schemas"]["NotificationPerform"] | null;
             read: boolean;
             studio: components["schemas"]["NotificationStudio"] | null;
         };
@@ -2094,6 +2121,21 @@ export interface components {
             nextBefore: string | null;
             /** Format: int64 */
             unreadCount: number;
+        };
+        /** @description A friend's perform in their own studio; live=false once it ended (no visit action) */
+        NotificationPerform: {
+            /** Format: int32 */
+            floor: number;
+            live: boolean;
+            /** Format: int32 */
+            slot: number;
+            studioId: string;
+        };
+        NotificationPreferences: {
+            friendPerform: boolean;
+        };
+        NotificationPreferencesRequest: {
+            friendPerform: string;
         };
         NotificationReadRequest: {
             ids: string[];
@@ -5778,6 +5820,77 @@ export interface operations {
                 headers: {
                     /** @description Seconds until a call is allowed again */
                     "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferencesRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            /** @description NTF-003 friendPerform must be a boolean */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

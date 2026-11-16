@@ -21,6 +21,7 @@ export async function stubFriendData(context: BrowserContext) {
 async function stubHermeticDefaults(context: BrowserContext) {
   await stubBulletinFeed(context);
   await context.route("**/api/me/notifications?*", route => route.fulfill({ json: { items: [], unreadCount: 0, nextBefore: null } }));
+  await context.route("**/api/me/notification-preferences", route => route.fulfill({ json: { friendPerform: true } }));
   await stubFriendData(context);
   await context.route("**/api/studios/*/announcements", route => route.fulfill({ json: { revision: 0, items: [], nextChangeAt: null } }));
   await context.route("**/api/library", route => route.fulfill({ json: { folders: [], items: [], limits: { maxItems: 1000, maxFolders: 200, maxDepth: 10, folderNameMax: 40 } } }));
