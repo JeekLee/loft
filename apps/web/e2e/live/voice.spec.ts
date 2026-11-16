@@ -1,12 +1,24 @@
-import { type Browser, type Page } from "@playwright/test";
 import { expect, test } from "./support/diagnostics";
-import { panelText } from "../shell";
 
-import avatarManifest from "../../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-import { devLogin, fetchViewer, uniqueEmail } from "./dev-login";
-import { avatarOf, clickMap, mapView, pageApi, peopleList, rideTo, TILE, TOLERANCE_PX, troubleOf } from "./world-page";
+import { avatarOf, mapView, pageApi, peopleList, rideTo, TILE, troubleOf } from "./world-page";
+import {
+  allowedOf,
+  audioBytes,
+  bytesStopped,
+  cell,
+  forceSubscribe,
+  hears,
+  joinWithVoice,
+  notAllowed,
+  publicationStatus,
+  rmsOf,
+  setMic,
+  silent,
+  voice,
+  walkTo,
+} from "./voice-page";
 
 // Live voice (M3 V9): real browsers, the real server (it computes the symmetric hearing set and sends
 // VoiceAudibleSet), and a real LiveKit (e2e-live.sh). Chromium's fake microphone plays a steady 440 Hz tone
@@ -21,157 +33,7 @@ import { avatarOf, clickMap, mapView, pageApi, peopleList, rideTo, TILE, TOLERAN
 // speakers it is tested against (`__loftVoice.forceSubscribe`, ignoring its own session's unsubscribes), so only
 // the speaker's publisher-side permission (ruling R18) can keep the bytes away. LiveKit then reports the
 // publication `not_allowed` to that listener.
-// hall-1f is 14 × 8 tiles; its walkable cells (maps/conformance/hall-1f.walk.json): row 3 x 1–5, row 4 x 1–7,
-// row 5 x 7–12, row 6 x 2–6; spawns (4,4) and (5,4). Hearing: enter 5 tiles, leave 6 tiles (192 px).
-
-type VoiceHook = {
-  __loftVoice?: {
-    status(): string;
-    mic(): string;
-    subscribedIds(): string[];
-    allowedIds(): string[];
-    version(): string;
-    rms(id: string): number | null;
-    forceSubscribe(id: string): void;
-    publicationStatus(id: string): { subscription: string; permission: string | null } | null;
-  };
-  __loftAudioBytes?: () => number;
-};
-
-/** Received RMS (0..1, before the gain) of the steady tone: well above this means "hears". */
-const HEARS = 0.05;
-/** Below this means silence (no track, or a track carrying nothing). */
-const SILENT = 0.005;
-const cell = (x: number, y: number) => ({ x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 });
-
-// The few browser types the byte counter touches (the e2e tsconfig has no DOM lib).
-type InboundStat = { id: string; type: string; kind?: string; bytesReceived?: number };
-type PeerConnection = { connectionState: string; getStats(): Promise<{ forEach(fn: (stat: InboundStat) => void): void }> };
-type PeerConnectionClass = new (...args: unknown[]) => PeerConnection;
-
-/** Counts every inbound audio RTP byte the page receives, over all its RTCPeerConnections (installed before load). */
-function installByteCounter() {
-  const g = globalThis as unknown as { RTCPeerConnection: PeerConnectionClass; __loftAudioBytes?: () => number };
-  const Native = g.RTCPeerConnection;
-  const connections: PeerConnection[] = [];
-  const last = new Map<string, number>();
-  let total = 0;
-  g.RTCPeerConnection = class extends Native {
-    constructor(...args: unknown[]) {
-      super(...args);
-      connections.push(this);
-    }
-  };
-  setInterval(() => {
-    connections.forEach((pc, index) => {
-      if (pc.connectionState === "closed") return;
-      pc.getStats()
-        .then((report) => {
-          report.forEach((stat) => {
-            if (stat.type !== "inbound-rtp" || stat.kind !== "audio") return;
-            const key = `${index}:${stat.id}`;
-            const bytes = stat.bytesReceived ?? 0;
-            const before = last.get(key) ?? 0;
-            // Growth since the last read; a smaller value is a restarted counter, all of it new.
-            total += bytes >= before ? bytes - before : bytes;
-            last.set(key, bytes);
-          });
-        })
-        .catch(() => {});
-    });
-  }, 100);
-  g.__loftAudioBytes = () => total;
-}
-
-async function joinWithVoice(browser: Browser, baseURL: string | undefined, name: string) {
-  const context = await browser.newContext({ baseURL, permissions: ["microphone"] });
-  await context.addInitScript(installByteCounter);
-  const page = await context.newPage();
-  await devLogin(page, uniqueEmail("voice"));
-  await pageApi(page, "PUT", "/api/me/nickname", { name });
-  await pageApi(page, "PUT", "/api/me/avatar", avatarManifest.default);
-  const id = (await fetchViewer(page)).id;
-  await page.goto("/");
-  await expect(page.getByTestId("connection-indicator")).toHaveAttribute("data-status", "open", { timeout: 15_000 });
-  await expect.poll(() => voice(page, "status"), { timeout: 15_000 }).toBe("connected");
-  await expect.poll(async () => (await avatarOf(page, id)) !== null, { timeout: 15_000 }).toBe(true);
-  return { page, id };
-}
-
-type HookMethod = "status" | "mic" | "subscribedIds" | "allowedIds" | "version";
-/** Calls one reader of `window.__loftVoice` (null while the hook is not installed). */
-const voice = <M extends HookMethod>(page: Page, method: M) =>
-  page.evaluate(
-    (m) => (globalThis as unknown as VoiceHook).__loftVoice?.[m]() ?? null,
-    method,
-  ) as Promise<ReturnType<NonNullable<VoiceHook["__loftVoice"]>[M]> | null>;
-
-const rmsOf = async (listener: Page, speakerId: string) =>
-  (await listener.evaluate((id) => (globalThis as unknown as VoiceHook).__loftVoice?.rms(id) ?? 0, speakerId)) ?? 0;
-const allowedOf = async (page: Page) => (await voice(page, "allowedIds")) ?? [];
-const audioBytes = (page: Page) => page.evaluate(() => (globalThis as unknown as VoiceHook).__loftAudioBytes?.() ?? 0);
-
-const hears = (listener: Page, speakerId: string, message: string) =>
-  expect.poll(() => rmsOf(listener, speakerId), { message, timeout: 15_000 }).toBeGreaterThan(HEARS);
-const silent = (listener: Page, speakerId: string, message: string) =>
-  expect.poll(() => rmsOf(listener, speakerId), { message, timeout: 15_000 }).toBeLessThan(SILENT);
-
-/** The page's inbound audio bytes stop growing: the same total on reads ≥ 1.5 s apart (polled, no fixed sleep). */
-async function bytesStopped(page: Page, message: string) {
-  let since = { bytes: -1, at: 0 };
-  await expect
-    .poll(
-      async () => {
-        const bytes = await audioBytes(page);
-        if (bytes !== since.bytes) since = { bytes, at: Date.now() };
-        return Date.now() - since.at;
-      },
-      { message, timeout: 20_000, intervals: [250] },
-    )
-    .toBeGreaterThanOrEqual(1500);
-}
-
-/** Walks `who` to a map cell (a click) and waits until its own avatar stands there. */
-async function walkTo(page: Page, id: string, target: { x: number; y: number }) {
-  // Keep long-distance clicks off the overlay: clamping to its edge can hit a wall and stop camera progress.
-  // Restore the people panel afterward so the block/menu assertions still use the visible UI.
-  const collapse = page.getByRole("button", { name: panelText("close"), exact: true });
-  const wasOpen = await collapse.isVisible();
-  if (wasOpen) await collapse.click();
-  try {
-    // Another user can stand on the destination during disconnect grace. With friends on,
-    // clicking their sprite correctly opens their profile; click the ground below their feet.
-    // Three map pixels stays within this helper's existing four-pixel arrival tolerance.
-    await clickMap(page, target.x, target.y + 3);
-    await expect
-      .poll(
-        async () => {
-          const self = await avatarOf(page, id);
-          return self !== null && Math.abs(self.x - target.x) <= TOLERANCE_PX && Math.abs(self.y - target.y) <= TOLERANCE_PX;
-        },
-        { timeout: 15_000 },
-      )
-      .toBe(true);
-  } finally {
-    if (wasOpen) await page.getByRole("button", { name: panelText("open"), exact: true }).click();
-  }
-}
-
-/** `listener` behaves like a modified client towards `speakerId`: subscribes and never lets go. */
-const forceSubscribe = (listener: Page, speakerId: string) =>
-  listener.evaluate((id) => (globalThis as unknown as VoiceHook).__loftVoice?.forceSubscribe(id), speakerId);
-const publicationStatus = (listener: Page, speakerId: string) =>
-  listener.evaluate((id) => (globalThis as unknown as VoiceHook).__loftVoice?.publicationStatus(id) ?? null, speakerId);
-/** The SFU refuses `listener` the speaker's track: the publisher-side permission, not the listener, decides. */
-const notAllowed = (listener: Page, speakerId: string, message: string) =>
-  expect.poll(async () => (await publicationStatus(listener, speakerId))?.permission ?? null, { message, timeout: 15_000 }).toBe("not_allowed");
-
-const micButton = (page: Page) => page.getByRole("button", { name: ko.voice.mic.label, exact: true });
-
-async function setMic(page: Page, on: boolean) {
-  await micButton(page).click();
-  await expect.poll(() => voice(page, "mic")).toBe(on ? "on" : "off");
-}
+// Helpers (byte counter, hooks, map cells of hall-1f): voice-page.ts.
 
 test("voice follows distance, blocks, floors and the mic; a far listener never receives a byte", async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
