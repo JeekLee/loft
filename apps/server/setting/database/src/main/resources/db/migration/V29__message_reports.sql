@@ -1,7 +1,6 @@
 -- M22 ruling R26: a reported 쪽지 is kept with its report. The message BC hands moderation a snapshot (message id,
 -- conversation id, body as sent, sent time; the sender is target_id), so the evidence outlives the message's 90-day
 -- purge and the sender's account deletion (reports are never cascaded). Ids are opaque strings, no cross-BC keys.
--- Placeholder version V963: the orchestrator renumbers it to the next free version before merge.
 ALTER TABLE loft.reports ADD COLUMN subject_message_id varchar(36),
     ADD COLUMN subject_conversation_id varchar(36),
     ADD COLUMN subject_message_body varchar(2000),
