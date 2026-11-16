@@ -410,7 +410,7 @@
 
 ### TD-045: 쪽지 탈퇴 정리가 마지막 실패 뒤에 되잡는 장치가 없다 (M22 최종 리뷰 serverA m3)
 
-- 상태: Open — 이슈 번호는 오케스트레이터가 채운다
+- 상태: Open — [#569](https://github.com/JeekLee/loft/issues/569)
 - 영역: backend
 - 위치: `apps/server/message/message-infra/src/main/java/com/jeeklee/loft/message/infrastructure/identity/MessageAccountDeletionCleanup.java`(`attempt >= ATTEMPTS` 분기와 일반 `RuntimeException` 분기), `MessageRetention`.
 - 내용: `UserDeletedEvent`(AFTER_COMMIT) 뒤의 쪽지 정리(`forget`)가 정해진 재시도를 모두 실패하면 오류 로그만 남긴다. 그러면 탈퇴한 사람의 쪽지가 상대에게 계속 보이고 알림함 미리보기도 비워지지 않는다(R32). 90일 보관 정리가 지울 때까지 "상대는 사본을 갖지 않는다"(R13)가 깨진다.
@@ -419,7 +419,7 @@
 
 ### TD-046: 쪽지 대화 목록과 push 요약이 N+1 이다 (M22 최종 리뷰 serverA m4)
 
-- 상태: Open — 이슈 번호는 오케스트레이터가 채운다
+- 상태: Open — [#570](https://github.com/JeekLee/loft/issues/570)
 - 영역: backend
 - 위치: `apps/server/message/message-app/src/main/java/com/jeeklee/loft/message/application/service/MessageQueries.java`(행마다 `views.summary`), `MessageViews`, `MessageChanges.deliver`.
 - 내용: 요약 하나가 쿼리 10–12개(참가자, 마지막 쪽지, `members.find` ×2, `areFriends` ×2, `blocked` ×2, 설정, 받는 사람 참가자, 친구가 아니고 답이 없으면 `counted` + `countedConversations`)를 돈다. 20행 한 쪽이 약 200문장이고, 보내기·읽기마다 두 참가자에게 같은 일을 한다.
@@ -428,7 +428,7 @@
 
 ### TD-047: 탈퇴와 겹친 알림 쓰기가 고아 행을 남길 수 있다 (M22 최종 리뷰 serverB m3)
 
-- 상태: Open — 이슈 번호는 오케스트레이터가 채운다
+- 상태: Open — [#571](https://github.com/JeekLee/loft/issues/571)
 - 영역: backend
 - 위치: `apps/server/notification/notification-app/src/main/java/com/jeeklee/loft/notification/application/service/FriendPerformAlerts.java`(`started`), `NotificationPreferences.java`, `NotificationAccountDeletion`.
 - 내용: `started` 가 `friendsOf(performer)` 를 읽은 뒤 친구마다 따로 넣는데, 그 사이 친구 F 의 탈퇴 정리(REQUIRES_NEW, AFTER_COMMIT)가 끝나면 비운 알림함에 새 `FRIEND_PERFORM_STARTED` 행이 생긴다. 탈퇴와 겹친 `PUT /api/me/notification-preferences` 도 `preferences.delete` 뒤에 `notification_preference` 행을 다시 만든다. 알림 행은 30일 정리가 지우지만 설정 행은 영원히 남는다. 화면에 보이지 않고 uuid 말고 개인 정보는 없다.
