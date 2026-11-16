@@ -232,20 +232,8 @@ public class SocialService implements FriendVisits {
         });
         Instant now = clock.instant();
         locations.entrySet().removeIf(e -> !e.getValue().at().plusSeconds(5).isAfter(now));
-        Cached cached = locations.compute(me, (key, old) -> {
-            if (old != null && old.at().plusSeconds(5).isAfter(now)) return old;
-            Set<UserId> asked = Set.copyOf(visible);
-            long changes = presenceChanges.get();
-            Map<UserId, FriendPresence.Presence> found;
-            try {
-                found = Map.copyOf(presence.locate(asked));
-            } catch (RuntimeException e) {
-                found = Map.of();
-            }
-            // The actor may have answered before a perform change it had not yet applied: use it once, already expired.
-            Instant at = presenceChanges.get() == changes ? now : now.minusSeconds(5);
-            return new Cached(at, asked, found);
-        });
+        Cached cached = locations.get(me);
+        if (cached == null || !cached.at().plusSeconds(5).isAfter(now)) cached = lookUp(me, visible, now);
         List<SocialView.Friend> friends = new ArrayList<>();
         for (UserId id : visible) {
             var user = members.find(id);
@@ -278,9 +266,31 @@ public class SocialService implements FriendVisits {
     }
 
     /**
+     * Asks the world outside any map lock (final review serverB m2: an eviction never waits on a locate), then keeps
+     * the answer only if no perform change overlapped it. A change bumps {@link #presenceChanges} before it evicts, so
+     * re-checking after the put covers both orders: a change seen here drops the entry, a later one evicts it.
+     */
+    private Cached lookUp(UserId me, Set<UserId> visible, Instant now) {
+        Set<UserId> asked = Set.copyOf(visible);
+        long changes = presenceChanges.get();
+        Map<UserId, FriendPresence.Presence> found;
+        try {
+            found = Map.copyOf(presence.locate(asked));
+        } catch (RuntimeException e) {
+            found = Map.of();
+        }
+        Cached fresh = new Cached(now, asked, found);
+        // The actor may have answered before a perform change it had not yet applied: use it once, never keep it.
+        if (presenceChanges.get() != changes) return fresh;
+        locations.put(me, fresh);
+        if (presenceChanges.get() != changes) locations.remove(me, fresh);
+        return fresh;
+    }
+
+    /**
      * M22 R20a (#557): {@code performer} began a perform stage. Every viewer whose cached lookup asked for them looks
      * again on the next list, so the friends row shows "공연 중" on the first refresh after the perform push instead of
-     * up to 5 s later. In-memory only; called on playback's perform-event thread, never under the channel lock.
+     * up to 5 s later. In-memory only; called on the perform-stage-events thread, never under a lock it could wait on.
      */
     public void performStarted(UserId performer) {
         presenceChanges.incrementAndGet();

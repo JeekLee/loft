@@ -295,6 +295,59 @@ class SocialServiceTest {
         assertThat(lookups).isEqualTo(2);
     }
 
+    /** Bin index of {@code key} in a ConcurrentHashMap that still has its initial 16-slot table. */
+    static int bin(Object key) {
+        int h = key.hashCode();
+        return ((h ^ (h >>> 16)) & 0x7fffffff) & 15;
+    }
+
+    /**
+     * Final review serverB m2: a perform change evicts while another viewer's lookup asks the world actor. The locate
+     * must not run inside the map's bin lock, or the eviction of an entry in the same bin waits for the actor.
+     */
+    @Test
+    void anEvictionNeverWaitsForALookupInProgress() throws Exception {
+        UserId first = new UserId(new UUID(1, 1));
+        UserId second = null;
+        for (long n = 2; second == null; n++) {
+            UserId candidate = new UserId(new UUID(1, n));
+            if (bin(candidate) == bin(first)) second = candidate;
+        }
+        repo.befriend(first, B, clock.instant());
+        repo.befriend(second, B, clock.instant());
+        social.list(first); // cached, asked about B, in the same bin as `second`
+
+        var looking = new java.util.concurrent.CountDownLatch(1);
+        var answer = new java.util.concurrent.CountDownLatch(1);
+        duringLookup = () -> {
+            looking.countDown();
+            try {
+                assertThat(answer.await(20, java.util.concurrent.TimeUnit.SECONDS))
+                        .isTrue();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        UserId viewer = second;
+        var lookup = java.util.concurrent.CompletableFuture.supplyAsync(() -> social.list(viewer));
+        assertThat(looking.await(20, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        try {
+            // The actor has not answered yet; the eviction completes anyway.
+            java.util.concurrent.CompletableFuture.runAsync(() -> social.performStarted(B))
+                    .get(5, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            answer.countDown();
+        }
+        lookup.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        duringLookup = () -> {};
+        int before = lookups;
+        social.list(first); // evicted
+        social.list(viewer); // overlapped the change: answered once, not kept
+        assertThat(lookups).isEqualTo(before + 2);
+        social.list(viewer);
+        assertThat(lookups).isEqualTo(before + 2);
+    }
+
     @Test
     void offlineAlwaysDropsLocationAndActorFailureFallsBack() {
         repo.befriend(A, B, clock.instant());
