@@ -8937,7 +8937,7 @@
         "type" : "object",
         "properties" : {
           "friendPerform" : {
-            "type" : "string"
+            "type" : "boolean"
           }
         },
         "required" : [ "friendPerform" ]

@@ -8,7 +8,7 @@ import { fakeWorld, freezeClock, gotoWorld, reloadWorld, type FakeWorld } from "
 type Item = components["schemas"]["NotificationItem"];
 const evidence = process.env.LOFT_E2E_EVIDENCE_DIR;
 const DAWN = "00000000-0000-4000-8000-0000000000d1";
-const performItem = (id: string, live: boolean, at = Date.now() - 60_000): Item => ({
+const performItem = (id: string, live: boolean, at = Date.now()): Item => ({
   id, kind: "FRIEND_PERFORM_STARTED", read: false, createdAt: new Date(at).toISOString(),
   actor: { userId: DAWN, displayName: "새벽", tag: "0001" }, friendRequest: null, studio: null,
   perform: { studioId: "dawn-room", floor: 3, slot: 2, live },

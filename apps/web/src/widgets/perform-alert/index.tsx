@@ -38,10 +38,10 @@ export function PerformAlertToast() {
   const friend = { userId: current.actor.userId, displayName: name };
   const floor = current.perform.floor;
   const target = phone ? "min-h-12" : "min-h-10";
-  return <div role="status" data-perform-toast={current.id} className="pointer-events-auto flex w-full items-center gap-3 border border-live bg-surface-raised px-4 py-3.5 text-text" style={{ boxShadow: tokens.shadow.floating }}>
+  return <div role="status" data-perform-toast={current.id} className="pointer-events-auto flex w-full items-center gap-3 border border-live bg-surface-raised px-4 py-3 text-text" style={{ boxShadow: tokens.shadow.floating }}>
     <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center border border-live bg-bg text-live"><svg className="size-4" viewBox="0 0 10 10" fill="currentColor" shapeRendering="crispEdges"><path d="M5 0h4v2H7v6H6V9H2V6h3z" /></svg></span>
     <p className="min-w-0 flex-1 text-sm" style={{ wordBreak: "keep-all" }}>{at < 0 ? sentence : <>{sentence.slice(0, at)}<strong className="font-semibold">{name}</strong>{sentence.slice(at + name.length)}</>}</p>
-    <button type="button" className={`${target} shrink-0 whitespace-nowrap bg-live px-3.5 text-sm font-semibold text-primary-on hover:brightness-110`} onClick={() => { visit(friend, floor); setAlert(null); }}>{t("notification.performVisit")}</button>
+    <button type="button" className={`${target} shrink-0 whitespace-nowrap bg-live px-3 text-sm font-semibold text-primary-on hover:brightness-110`} onClick={() => { visit(friend, floor); setAlert(null); }}>{t("notification.performVisit")}</button>
     <button type="button" aria-label={t("notification.performToastClose")} className={`${target} w-8 shrink-0 text-text-muted hover:text-text`} onClick={() => setAlert(null)}><svg aria-hidden="true" className="mx-auto size-3" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="2"><path d="M1 1l8 8M9 1L1 9" /></svg></button>
   </div>;
 }
