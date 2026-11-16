@@ -4,7 +4,7 @@ import { moderationErrorKey, useBlockUser, useIsBlocked } from "@/entities/block
 import { friendErrorKey, refreshFriends, useFriendMutations, useFriendRelationship } from "@/entities/friend";
 import {
   conversationItems, conversationsQueryKey, messageTime, threadMessages, useConversations, useConversationWith, useMarkThreadRead, useThread,
-  type ConversationSummary, type Counterpart, type MessageItem,
+  type ConversationSummary, type Counterpart, type MessageItem, type RecipientCounterpart,
 } from "@/entities/message";
 import { notificationRelativeTime } from "@/entities/notification";
 import { useWorld, useWorldState } from "@/entities/world";
@@ -41,7 +41,7 @@ function MessagesFrame({ conversationId, userId }: { conversationId: string | nu
   </button>;
   const newButton = <button type="button" onClick={() => setComposing(true)} className={`${buttonClass("primary")} min-h-12 shrink-0 px-4`}>{t("message.new")}</button>;
   const thread = <ThreadPane key={selectedId ?? userId ?? "none"} conversationId={selectedId} person={person} loading={userId !== null && withUser.isPending}
-    failed={withUser.isError} phone={phone} closeButton={closeButton} />;
+    failed={withUser.isError} phone={phone} covered={composing} closeButton={closeButton} />;
   return <>
     <OverlayPanel labelledBy={titleId} width={tokens.layout.messages.width} height={tokens.layout.messages.height} onClose={closeMessages}>
       {phone && threadOpen ? <h2 id={titleId} className="sr-only">{t("message.title")}</h2> : <header className={`flex shrink-0 items-center gap-3 border-b border-border ${phone ? "min-h-16 px-3" : "min-h-16 px-6"}`}>
@@ -95,7 +95,7 @@ function ConversationRow({ item, selected, now }: { item: ConversationSummary; s
         </span>
         <span className="flex min-w-0 items-center gap-2 text-xs">
           <span className={`min-w-0 flex-1 truncate ${unread ? "text-text" : "text-text-muted"}`}>{item.lastMessage?.preview ?? ""}</span>
-          {unread ? <span className="flex h-5 min-w-5 shrink-0 items-center justify-center bg-accent px-1 text-xs font-semibold text-primary-on" aria-label={t("message.unread", { count: item.unreadCount })}>{item.unreadCount}</span> : null}
+          {unread ? <span className="flex h-5 min-w-5 shrink-0 items-center justify-center bg-accent px-1 text-xs font-semibold text-primary-on"><span aria-hidden="true">{item.unreadCount}</span><span className="sr-only">{t("message.unread", { count: item.unreadCount })}</span></span> : null}
         </span>
       </span>
     </button>
@@ -117,8 +117,8 @@ function usePlace(counterpart: Counterpart | null): string | null {
   return null;
 }
 
-function ThreadPane({ conversationId, person, loading, failed, phone, closeButton }: {
-  conversationId: string | null; person: Counterpart | null; loading: boolean; failed: boolean; phone: boolean; closeButton: ReactNode;
+function ThreadPane({ conversationId, person, loading, failed, phone, covered, closeButton }: {
+  conversationId: string | null; person: RecipientCounterpart | null; loading: boolean; failed: boolean; phone: boolean; covered: boolean; closeButton: ReactNode;
 }) {
   const { t } = useTranslation();
   const world = useWorld();
@@ -126,7 +126,8 @@ function ThreadPane({ conversationId, person, loading, failed, phone, closeButto
   const list = useConversations();
   const summary = query.data?.pages[0]?.conversation ?? conversationItems(list.data).find(item => item.id === conversationId) ?? null;
   const counterpart = summary?.counterpart ?? person;
-  useMarkThreadRead(conversationId, conversationId !== null);
+  // M5: the 새 쪽지 dialog (also modal) covers the thread: nothing arriving then is seen.
+  useMarkThreadRead(conversationId, conversationId !== null && !covered);
   const place = usePlace(counterpart);
   if (!counterpart) {
     return <section className="flex min-w-0 flex-1 flex-col">
@@ -144,7 +145,7 @@ function ThreadPane({ conversationId, person, loading, failed, phone, closeButto
     {counterpart.deleted
       ? <p className="flex flex-1 items-center justify-center px-6 text-center text-sm text-text-muted" style={{ wordBreak: "keep-all" }}>{t("message.tombstone")}</p>
       : <Bubbles conversationId={conversationId} counterpart={counterpart} now={world.now} />}
-    {counterpart.deleted ? null : <Composer key={counterpart.userId} recipientId={counterpart.userId} conversation={summary} />}
+    {counterpart.deleted ? null : <Composer key={counterpart.userId} recipientId={counterpart.userId} reach={summary ?? person} />}
   </section>;
 }
 
@@ -191,14 +192,18 @@ function Bubbles({ conversationId, counterpart, now }: { conversationId: string 
   const readUpTo = query.data?.pages[0]?.counterpartReadUpTo ?? null;
   const anchor = useRef<{ first: string | null; last: string | null; height: number; bottom: boolean }>({ first: null, last: null, height: 0, bottom: true });
   const first = messages[0]?.id ?? null, last = messages.at(-1)?.id ?? null;
+  const newestOwn = messages.at(-1)?.senderId !== undefined && messages.at(-1)?.senderId !== counterpart.userId;
+  // R34: "읽음" once, under the newest of my messages the counterpart has read.
+  const readMark = readUpTo === null ? null : messages.findLast(message => message.senderId !== counterpart.userId && message.id <= readUpTo)?.id ?? null;
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
     const previous = anchor.current;
     if (previous.last !== null && previous.first !== first && previous.last === last) el.scrollTop += el.scrollHeight - previous.height;
-    else if (previous.bottom || previous.last !== last) el.scrollTop = el.scrollHeight;
+    // M1: a new message follows the bottom only if I was there (or it is mine); reading history is never interrupted.
+    else if (previous.last === null || previous.bottom || (previous.last !== last && newestOwn)) el.scrollTop = el.scrollHeight;
     anchor.current = { first, last, height: el.scrollHeight, bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 8 };
-  }, [first, last]);
+  }, [first, last, newestOwn]);
   return <div ref={scroller} data-message-thread className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4"
     onScroll={event => {
       const el = event.currentTarget;
@@ -208,7 +213,7 @@ function Bubbles({ conversationId, counterpart, now }: { conversationId: string 
     {query.isError ? <p role="alert" className="text-sm text-danger">{t("message.loadFailed")}</p> : null}
     {query.isFetchingNextPage ? <p className="text-center text-xs text-text-muted">{t("message.loadingOlder")}</p> : null}
     <div className="mt-auto" />
-    {messages.map(message => <Bubble key={message.id} message={message} own={message.senderId !== counterpart.userId} read={readUpTo !== null && message.id <= readUpTo} now={now} />)}
+    {messages.map(message => <Bubble key={message.id} message={message} own={message.senderId !== counterpart.userId} read={message.id === readMark} now={now} />)}
   </div>;
 }
 

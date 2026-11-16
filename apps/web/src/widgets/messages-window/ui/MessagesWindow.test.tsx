@@ -18,6 +18,7 @@ vi.mock("@/shared/lib/media", async importOriginal => ({ ...await importOriginal
 
 const NOW = Date.parse("2026-11-16T10:00:00Z");
 const luna = { userId: "luna", displayName: "루나", tag: "2620", friend: false, deleted: false };
+const reachableLuna = { ...luna, canSend: true, refusal: null };
 const summary = (over: Partial<ConversationSummary> = {}): ConversationSummary => ({
   id: "c1", counterpart: luna, lastMessage: { id: "m2", senderIsMe: false, preview: "곡 제목 알 수 있을까요?", createdAt: "2026-11-16T09:50:00Z" }, unreadCount: 1, canSend: true, refusal: null, ...over,
 });
@@ -68,14 +69,16 @@ describe("쪽지함 window (⑤)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "쪽지함 · 안 읽은 대화 0개" })).toBeTruthy());
   });
 
-  it("shows 읽음 under my messages up to the counterpart's cursor, and moves it on a read push", async () => {
-    const { client } = setup({ list: [summary({ unreadCount: 0 })], thread: { conversation: summary({ unreadCount: 0 }) } });
+  it("R34: shows 읽음 once, under the newest of my messages the counterpart has read, and moves it on a read push", async () => {
+    const { client } = setup({ list: [summary({ unreadCount: 0 })], thread: { conversation: summary({ unreadCount: 0 }), items: [item("m2", "luna", "곡 제목?", "2026-11-16T09:50:00Z"), item("m1", "me", "안녕"), item("m0", "me", "저기요", "2026-11-16T09:30:00Z")] } });
     act(() => openMessages({ conversationId: "c1" }));
     const thread = await screen.findByRole("region", { name: "루나" });
     await within(thread).findByText("안녕");
     expect(within(thread).queryByText(/읽음/)).toBeNull();
     act(() => applyMessagesChanged(client, { conversation: summary({ unreadCount: 0 }), added: [], counterpartReadUpTo: "m2", unreadConversations: 0 }));
     expect(await within(thread).findByText("오후 6:40 · 읽음")).toBeTruthy();
+    expect(within(thread).getAllByText(/읽음/)).toHaveLength(1);
+    expect(within(thread).getByText("오후 6:30")).toBeTruthy();
   });
 
   it("a message that arrives while the thread is open is read at once only while the document is visible", async () => {
@@ -94,7 +97,7 @@ describe("쪽지함 window (⑤)", () => {
     const { client, read } = setup({ list: [summary({ unreadCount: 0 })] });
     act(() => openMessages());
     await screen.findByRole("button", { name: /루나/ });
-    act(() => applyMessagesChanged(client, { conversation: summary({ unreadCount: 1 }), added: [item("m3", "luna")], unreadConversations: 1 }));
+    act(() => applyMessagesChanged(client, { conversation: summary({ unreadCount: 1, lastMessage: { id: "m3", senderIsMe: false, preview: "m3", createdAt: "2026-11-16T09:55:00Z" } }), added: [item("m3", "luna")], unreadConversations: 1 }));
     expect(await screen.findByRole("button", { name: "쪽지함 · 안 읽은 대화 1개", hidden: true })).toBeTruthy();
     expect(read).not.toHaveBeenCalled();
   });
@@ -165,7 +168,7 @@ describe("쪽지함 window (⑤)", () => {
 
   it("opens an empty thread for a person without a conversation; the first send creates it", async () => {
     setup({ list: [] });
-    vi.spyOn(messageApi, "withUser").mockResolvedValue({ conversation: null, counterpart: luna });
+    vi.spyOn(messageApi, "withUser").mockResolvedValue({ conversation: null, counterpart: reachableLuna });
     vi.spyOn(messageApi, "send").mockResolvedValue({ message: item("m1", "me", "처음 보내요"), conversation: summary({ unreadCount: 0, lastMessage: { id: "m1", senderIsMe: true, preview: "처음 보내요", createdAt: "2026-11-16T09:40:00Z" } }) });
     vi.mocked(messageApi.thread).mockResolvedValue({ conversation: summary({ unreadCount: 0 }), items: [item("m1", "me", "처음 보내요")], counterpartReadUpTo: null, nextBefore: null });
     act(() => openMessages({ userId: "luna" }));
@@ -189,4 +192,58 @@ describe("쪽지함 window (⑤)", () => {
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("R33: an empty thread opened on a person who does not take my messages shows why before typing", async () => {
+    setup({ list: [] });
+    vi.spyOn(messageApi, "withUser").mockResolvedValue({ conversation: null, counterpart: { ...luna, canSend: false, refusal: "MSG-005" } });
+    act(() => openMessages({ userId: "luna" }));
+    const thread = await screen.findByRole("region", { name: "루나" });
+    expect((await within(thread).findByRole("alert")).textContent).toBe("친구에게서만 쪽지를 받는 사람이에요");
+    expect((within(thread).getByRole("textbox", { name: "쪽지 쓰기 (500자까지)" }) as HTMLTextAreaElement).disabled).toBe(true);
+  });
+
+  it("R33: 새 쪽지 shows the refusal right after the lookup, before anything is sent", async () => {
+    setup({ list: [] });
+    vi.spyOn(messageApi, "recipient").mockResolvedValue({ counterpart: { ...luna, canSend: false, refusal: "MSG-004" } });
+    const send = vi.spyOn(messageApi, "send");
+    act(() => openMessages());
+    fireEvent.click(await screen.findByRole("button", { name: "+ 새 쪽지" }));
+    const compose = screen.getByRole("dialog", { name: "새 쪽지" });
+    const recipient = within(compose).getByRole("textbox", { name: "받는 사람" });
+    fireEvent.change(recipient, { target: { value: "루나#2620" } });
+    fireEvent.keyDown(recipient, { key: "Enter" });
+    expect((await within(compose).findByRole("alert")).textContent).toBe("쪽지를 받지 않는 사람이에요");
+    expect((within(compose).getByRole("button", { name: "보내기" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("M2: 보내기 clicked while the handle field still has focus sends after one lookup", async () => {
+    setup({ list: [] });
+    const recipientLookup = vi.spyOn(messageApi, "recipient").mockResolvedValue({ counterpart: reachableLuna });
+    const send = vi.spyOn(messageApi, "send").mockResolvedValue({ message: item("m1", "me", "안녕"), conversation: summary({ unreadCount: 0 }) });
+    act(() => openMessages());
+    fireEvent.click(await screen.findByRole("button", { name: "+ 새 쪽지" }));
+    const compose = screen.getByRole("dialog", { name: "새 쪽지" });
+    fireEvent.change(within(compose).getByRole("textbox", { name: "내용" }), { target: { value: "안녕" } });
+    const recipient = within(compose).getByRole("textbox", { name: "받는 사람" });
+    fireEvent.change(recipient, { target: { value: "루나#2620" } });
+    // The click blurs the field first (its lookup starts), then lands on 보내기.
+    fireEvent.blur(recipient);
+    fireEvent.click(within(compose).getByRole("button", { name: "보내기" }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(recipientLookup).toHaveBeenCalledTimes(1);
+  });
+
+  it("M5: a message that arrives while 새 쪽지 covers the thread is read only after the dialog closes", async () => {
+    const { client, read } = setup({ list: [summary({ unreadCount: 0 })], thread: { conversation: summary({ unreadCount: 0 }) } });
+    act(() => openMessages({ conversationId: "c1" }));
+    await within(await screen.findByRole("region", { name: "루나" })).findByText("안녕");
+    fireEvent.click(screen.getByRole("button", { name: "+ 새 쪽지" }));
+    act(() => applyMessagesChanged(client, { conversation: summary({ unreadCount: 1, lastMessage: { id: "m3", senderIsMe: false, preview: "지금 와", createdAt: "2026-11-16T09:59:00Z" } }), added: [item("m3", "luna", "지금 와", "2026-11-16T09:59:00Z")], unreadConversations: 1 }));
+    await screen.findByText("지금 와", { selector: "p" });
+    expect(read).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    await waitFor(() => expect(read).toHaveBeenCalledWith("c1", "m3"));
+  });
+
 });

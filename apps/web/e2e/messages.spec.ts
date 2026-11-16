@@ -27,6 +27,8 @@ async function messageServer(page: Page) {
   const blocked = new Set<string>();
   const refusals = new Map<string, string>([[DUSK.userId, "MSG-005"]]);
   const view = (c: Conversation): Summary => ({ ...c.summary, canSend: !refusals.has(c.summary.counterpart.userId) && !blocked.has(c.summary.counterpart.userId), refusal: blocked.has(c.summary.counterpart.userId) ? "MSG-006" : refusals.get(c.summary.counterpart.userId) ?? null });
+  // R33: the person, with whether I can send to them right now (same rules as a summary).
+  const reach = (counterpart: Counterpart) => ({ ...counterpart, canSend: !refusals.has(counterpart.userId) && !blocked.has(counterpart.userId), refusal: blocked.has(counterpart.userId) ? "MSG-006" : refusals.get(counterpart.userId) ?? null });
   const unread = () => [...conversations.values()].filter(c => c.summary.unreadCount > 0).length;
   const list = () => [...conversations.values()].sort((a, b) => (b.summary.lastMessage?.createdAt ?? "").localeCompare(a.summary.lastMessage?.createdAt ?? "")).map(view);
   const seed = (counterpart: Counterpart, lines: { from: "me" | "them"; body: string; at: string }[], unreadCount: number) => {
@@ -62,7 +64,7 @@ async function messageServer(page: Page) {
     }
     if (withUser) {
       const c = [...conversations.values()].find(c => c.summary.counterpart.userId === withUser[1]);
-      return route.fulfill({ json: { conversation: c ? view(c) : null, counterpart: PEOPLE.find(p => p.userId === withUser[1]) } });
+      return route.fulfill({ json: { conversation: c ? view(c) : null, counterpart: reach(PEOPLE.find(p => p.userId === withUser[1])!) } });
     }
     return route.fulfill({ status: 404, json: { code: "COM-404" } });
   });
@@ -85,7 +87,7 @@ async function messageServer(page: Page) {
   await page.route("**/api/messages/recipients?*", route => {
     const handle = new URL(route.request().url()).searchParams.get("handle");
     const counterpart = PEOPLE.find(p => `${p.displayName}#${p.tag}` === handle);
-    return counterpart ? route.fulfill({ json: { counterpart } }) : route.fulfill({ status: 404, json: { code: "MSG-002", message: "찾을 수 없는 사람이에요" } });
+    return counterpart ? route.fulfill({ json: { counterpart: reach(counterpart) } }) : route.fulfill({ status: 404, json: { code: "MSG-002", message: "찾을 수 없는 사람이에요" } });
   });
   await page.route("**/api/friends/requests", route => { requests.friendRequests.push(route.request().postDataJSON()); return route.fulfill({ status: 201, json: { result: "SENT" } }); });
   await page.route("**/api/me/blocks/*", route => {
@@ -213,13 +215,13 @@ for (const phone of [false, true]) {
     await recipient.fill("없는사람#0000");
     await recipient.press("Enter");
     await expect(compose.getByRole("alert")).toHaveText("찾을 수 없는 사람이에요");
-    // No conversation yet, so no standing refusal is known (R10 `with` has none): the refused send says why.
+    // R33: no conversation yet, and still the refusal shows right after the lookup, before anything is sent.
     await recipient.fill("노을#0001");
     await recipient.press("Enter");
     await expect(compose.locator("[data-recipient]")).toContainText("노을#0001");
-    await compose.getByRole("textbox", { name: "내용" }).fill("안녕하세요");
-    await compose.getByRole("button", { name: "보내기" }).click();
     await expect(compose.getByRole("alert")).toHaveText("친구에게서만 쪽지를 받는 사람이에요");
+    await compose.getByRole("textbox", { name: "내용" }).fill("안녕하세요");
+    await expect(compose.getByRole("button", { name: "보내기" })).toBeDisabled();
     await recipient.fill("루나#2620");
     await recipient.press("Enter");
     await expect(compose.locator("[data-recipient]")).toContainText("루나#2620");
@@ -229,7 +231,7 @@ for (const phone of [false, true]) {
     await shot(page, phone ? "04-new-message-412" : "04-new-message-1920");
     await compose.getByRole("button", { name: "보내기" }).click();
     await expect(compose).toHaveCount(0);
-    await expect.poll(() => server.requests.sent.map(s => [s.recipientId, s.body])).toEqual([[DUSK.userId, "안녕하세요"], [LUNA.userId, "아까 홀에서 튼 곡 제목 알 수 있을까요?"]]);
+    await expect.poll(() => server.requests.sent.map(s => [s.recipientId, s.body])).toEqual([[LUNA.userId, "아까 홀에서 튼 곡 제목 알 수 있을까요?"]]);
     await expect(messagesDialog(page).getByRole("region", { name: "루나" }).locator("[data-own]")).toHaveCount(1);
   });
 
@@ -311,3 +313,24 @@ test("desktop 1920: typing WASD, arrows and E in the composer never moves the av
   const after = (await ownAvatar(page))!;
   expect({ x: after.x, y: after.y }).toEqual({ x: before.x, y: before.y });
 });
+
+test("desktop 1920: a new message never pulls me down while I read history; at the bottom it follows (M1)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { server, world, sand } = await setup(page);
+  for (let n = 0; n < 24; n++) server.add(sand, n % 2 ? ME : SAND.userId, `이전 쪽지 ${n}`);
+  await envelope(page, 2).click();
+  await messagesDialog(page).getByRole("button", { name: /모래/ }).click();
+  const scroller = messagesDialog(page).locator("[data-message-thread]");
+  await expect(scroller.getByText("이전 쪽지 23")).toBeVisible();
+  const atBottom = () => scroller.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight < 8);
+  await expect.poll(atBottom).toBe(true);
+  await scroller.evaluate(el => { el.scrollTop = 0; el.dispatchEvent(new Event("scroll")); });
+  push(world, server, sand, [server.add(sand, SAND.userId, "읽는 중에 온 쪽지")]);
+  await expect(scroller.getByText("읽는 중에 온 쪽지")).toBeAttached();
+  expect(await scroller.evaluate(el => el.scrollTop)).toBe(0);
+  await scroller.evaluate(el => { el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event("scroll")); });
+  push(world, server, sand, [server.add(sand, SAND.userId, "바닥에서 받은 쪽지")]);
+  await expect(scroller.getByText("바닥에서 받은 쪽지")).toBeVisible();
+  await expect.poll(atBottom).toBe(true);
+});
+

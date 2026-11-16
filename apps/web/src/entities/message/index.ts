@@ -1,6 +1,6 @@
 export {
   messageApi, type ConversationPage, type ConversationReadResult, type ConversationSummary, type ConversationThread, type ConversationWithUser,
-  type Counterpart, type MessageItem, type MessageRecipient, type SendMessageRequest, type SentMessage,
+  type Counterpart, type MessageItem, type RecipientCounterpart, type MessageRecipient, type SendMessageRequest, type SentMessage,
 } from "./api/message-api";
 export {
   applyMessagePush, applyMessagesChanged, conversationItems, conversationsQueryKey, conversationWithQueryKey, messageBadgeCount, messageSettingsQueryKey,
