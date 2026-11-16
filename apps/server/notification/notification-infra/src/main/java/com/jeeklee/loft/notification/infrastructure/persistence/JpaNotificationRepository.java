@@ -9,21 +9,21 @@ interface JpaNotificationRepository extends JpaRepository<NotificationJpaEntity,
     Optional<NotificationJpaEntity> findByRecipientAndId(UUID recipient, String id);
 
     @Query(
-            "select n from NotificationJpaEntity n where n.recipient=:recipient and n.createdAt>:cutoff order by n.createdAt desc,n.id desc")
-    List<NotificationJpaEntity> first(UUID recipient, Instant cutoff, Pageable pageable);
+            "select n from NotificationJpaEntity n where n.recipient=:recipient and n.createdAt>:cutoff and (:messages = true or n.kind <> com.jeeklee.loft.notification.domain.model.NotificationKind.MESSAGE_RECEIVED) order by n.createdAt desc,n.id desc")
+    List<NotificationJpaEntity> first(UUID recipient, Instant cutoff, boolean messages, Pageable pageable);
 
     @Query(
-            "select n from NotificationJpaEntity n where n.recipient=:recipient and n.createdAt>:cutoff and (n.createdAt<:beforeAt or (n.createdAt=:beforeAt and n.id<:beforeId)) order by n.createdAt desc,n.id desc")
+            "select n from NotificationJpaEntity n where n.recipient=:recipient and n.createdAt>:cutoff and (n.createdAt<:beforeAt or (n.createdAt=:beforeAt and n.id<:beforeId)) and (:messages = true or n.kind <> com.jeeklee.loft.notification.domain.model.NotificationKind.MESSAGE_RECEIVED) order by n.createdAt desc,n.id desc")
     List<NotificationJpaEntity> before(
-            UUID recipient, Instant cutoff, Instant beforeAt, String beforeId, Pageable pageable);
+            UUID recipient, Instant cutoff, Instant beforeAt, String beforeId, boolean messages, Pageable pageable);
 
     @Query(
-            "select n from NotificationJpaEntity n where n.recipient=:recipient and n.id in :ids and n.createdAt>:cutoff order by n.createdAt desc,n.id desc")
-    List<NotificationJpaEntity> items(UUID recipient, Collection<String> ids, Instant cutoff);
+            "select n from NotificationJpaEntity n where n.recipient=:recipient and n.id in :ids and n.createdAt>:cutoff and (:messages = true or n.kind <> com.jeeklee.loft.notification.domain.model.NotificationKind.MESSAGE_RECEIVED) order by n.createdAt desc,n.id desc")
+    List<NotificationJpaEntity> items(UUID recipient, Collection<String> ids, Instant cutoff, boolean messages);
 
     @Query(
-            "select count(n) from NotificationJpaEntity n where n.recipient=:recipient and n.createdAt>:cutoff and n.readAt is null")
-    long unread(UUID recipient, Instant cutoff);
+            "select count(n) from NotificationJpaEntity n where n.recipient=:recipient and n.createdAt>:cutoff and n.readAt is null and (:messages = true or n.kind <> com.jeeklee.loft.notification.domain.model.NotificationKind.MESSAGE_RECEIVED)")
+    long unread(UUID recipient, Instant cutoff, boolean messages);
 
     @Query(
             value =

@@ -81,4 +81,33 @@ class MessageFeatureFlagIT {
             solTab.close();
         }
     }
+
+    /**
+     * Kill switch (final review web m4, server half): message items left from while the flag was on are neither listed
+     * nor counted, so a web build without 쪽지 never shows a bell count it cannot clear.
+     */
+    @Test
+    void messageItemsLeftFromBeforeAreNeitherListedNorCounted() throws Exception {
+        var http = new LoftHttp(port);
+        var api = new MessageItSupport(http);
+        Login luna = api.login("msg-kill-luna@example.com", "스위치루나");
+        Login sol = api.login("msg-kill-sol@example.com", "스위치솔라");
+        assertThat(http.send("POST", "/api/friends/requests", luna.cookie(), "{\"userId\":\"" + sol.id() + "\"}", true)
+                        .statusCode())
+                .isEqualTo(201);
+        jdbc.update(
+                "insert into loft.notification(id,recipient_id,kind,actor_id,payload,dedupe_key,created_at) values (?,?,'MESSAGE_RECEIVED',?,cast(? as jsonb),?,now())",
+                UUID.randomUUID().toString(),
+                sol.id(),
+                luna.id(),
+                "{\"conversationId\":\"" + UUID.randomUUID()
+                        + "\",\"count\":1,\"preview\":\"켜져 있을 때\",\"lastMessageId\":\"" + UUID.randomUUID() + "\"}",
+                "message:" + UUID.randomUUID());
+
+        var page = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(http.get("/api/me/notifications", sol.cookie()).body());
+        assertThat(page.path("items")).hasSize(1);
+        assertThat(page.path("items").get(0).path("kind").asText()).isEqualTo("FRIEND_REQUEST_RECEIVED");
+        assertThat(page.path("unreadCount").asLong()).isEqualTo(1);
+    }
 }
