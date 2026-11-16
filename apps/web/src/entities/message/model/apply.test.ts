@@ -2,7 +2,7 @@ import { create, MessagesChangedSchema } from "@loft/protocol";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import {
-  applyMessagePush, applyMessagesChanged, conversationsQueryKey, conversationItems, conversationWithQueryKey, messageBadgeCount,
+  applyMessagePush, messagesPushVersion, applyMessagesChanged, conversationsQueryKey, conversationItems, conversationWithQueryKey, messageBadgeCount,
   threadMessages, threadQueryKey, type ConversationsData, type ConversationSummary, type MessageItem, type ThreadData,
 } from "../index";
 
@@ -11,10 +11,11 @@ const summary = (id: string, over: Partial<ConversationSummary> = {}): Conversat
   lastMessage: { id: `${id}-m1`, senderIsMe: false, preview: "안녕", createdAt: "2026-11-16T03:00:00.000Z" },
   unreadCount: 0, canSend: true, refusal: null, ...over,
 });
+// Ids sort in time order like the server's UUIDv7 ids (S1): the list and the thread sort by them (FWW m2).
 const message = (id: string, conversationId: string, createdAt: string, senderId = "other"): MessageItem => ({ id, conversationId, senderId, body: id, createdAt });
 function setup() {
   const client = new QueryClient();
-  client.setQueryData<ConversationsData>(conversationsQueryKey, { pages: [{ items: [summary("b", { lastMessage: { id: "b-m1", senderIsMe: false, preview: "b", createdAt: "2026-11-16T02:00:00.000Z" } }), summary("c", { lastMessage: { id: "c-m1", senderIsMe: true, preview: "c", createdAt: "2026-11-16T01:00:00.000Z" } })], unreadConversations: 0, nextBefore: null }], pageParams: [null] });
+  client.setQueryData<ConversationsData>(conversationsQueryKey, { pages: [{ items: [summary("b", { lastMessage: { id: "02-b", senderIsMe: false, preview: "b", createdAt: "2026-11-16T02:00:00.000Z" } }), summary("c", { lastMessage: { id: "01-c", senderIsMe: true, preview: "c", createdAt: "2026-11-16T01:00:00.000Z" } })], unreadConversations: 0, nextBefore: null }], pageParams: [null] });
   client.setQueryData<ThreadData>(threadQueryKey("b"), { pages: [{ conversation: summary("b"), items: [message("m2", "b", "2026-11-16T02:00:00.000Z"), message("m1", "b", "2026-11-16T01:00:00.000Z", "me")], counterpartReadUpTo: null, nextBefore: null }], pageParams: [null] });
   return client;
 }
@@ -32,7 +33,7 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
 
   it("a conversation that is not listed yet is inserted at its place (newest first)", () => {
     const client = setup();
-    applyMessagesChanged(client, { conversation: summary("a", { lastMessage: { id: "a-m1", senderIsMe: false, preview: "a", createdAt: "2026-11-16T01:30:00.000Z" } }), added: [message("a-m1", "a", "2026-11-16T01:30:00.000Z")], unreadConversations: 2 });
+    applyMessagesChanged(client, { conversation: summary("a", { lastMessage: { id: "0130-a", senderIsMe: false, preview: "a", createdAt: "2026-11-16T01:30:00.000Z" } }), added: [message("0130-a", "a", "2026-11-16T01:30:00.000Z")], unreadConversations: 2 });
     expect(conversationItems(client.getQueryData(conversationsQueryKey)).map(c => c.id)).toEqual(["b", "a", "c"]);
   });
 
@@ -131,5 +132,67 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
     applyMessagesChanged(client, { conversation: summary("c", { lastMessage: { id: "c-m9", senderIsMe: false, preview: "x", createdAt: "2026-11-16T09:00:00.000Z" }, unreadCount: 1 }), added: [], unreadConversations: 4 });
     const data = client.getQueryData<ConversationsData>(conversationsQueryKey)!;
     expect(data.pages.map(page => page.unreadConversations)).toEqual([4, 0]);
+  });
+
+  it("FWW m1: a read answer started before a push for another conversation never moves the badge back", () => {
+    const client = setup();
+    // The thread of b is open and its read starts; the server computes unreadConversations=0 at t1.
+    const startedAt = messagesPushVersion(client);
+    // A message in c commits at t2 > t1 and its push (unreadConversations=1) wins the race to the browser.
+    applyMessagePush(client, create(MessagesChangedSchema, {
+      conversation: { id: "c", counterpart: { userId: "user-c", displayName: "이름c", tag: "1234", friend: false, deleted: false }, lastMessage: { id: "05-c", senderIsMe: false, preview: "c", createdAtMs: BigInt(Date.parse("2026-11-16T05:00:00.000Z")) }, unreadCount: 1, canSend: true },
+      added: [{ id: "05-c", conversationId: "c", senderId: "other", body: "c", createdAtMs: BigInt(Date.parse("2026-11-16T05:00:00.000Z")) }],
+      unreadConversations: 1,
+    }));
+    // The read answer for b has the same last message and fewer unread, so on its own it looks current.
+    applyMessagesChanged(client, { conversation: summary("b", { lastMessage: { id: "02-b", senderIsMe: false, preview: "b", createdAt: "2026-11-16T02:00:00.000Z" } }), added: [], unreadConversations: 0 }, startedAt);
+    expect(messageBadgeCount(client.getQueryData(conversationsQueryKey))).toBe(1);
+  });
+
+  it("FWW m1: a REST answer with no push since it started still sets the badge", () => {
+    const client = setup();
+    client.setQueryData<ConversationsData>(conversationsQueryKey, previous => ({ ...previous!, pages: [{ ...previous!.pages[0]!, unreadConversations: 1 }] }));
+    const startedAt = messagesPushVersion(client);
+    applyMessagesChanged(client, { conversation: summary("b", { lastMessage: { id: "02-b", senderIsMe: false, preview: "b", createdAt: "2026-11-16T02:00:00.000Z" } }), added: [], unreadConversations: 0 }, startedAt);
+    expect(messageBadgeCount(client.getQueryData(conversationsQueryKey))).toBe(0);
+  });
+
+  it("FWW m2: a whole-second REST message sorts before a later push in the same second (ids, not ISO strings)", () => {
+    const client = new QueryClient();
+    // Jackson ISO_INSTANT drops a zero fraction; a push is rebuilt with toISOString(), which always writes it.
+    const rest = message("0190-a", "b", "2026-11-16T10:00:00Z");
+    client.setQueryData<ThreadData>(threadQueryKey("b"), { pages: [{ conversation: summary("b", { lastMessage: { id: rest.id, senderIsMe: false, preview: "a", createdAt: rest.createdAt } }), items: [rest], counterpartReadUpTo: null, nextBefore: null }], pageParams: [null] });
+    client.setQueryData<ConversationsData>(conversationsQueryKey, { pages: [{ items: [
+      summary("b", { lastMessage: { id: rest.id, senderIsMe: false, preview: "a", createdAt: rest.createdAt } }),
+      summary("c", { lastMessage: { id: "0180-c", senderIsMe: false, preview: "c", createdAt: "2026-11-16T09:59:59.900Z" } }),
+    ], unreadConversations: 0, nextBefore: null }], pageParams: [null] });
+    const at = BigInt(Date.parse("2026-11-16T10:00:00.400Z"));
+    applyMessagePush(client, create(MessagesChangedSchema, {
+      conversation: { id: "b", counterpart: { userId: "user-b", displayName: "이름b", tag: "1234", friend: false, deleted: false }, lastMessage: { id: "0191-b", senderIsMe: false, preview: "b", createdAtMs: at }, unreadCount: 1, canSend: true },
+      added: [{ id: "0191-b", conversationId: "b", senderId: "other", body: "b", createdAtMs: at }],
+      unreadConversations: 1,
+    }));
+    expect(threadMessages(client.getQueryData(threadQueryKey("b"))).map(m => m.id)).toEqual(["0191-b", "0190-a"]);
+    // A conversation whose last message is the whole-second one sits below a same-second push of another one.
+    applyMessagePush(client, create(MessagesChangedSchema, {
+      conversation: { id: "c", counterpart: { userId: "user-c", displayName: "이름c", tag: "1234", friend: false, deleted: false }, lastMessage: { id: "0192-c", senderIsMe: false, preview: "c", createdAtMs: BigInt(Date.parse("2026-11-16T10:00:00.700Z")) }, unreadCount: 1, canSend: true },
+      added: [], unreadConversations: 2,
+    }));
+    expect(conversationItems(client.getQueryData(conversationsQueryKey)).map(c => c.id)).toEqual(["c", "b"]);
+  });
+
+  it("FWW m2: a read-receipt push on a whole-second last message keeps the row in place", () => {
+    const client = new QueryClient();
+    const last = { id: "0190-b", senderIsMe: true, preview: "b", createdAt: "2026-11-16T10:00:00Z" };
+    // Both rows came over REST and their last messages share one whole millisecond; b's id is the later one.
+    client.setQueryData<ConversationsData>(conversationsQueryKey, { pages: [{ items: [
+      summary("b", { lastMessage: last }),
+      summary("a", { lastMessage: { id: "0189-a", senderIsMe: false, preview: "a", createdAt: "2026-11-16T10:00:00Z" } }),
+    ], unreadConversations: 0, nextBefore: null }], pageParams: [null] });
+    applyMessagePush(client, create(MessagesChangedSchema, {
+      conversation: { id: "b", counterpart: { userId: "user-b", displayName: "이름b", tag: "1234", friend: false, deleted: false }, lastMessage: { id: last.id, senderIsMe: true, preview: "b", createdAtMs: BigInt(Date.parse(last.createdAt)) }, unreadCount: 0, canSend: true },
+      added: [], counterpartReadUpTo: last.id, unreadConversations: 0,
+    }));
+    expect(conversationItems(client.getQueryData(conversationsQueryKey)).map(c => c.id)).toEqual(["b", "a"]);
   });
 });
