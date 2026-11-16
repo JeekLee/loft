@@ -23,6 +23,7 @@ public class NotificationApiGroupConfig {
             nullableRef(schemas.get("NotificationItem"), "actor", "NotificationActor");
             nullableRef(schemas.get("NotificationItem"), "studio", "NotificationStudio");
             nullableRef(schemas.get("NotificationItem"), "friendRequest", "NotificationFriendRequest");
+            nullableRef(schemas.get("NotificationItem"), "perform", "NotificationPerform");
         };
     }
 

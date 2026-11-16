@@ -4107,6 +4107,89 @@
         "tags" : [ "me" ]
       }
     },
+    "/api/me/notification-preferences" : {
+      "get" : {
+        "operationId" : "getNotificationPreferences",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotificationPreferences"
+                }
+              }
+            },
+            "description" : "Current settings"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401 authentication required"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "My notification settings (defaults when unset)",
+        "tags" : [ "Notifications" ]
+      },
+      "put" : {
+        "operationId" : "updateNotificationPreferences",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NotificationPreferencesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotificationPreferences"
+                }
+              }
+            },
+            "description" : "Stored settings"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "NTF-003 friendPerform must be a boolean"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401 authentication required"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Switch friend studio perform alerts on or off",
+        "tags" : [ "Notifications" ]
+      }
+    },
     "/api/me/notifications" : {
       "get" : {
         "description" : "Default: newest-first inbox pages. filter=unread-studio: oldest-first unread studio results, capped at 50, nextBefore null; before/limit forbidden.",
@@ -8103,12 +8186,34 @@
         },
         "required" : [ "createdAt", "user" ]
       },
+      "FriendPerforming" : {
+        "type" : "object",
+        "description" : "The friend performs live in their own studio here",
+        "properties" : {
+          "floor" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "slot" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "floor", "slot" ]
+      },
       "FriendPresence" : {
         "type" : "object",
         "properties" : {
           "floor" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/FriendPresenceFloor"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "performing" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/FriendPerforming"
             }, {
               "type" : "null"
             } ]
@@ -8125,7 +8230,7 @@
             } ]
           }
         },
-        "required" : [ "floor", "status", "studio" ]
+        "required" : [ "floor", "performing", "status", "studio" ]
       },
       "FriendPresenceFloor" : {
         "type" : "object",
@@ -8757,7 +8862,14 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "STUDIO_APPROVED", "STUDIO_REJECTED", "STUDIO_REVOKED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED" ]
+            "enum" : [ "STUDIO_APPROVED", "STUDIO_REJECTED", "STUDIO_REVOKED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED", "FRIEND_PERFORM_STARTED" ]
+          },
+          "perform" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/NotificationPerform"
+            }, {
+              "type" : "null"
+            } ]
           },
           "read" : {
             "type" : "boolean"
@@ -8770,7 +8882,7 @@
             } ]
           }
         },
-        "required" : [ "actor", "createdAt", "friendRequest", "id", "kind", "read", "studio" ]
+        "required" : [ "actor", "createdAt", "friendRequest", "id", "kind", "perform", "read", "studio" ]
       },
       "NotificationPage" : {
         "type" : "object",
@@ -8790,6 +8902,45 @@
           }
         },
         "required" : [ "items", "nextBefore", "unreadCount" ]
+      },
+      "NotificationPerform" : {
+        "type" : "object",
+        "description" : "A friend's perform in their own studio; live=false once it ended (no visit action)",
+        "properties" : {
+          "floor" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "live" : {
+            "type" : "boolean"
+          },
+          "slot" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "studioId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "floor", "live", "slot", "studioId" ]
+      },
+      "NotificationPreferences" : {
+        "type" : "object",
+        "properties" : {
+          "friendPerform" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "friendPerform" ]
+      },
+      "NotificationPreferencesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "friendPerform" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "friendPerform" ]
       },
       "NotificationReadRequest" : {
         "type" : "object",

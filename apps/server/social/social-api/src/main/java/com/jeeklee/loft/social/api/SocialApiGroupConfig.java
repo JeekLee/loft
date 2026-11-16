@@ -23,6 +23,7 @@ public class SocialApiGroupConfig {
             nullableRef(schemas.get("Friend"), "studio", "FriendOwnedStudio");
             nullableRef(schemas.get("FriendPresence"), "floor", "FriendPresenceFloor");
             nullableRef(schemas.get("FriendPresence"), "studio", "FriendPresenceStudio");
+            nullableRef(schemas.get("FriendPresence"), "performing", "FriendPerforming");
         };
     }
 

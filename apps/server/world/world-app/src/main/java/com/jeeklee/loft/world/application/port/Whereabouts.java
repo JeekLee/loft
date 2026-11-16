@@ -13,5 +13,20 @@ import org.jspecify.annotations.Nullable;
  * @param position their feet, in the coordinates of the floor or room
  * @param connected whether the member has a connection (false during disconnect grace)
  * @param away the explicit away presence flag
+ * @param performing where they perform on a live stage of an allocated studio (M22 R20a), else null
  */
-public record Whereabouts(FloorId floor, @Nullable RoomId room, WorldPoint position, boolean connected, boolean away) {}
+public record Whereabouts(
+        FloorId floor,
+        @Nullable RoomId room,
+        WorldPoint position,
+        boolean connected,
+        boolean away,
+        @Nullable Performing performing) {
+
+    public Whereabouts(FloorId floor, @Nullable RoomId room, WorldPoint position, boolean connected, boolean away) {
+        this(floor, room, position, connected, away, null);
+    }
+
+    /** The floor number and door slot of the allocated studio whose stage they hold. */
+    public record Performing(int floor, int slot) {}
+}

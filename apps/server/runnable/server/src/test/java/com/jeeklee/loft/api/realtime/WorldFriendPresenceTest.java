@@ -78,4 +78,26 @@ class WorldFriendPresenceTest {
     private static Whereabouts at(boolean connected, boolean away) {
         return new Whereabouts(new FloorId("3"), new RoomId("room"), new WorldPoint(48, 48), connected, away);
     }
+
+    @Test
+    void theLiveStageOfAnAllocatedStudioBecomesPerforming() {
+        doAnswer(call -> {
+                    ((WorldCommand.Locate) call.getArgument(0))
+                            .answer()
+                            .complete(Map.of(
+                                    new ParticipantId(A.value().toString()),
+                                    new Whereabouts(
+                                            new FloorId("3"),
+                                            new RoomId("room"),
+                                            new WorldPoint(48, 48),
+                                            true,
+                                            false,
+                                            new Whereabouts.Performing(3, 2))));
+                    return null;
+                })
+                .when(world)
+                .tell(any());
+        assertThat(new WorldFriendPresence(world).locate(Set.of(A)).get(A).performing())
+                .isEqualTo(new FriendPresence.Performing(3, 2));
+    }
 }

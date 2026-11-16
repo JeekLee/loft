@@ -252,13 +252,27 @@
 ## Notification (M20)
 
 - `notification` BC owns `Notification`, `NotificationKind`, `NotificationPayload` and the conceptual inbox (no Inbox table). `StudioAnnouncement` and bulletin `Notice` remain separate content.
-- Five kinds: `STUDIO_APPROVED`, `STUDIO_REJECTED`, `STUDIO_REVOKED`, `FRIEND_REQUEST_RECEIVED`, `FRIEND_REQUEST_ACCEPTED`. Request state: `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`.
+- Kinds: `STUDIO_APPROVED`, `STUDIO_REJECTED`, `STUDIO_REVOKED`, `FRIEND_REQUEST_RECEIVED`, `FRIEND_REQUEST_ACCEPTED`, `FRIEND_PERFORM_STARTED` (M22). Request state: `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`.
 - REST `NotificationItem` and proto `NotificationItem` are read-time views, with current actor names. `NotificationsChanged` is direct seq 0, field 220.
 
 | Code | HTTP | Meaning |
 |---|---|---|
 | NTF-001 | 400 | Read IDs must contain 1..100 entries |
 | NTF-002 | 400 | Invalid filter, page limit or before cursor; unread-studio filter cannot combine with paging |
+| NTF-003 | 400 | Notification preferences body without a boolean `friendPerform` ("알림 설정 요청이 올바르지 않아요") |
+
+### Friend perform alerts (M22, ADR-0031)
+
+| Term | Meaning |
+|---|---|
+| `FRIEND_PERFORM_STARTED` | Kind 6: a friend began a perform in their own allocated studio. Payload `{studioId, floor, slot, itemId, live}`, REST `perform: {studioId, floor, slot, live}`, proto `NotificationPerform perform = 8`. Dedupe `perform:<itemId>:<recipient>`. 화면: "친구 ○○님이 작업실(3층 2번)에서 공연을 시작했어요", 끝나면 "· 끝났어요" |
+| `PerformStarted` / `PerformEnded` | playback-app events (`studioId`, `itemId`, `performerId`, `at` / `studioId`, `itemId`, `at`), published off the channel lock from the `playback-perform-events` thread |
+| `FriendshipEnded` | social-app event `(a, b)`: unfriend, or a block between friends; published in that social transaction |
+| `FriendQueries` | social-app public query: `friendsOf(user)` (ids), `blockedEitherWay(a, b)` |
+| re-point | Within 30 minutes of the last alert of one (recipient, friend) pair, a new perform replaces the existing item's payload instead of creating an item (no new id, so no new toast) |
+| `notification_preference` | Per-user settings; absent row = defaults (`friendPerform` true). REST `GET|PUT /api/me/notification-preferences {friendPerform}` |
+| `StudioOccupancy` | Notification port "is user X inside studio S now", implemented by `api.realtime.WorldStudioOccupancy` from the world's room-membership copy |
+| `FriendPerforming` | Friends REST `presence.performing: {floor, slot} | null` while the friend holds a live stage in their allocated studio |
 
 ### Social notification events (M20)
 

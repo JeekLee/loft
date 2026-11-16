@@ -177,13 +177,14 @@ public class SocialService implements FriendVisits {
         requireActive(me);
         requireVisible(me, other);
         if (!repo.unfriend(me, other)) throw ExceptionCreator.create(RELATION_NOT_FOUND);
+        events.publishEvent(new FriendshipEnded(me, other));
         notifyAfter(Set.of(me, other), FriendNotifier.Kind.UNFRIENDED);
     }
     /** Joins the publishing moderation transaction: a rolled-back block leaves social intact. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void blocked(UserId a, UserId b) {
         repo.lock();
-        repo.unfriend(a, b);
+        if (repo.unfriend(a, b)) events.publishEvent(new FriendshipEnded(a, b));
         repo.requests(a).stream()
                 .filter(r -> r.requester().equals(b) || r.addressee().equals(b))
                 .forEach(r -> close(r, FriendRequestClosed.Outcome.CANCELLED));
@@ -247,10 +248,11 @@ public class SocialService implements FriendVisits {
                 room = studios.find(p.roomStudioId())
                         .map(s -> new SocialView.Room(s.id(), s.name(), s.locked()))
                         .orElse(null);
+            boolean offline = p.status() == FriendPresence.Status.OFFLINE;
             friends.add(new SocialView.Friend(
                     user.get(),
                     new SocialView.Location(
-                            p.status(), p.status() == FriendPresence.Status.OFFLINE ? null : p.floor(), room),
+                            p.status(), offline ? null : p.floor(), room, offline ? null : p.performing()),
                     studios.allocated(id).orElse(null)));
         }
         List<SocialView.Request> received = new ArrayList<>(), sent = new ArrayList<>();

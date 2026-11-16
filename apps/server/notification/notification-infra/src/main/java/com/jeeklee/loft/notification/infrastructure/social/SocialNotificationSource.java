@@ -1,5 +1,6 @@
 package com.jeeklee.loft.notification.infrastructure.social;
 
+import com.jeeklee.loft.notification.application.service.FriendPerformAlerts;
 import com.jeeklee.loft.notification.application.service.NotificationWriter;
 import com.jeeklee.loft.notification.domain.model.*;
 import com.jeeklee.loft.social.application.event.*;
@@ -11,9 +12,17 @@ import org.springframework.transaction.event.*;
 @Component
 class SocialNotificationSource {
     private final NotificationWriter writer;
+    private final FriendPerformAlerts performs;
 
-    SocialNotificationSource(NotificationWriter writer) {
+    SocialNotificationSource(NotificationWriter writer, FriendPerformAlerts performs) {
         this.writer = writer;
+        this.performs = performs;
+    }
+
+    /** M22 R19: unfriend or block mid-perform ends the live perform items between the two, both directions. */
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void friendshipEnded(FriendshipEnded e) {
+        performs.friendshipEnded(e.a().value(), e.b().value());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)

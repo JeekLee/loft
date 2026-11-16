@@ -9,7 +9,8 @@ public record SocialView(List<Friend> friends, List<Request> received, List<Requ
     public record Location(
             FriendPresence.Status status,
             FriendPresence.@Nullable Floor floor,
-            @Nullable Room studio) {}
+            @Nullable Room studio,
+            FriendPresence.@Nullable Performing performing) {}
 
     public record Room(String id, String name, boolean locked) {}
 

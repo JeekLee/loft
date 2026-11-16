@@ -56,12 +56,14 @@ public class WorldFriendPresence implements FriendPresence {
                     // The hall is "1"; WorldActor.ensureFloor derives every additional FloorInfo.number from its ID.
                     var floor = new Floor(
                             at.floor().value(), Integer.parseInt(at.floor().value()));
+                    var stage = at.performing();
                     result.put(
                             id,
                             new Presence(
                                     at.away() ? Status.AWAY : Status.ONLINE,
                                     floor,
-                                    at.room() == null ? null : at.room().studioId()));
+                                    at.room() == null ? null : at.room().studioId(),
+                                    stage == null ? null : new Performing(stage.floor(), stage.slot())));
                 }
             }
             return Map.copyOf(result);

@@ -105,6 +105,14 @@ public final class FriendsResponses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             boolean locked) {}
 
+    @Schema(name = "FriendPerforming", description = "The friend performs live in their own studio here")
+    public record Performing(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            int floor,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            int slot) {}
+
     @Schema(name = "FriendPresence")
     public record Presence(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
@@ -114,7 +122,10 @@ public final class FriendsResponses {
             Floor floor,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
-            Room studio) {}
+            Room studio,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            Performing performing) {}
 
     @Schema(name = "Friend")
     public record Friend(
@@ -131,12 +142,14 @@ public final class FriendsResponses {
             var floor = p.floor();
             var room = p.studio();
             var owned = f.studio();
+            var performing = p.performing();
             return new Friend(
                     User.of(f.user()),
                     new Presence(
                             p.status(),
                             floor == null ? null : new Floor(floor.id(), floor.number()),
-                            room == null ? null : new Room(room.id(), room.name(), room.locked())),
+                            room == null ? null : new Room(room.id(), room.name(), room.locked()),
+                            performing == null ? null : new Performing(performing.floor(), performing.slot())),
                     owned == null ? null : new Studio(owned.id(), owned.name(), owned.floorNumber(), owned.locked()));
         }
     }

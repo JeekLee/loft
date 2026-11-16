@@ -53,6 +53,13 @@ public class WorldNotificationPusher implements NotificationPusher {
         if (f != null)
             result.setFriendRequestState(FriendRequestState.valueOf(
                     "FRIEND_REQUEST_STATE_" + f.state().name()));
+        var p = item.perform();
+        if (p != null)
+            result.setPerform(NotificationPerform.newBuilder()
+                    .setStudioId(p.studioId())
+                    .setFloorNumber(p.floor())
+                    .setSlot(p.slot())
+                    .setLive(p.live()));
         return result.build();
     }
 }

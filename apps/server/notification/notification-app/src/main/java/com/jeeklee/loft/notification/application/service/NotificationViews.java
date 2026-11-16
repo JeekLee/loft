@@ -38,7 +38,11 @@ public class NotificationViews {
                     var f = n.payload() instanceof NotificationPayload.FriendRequest p
                             ? new NotificationItem.FriendRequest(p.state())
                             : null;
-                    return new NotificationItem(n.id().value(), n.kind(), n.createdAt(), n.readAt() != null, a, s, f);
+                    var perform = n.payload() instanceof NotificationPayload.Perform p
+                            ? new NotificationItem.Perform(p.studioId(), p.floor(), p.slot(), p.live())
+                            : null;
+                    return new NotificationItem(
+                            n.id().value(), n.kind(), n.createdAt(), n.readAt() != null, a, s, f, perform);
                 })
                 .toList();
     }

@@ -19,6 +19,7 @@ class SocialServiceTest {
     int lookups;
     boolean presenceFails;
     FriendPresence.Status status = FriendPresence.Status.ONLINE;
+    FriendPresence.Performing performing;
     Set<UserId> blocked = new HashSet<>();
     final List<Object> events = new ArrayList<>();
     final List<Notice> notices = new ArrayList<>();
@@ -52,7 +53,9 @@ class SocialServiceTest {
                 if (presenceFails) throw new IllegalStateException("actor unavailable");
                 Map<UserId, FriendPresence.Presence> result = new HashMap<>();
                 ids.forEach(id -> result.put(
-                        id, new FriendPresence.Presence(status, new FriendPresence.Floor("floor-1", 1), "public-1")));
+                        id,
+                        new FriendPresence.Presence(
+                                status, new FriendPresence.Floor("floor-1", 1), "public-1", performing)));
                 return result;
             },
             (ids, kind) -> notices.add(new Notice(ids, kind)),
@@ -113,8 +116,41 @@ class SocialServiceTest {
                             new FriendRequestAccepted(A, B, clock.instant()));
             events.clear();
             run(() -> social.unfriend(A, B));
-            assertThat(events).isEmpty();
+            assertThat(events).containsExactly(new FriendshipEnded(A, B));
+            events.clear();
         }
+    }
+
+    @Test
+    void blockingAFriendEndsTheFriendshipInTheBlockTransactionButBlockingAStrangerDoesNot() {
+        repo.befriend(A, B, clock.instant());
+        run(() -> social.blocked(B, A));
+        assertThat(events).containsExactly(new FriendshipEnded(B, A));
+        events.clear();
+        run(() -> social.blocked(B, A));
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    void friendQueriesListIdsAndBlocksEitherWay() {
+        repo.befriend(A, B, clock.instant());
+        var queries = new FriendQueries(repo, (a, b) -> blocked.contains(a) || blocked.contains(b));
+        assertThat(queries.friendsOf(A)).containsExactly(B);
+        assertThat(queries.friendsOf(B)).containsExactly(A);
+        assertThat(queries.blockedEitherWay(A, B)).isFalse();
+        blocked.add(A);
+        assertThat(queries.blockedEitherWay(B, A)).isTrue();
+    }
+
+    @Test
+    void performingFriendsCarryTheirStudioPlaceButOfflineOnesNever() {
+        repo.befriend(A, B, clock.instant());
+        performing = new FriendPresence.Performing(3, 2);
+        assertThat(social.list(A).friends().getFirst().presence().performing())
+                .isEqualTo(new FriendPresence.Performing(3, 2));
+        clock.now = clock.now.plusSeconds(5);
+        status = FriendPresence.Status.OFFLINE;
+        assertThat(social.list(A).friends().getFirst().presence().performing()).isNull();
     }
 
     @Test
