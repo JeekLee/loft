@@ -5,12 +5,15 @@ import { applyNotificationPush, notificationsQueryKey, notificationsQueryOptions
 import type { SocketClient } from "@/shared/api/realtime";
 
 /** Direct personal pushes bypass world sequence admission; reconnect always repairs missed delivery. */
-export function bindNotificationsSession(client: QueryClient, socket: Pick<SocketClient, "onMessage" | "onStatus">): () => void {
+export function bindNotificationsSession(client: QueryClient, socket: Pick<SocketClient, "onMessage" | "onStatus"> & Partial<Pick<SocketClient, "onClockOffset">>, now: () => number = Date.now): () => void {
   let disposed = false;
+  // Server-minus-client clock: perform alert age is judged on the server's clock (createdAt), not a skewed local one.
+  let offset = 0;
+  const offOffset = socket.onClockOffset?.(value => { offset = value; }) ?? (() => {});
   let generation = 0;
   const offMessage = socket.onMessage(message => {
     if (message.body.case === "notificationsChanged") {
-      applyNotificationPush(client, message.body.value);
+      applyNotificationPush(client, message.body.value, () => now() + offset);
       if (message.body.value.upserted.some(item => item.kind === NotificationKind.STUDIO_APPROVED
         || item.kind === NotificationKind.STUDIO_REJECTED || item.kind === NotificationKind.STUDIO_REVOKED)) {
         void client.invalidateQueries({ queryKey: myStudioQueryKey });
@@ -28,5 +31,5 @@ export function bindNotificationsSession(client: QueryClient, socket: Pick<Socke
       });
     }).catch(() => {});
   });
-  return () => { disposed = true; offMessage(); offStatus(); };
+  return () => { disposed = true; offMessage(); offStatus(); offOffset(); };
 }

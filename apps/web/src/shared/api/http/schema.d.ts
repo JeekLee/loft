@@ -2135,7 +2135,7 @@ export interface components {
             friendPerform: boolean;
         };
         NotificationPreferencesRequest: {
-            friendPerform: string;
+            friendPerform: boolean;
         };
         NotificationReadRequest: {
             ids: string[];

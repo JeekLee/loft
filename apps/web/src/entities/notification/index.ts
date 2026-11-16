@@ -127,12 +127,19 @@ export function subscribePerformAlerts(client: QueryClient, listener: (item: Not
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
+/**
+ * A re-point (R18) keeps the existing item's `createdAt`, so a pushed perform id older than this at receipt is never a
+ * new alert, even if this tab never saw it (beyond the loaded page, or pushed before the first REST load).
+ */
+export const PERFORM_ALERT_MAX_AGE_MS = 60_000;
 export const isLivePerform = (item: NotificationItem | undefined): boolean => item?.kind === "FRIEND_PERFORM_STARTED" && item.perform?.live === true;
-export function applyNotificationsChanged(client: QueryClient, change: Change): void {
+/** `serverNow` is the receipt time on the server's clock (the socket's Pong offset), the clock `createdAt` uses. */
+export function applyNotificationsChanged(client: QueryClient, change: Change, serverNow: () => number = Date.now): void {
   bookkeeping(client).pushVersion++;
   const seen = seenPerforms(client);
   const cached = new Set(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).map(item => item.id));
-  const fresh = change.upserted.filter(item => isLivePerform(item) && !seen.has(item.id) && !cached.has(item.id));
+  const oldest = serverNow() - PERFORM_ALERT_MAX_AGE_MS;
+  const fresh = change.upserted.filter(item => isLivePerform(item) && !seen.has(item.id) && !cached.has(item.id) && Date.parse(item.createdAt) >= oldest);
   for (const item of change.upserted) if (item.kind === "FRIEND_PERFORM_STARTED") seen.add(item.id);
   recordChange(client, change);
   pushListeners.get(client)?.forEach(listener => listener(change.upserted));
@@ -141,7 +148,7 @@ export function applyNotificationsChanged(client: QueryClient, change: Change): 
   const newest = fresh.at(-1);
   if (newest) performListeners.get(client)?.forEach(listener => listener(newest));
 }
-export function applyNotificationPush(client: QueryClient, change: NotificationsChanged): void {
+export function applyNotificationPush(client: QueryClient, change: NotificationsChanged, serverNow: () => number = Date.now): void {
   const kinds = [null, "STUDIO_APPROVED", "STUDIO_REJECTED", "STUDIO_REVOKED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED", "FRIEND_PERFORM_STARTED"] as const;
   const states = [null, "PENDING", "ACCEPTED", "DECLINED", "CANCELLED"] as const;
   applyNotificationsChanged(client, {
@@ -156,7 +163,7 @@ export function applyNotificationPush(client: QueryClient, change: Notifications
         friendRequest: state ? { state } : null,
         perform: item.perform ? { studioId: item.perform.studioId, floor: item.perform.floorNumber, slot: item.perform.slot, live: item.perform.live } : null }];
     }),
-  });
+  }, serverNow);
 }
 function patchReadCaches(client: QueryClient, read: Set<string>, unreadCount?: number): void {
   if (!read.size) return;
@@ -185,10 +192,11 @@ export function useReadNotifications() {
   } });
 }
 export type NotificationPreferences = components["schemas"]["NotificationPreferences"];
+export type NotificationPreferencesRequest = components["schemas"]["NotificationPreferencesRequest"];
 export const notificationPreferencesQueryKey = ["me", "notification-preferences"] as const;
 export const notificationPreferencesApi = {
   get: (signal?: AbortSignal) => http.get<NotificationPreferences>("/api/me/notification-preferences", { signal }),
-  update: (next: NotificationPreferences) => http.put<NotificationPreferences>("/api/me/notification-preferences", next),
+  update: (next: NotificationPreferencesRequest) => http.put<NotificationPreferences>("/api/me/notification-preferences", next),
 };
 export const useNotificationPreferences = () => useQuery({ queryKey: notificationPreferencesQueryKey, queryFn: ({ signal }) => notificationPreferencesApi.get(signal) });
 /** Optimistic switch; a failed PUT restores the previous value (M22 R20b). */
@@ -196,7 +204,7 @@ export function useUpdateNotificationPreferences() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: notificationPreferencesApi.update,
-    onMutate: async (next: NotificationPreferences) => {
+    onMutate: async (next: NotificationPreferencesRequest) => {
       await client.cancelQueries({ queryKey: notificationPreferencesQueryKey });
       const previous = client.getQueryData<NotificationPreferences>(notificationPreferencesQueryKey);
       client.setQueryData(notificationPreferencesQueryKey, next);

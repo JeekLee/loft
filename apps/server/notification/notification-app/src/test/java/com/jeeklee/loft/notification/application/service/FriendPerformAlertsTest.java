@@ -170,14 +170,19 @@ class FriendPerformAlertsTest {
 
     @Test
     void theThrottleIsPerRecipientAndFriendPair() {
-        alerts.started(STUDIO, ITEM_1, SINGER);
-        clock.advance(Duration.ofMinutes(1));
-        // FRIEND now hears of a different friend's perform: their own pair, not throttled by SINGER's alert.
+        // FRIEND heard of another friend's perform a minute ago: a different pair, so SINGER still alerts FRIEND.
         var otherSinger = UUID.randomUUID();
-        repository.rows.add(item(FRIEND, otherSinger, "perform:x:" + FRIEND, ITEM_1, true, clock.instant()));
-        assertThat(repository.latestPerform(FRIEND, SINGER)).isPresent();
-        assertThat(repository.latestPerform(FRIEND, otherSinger).orElseThrow().actor())
-                .isEqualTo(new UserId(otherSinger));
+        var other = item(FRIEND, otherSinger, "perform:x:" + FRIEND, ITEM_1, true, clock.instant());
+        repository.rows.add(other);
+        clock.advance(Duration.ofMinutes(1));
+        alerts.started(STUDIO, ITEM_2, SINGER);
+        var mine = inbox(FRIEND).stream()
+                .filter(n -> Objects.equals(n.actor(), new UserId(SINGER)))
+                .toList();
+        assertThat(mine)
+                .singleElement()
+                .satisfies(n -> assertThat(perform(n).itemId()).isEqualTo(ITEM_2));
+        assertThat(repository.rows).contains(other); // the other pair's item is untouched
     }
 
     @Test

@@ -18,7 +18,9 @@ import org.springframework.web.bind.annotation.*;
 public interface NotificationPreferencesApi {
     @Schema(name = "NotificationPreferencesRequest")
     record UpdateRequest(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, type = "boolean") @Nullable
+            // Nullable only so a missing value reaches NTF-003; the published contract is a required boolean.
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = Boolean.class, types = "boolean")
+            @Nullable
             Boolean friendPerform) {}
 
     @GetMapping

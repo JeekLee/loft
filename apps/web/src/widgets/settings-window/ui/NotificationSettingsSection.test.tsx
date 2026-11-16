@@ -38,3 +38,10 @@ it("optimistically flips the switch then rolls back a failed PUT with an inline 
   expect((await screen.findByRole("alert")).textContent).toBe("알림 설정을 바꾸지 못했어요. 다시 시도해 주세요.");
   await waitFor(() => expect((toggle as HTMLInputElement).checked).toBe(true));
 });
+
+it("a failed load says it could not load, not that a change failed, and offers a retry", async () => {
+  server.use(http.get("*/api/me/notification-preferences", () => HttpResponse.json({ code: "COM-500" }, { status: 500 })));
+  mount();
+  expect((await screen.findByRole("alert")).textContent).toBe("알림 설정을 불러오지 못했어요.");
+  expect(screen.getByRole("button", { name: "다시 시도" })).toBeTruthy();
+});

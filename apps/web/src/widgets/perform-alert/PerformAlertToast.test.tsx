@@ -25,7 +25,7 @@ function mount(loaded: NotificationItem[] = []) {
 }
 
 describe("friend perform toast", () => {
-  beforeEach(() => { vi.useFakeTimers(); });
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(Date.parse("2026-11-16T10:00:05Z")); });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
   it("shows a newly pushed live alert as a status with the visit action, then auto-dismisses after 8 s", () => {

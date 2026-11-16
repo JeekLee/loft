@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 class PerformNotificationSource {
+    private static final System.Logger LOG = System.getLogger(PerformNotificationSource.class.getName());
     private final FriendPerformAlerts alerts;
 
     PerformNotificationSource(FriendPerformAlerts alerts) {
@@ -23,8 +24,18 @@ class PerformNotificationSource {
         alerts.started(e.studioId(), e.itemId().value(), e.performerId().uuid());
     }
 
+    /**
+     * M22 R19: a failed end would leave "작업실로 가기" on an ended perform until the next boot sweep, so it is tried
+     * once more, at once, on this event thread (each attempt its own transaction; never on the playback path). A
+     * second failure reaches the publisher's log; the boot sweep stays the backstop.
+     */
     @EventListener
     public void ended(PerformEnded e) {
-        alerts.ended(e.itemId().value());
+        try {
+            alerts.ended(e.itemId().value());
+        } catch (RuntimeException first) {
+            LOG.log(System.Logger.Level.WARNING, "Ending perform alerts failed once; retrying", first);
+            alerts.ended(e.itemId().value());
+        }
     }
 }
