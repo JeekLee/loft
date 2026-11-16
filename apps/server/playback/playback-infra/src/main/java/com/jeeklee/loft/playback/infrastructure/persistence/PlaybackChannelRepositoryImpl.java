@@ -45,8 +45,8 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
                 entityManager.find(PlaybackChannelJpaEntity.class, channel.value(), LockModeType.PESSIMISTIC_WRITE);
         if (row == null) {
             // A delete of this channel committed while this lock waited for it (two engines on one database; one
-            // engine's channel lock rules it out). The channel is gone: never recreate it here, that would bring back
-            // a closed studio's channel.
+            // engine's channel lock rules it out). The channel is gone, and this lock never recreates it: that would
+            // bring back a closed studio's channel. (A later createIfAbsent of the other engine still can, TD-042.)
             throw ExceptionCreator.create(PlaybackErrorCode.CHANNEL_NOT_FOUND);
         }
         List<QueueItem> stored = items.findChannel(channel.value()).stream()
@@ -108,7 +108,7 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
     }
 
     @Override
-    public List<ChannelId> studioChannelsAfter(String after, int limit) {
+    public List<String> studioChannelsAfter(String after, int limit) {
         return entityManager
                 .createQuery(
                         "select c.channelId from PlaybackChannelJpaEntity c where c.channelId like 'studio:%'"
@@ -116,10 +116,7 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
                         String.class)
                 .setParameter("after", after)
                 .setMaxResults(limit)
-                .getResultList()
-                .stream()
-                .map(ChannelId::new)
-                .toList();
+                .getResultList();
     }
 
     @Override

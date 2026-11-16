@@ -106,6 +106,26 @@ class StudioChannelReconcilerTest {
         assertThat(f.channels.has(PUBLIC_1)).isTrue();
     }
 
+    @Test
+    void aStoredValueThatIsNotAChannelIdIsSkippedAndTheRunStillMovesPastIt() {
+        // Final review F3: the malformed row is the last of a full page. Parsing the page as a whole threw, the run
+        // never advanced, and no channel after the row was ever reconciled.
+        int page = StudioChannelReconciler.PAGE;
+        ChannelId[] ended = IntStream.range(0, page + 50)
+                .mapToObj(i -> ChannelId.studio(String.format("0190f5c4-0000-7000-8000-%012d", i)))
+                .toArray(ChannelId[]::new);
+        store(ended);
+        String malformed = ended[page - 2].value() + "~not-a-studio-id";
+        f.channels.malformedStudioRows.add(malformed);
+
+        assertThat(reconciler.reconcile()).isEqualTo(page + 50);
+
+        assertThat(f.channels.has(ended[page - 1])).isFalse();
+        assertThat(f.channels.has(ended[page + 49])).isFalse();
+        assertThat(f.channels.studioChannelsAfter("", page)).containsExactly(malformed);
+        assertThat(reconciler.reconcile()).isZero();
+    }
+
     private StudioChannelReconciler reconcilerOver(StudioDirectoryView studios) {
         return new StudioChannelReconciler(f.channels, studios, f.queue, TransactionOperations.withoutTransaction());
     }

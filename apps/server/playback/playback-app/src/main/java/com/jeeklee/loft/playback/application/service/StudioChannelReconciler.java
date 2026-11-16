@@ -20,7 +20,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <p>"Gone" is only ever the studio BC's authoritative answer: {@link StudioDirectoryView#studio} reads the studio row
  * from the database on every call (no cache), and an ended studio never becomes active again — a new allocation gets
  * a new id (UUID v7, {@code StudioIdGenerator}). A lookup that fails, or an id the studio BC rejects
- * ({@link StudioDirectoryView#wellFormed}), is skipped with a warning, never read as gone. A live studio's
+ * ({@link StudioDirectoryView#wellFormed}), is skipped with a warning, never read as gone; so is a stored value that
+ * is not a channel id at all, and the run still moves past it. A live studio's
  * channel is never cleared: channels are only created by changes that first found the studio active.
  *
  * <p>Clearing goes through {@link QueueService#clear} ({@link PlaybackEngine#close}): the channel's engine lock, then
@@ -72,10 +73,11 @@ public class StudioChannelReconciler {
         int cleared = 0;
         for (int page = 0; page < MAX_PAGES; page++) {
             String after = resumeAfter;
-            List<ChannelId> batch =
+            List<String> batch =
                     Objects.requireNonNull(reads.execute(status -> channels.studioChannelsAfter(after, PAGE)));
-            for (ChannelId channel : batch) {
-                if (gone(channel) && clear(channel)) {
+            for (String stored : batch) {
+                Optional<ChannelId> channel = parse(stored);
+                if (channel.isPresent() && gone(channel.get()) && clear(channel.get())) {
                     cleared++;
                 }
             }
@@ -83,9 +85,19 @@ public class StudioChannelReconciler {
                 resumeAfter = "";
                 return cleared;
             }
-            resumeAfter = batch.getLast().value();
+            resumeAfter = batch.getLast();
         }
         return cleared;
+    }
+
+    /** A stored id that is not a channel id is skipped, never cleared, and never stops the run (final review F3). */
+    private static Optional<ChannelId> parse(String stored) {
+        try {
+            return Optional.of(new ChannelId(stored));
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING, "Stored channel id " + stored + " is malformed; skipped");
+            return Optional.empty();
+        }
     }
 
     private boolean gone(ChannelId channel) {
