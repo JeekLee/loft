@@ -290,7 +290,7 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 
 | Code | HTTP | 화면 글자 | Meaning |
 |---|---|---|---|
-| MSG-001 | 400 | 쪽지는 1–500자로 써 주세요 | Empty, blank-only (whitespace, `\p{Z}`, zero-width and Hangul fillers) or over 500 code points (C0 controls except `\n` are removed first) |
+| MSG-001 | 400 | 쪽지는 1–500자로 써 주세요 | Empty, blank-only (whitespace, `\p{Z}`, zero-width and Hangul fillers) or over 500 code points (C0 controls except `\n` and the bidi controls U+202A–U+202E, U+2066–U+2069 are removed first) |
 | MSG-002 | 404 | 찾을 수 없는 사람이에요 | Recipient missing or deleted (no handle match, too) |
 | MSG-003 | 400 | 나에게는 쪽지를 보낼 수 없어요 | Self |
 | MSG-004 | 403 | 쪽지를 받지 않는 사람이에요 | Recipient blocked me **or** receives from nobody (identical: the block is never revealed) |
