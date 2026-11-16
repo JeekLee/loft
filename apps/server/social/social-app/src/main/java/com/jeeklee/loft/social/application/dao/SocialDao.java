@@ -10,4 +10,9 @@ public interface SocialDao {
     List<FriendRequest> requests(UserId me);
 
     boolean accepts(UserId me);
+
+    /** One friendship check; adapters answer it with a single keyed lookup. */
+    default boolean areFriends(UserId a, UserId b) {
+        return friends(a).contains(b);
+    }
 }
