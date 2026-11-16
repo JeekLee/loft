@@ -73,8 +73,11 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 - 커밋 후 리스너에서 DB 를 쓰면 `REQUIRES_NEW`. `[pfplay-platform KNOWN_ISSUES D-1]`
 - 아웃박스는 쓰지 않는다(이유와 재검토 조건: `docs/adr/0003-no-outbox-in-v1.md`, `loft-realtime`).
 - **재생·업로드(M5)**:
+  - 채널을 쓰는 모든 경로(`lock`/`save`/`delete`, 재조정 포함)는 엔진 슬롯 잠금 → `playback_channel` 행 `FOR UPDATE` → `playback_item` 순서다(KI-055). 항목을 먼저 지우면 교착한다. `lock()` 은 지워진 채널을 다시 만들지 않는다(`PLY-010`).
+  - `StudioChannelReconciler`(TD-024)는 studio BC 가 "활성 아님"이라고 답한 작업실의 채널만 지운다. 조회 오류, studio BC 가 거부하는 id, 채널 id 가 아닌 저장값은 경고 후 건너뛰고 지우지 않는다.
+  - 탈퇴한 주인의 작업실 반납(`returnStudioOfDeletedAccount`)은 작업실을 찾기 **전에** 분양 잠금(`lockForAllocation`)을 잡는다(TD-015). 순서: 사용자 행 → 분양 잠금 → 작업실 행. 그 사이 회수된 작업실은 아무것도 하지 않는다. 끝나는 작업실의 문 사진·공지·단골·차단은 끝내는 유스케이스가 같은 트랜잭션에서 지운다(`BEFORE_COMMIT` 리스너 안에서 낸 이벤트의 `BEFORE_COMMIT` 리스너는 돌지 않는다).
   - `playback` 의 타임라인은 `PlaybackEngine` 의 채널 잠금 아래에서만 바뀐다(ADR-0015). 잠금 아래에서는 저장(자기 트랜잭션)과 메모리 전이만 하고, 외부 I/O(SoundCloud oEmbed 정보, 추가할 업로드 조회)는 채널 잠금 밖·앞에서 한다. 업로드 추가와 삭제 정리는 업로드별 잠금을 조회부터 채널 커밋까지 공유하고 업로드 → 채널 순서를 지킨다(R40). `PlaybackPublisher` 구현은 큐에 넣고 바로 돌아가며 던지지 않는다(R24). 곡 끝은 `PlaybackScheduler` 포트, 시간은 주입한 `Clock` 만 — 테스트는 가상 시계·가상 스케줄러로 돈다. 큐는 끝난 곡을 끝날 때 지운다(재시작하면 지금 곡이 처음부터, KI-033).
-  - `upload` 는 검사(형식·길이·용량, 사용자 잠금)를 마친 뒤 객체를 먼저 저장하고 행을 커밋한다. 객체 삭제는 커밋 뒤 대기열(`upload_object_removals`)로, 실패하면 다음 정리에서 다시. OCI 호출은 짧은 제한(연결·읽기 타임아웃, ~10초 안 최대 3번, 넘으면 `UPL-008`, R34)을 둔다 — SDK 기본 재시도(~600초)는 Cloudflare 제한을 넘긴다. 읽기 URL(PAR)은 응답의 `GET …/media` 에서만 주고 로그·이벤트·방송에 넣지 않는다(KI-035).
+  - `upload` 는 검사(형식·길이·용량, 사용자 잠금)를 마친 뒤 객체를 먼저 저장하고 행을 커밋한다. upload BC 의 객체 쓰기(mp3, 커버, 문 사진, 새 종류도)는 모두 PUT **전에** `ObjectWriteJournal` 의도를 독립 커밋하고, 행 트랜잭션이 `lockOwner` 다음 `claim` 으로 가져간다. 정리가 이미 가져갔으면 `UPL-008`(TD-024). 의도 없이 PUT 하지 않는다. 객체 삭제는 커밋 뒤 대기열(`upload_object_removals`)로, 실패하면 다음 정리에서 다시. OCI 호출은 짧은 제한(연결·읽기 타임아웃, ~10초 안 최대 3번, 넘으면 `UPL-008`, R34)을 둔다 — SDK 기본 재시도(~600초)는 Cloudflare 제한을 넘긴다. 읽기 URL(PAR)은 응답의 `GET …/media` 에서만 주고 로그·이벤트·방송에 넣지 않는다(KI-035).
 
 ## 예외와 API
 
