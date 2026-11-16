@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { acknowledgeNotificationVisit, subscribeNotificationPushes, notificationBadge, notificationItems, notificationRelativeTime, notificationSentence, notificationsQueryKey, useNotifications, useReadNotifications, type NotificationItem } from "@/entities/notification";
+import { acknowledgeNotificationVisit, subscribeNotificationPushes, notificationItems, notificationRelativeTime, notificationSentence, notificationsQueryKey, useNotifications, useReadNotifications, type NotificationItem } from "@/entities/notification";
 import { refreshFriends, useFriendMutations } from "@/entities/friend";
 import { useVisitPerformingFriend } from "@/features/friend-visit";
 import { useMyStudio } from "@/entities/studio";
@@ -9,6 +9,7 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { Modal } from "@/shared/ui/modal";
 import { buttonClass } from "@/shared/ui/button";
+import { CountBadge } from "@/shared/ui/count-badge";
 import { tokens } from "@/shared/ui/tokens";
 import "./notification-inbox.css";
 
@@ -26,7 +27,6 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   const bell = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLElement>(null);
   const id = useId();
-  const badge = notificationBadge(query.data?.pages[0]?.unreadCount ?? 0);
   const items = notificationItems(query.data).filter(shownUntilMessageRows);
   // The set is a snapshot of loaded ids at open. Push arrivals never enter it.
   const eligible = useRef(new Set<string>());
@@ -89,7 +89,7 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   return <div ref={root} className="notification-inbox relative">
     <button ref={bell} type="button" aria-label={t("notification.badge", { count: query.data?.pages[0]?.unreadCount ?? 0 })} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} className={`relative flex size-12 items-center justify-center border bg-surface text-text hover:border-primary ${open ? "border-primary" : "border-border"}`}>
       <svg aria-hidden="true" className="size-5" viewBox="0 0 10 10" shapeRendering="crispEdges" fill="currentColor"><path d="M4 0h2v1H4zM3 1h4v1H3zM2 2h6v4H2zM1 6h8v1H1zM0 7h10v1H0zM4 8h2v2H4z" /></svg>
-      {badge ? <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center border-2 border-bg bg-danger px-1 text-xs font-semibold text-primary-on">{badge}</span> : null}
+      <CountBadge count={query.data?.pages[0]?.unreadCount ?? 0} />
     </button>
     {open ? phone ? <Modal title={t("notification.title")} onClose={close} phoneSheet closeInHeader headerDetail={{ leading: null, subtitle: t("notification.retention"), handle: true }}><div id={id}>{content}</div></Modal> : <section ref={dialog} id={id} tabIndex={-1} role="dialog" aria-label={t("notification.title")} className="absolute right-0 top-full mt-2 border border-border border-t-primary bg-surface-raised text-text outline-none" style={{ width: tokens.layout.notification.width, maxWidth: `calc(100vw - ${tokens.spacing[6]})`, boxShadow: tokens.shadow.floating }}>
       <header className="flex min-h-12 items-center justify-between gap-2 border-b border-border px-4"><h2 className="font-semibold">{t("notification.title")}</h2><span className="text-xs text-text-muted">{t("notification.retention")}</span></header>{content}

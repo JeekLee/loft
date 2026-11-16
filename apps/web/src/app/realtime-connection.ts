@@ -9,9 +9,11 @@ import type { Voice } from "@/entities/voice";
 import { bindWorldSession, type World } from "@/entities/world";
 import { createSocketClient, type SocketClient } from "@/shared/api/realtime";
 import { clientEnv } from "@/shared/config/client-env";
+import { features } from "@/shared/config/features";
 
 import { bindNotificationsSession } from "./notifications-binding";
 import { bindFriendsSession } from "./friends-binding";
+import { bindMessagesSession } from "./messages-binding";
 import { type AppPlayback, bindPlaybackSession } from "./playback-binding";
 import { bindPerformSession, type PerformAudioPorts } from "./perform-binding";
 import { bindVoiceSession } from "./voice-binding";
@@ -59,6 +61,8 @@ export function useRealtimeConnection(
     const unbind = bindConnectionStore(client);
     const unbindFriends = bindFriendsSession(queryClient, client);
     const unbindNotifications = bindNotificationsSession(queryClient, client);
+    // M22 R4: no message cache work at all with the flag off.
+    const unbindMessages = features.messages ? bindMessagesSession(queryClient, client) : () => {};
     const unbindWorld = world ? bindWorldSession(world, client) : () => {};
     // After the world binding: voice reads the world state the Snapshot just produced.
     const unbindVoice = world && voice ? bindVoiceSession(voice, world, client) : () => {};
@@ -150,6 +154,7 @@ export function useRealtimeConnection(
       offRejected();
       unbindFriends();
       unbindNotifications();
+      unbindMessages();
       unbind();
       unbindPerform();
       unbindVoice();

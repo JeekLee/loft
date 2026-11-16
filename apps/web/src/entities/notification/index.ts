@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions, useQuery, useInfiniteQuery, useMuta
 import type { NotificationsChanged } from "@loft/protocol";
 import { http, type components } from "@/shared/api/http";
 import { t } from "@/shared/lib/i18n";
+import { countBadgeText } from "@/shared/ui/count-badge";
 
 export type NotificationItem = components["schemas"]["NotificationItem"];
 export type NotificationKind = NotificationItem["kind"];
@@ -217,7 +218,7 @@ export function useUpdateNotificationPreferences() {
     onSettled: () => client.invalidateQueries({ queryKey: notificationPreferencesQueryKey }),
   });
 }
-export const notificationBadge = (count: number): string | null => count === 0 ? null : count > 9 ? "9+" : String(count);
+export const notificationBadge = countBadgeText;
 export function notificationRelativeTime(createdAt: string, now: () => number): string {
   const timestamp = Date.parse(createdAt);
   const current = now();
