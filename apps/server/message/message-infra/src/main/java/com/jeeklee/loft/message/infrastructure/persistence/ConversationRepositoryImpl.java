@@ -23,12 +23,25 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
         this.em = em;
     }
 
+    /**
+     * Takes the users' advisory locks in ascending lock-key order ({@code hashtext} of the id, computed by PostgreSQL
+     * and sorted there): the order is exact even when two ids' keys collide (a shared key is taken once), so two
+     * transactions locking overlapping users can never wait on each other in a cycle.
+     */
     @Override
-    public void lockUser(UserId user) {
-        em.createNativeQuery("select 1 from pg_advisory_xact_lock(:space, hashtext(:user))")
-                .setParameter("space", USER_LOCK_SPACE)
-                .setParameter("user", user.toString())
-                .getSingleResult();
+    public void lockUsers(Collection<UserId> users) {
+        @SuppressWarnings("unchecked")
+        List<Integer> keys = em.createNativeQuery(
+                        "select distinct hashtext(u) as k from unnest(cast(:users as text[])) as u order by k",
+                        Integer.class)
+                .setParameter(
+                        "users", users.stream().map(UserId::toString).distinct().toArray(String[]::new))
+                .getResultList();
+        for (Integer key : keys)
+            em.createNativeQuery("select 1 from pg_advisory_xact_lock(:space, :key)")
+                    .setParameter("space", USER_LOCK_SPACE)
+                    .setParameter("key", key)
+                    .getSingleResult();
     }
 
     @Override
@@ -119,6 +132,15 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
      * as the next statement starts from a snapshot taken after the locks (a READ COMMITTED update that waited for a
      * row lock would otherwise recount from its pre-wait snapshot and miss the message that just committed).
      */
+    private List<String> lockConversations(Collection<String> conversations) {
+        @SuppressWarnings("unchecked")
+        List<String> locked = em.createNativeQuery(
+                        "select id from loft.conversation where id in (:ids) order by id for update", String.class)
+                .setParameter("ids", conversations)
+                .getResultList();
+        return locked;
+    }
+
     private void lockParticipants(Collection<String> conversations) {
         em.createNativeQuery(
                         "select 1 from loft.conversation_participant where conversation_id in (:ids) order by conversation_id,user_id for update")
@@ -163,20 +185,24 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
 
     @Override
     public List<Tombstone> forget(UserId user) {
-        // Waits for the user's in-flight sends and sends to them (both take this lock); later ones re-check the
-        // account under the lock and find it gone.
-        lockUser(user);
+        // The one lock order (ADR-0030): advisory → conversation rows → message rows → participant rows.
+        // The advisory lock waits for the user's in-flight sends and sends to them; later ones re-check the account
+        // under the lock and find it gone.
+        lockUsers(List.of(user));
         @SuppressWarnings("unchecked")
-        List<String> ids = em.createNativeQuery(
+        List<String> found = em.createNativeQuery(
                         "select conversation_id from loft.conversation_participant where user_id=:user", String.class)
                 .setParameter("user", user.value())
                 .getResultList();
         List<Tombstone> tombstones = new ArrayList<>();
+        // Conversation rows next: the purge's "skip locked" then passes them; one it already took is waited for while
+        // holding nothing else, and is gone afterwards (only the rows still there are handled).
+        List<String> ids = found.isEmpty() ? List.of() : lockConversations(found);
         if (!ids.isEmpty()) {
-            lockParticipants(ids);
             em.createNativeQuery("delete from loft.message where conversation_id in (:ids)")
                     .setParameter("ids", ids)
                     .executeUpdate();
+            lockParticipants(ids);
             @SuppressWarnings("unchecked")
             List<Object[]> left = em.createNativeQuery(
                             "update loft.conversation_participant set counterpart_deleted=true,unread_count=0,last_read_message_id=null where conversation_id in (:ids) and user_id<>:user returning conversation_id,user_id")

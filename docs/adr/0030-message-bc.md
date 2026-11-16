@@ -66,12 +66,34 @@ moved back), the counterpart's `unread_count + 1` and the sender's `has_sent`. T
 the purge deleted it first, the send simply creates a fresh conversation (no foreign-key failure). Sending into a
 conversation that had gone quiet past 90 days recounts both unread counts exactly (invisible old messages stop
 counting). The `+1` is skipped when the new message sorts at or behind the recipient's read cursor: the two people send
-under different locks, so an id minted earlier can commit after the other side already read past a later one. Every
-writer of several participant rows (append, purge recount, account deletion) first locks them in (conversation, user)
-order, which rules out deadlocks between them and makes a following recount statement start from a snapshot taken
-after the locks (a READ COMMITTED update that waited for a row lock would recount from its pre-wait snapshot). Read-up-to moves the cursor forward only
+under different locks, so an id minted earlier can commit after the other side already read past a later one. Participant rows
+are locked in (conversation, user) order by a `select … for update` of their own before any recount, so the recount
+statement starts from a snapshot taken after the locks (a READ COMMITTED update that waited for a row lock would recount
+from its pre-wait snapshot). Read-up-to moves the cursor forward only
 and recounts unread exactly in a second statement after the row lock, so a concurrent send's increment is neither lost
 nor doubled.
+
+**One lock order (deadlock freedom).** Every path that locks message-BC rows takes them in this order, and within a
+level in a fixed order:
+
+1. per-user advisory locks — ascending lock key (`hashtext` of the id, computed and sorted by PostgreSQL, each distinct
+   key once), so two ids with colliding keys cannot be taken in opposite orders;
+2. conversation rows — by id (`for update`);
+3. message rows (inserted or deleted);
+4. participant rows — by (conversation, user) (`select … for update`).
+
+Send: 1 (both people) → 2 (`getOrCreate`) → 3 (insert) → 4 (append's unread/has_sent, quiet recount). Account deletion
+(`forget`): 1 (the user) → 2 (all the user's conversations, ascending) → 3 (delete their messages) → 4 → updates and
+deletes of rows it already holds. Read-up-to: 4 only (one row). Message purge: 3 (`for update skip locked`) → 4 (recount).
+Conversation purge: 2 (`for update skip locked`) → its cascade into 3 and 4. A transaction only ever waits for a lock
+at a level at or after the levels it holds, except where `skip locked` makes it not wait at all (the purges skip what a
+send or a deletion holds), so no wait cycle can form. Each level uses its own key space, so the comparators of different
+levels (lock key, conversation id, (conversation, user)) never need to agree. Read-only queries take no row locks.
+`MessageRaceIT` holds the purge between deleting an old message and locking participants while the deletion cleanup
+runs: in the earlier order (participants before messages) PostgreSQL chose the cleanup as deadlock victim and a
+message survived; now both commit. As a belt-and-braces measure the `UserDeletedEvent` cleanup retries a lost lock race
+(deadlock victim or lock timeout) in a fresh transaction up to 3 times and logs an error on final failure, so R13 never
+breaks silently.
 
 **Transport (ADR-0003, ADR-0028).** message-app publishes `MessageSent` inside the send transaction and
 `ConversationRead` inside the read transaction (consumers that write join with BEFORE_COMMIT). `MessageChanges`

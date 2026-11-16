@@ -18,11 +18,11 @@ final class InMemoryMessages implements ConversationRepository, MessageSettingRe
             .thenComparing(m -> m.id().value())
             .reversed();
 
-    final List<UserId> locks = new ArrayList<>();
+    final List<Set<UserId>> locks = new ArrayList<>();
 
     @Override
-    public void lockUser(UserId user) {
-        locks.add(user);
+    public void lockUsers(Collection<UserId> users) {
+        locks.add(Set.copyOf(users));
     }
 
     @Override
