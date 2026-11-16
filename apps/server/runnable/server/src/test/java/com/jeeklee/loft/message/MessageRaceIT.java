@@ -45,6 +45,9 @@ class MessageRaceIT {
     ConversationRepository conversations;
 
     @Autowired
+    MessageAccountDeletion accountDeletion;
+
+    @Autowired
     MessageRetention retention;
 
     @Autowired
@@ -174,7 +177,8 @@ class MessageRaceIT {
      * N1: the purge holds a deleted old message and next locks the conversation's participant rows (the two steps of
      * {@code purgeMessages}, run here with a pause between them); the account cleanup runs in between. Under the one
      * lock order (conversation → message → participant) the cleanup waits on the message while holding no participant
-     * row, so both commit; in the old order (participants first) they deadlocked.
+     * row, so both commit; in the old order (participants first) they deadlocked. The cleanup runs without the listener's
+     * retry, so a regression of the order fails here.
      */
     @Test
     void accountDeletionAndThePurgeOfTheSameConversationBothCommit() throws Exception {
@@ -207,8 +211,9 @@ class MessageRaceIT {
                     conversation);
         }));
         assertThat(deleted.await(20, TimeUnit.SECONDS)).isTrue();
-        Future<?> deletion = pool.submit(() -> accounts.delete(
-                new com.jeeklee.loft.identity.domain.model.UserId(gone.id().toString())));
+        // The cleanup itself, without the event listener's retry: a deadlock (a lock-order regression) fails this test
+        // instead of being retried away.
+        Future<?> deletion = pool.submit(() -> accountDeletion.delete(new UserId(gone.id())));
         // The cleanup reaches the conversation's messages and waits for the purge's deleted row.
         awaitBlockedOnLock("transactionid", "delete from loft.message where conversation_id in");
         release.countDown();

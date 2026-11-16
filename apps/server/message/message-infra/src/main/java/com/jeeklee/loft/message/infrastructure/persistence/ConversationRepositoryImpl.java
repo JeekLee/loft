@@ -127,10 +127,8 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
     }
 
     /**
-     * Locks the participant rows of {@code conversations} in one global order (conversation, user). Every writer of
-     * several participant rows takes them this way first, so they never deadlock each other, and a recount that runs
-     * as the next statement starts from a snapshot taken after the locks (a READ COMMITTED update that waited for a
-     * row lock would otherwise recount from its pre-wait snapshot and miss the message that just committed).
+     * Locks the conversation rows of {@code conversations} by ascending id (level 2 of ADR-0030's lock order) and
+     * returns the ids still there (one the purge deleted meanwhile is gone).
      */
     private List<String> lockConversations(Collection<String> conversations) {
         @SuppressWarnings("unchecked")
@@ -141,6 +139,12 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
         return locked;
     }
 
+    /**
+     * Locks the participant rows of {@code conversations} in one global order (conversation, user). Every writer of
+     * several participant rows takes them this way first, so they never deadlock each other, and a recount that runs
+     * as the next statement starts from a snapshot taken after the locks (a READ COMMITTED update that waited for a
+     * row lock would otherwise recount from its pre-wait snapshot and miss the message that just committed).
+     */
     private void lockParticipants(Collection<String> conversations) {
         em.createNativeQuery(
                         "select 1 from loft.conversation_participant where conversation_id in (:ids) order by conversation_id,user_id for update")
