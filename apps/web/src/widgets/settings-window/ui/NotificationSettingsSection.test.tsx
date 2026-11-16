@@ -9,7 +9,7 @@ import { NotificationSettingsSection } from "./NotificationSettingsSection";
 const flags = vi.hoisted(() => ({ features: { voice: true, perform: true, messages: true } }));
 vi.mock("@/shared/config/features", () => flags);
 const server = setupServer();
-/** `GET|PUT /api/me/message-settings` (R10); PUT answers with `status` when given. */
+/** `GET|PUT /api/me/message-settings` (R10): `get` fails the load with that status; `put` may hold or replace the PUT answer. */
 function messageSettings(initial: "EVERYONE" | "FRIENDS" | "NOBODY" = "EVERYONE", { put, get }: { put?: () => Promise<Response | undefined>; get?: number } = {}) {
   const state = { receive: initial, puts: [] as unknown[] };
   server.use(
