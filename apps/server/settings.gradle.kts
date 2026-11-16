@@ -48,5 +48,9 @@ include(
     "notification:notification-app",
     "notification:notification-api",
     "notification:notification-infra",
+    "message:message-domain",
+    "message:message-app",
+    "message:message-api",
+    "message:message-infra",
     "runnable:server",
 )
