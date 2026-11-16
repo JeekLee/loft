@@ -222,7 +222,8 @@ public final class WorldActor {
             boolean perform,
             com.jeeklee.loft.world.application.port.StudioBans bans) {
         this.bans = bans;
-        this.stages = new WorldStages(perform, clock, rooms, members, this::reply, this::broadcast, pending::add);
+        this.stages = new WorldStages(
+                perform, clock, rooms, members, this::reply, this::broadcast, pending::add, pending::add);
         this.roomRegistry = new RoomRegistry(occupancyEvents, maps.hall().id());
         this.metrics = metrics;
         this.settings = settings;
@@ -307,6 +308,8 @@ public final class WorldActor {
                     outbox.performState(state);
                 } else if (out instanceof AudibleSet audible) {
                     outbox.audibleSet(audible);
+                } else if (out instanceof com.jeeklee.loft.world.application.port.StageChange change) {
+                    outbox.stageChanged(change);
                 } else if (out instanceof Addressed(ConnectionId to, WorldReply reply)) {
                     if ((reply instanceof WorldReply.Snapshot || reply instanceof WorldReply.StudioEntered)
                             && index + 1 < pending.size()

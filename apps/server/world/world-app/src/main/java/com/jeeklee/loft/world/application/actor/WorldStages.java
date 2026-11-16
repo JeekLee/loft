@@ -4,6 +4,7 @@ import com.jeeklee.loft.world.application.actor.WorldActor.FloorState;
 import com.jeeklee.loft.world.application.actor.WorldActor.Member;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.PerformState;
+import com.jeeklee.loft.world.application.port.StageChange;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
@@ -34,6 +35,7 @@ final class WorldStages {
     private final BiConsumer<ConnectionId, WorldReply> reply;
     private final BiConsumer<FloorState, FloorEvent> broadcast;
     private final Consumer<PerformState> emit;
+    private final Consumer<StageChange> changes;
 
     WorldStages(
             boolean perform,
@@ -42,7 +44,8 @@ final class WorldStages {
             Map<ParticipantId, Member> members,
             BiConsumer<ConnectionId, WorldReply> reply,
             BiConsumer<FloorState, FloorEvent> broadcast,
-            Consumer<PerformState> emit) {
+            Consumer<PerformState> emit,
+            Consumer<StageChange> changes) {
         this.perform = perform;
         this.clock = clock;
         this.stages = new Stages(clock.millis());
@@ -51,6 +54,7 @@ final class WorldStages {
         this.reply = reply;
         this.broadcast = broadcast;
         this.emit = emit;
+        this.changes = changes;
     }
 
     void baseline(FloorState room, ConnectionId connection) {
@@ -82,6 +86,7 @@ final class WorldStages {
         if (previous != null) endStage(c.studioId(), previous.itemId(), now);
         Presence p = member.presence;
         stages.put(c.studioId(), new Stage(c.itemId(), c.performer(), p.position(), p.facing(), true, Map.of()));
+        changes.accept(new StageChange(StageChange.Kind.BEGAN, c.studioId(), c.itemId(), c.performer()));
         place(member, target, p.facing(), now);
         stageChanged(room);
     }
@@ -115,6 +120,7 @@ final class WorldStages {
         Stage stage = stages.get(studioId);
         if (stage == null || !stage.itemId().equals(itemId)) return;
         stages.remove(studioId);
+        ended(studioId, stage);
         FloorState room = rooms.get(studioId);
         Member member = members.get(stage.performer());
         if (room != null) {
@@ -195,9 +201,16 @@ final class WorldStages {
         Stage stage = stageOf(member.floor);
         if (stage == null) return;
         if (isPerformer(member)) {
-            stages.remove(Objects.requireNonNull(member.floor.room).studioId());
+            String studioId = Objects.requireNonNull(member.floor.room).studioId();
+            stages.remove(studioId);
+            ended(studioId, stage);
             stageChanged(member.floor);
         } else changeStage(member.floor, stage.hold(member.presence.userId(), false, clock.instant()));
+    }
+
+    /** Every removal of a stage reports it, so the perform alerts end whatever dropped it (M22 FWS, serverB I2). */
+    private void ended(String studioId, Stage stage) {
+        changes.accept(new StageChange(StageChange.Kind.ENDED, studioId, stage.itemId(), stage.performer()));
     }
 
     void stageChanged(FloorState room) {

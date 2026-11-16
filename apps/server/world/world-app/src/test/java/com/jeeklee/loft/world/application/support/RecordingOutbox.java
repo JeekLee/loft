@@ -50,6 +50,18 @@ public final class RecordingOutbox implements WorldOutbox {
         log.add(update);
     }
 
+    @Override
+    public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {
+        log.add(change);
+    }
+
+    public List<com.jeeklee.loft.world.application.port.StageChange> stageChanges() {
+        return log.stream()
+                .filter(com.jeeklee.loft.world.application.port.StageChange.class::isInstance)
+                .map(com.jeeklee.loft.world.application.port.StageChange.class::cast)
+                .toList();
+    }
+
     public List<com.jeeklee.loft.world.application.port.PerformState> performStates() {
         return log.stream()
                 .filter(com.jeeklee.loft.world.application.port.PerformState.class::isInstance)

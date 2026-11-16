@@ -275,7 +275,7 @@
 | Term | Meaning |
 |---|---|
 | `FRIEND_PERFORM_STARTED` | Kind 6: a friend began a perform in their own allocated studio. Payload `{studioId, floor, slot, itemId, live}`, REST `perform: {studioId, floor, slot, live}`, proto `NotificationPerform perform = 8`. Dedupe `perform:<itemId>:<recipient>`. 화면: "친구 ○○님이 작업실(3층 2번)에서 공연을 시작했어요", 끝나면 "· 끝났어요" |
-| `PerformStarted` / `PerformEnded` | playback-app events (`studioId`, `itemId`, `performerId`, `at` / `studioId`, `itemId`, `at`), published off the channel lock from the `playback-perform-events` thread |
+| `PerformStarted` / `PerformEnded` | playback-app events (`studioId`, `itemId`, `performerId`, `at` / `studioId`, `itemId`, `at`), published from the world's stage changes (`StageChange`) by `api.realtime.PerformStageEvents` on the `perform-stage-events` thread, off the actor and the channel lock (ADR-0031) |
 | `FriendshipEnded` | social-app event `(a, b)`: unfriend, or a block between friends; published in that social transaction |
 | `FriendQueries` | social-app public query: `friendsOf(user)` (ids), `blockedEitherWay(a, b)` |
 | re-point | Within 30 minutes of the last alert of one (recipient, friend) pair, a new perform replaces the existing item's payload instead of creating an item (no new id, so no new toast) |

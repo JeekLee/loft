@@ -31,4 +31,10 @@ public interface WorldOutbox {
      * on the wire after that baseline (the client resets its version there, M3 V6).
      */
     void audibleSet(AudibleSet update);
+
+    /**
+     * A stage began or ended (M22 FWS): queued after the command's other output, in actor order. Implementations hand
+     * it to their own thread; nothing here may wait or call playback.
+     */
+    void stageChanged(StageChange change);
 }

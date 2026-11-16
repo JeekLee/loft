@@ -51,6 +51,74 @@ class WorldActorStageTest extends WorldActorTestBase {
         return outbox.audibleSetsOf(user(n)).getLast();
     }
 
+    static com.jeeklee.loft.world.application.port.StageChange began(String item, int performer) {
+        return new com.jeeklee.loft.world.application.port.StageChange(
+                com.jeeklee.loft.world.application.port.StageChange.Kind.BEGAN, "public-2", item, user(performer));
+    }
+
+    static com.jeeklee.loft.world.application.port.StageChange ended(String item, int performer) {
+        return new com.jeeklee.loft.world.application.port.StageChange(
+                com.jeeklee.loft.world.application.port.StageChange.Kind.ENDED, "public-2", item, user(performer));
+    }
+
+    /** M22 FWS (serverB I2): the stage the alerts follow is the world's, begun and ended exactly once. */
+    @Test
+    void an_accepted_begin_and_playbacks_end_report_the_stage_change_once() {
+        setupStage();
+        actor.tell(new WorldCommand.BeginStage("public-2", "item", user(1)));
+        actor.tell(new WorldCommand.EndStage("public-2", "item"));
+        actor.tell(new WorldCommand.EndStage("public-2", "item"));
+        assertThat(outbox.stageChanges()).containsExactly(began("item", 1), ended("item", 1));
+    }
+
+    @Test
+    void the_performer_leaving_the_room_ends_the_stage() {
+        setupStage();
+        actor.tell(new WorldCommand.StudioChanged(studio("target", 2, 1, user(9))));
+        outbox.clear();
+        actor.tell(new WorldCommand.VisitStudio(user(1), conn("a"), "target", EntryGrant.NONE));
+        assertThat(outbox.stageChanges()).containsExactly(ended("item", 1));
+        // Playback's own end later finds no stage and reports nothing again.
+        actor.tell(new WorldCommand.EndStage("public-2", "item"));
+        assertThat(outbox.stageChanges()).containsExactly(ended("item", 1));
+    }
+
+    @Test
+    void the_performer_removed_from_the_world_ends_the_stage() {
+        setupStage();
+        outbox.clear();
+        actor.tell(new WorldCommand.Leave(user(1)));
+        assertThat(outbox.stageChanges()).containsExactly(ended("item", 1));
+    }
+
+    @Test
+    void a_listener_leaving_keeps_the_stage() {
+        setupStage();
+        actor.tell(new WorldCommand.StudioChanged(studio("target", 2, 1, user(9))));
+        outbox.clear();
+        actor.tell(new WorldCommand.VisitStudio(user(2), conn("b"), "target", EntryGrant.NONE));
+        actor.tell(new WorldCommand.Leave(user(3)));
+        assertThat(outbox.stageChanges()).isEmpty();
+    }
+
+    @Test
+    void a_begin_the_world_ignores_reports_nothing() {
+        setupStage();
+        actor.tell(new WorldCommand.EndStage("public-2", "item"));
+        join(4, "d");
+        outbox.clear();
+        actor.tell(new WorldCommand.BeginStage("public-2", "other", user(4)));
+        assertThat(outbox.stageChanges()).isEmpty();
+    }
+
+    @Test
+    void a_new_item_ends_the_previous_stage_before_it_begins() {
+        setupStage();
+        outbox.clear();
+        actor.tell(new WorldCommand.BeginStage("public-2", "next", user(2)));
+        assertThat(outbox.stageChanges()).containsExactly(ended("item", 1), began("next", 2));
+    }
+
     @Test
     void visiting_another_room_ends_the_performers_stage_and_clears_old_hearing() {
         setupStage();

@@ -113,7 +113,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 
 ## M6 perform (ADR-0017)
 
-- world 가 무대/부스/복귀/토크백을 소유하고 playback 이 곡 수명주기/D boost 를 소유한다. PLAYING 커밋 직후 시작 여유 1.5초 안에 PerformStage.begin 을 큐에 넣는다(R21). 액터에서 playback/DB/I/O 호출 금지.
+- world 가 무대/부스/복귀/토크백을 소유하고 playback 이 곡 수명주기/D boost 를 소유한다. 친구 공연 알림의 `PerformStarted`/`PerformEnded` 는 playback 호출이 아니라 world 무대의 `StageChange`(받아들인 begin, 모든 무대 제거)에서 `api.realtime.PerformStageEvents` 가 자기 스레드로 낸다(M22 FWS, ADR-0031). PLAYING 커밋 직후 시작 여유 1.5초 안에 PerformStage.begin 을 큐에 넣는다(R21). 액터에서 playback/DB/I/O 호출 금지.
 - `perform.proto` 의 클라이언트 120–122 = hold / talkback enabled / margin, 서버 120 = PerformState(방 범위, seq0, 단조 version), 121 = StageMove(이동 당사자 직접, 예측/경로 초기화). 방 기준 상태 바로 뒤에는 빈 무대라도 새 PerformState 를 보낸다.
 - VoiceAudibleSet 필드 7 `allowed_listener_ids` 는 내 트랙을 들을 수 있는 사람이다. audible 필드 2 는 내가 듣는 사람이다. perform 의 비대칭 집합을 별도로 적용하고 빈 필드7을 필드2로 대체하지 않는다. 차단이 무대보다 우선이다.
 - Opus padding 끝 `0x53` + uint32 big-endian 48kHz 곡 위치. code0/1/2/3 프레임을 보존하며 stamp/read 한다. 비영 padding 은 RFC6716 인코더 MUST 위반(KI-040), E2EE 불가, 도장 없음은 링에서 제외한다.
