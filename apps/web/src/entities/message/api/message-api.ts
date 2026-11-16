@@ -12,6 +12,8 @@ export type SentMessage = components["schemas"]["SentMessage"];
 export type ConversationReadResult = components["schemas"]["ConversationReadResult"];
 export type MessageRecipient = components["schemas"]["MessageRecipient"];
 export type SendMessageRequest = components["schemas"]["SendMessageRequest"];
+export type MessageSettings = components["schemas"]["MessageSettings"];
+export type MessageReceive = MessageSettings["receive"];
 
 const conversation = (id: string) => `/api/me/conversations/${encodeURIComponent(id)}`;
 const page = (before: string | null | undefined, limit: number) => {
@@ -29,5 +31,7 @@ export const messageApi = {
   withUser: (userId: string, signal?: AbortSignal) => http.get<ConversationWithUser>(`/api/me/conversations/with/${encodeURIComponent(userId)}`, { signal }),
   send: (body: SendMessageRequest) => http.post<SentMessage>("/api/me/messages", body),
   read: (id: string, upTo: string) => http.post<ConversationReadResult>(`${conversation(id)}/read`, { upTo }),
+  settings: (signal?: AbortSignal) => http.get<MessageSettings>("/api/me/message-settings", { signal }),
+  updateSettings: (next: MessageSettings) => http.put<MessageSettings>("/api/me/message-settings", next),
   recipient: (handle: string, signal?: AbortSignal) => http.get<MessageRecipient>(`/api/messages/recipients?${new URLSearchParams({ handle })}`, { signal }),
 };

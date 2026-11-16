@@ -10,7 +10,7 @@ export {
   useInventoryShortcut,
   type InventoryTab,
 } from "./model/inventory-window";
-export { useSettingsWindow, openSettings, closeSettings, settingsTab, type SettingsTab } from "./model/settings-window";
+export { useSettingsWindow, openSettings, closeSettings, settingsTab, settingsTabs, type SettingsTab } from "./model/settings-window";
 
 export { openBoard, closeBoard, openComputer, closeComputer, useBoardWindow, useComputerWindow, useWorldWindowShortcut, type BoardTab } from "./model/world-windows";
 export { openMessages, closeMessages, showMessageList, useMessagesWindow } from "./model/messages-window";

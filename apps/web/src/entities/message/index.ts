@@ -1,6 +1,6 @@
 export {
   messageApi, type ConversationPage, type ConversationReadResult, type ConversationSummary, type ConversationThread, type ConversationWithUser,
-  type Counterpart, type MessageItem, type RecipientCounterpart, type MessageRecipient, type SendMessageRequest, type SentMessage,
+  type Counterpart, type MessageItem, type RecipientCounterpart, type MessageRecipient, type SendMessageRequest, type SentMessage, type MessageSettings, type MessageReceive,
 } from "./api/message-api";
 export {
   applyMessagePush, applyMessagesChanged, conversationItems, conversationsQueryKey, conversationWithQueryKey, messageBadgeCount, messageSettingsQueryKey,
@@ -10,3 +10,4 @@ export { conversationsQueryOptions, conversationWithQueryOptions, threadQueryOpt
 export { messageTime } from "./model/time";
 export { readTarget, useMarkThreadRead } from "./model/read";
 export { messageErrorCode, messageErrorKey, messageRefusalKey, standingRefusal } from "./model/errors";
+export { useMessageSettings, useUpdateMessageSettings } from "./model/settings";
