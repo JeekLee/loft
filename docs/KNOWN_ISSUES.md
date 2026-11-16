@@ -237,7 +237,7 @@
 
 ### KI-024: 발화자의 LiveKit 허용 목록은 그것을 고쳐 주는 월드 연결보다 오래 남을 수 있다 (M3)
 
-- 상태: 상환됨 (2026-11-16, PR #TBD, [#543](https://github.com/JeekLee/loft/issues/543): 라이브 e2e `apps/web/e2e/live/voice-world-drop.spec.ts` 가 진짜 서버·LiveKit 으로 월드 소켓만 끊긴 발화자(닫힘 ①, 반쯤 열림 → Pong 감시 15초 안)와 듣는 사람(V2b)에게 강제 구독한 듣는 사람이 0 바이트·`not_allowed`, LiveKit 유지, 새 집합 뒤 다시 들림을 지킨다. 아래 설계 한계는 그대로 남는다)
+- 상태: 상환됨 (2026-11-16, PR #559, [#543](https://github.com/JeekLee/loft/issues/543): 라이브 e2e `apps/web/e2e/live/voice-world-drop.spec.ts` 가 진짜 서버·LiveKit 으로 월드 소켓만 끊긴 발화자(닫힘 ①, 반쯤 열림 → Pong 감시 15초 안)와 듣는 사람(V2b)에게 강제 구독한 듣는 사람이 0 바이트·`not_allowed`, LiveKit 유지, 새 집합 뒤 다시 들림을 지킨다. 아래 설계 한계는 그대로 남는다)
 - 영역: realtime
 - 근거 파일: `docs/spikes/V1-livekit-subscription.md` §2·§5.4b, `packages/protocol/proto/loft/v1/voice.proto`(`VoiceAudibleSet`)
 - 증상: 음성의 SFU 강제는 발화자 브라우저가 거는 `setTrackSubscriptionPermissions` 다(Ruling R18). 그 허용 목록은 발화자의 **월드 WebSocket** 으로 오는 `VoiceAudibleSet` 를 받을 때만 바뀐다. 월드 소켓과 LiveKit 연결은 따로 끊긴다. 그래서 발화자의 월드 소켓이 끊겨 유예(10초) 중이거나 다시 붙는 중인데 LiveKit 은 살아 있으면, SFU 는 그 소켓이 끊긴 것을 클라이언트가 알 때까지 마지막 목록을 지킨다(반쯤 열린 TCP 는 아래 Pong 감시가 15초 안에 끊는다). 그 사이 멀어진 사람도 계속 듣는다. 듣는 사람 쪽도 같다: 듣는 사람의 월드 소켓이 끊기면 다른 사람들의 집합에서 빠지는 것은 서버가 그를 지울 때다. 정상일 때의 지연(이동 → 가청 집합 재계산 ≤5Hz → 신호 왕복, 수백 ms)과 다른, 길이가 정해지지 않은 창이다.
