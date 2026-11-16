@@ -8,8 +8,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Moderation's OpenAPI corrections ({@code <Bc>ApiGroupConfig}, ADR-0011): the report context's positions are an
- * object or null, which springdoc cannot express for a referenced schema.
+ * Moderation's OpenAPI corrections ({@code <Bc>ApiGroupConfig}, ADR-0011): the report context's positions and the admin
+ * subject's message snapshot (M22) are an object or null, which springdoc cannot express for a referenced schema.
  */
 @Configuration(proxyBeanMethods = false)
 public class ModerationApiGroupConfig {
@@ -24,6 +24,10 @@ public class ModerationApiGroupConfig {
             if (context != null && context.getProperties() != null) {
                 nullableRef(context, "reporterPosition", "ReportContextPosition");
                 nullableRef(context, "targetPosition", "ReportContextPosition");
+            }
+            Schema<?> subject = openApi.getComponents().getSchemas().get("AdminReportSubject");
+            if (subject != null && subject.getProperties() != null) {
+                nullableRef(subject, "message", "AdminReportMessage");
             }
         };
     }

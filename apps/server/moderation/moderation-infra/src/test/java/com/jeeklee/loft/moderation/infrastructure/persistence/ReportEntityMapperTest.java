@@ -9,6 +9,7 @@ import com.jeeklee.loft.moderation.domain.model.ReportContext;
 import com.jeeklee.loft.moderation.domain.model.ReportId;
 import com.jeeklee.loft.moderation.domain.model.ReportReason;
 import com.jeeklee.loft.moderation.domain.model.ReportSubject;
+import com.jeeklee.loft.moderation.domain.model.ReportedMessage;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,26 @@ class ReportEntityMapperTest {
                         .subject()
                         .kind())
                 .isEqualTo(ReportSubject.Kind.MEMBER);
+    }
+
+    @Test
+    void messageSubjectRoundTripsWithItsSnapshot() {
+        var report = Report.file(
+                ReportId.of(UUID.randomUUID()),
+                MemberId.of(UUID.randomUUID()),
+                MemberId.of(UUID.randomUUID()),
+                ReportReason.HARASSMENT,
+                null,
+                ReportContext.snapshot("밥#0002", AT),
+                AT,
+                ReportSubject.message(new ReportedMessage(
+                        "0190f5a0-0000-7000-8000-000000000001",
+                        "0190f5a0-0000-7000-8000-000000000002",
+                        " 안녕\n<b>나쁜 말</b> ",
+                        Instant.parse("2026-11-05T09:00:00.654321Z"))));
+
+        assertThat(ReportEntityMapper.toDomain(ReportEntityMapper.toEntity(report)))
+                .isEqualTo(report);
     }
 
     @Test

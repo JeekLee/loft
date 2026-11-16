@@ -14,6 +14,8 @@ import com.jeeklee.loft.moderation.domain.model.Report;
 import com.jeeklee.loft.moderation.domain.model.ReportContext;
 import com.jeeklee.loft.moderation.domain.model.ReportId;
 import com.jeeklee.loft.moderation.domain.model.ReportReason;
+import com.jeeklee.loft.moderation.domain.model.ReportSubject;
+import com.jeeklee.loft.moderation.domain.model.ReportedMessage;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import java.time.Instant;
@@ -92,6 +94,55 @@ class ReportServiceTest {
         assertCode(
                 () -> service.fileDoorPhoto(alice, studio, ReportReason.SPAM, null),
                 ModerationErrorCode.DOOR_PHOTO_NOT_FOUND);
+    }
+
+    private final ReportedMessage message = new ReportedMessage(
+            "0190f5a0-0000-7000-8000-000000000001",
+            "0190f5a0-0000-7000-8000-000000000002",
+            "광고\n<b>사세요</b>",
+            Instant.parse("2026-11-05T09:59:00Z"));
+
+    @Test
+    void aMessageReportTargetsTheSenderAndKeepsTheSnapshot() {
+        ReportId id = service.fileMessage(alice, bob, message, ReportReason.SPAM, " 광고 ");
+
+        assertThat(store.reports())
+                .containsExactly(new Report(
+                        id,
+                        alice,
+                        bob,
+                        ReportReason.SPAM,
+                        Optional.of("광고"),
+                        ReportContext.snapshot("밥#0002", clock.instant()),
+                        clock.instant(),
+                        ReportSubject.message(message)));
+    }
+
+    @Test
+    void aMessageReportFollowsTheMemberReportRules() {
+        assertCode(
+                () -> service.fileMessage(alice, alice, message, ReportReason.SPAM, null),
+                ModerationErrorCode.CANNOT_REPORT_SELF);
+        assertCode(
+                () -> service.fileMessage(alice, MemberId.of(UUID.randomUUID()), message, ReportReason.SPAM, null),
+                ModerationErrorCode.USER_NOT_FOUND);
+        assertCode(
+                () -> service.fileMessage(alice, bob, message, ReportReason.OTHER, " "),
+                ModerationErrorCode.REPORT_DETAIL_REQUIRED);
+        assertCode(
+                () -> service.fileMessage(alice, bob, message, ReportReason.SPAM, "가".repeat(501)),
+                ModerationErrorCode.REPORT_DETAIL_TOO_LONG);
+        assertThat(store.reports()).isEmpty();
+    }
+
+    @Test
+    void theSameMessageMayBeReportedAgainLikeAnyReport() {
+        // No per-subject dedupe exists for reports; the shared "report" request budget (5 per 10 min) is the limit.
+        ReportId first = service.fileMessage(alice, bob, message, ReportReason.SPAM, null);
+        ReportId second = service.fileMessage(alice, bob, message, ReportReason.HARASSMENT, null);
+
+        assertThat(first).isNotEqualTo(second);
+        assertThat(store.reports()).hasSize(2);
     }
 
     @Test

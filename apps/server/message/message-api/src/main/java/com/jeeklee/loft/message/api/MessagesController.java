@@ -15,13 +15,16 @@ public class MessagesController implements MessagesApi {
     private final MessageService messages;
     private final MessageQueries queries;
     private final MessageSettingsService settings;
+    private final MessageReportService reports;
     private final HttpServletRequest request;
 
     public MessagesController(
             MessageService messages,
             MessageQueries queries,
             MessageSettingsService settings,
+            MessageReportService reports,
             HttpServletRequest request) {
+        this.reports = reports;
         this.messages = messages;
         this.queries = queries;
         this.settings = settings;
@@ -72,5 +75,10 @@ public class MessagesController implements MessagesApi {
     @Override
     public Settings settings(Settings body) {
         return new Settings(settings.put(me(), body.receive()).name());
+    }
+
+    @Override
+    public ReportFiled report(String id, ReportRequest body) {
+        return new ReportFiled(reports.report(me(), id, body.reason(), body.detail()));
     }
 }

@@ -12,6 +12,7 @@ import com.jeeklee.loft.moderation.domain.model.ReportId;
 import com.jeeklee.loft.moderation.domain.model.ReportReason;
 import com.jeeklee.loft.moderation.domain.model.ReportStudioId;
 import com.jeeklee.loft.moderation.domain.model.ReportSubject;
+import com.jeeklee.loft.moderation.domain.model.ReportedMessage;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import org.jspecify.annotations.Nullable;
@@ -82,6 +83,34 @@ public class ReportService {
                 contexts.capture(reporter, owner),
                 clock.instant(),
                 ReportSubject.doorPhoto(studioId, photo.photoVersion()));
+        reports.add(report);
+        return report.id();
+    }
+
+    /**
+     * {@code reporter} reports a 쪽지 {@code sender} sent them (M22 ruling R26). The message BC has already checked that
+     * the reporter received it and hands over the snapshot; moderation never reads messages (ruling R2). Same rules as
+     * a member report: no dedupe, the shared {@code report} request budget limits it.
+     *
+     * @throws com.jeeklee.loft.shared.exception.BadRequestException {@code MOD-004} self-report, {@code MOD-005}
+     *     {@code OTHER} without detail, {@code MOD-006} detail too long
+     * @throws com.jeeklee.loft.shared.exception.NotFoundException {@code MOD-002} the sender's account is gone
+     */
+    @Transactional
+    public ReportId fileMessage(
+            MemberId reporter, MemberId sender, ReportedMessage message, ReportReason reason, @Nullable String detail) {
+        if (reporter.equals(sender)) throw ExceptionCreator.create(ModerationErrorCode.CANNOT_REPORT_SELF);
+        Member found =
+                members.find(sender).orElseThrow(() -> ExceptionCreator.create(ModerationErrorCode.USER_NOT_FOUND));
+        Report report = Report.file(
+                ids.next(),
+                reporter,
+                sender,
+                reason,
+                detail,
+                contexts.capture(reporter, found),
+                clock.instant(),
+                ReportSubject.message(message));
         reports.add(report);
         return report.id();
     }

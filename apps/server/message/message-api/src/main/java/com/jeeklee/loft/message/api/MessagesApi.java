@@ -1,5 +1,6 @@
 package com.jeeklee.loft.message.api;
 
+import com.jeeklee.loft.shared.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.*;
@@ -67,6 +68,26 @@ public interface MessagesApi {
             @Nullable
             String receive) {}
 
+    @Schema(name = "ReportMessageRequest")
+    record ReportRequest(
+            @Schema(
+                    requiredMode = Schema.RequiredMode.REQUIRED,
+                    allowableValues = {"HARASSMENT", "SEXUAL", "SPAM", "OTHER"},
+                    description = "HARASSMENT (괴롭힘·욕설), SEXUAL (성적인 내용), SPAM (스팸·광고), OTHER (기타: detail required)")
+            @Nullable
+            String reason,
+
+            @Schema(
+                    types = {"string", "null"},
+                    description = "What happened, at most 500 characters; trimmed, blank = none. Required for OTHER.")
+            @Nullable
+            String detail) {}
+
+    @Schema(name = "MessageReportFiled")
+    record ReportFiled(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The new report's id (UUID v7 string)")
+            String id) {}
+
     @GetMapping("/api/me/conversations")
     @Operation(operationId = "getConversations", summary = "My conversations, newest message first")
     @ApiResponse(responseCode = "200", description = "A page and my unread conversation count")
@@ -130,4 +151,27 @@ public interface MessagesApi {
     @Operation(operationId = "putMessageSettings", summary = "Choose who may send me new messages")
     @ApiResponse(responseCode = "200", description = "Updated")
     Settings settings(@RequestBody Settings body);
+
+    /**
+     * 신고 a message I received (ruling R26). Shares the {@code report} budget with {@code POST /api/reports} (5 per 10
+     * minutes, the same rules as any report: no dedupe). Files the report only: nothing is blocked or deleted.
+     */
+    @PostMapping(value = "/api/me/messages/{id}/report", consumes = "application/json")
+    @ResponseStatus(HttpStatus.CREATED)
+    @RateLimited(key = "report", permits = 5, windowSeconds = 600)
+    @Operation(
+            operationId = "reportMessage",
+            summary = "Report a message I received; moderation keeps a snapshot of it")
+    @ApiResponse(responseCode = "201", description = "Filed")
+    @ApiResponse(
+            responseCode = "400",
+            description =
+                    "MOD-005 OTHER needs a detail; MOD-006 detail over 500 characters; MSG-010 malformed id or reason",
+            content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @ApiResponse(
+            responseCode = "404",
+            description =
+                    "MSG-011 not a message I received (mine, not my conversation, unknown or older than 90 days); MOD-002 the sender's account is gone",
+            content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    ReportFiled report(@PathVariable String id, @RequestBody ReportRequest body);
 }

@@ -3,6 +3,7 @@ package com.jeeklee.loft.moderation.infrastructure.persistence;
 import com.jeeklee.loft.moderation.domain.model.ReportReason;
 import com.jeeklee.loft.moderation.domain.model.ReportStudioId;
 import com.jeeklee.loft.moderation.domain.model.ReportSubject;
+import com.jeeklee.loft.moderation.domain.model.ReportedMessage;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,7 +16,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
-/** Row of {@code loft.reports} (Flyway V7). Converted by {@link ReportEntityMapper}. */
+/**
+ * Row of {@code loft.reports} (Flyway V7; subject V17; message snapshot M22). Converted by {@link ReportEntityMapper}.
+ */
 @Entity
 @Table(name = "reports")
 class ReportJpaEntity {
@@ -52,6 +55,18 @@ class ReportJpaEntity {
     @Column(name = "subject_photo_version", updatable = false)
     private @Nullable Long subjectPhotoVersion;
 
+    @Column(name = "subject_message_id", updatable = false, length = 36)
+    private @Nullable String subjectMessageId;
+
+    @Column(name = "subject_conversation_id", updatable = false, length = 36)
+    private @Nullable String subjectConversationId;
+
+    @Column(name = "subject_message_body", updatable = false, length = 2000)
+    private @Nullable String subjectMessageBody;
+
+    @Column(name = "subject_message_sent_at", updatable = false)
+    private @Nullable Instant subjectMessageSentAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -71,6 +86,13 @@ class ReportJpaEntity {
         this.subjectStudioId =
                 subject.studioId() == null ? null : subject.studioId().value();
         this.subjectPhotoVersion = subject.photoVersion();
+        ReportedMessage message = subject.message();
+        if (message != null) {
+            this.subjectMessageId = message.messageId();
+            this.subjectConversationId = message.conversationId();
+            this.subjectMessageBody = message.body();
+            this.subjectMessageSentAt = message.sentAt();
+        }
         this.id = id;
         this.reporterId = reporterId;
         this.targetId = targetId;
@@ -81,12 +103,19 @@ class ReportJpaEntity {
     }
 
     ReportSubject subject() {
-        return subjectKind == null
-                ? ReportSubject.member()
-                : new ReportSubject(
-                        subjectKind,
-                        subjectStudioId == null ? null : new ReportStudioId(subjectStudioId),
-                        subjectPhotoVersion);
+        if (subjectKind == null) return ReportSubject.member();
+        ReportedMessage message = subjectMessageId == null
+                        || subjectConversationId == null
+                        || subjectMessageBody == null
+                        || subjectMessageSentAt == null
+                ? null
+                : new ReportedMessage(
+                        subjectMessageId, subjectConversationId, subjectMessageBody, subjectMessageSentAt);
+        return new ReportSubject(
+                subjectKind,
+                subjectStudioId == null ? null : new ReportStudioId(subjectStudioId),
+                subjectPhotoVersion,
+                message);
     }
 
     UUID id() {

@@ -12,7 +12,7 @@ class MessageErrorCodeTest {
                 .extracting(MessageErrorCode::code)
                 .containsExactly(
                         "MSG-001", "MSG-002", "MSG-003", "MSG-004", "MSG-005", "MSG-006", "MSG-007", "MSG-008",
-                        "MSG-009", "MSG-010", "MSG-010");
+                        "MSG-009", "MSG-010", "MSG-010", "MSG-011");
         assertThat(ExceptionCreator.create(MessageErrorCode.INVALID_BODY)).isInstanceOf(BadRequestException.class);
         assertThat(ExceptionCreator.create(MessageErrorCode.RECIPIENT_NOT_FOUND))
                 .isInstanceOf(NotFoundException.class);
@@ -28,6 +28,9 @@ class MessageErrorCodeTest {
         // A clientId reused for a different message: the same code, as a conflict.
         assertThat(ExceptionCreator.create(MessageErrorCode.CLIENT_ID_REUSED)).isInstanceOf(ConflictException.class);
         assertThat(MessageErrorCode.CLIENT_ID_REUSED.code()).isEqualTo("MSG-010");
+        // A message the caller may not report (sent it, not in it, unknown, purged): one 404 (ruling R26).
+        assertThat(ExceptionCreator.create(MessageErrorCode.MESSAGE_NOT_FOUND)).isInstanceOf(NotFoundException.class);
+        assertThat(MessageErrorCode.MESSAGE_NOT_FOUND.message()).isEqualTo("쪽지를 찾을 수 없어요");
         // The block is never revealed: the copy is the receive-setting copy (ruling R7).
         assertThat(MessageErrorCode.NOT_RECEIVING.message()).isEqualTo("쪽지를 받지 않는 사람이에요");
         assertThat(MessageErrorCode.YOU_BLOCKED.message()).isEqualTo("차단한 사람에게는 쪽지를 보낼 수 없어요");
