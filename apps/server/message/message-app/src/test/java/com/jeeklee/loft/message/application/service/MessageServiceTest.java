@@ -65,6 +65,54 @@ class MessageServiceTest {
     }
 
     @Test
+    void aReusedClientIdForAnotherRecipientOrBodyIsAConflict() {
+        String clientId = UUID.randomUUID().toString();
+        f.service.send(luna, sol.toString(), "한 번", clientId);
+        UserId other = f.user("다른");
+        assertCode(() -> f.service.send(luna, other.toString(), "한 번", clientId), CLIENT_ID_REUSED);
+        assertCode(() -> f.service.send(luna, sol.toString(), "다른 글", clientId), CLIENT_ID_REUSED);
+        // the same text after normalisation (a stripped control character) is the same message
+        assertThat(f.service
+                        .send(luna, sol.toString(), "한\u0000 번", clientId)
+                        .message()
+                        .body())
+                .isEqualTo("한 번");
+        assertThat(f.store.messages).hasSize(1);
+    }
+
+    @Test
+    void everySendRequestSpendsTheCoarseBudget() {
+        // Ruling R28: 60 requests per minute whatever the outcome (refusals and replays included).
+        for (int i = 0; i < 60; i++) assertCode(() -> f.send(luna, sol, " "), INVALID_BODY);
+        assertThatThrownBy(() -> f.send(luna, sol, "hi"))
+                .isInstanceOf(TooManyRequestsException.class)
+                .extracting(e -> ((TooManyRequestsException) e).errorCode())
+                .isEqualTo(TOO_FAST);
+        f.clock.advance(Duration.ofSeconds(60));
+        f.send(luna, sol, "hi");
+    }
+
+    @Test
+    void aDeletedSendersRequestIsRefusedAfterTheLocks() {
+        f.members.remove(luna);
+        assertThatThrownBy(() -> f.send(luna, sol, "hi"))
+                .isInstanceOf(com.jeeklee.loft.shared.exception.AbstractException.class)
+                .extracting(e -> ((com.jeeklee.loft.shared.exception.AbstractException) e).errorCode())
+                .isEqualTo(com.jeeklee.loft.shared.exception.CommonErrorCode.UNAUTHENTICATED);
+        assertThat(f.store.messages).isEmpty();
+    }
+
+    @Test
+    void sendLocksBothPeopleInOneOrder() {
+        f.send(luna, sol, "hi");
+        f.send(sol, luna, "hello");
+        var sorted = java.util.stream.Stream.of(luna, sol)
+                .sorted(java.util.Comparator.comparing(UserId::toString))
+                .toList();
+        assertThat(f.store.locks).containsExactly(sorted.get(0), sorted.get(1), sorted.get(0), sorted.get(1));
+    }
+
+    @Test
     void consecutiveIdsFollowSendOrderWithinOneMillisecond() {
         var a = f.send(luna, sol, "1");
         var b = f.send(luna, sol, "2");

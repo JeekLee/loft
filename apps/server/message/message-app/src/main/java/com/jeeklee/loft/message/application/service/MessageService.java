@@ -7,9 +7,11 @@ import com.jeeklee.loft.message.application.event.*;
 import com.jeeklee.loft.message.application.repository.ConversationRepository;
 import com.jeeklee.loft.message.domain.model.*;
 import com.jeeklee.loft.message.domain.policy.MessagePolicy;
+import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.util.*;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -53,19 +55,33 @@ public class MessageService {
     /**
      * One transaction: replay check, ruling R7 (first failure wins), get-or-create the conversation, store, publish
      * {@link MessageSent}; both sides get a push after commit. The same (sender, clientId) again returns the stored
-     * message without checks, event or push.
+     * message without checks, event or push — only for the same recipient and text, else 409 MSG-010.
      */
     @Transactional
     public Sent send(UserId sender, @Nullable String recipientId, @Nullable String body, @Nullable String clientId) {
+        // Ruling R28: a coarse request budget in front of everything (refusals and replays cost a request too).
+        var budget = limits.trySendRequest(sender);
+        if (budget.isPresent()) throw ExceptionCreator.tooManyRequests(TOO_FAST, budget.get());
         UserId recipient = new UserId(uuid(recipientId));
         UUID client = uuid(clientId);
-        conversations.lockSender(sender);
+        // Both people's locks in one order (no deadlock between A→B and B→A); account deletion takes the same lock.
+        Stream.of(sender, recipient)
+                .distinct()
+                .sorted(Comparator.comparing(UserId::toString))
+                .forEach(conversations::lockUser);
+        // Re-checked under the locks: a sender deleted meanwhile (its cleanup already ran) never writes again.
+        if (!views.exists(sender)) throw ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED);
+        Optional<MessageBody> text = MessageBody.parse(body);
         Optional<Message> replay = dao.sentWithClientId(sender, client);
         if (replay.isPresent()) {
-            Conversation c = dao.conversation(replay.get().conversationId()).orElseThrow();
-            return new Sent(MessageItem.of(replay.get()), views.summary(sender, c));
+            Message stored = replay.get();
+            Conversation c = dao.conversation(stored.conversationId()).orElseThrow();
+            boolean same = c.pair().contains(recipient)
+                    && !recipient.equals(sender)
+                    && text.map(t -> t.equals(stored.body())).orElse(false);
+            if (!same) throw ExceptionCreator.create(CLIENT_ID_REUSED);
+            return new Sent(MessageItem.of(stored), views.summary(sender, c));
         }
-        Optional<MessageBody> text = MessageBody.parse(body);
         if (text.isEmpty()) throw ExceptionCreator.create(INVALID_BODY);
         ConversationPair pair = sender.equals(recipient) ? null : ConversationPair.of(sender, recipient);
         Conversation existing =
@@ -78,9 +94,8 @@ public class MessageService {
         if (wait.isPresent()) throw ExceptionCreator.tooManyRequests(TOO_FAST, wait.get());
 
         var stamp = ids.next();
-        Conversation conversation = existing != null
-                ? existing
-                : conversations.getOrCreate(Objects.requireNonNull(pair), sender, ids.conversation(), stamp.at());
+        Conversation conversation =
+                conversations.getOrCreate(Objects.requireNonNull(pair), sender, ids.conversation(), stamp.at());
         Message message = new Message(
                 ids.message(stamp),
                 conversation.id(),
@@ -89,7 +104,7 @@ public class MessageService {
                 client,
                 facts.quota().wouldCount(),
                 stamp.at());
-        conversations.append(message, recipient);
+        conversations.append(message, recipient, views.cutoff());
         events.publishEvent(new MessageSent(
                 message.id().value(),
                 conversation.id().value(),

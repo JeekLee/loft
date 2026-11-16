@@ -208,6 +208,49 @@ class MessageApiIT {
     }
 
     @Test
+    void quotaFlagsAreFixedAtSendTimeOnTheRealSchema() {
+        Login a = user("받는A");
+        Login stranger = user("낯선");
+        api.sent(stranger, a.id(), "처음 보내요"); // A never sent: counts
+        api.sent(a, stranger.id(), "답장"); // the stranger had sent: never counts
+        api.sent(stranger, a.id(), "또"); // A answered: no longer counts
+        assertThat(jdbc.queryForList("select counts_toward_quota from loft.message order by id", Boolean.class))
+                .containsExactly(true, false, false);
+        Login b = user("친구B");
+        Login c = user("친구C");
+        befriend(b.id(), c.id());
+        api.sent(b, c.id(), "친구야"); // friends at send time: never counts
+        jdbc.update("delete from loft.social_friendships");
+        api.sent(b, c.id(), "아직 답 없네"); // not friends any more, c never sent: counts
+        assertThat(jdbc.queryForList(
+                        "select counts_toward_quota from loft.message where sender_id=? order by id",
+                        Boolean.class,
+                        b.id()))
+                .containsExactly(false, true);
+    }
+
+    @Test
+    void aReusedClientIdForAnotherMessageIs409() {
+        Login luna = user("루나");
+        Login sol = user("솔라");
+        Login eve = user("이브");
+        String clientId = UUID.randomUUID().toString();
+        assertThat(api.send(luna, sol.id(), "한 번", clientId).statusCode()).isEqualTo(201);
+        assertError(api.send(luna, eve.id(), "한 번", clientId), 409, "MSG-010");
+        assertError(api.send(luna, sol.id(), "다른", clientId), 409, "MSG-010");
+        assertThat(api.send(luna, sol.id(), "한 번", clientId).statusCode()).isEqualTo(201);
+    }
+
+    @Test
+    void sendRequestsHaveACoarseBudgetWhateverTheOutcome() {
+        Login luna = user("예산");
+        for (int i = 0; i < 60; i++) assertError(api.send(luna, luna.id(), "hi"), 400, "MSG-003");
+        var refused = api.send(luna, luna.id(), "hi");
+        assertError(refused, 429, "MSG-008");
+        assertThat(refused.headers().firstValue("Retry-After")).isPresent();
+    }
+
+    @Test
     void conversationsOfOthersAreNotFound() {
         Login luna = user("루나");
         Login sol = user("솔라");

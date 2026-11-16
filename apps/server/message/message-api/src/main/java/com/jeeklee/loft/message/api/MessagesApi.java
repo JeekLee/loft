@@ -37,7 +37,8 @@ import org.springframework.web.bind.annotation.*;
         content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
 @ApiResponse(
         responseCode = "429",
-        description = "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)",
+        description =
+                "MSG-007 daily non-friend quota; MSG-008 too fast: 10 messages or 60 send requests per minute, 30 lookups per minute (Retry-After in seconds)",
         content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
 public interface MessagesApi {
     @Schema(name = "SendMessageRequest")
@@ -102,6 +103,10 @@ public interface MessagesApi {
             operationId = "sendMessage",
             summary = "Send a message; the same clientId again returns the stored message")
     @ApiResponse(responseCode = "201", description = "Stored")
+    @ApiResponse(
+            responseCode = "409",
+            description = "MSG-010 clientId already used for another recipient or text",
+            content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
     MessageResponses.Sent send(@RequestBody SendRequest body);
 
     @PostMapping(value = "/api/me/conversations/{id}/read", consumes = "application/json")

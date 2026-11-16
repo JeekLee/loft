@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * A message's text (rulings R7, R14): plain text kept as typed, except that C0 control characters other than {@code
  * \n} are removed (so CRLF becomes LF); then 1–500 code points and not blank-only. Never interpreted as HTML or
- * markup anywhere.
+ * markup anywhere. "Blank-only" includes invisible fillers ({@link #looksBlank}).
  */
 public record MessageBody(String value) {
     public static final int MAX_CODE_POINTS = 500;
@@ -24,8 +24,25 @@ public record MessageBody(String value) {
         raw.codePoints().filter(c -> c == '\n' || c >= 0x20).forEach(clean::appendCodePoint);
         String text = clean.toString();
         int length = text.codePointCount(0, text.length());
-        if (length < 1 || length > MAX_CODE_POINTS || text.isBlank()) return Optional.empty();
+        if (length < 1 || length > MAX_CODE_POINTS || looksBlank(text)) return Optional.empty();
         return Optional.of(new MessageBody(text));
+    }
+
+    /**
+     * Blank-only for ruling R7: whitespace, Unicode space separators ({@code \\p{Z}}, e.g. NBSP, U+3000) and the
+     * invisible fillers people use as "empty" text — zero-width U+200B–U+200D, U+2060, U+FEFF and the Hangul fillers
+     * U+115F, U+1160, U+3164. Only the check ignores them; the body is stored as typed.
+     */
+    static boolean looksBlank(String text) {
+        return text.codePoints()
+                .allMatch(c -> Character.isWhitespace(c)
+                        || Character.isSpaceChar(c)
+                        || (c >= 0x200B && c <= 0x200D)
+                        || c == 0x2060
+                        || c == 0xFEFF
+                        || c == 0x115F
+                        || c == 0x1160
+                        || c == 0x3164);
     }
 
     /** A body read back from storage (validated when it was written). */

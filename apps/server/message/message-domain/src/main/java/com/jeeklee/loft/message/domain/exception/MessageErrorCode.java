@@ -15,7 +15,9 @@ public enum MessageErrorCode implements ErrorCode {
     TOO_FAST("MSG-008", "너무 빨리 보내고 있어요. 잠시 뒤에 보내 주세요", ErrorType.TOO_MANY_REQUESTS),
     /** Unknown conversation, or one the caller is not in: the same 404, never 403 (existence is not revealed). */
     CONVERSATION_NOT_FOUND("MSG-009", "대화를 찾을 수 없어요", ErrorType.NOT_FOUND),
-    INVALID_REQUEST("MSG-010", "쪽지 요청이 올바르지 않아요", ErrorType.BAD_REQUEST);
+    INVALID_REQUEST("MSG-010", "쪽지 요청이 올바르지 않아요", ErrorType.BAD_REQUEST),
+    /** A clientId already used for another recipient or text (the same code as a 409: never "delivered" by mistake). */
+    CLIENT_ID_REUSED("MSG-010", "쪽지 요청이 올바르지 않아요", ErrorType.CONFLICT);
     private final String code, message;
     private final ErrorType type;
 

@@ -70,6 +70,11 @@ public class MessageViews {
                 false);
     }
 
+    /** Whether {@code user} is an onboarded account right now. */
+    boolean exists(UserId user) {
+        return members.find(user).isPresent();
+    }
+
     public Counterpart counterpart(UserId viewer, UserId other, boolean knownDeleted) {
         Optional<MessageMembers.Member> member = knownDeleted ? Optional.empty() : members.find(other);
         if (member.isEmpty()) return new Counterpart(other.value(), null, null, false, true);
