@@ -119,6 +119,9 @@ for (const { phone, size, tag } of sizes) {
     // The end came as a push. The read push of the inbox opening may land on either side of `beforeEnd`, and when it is
     // built after the end commits it carries live:false too: compare the ended ids, each once (FWW m8).
     expect([...new Set(performPushes(b.wire.slice(beforeEnd)).filter(p => !p.live).map(p => p.id))]).toEqual([started.id]);
+    // The gallery shot shows one settled moment: on desktop the friends tab stays open behind the inbox, so wait for its
+    // row to drop "공연 중" (the end push's friends refetch) as well; on the phone the panel is closed and this holds at once.
+    await expect(b.page.locator("[data-friend-performing]")).toHaveCount(0);
     await shot(b.page, `inbox-perform-ended-${phone ? 412 : 1920}`);
     await b.page.keyboard.press("Escape");
     await expect(inbox(b.page)).toHaveCount(0);
