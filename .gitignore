@@ -9,6 +9,7 @@ dist/
 apps/server/**/build/
 apps/web/dist/
 apps/web/test-results/
+apps/web/.vitest/
 packages/protocol/gen/
 infra/.env
 infra/.env.prod
