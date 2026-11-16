@@ -890,6 +890,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/messages/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a message I received; moderation keeps a snapshot of it */
+        post: operations["reportMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/nickname": {
         parameters: {
             query?: never;
@@ -1721,6 +1738,14 @@ export interface components {
             /** @description Target's nickname now (name#tag); null once the account is deleted */
             targetName: string | null;
         };
+        AdminReportMessage: {
+            /** @description The text exactly as sent (plain text) */
+            body: string;
+            conversationId: string;
+            messageId: string;
+            /** Format: date-time */
+            sentAt: string;
+        };
         AdminReportPage: {
             items: components["schemas"]["AdminReport"][];
             /** @description Pass as ?cursor= for the next page; null on the last page */
@@ -1732,7 +1757,9 @@ export interface components {
             /** Format: int32 */
             floor: number | null;
             /** @enum {string} */
-            kind: "MEMBER" | "DOOR_PHOTO";
+            kind: "MEMBER" | "DOOR_PHOTO" | "MESSAGE";
+            /** @description The reported 쪽지 as filed (kind MESSAGE); null for the other kinds */
+            message: components["schemas"]["AdminReportMessage"] | null;
             /** Format: int64 */
             photoVersion: number | null;
             /** Format: int32 */
@@ -2184,6 +2211,10 @@ export interface components {
         MessageRecipient: {
             counterpart: components["schemas"]["RecipientCounterpart"];
         };
+        MessageReportFiled: {
+            /** @description The new report's id (UUID v7 string) */
+            id: string;
+        };
         MessageSettings: {
             /** @enum {string} */
             receive: "EVERYONE" | "FRIENDS" | "NOBODY";
@@ -2500,6 +2531,15 @@ export interface components {
         ReportFiled: {
             /** @description The new report's id (UUID v7 string) */
             id: string;
+        };
+        ReportMessageRequest: {
+            /** @description What happened, at most 500 characters; trimmed, blank = none. Required for OTHER. */
+            detail?: string | null;
+            /**
+             * @description HARASSMENT (괴롭힘·욕설), SEXUAL (성적인 내용), SPAM (스팸·광고), OTHER (기타: detail required)
+             * @enum {string}
+             */
+            reason: "HARASSMENT" | "SEXUAL" | "SPAM" | "OTHER";
         };
         ReportRequest: {
             /** @description What happened, at most 500 characters; trimmed, blank = none. Required for OTHER. */
@@ -6464,6 +6504,79 @@ export interface operations {
             /** @description MSG-007 daily non-friend quota; MSG-008 too fast: 10 messages or 60 send requests per minute, 30 lookups per minute (Retry-After in seconds) */
             429: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reportMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Filed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageReportFiled"];
+                };
+            };
+            /** @description MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-002 no such person; MSG-009 no such conversation (or not mine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 5 calls in 600 s (budget 'report', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
                     [name: string]: unknown;
                 };
                 content: {

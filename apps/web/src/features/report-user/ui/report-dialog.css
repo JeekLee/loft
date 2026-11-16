@@ -1,0 +1,11 @@
+/* R36: the reported 쪽지 quoted as plain text — line breaks kept, Korean wrapped by words, long URLs broken, 2 lines. */
+.report-message-quote {
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}

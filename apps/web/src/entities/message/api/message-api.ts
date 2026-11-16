@@ -14,6 +14,8 @@ export type MessageRecipient = components["schemas"]["MessageRecipient"];
 export type SendMessageRequest = components["schemas"]["SendMessageRequest"];
 export type MessageSettings = components["schemas"]["MessageSettings"];
 export type MessageReceive = MessageSettings["receive"];
+export type ReportMessageRequest = components["schemas"]["ReportMessageRequest"];
+export type MessageReportFiled = components["schemas"]["MessageReportFiled"];
 
 const conversation = (id: string) => `/api/me/conversations/${encodeURIComponent(id)}`;
 const page = (before: string | null | undefined, limit: number) => {
@@ -33,5 +35,8 @@ export const messageApi = {
   read: (id: string, upTo: string) => http.post<ConversationReadResult>(`${conversation(id)}/read`, { upTo }),
   settings: (signal?: AbortSignal) => http.get<MessageSettings>("/api/me/message-settings", { signal }),
   updateSettings: (next: MessageSettings) => http.put<MessageSettings>("/api/me/message-settings", next),
+  /** R26: 신고 a message I received; 404 MSG-011 for anything else. Shares moderation's report budget. */
+  report: (messageId: string, body: ReportMessageRequest) =>
+    http.post<MessageReportFiled>(`/api/me/messages/${encodeURIComponent(messageId)}/report`, body),
   recipient: (handle: string, signal?: AbortSignal) => http.get<MessageRecipient>(`/api/messages/recipients?${new URLSearchParams({ handle })}`, { signal }),
 };

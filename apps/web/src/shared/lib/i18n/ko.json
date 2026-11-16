@@ -619,7 +619,10 @@
       "empty": "들어온 신고가 없어요.",
       "item": "{{reporter}} → {{target}}",
       "reason": "사유 {{reason}}",
-      "more": "더 보기"
+      "more": "더 보기",
+      "messageKind": "쪽지 신고",
+      "messageSender": "보낸 사람 {{sender}} · {{time}}",
+      "messageConversation": "대화 {{id}}"
     },
     "hall": {
       "addSoundCloud": "SoundCloud 링크 추가",
@@ -703,6 +706,7 @@
     "photoLocation": "{{floor}}층 {{slot}}번 · 문 사진",
     "photoGone": "신고할 문 사진이 없어요. 사진이 내려졌거나 작업실이 끝났어요.",
     "photoSelf": "내 작업실의 문 사진은 신고할 수 없어요.",
+    "messageGone": "신고할 쪽지가 없어요. 지워졌거나 90일이 지났어요.",
     "title": "{{name}} 신고",
     "reason": "신고 사유",
     "reasons": {
@@ -1404,6 +1408,8 @@
     "friendRequest": "친구 신청",
     "friendRequestSent": "신청 보냄",
     "block": "차단",
+    "report": "신고",
+    "bubbleMenu": "쪽지 메뉴",
     "sendTo": "✉ 쪽지 보내기",
     "time": {
       "am": "오전 {{hour}}:{{minute}}",

@@ -1,0 +1,2 @@
+/* M22 R26/R14: a reported 쪽지 is plain text — keep line breaks, wrap Korean by words, break long URLs anywhere. */
+.admin-report-message { white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }

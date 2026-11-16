@@ -334,3 +334,84 @@ test("desktop 1920: a new message never pulls me down while I read history; at t
   await expect.poll(atBottom).toBe(true);
 });
 
+
+/** M22 R26/R36: 신고 a received message from the non-friend bar (the newest received one) or a bubble's ⋯ 쪽지 메뉴. */
+for (const phone of [false, true]) {
+  const size = phone ? { width: 412, height: 915 } : { width: 1920, height: 1080 };
+  const tag = phone ? "phone 412" : "desktop 1920";
+
+  test(`${tag}: 신고 from the non-friend bar and from a received bubble opens the report dialog in message mode`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const reports: { id: string; body: unknown }[] = [];
+    await page.route("**/api/me/messages/*/report", route => {
+      reports.push({ id: decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-2)!), body: route.request().postDataJSON() });
+      return route.fulfill({ status: 201, json: { id: `report-${reports.length}` } });
+    });
+    const { server, luna } = await setup(page);
+    server.add(luna, LUNA.userId, "이 링크 들어가 보세요\nhttps://example.com/free");
+    server.add(luna, ME, "누구세요?");
+    const [newest, older] = server.conversations.get(luna)!.messages.filter(item => item.senderId === LUNA.userId);
+    await envelope(page, 2).click();
+    const dialog = messagesDialog(page);
+    await dialog.getByRole("button", { name: /루나/ }).click();
+    const thread = dialog.getByRole("region", { name: "루나" });
+    await expect(thread.getByText("누구세요?")).toBeVisible();
+
+    // The bar reports the newest received message, quoted as plain text.
+    await thread.getByRole("button", { name: "신고", exact: true }).click();
+    const report = page.getByRole("dialog", { name: "루나 신고" });
+    await expect(report).toBeVisible();
+    await expect(report.getByTestId("report-message-quote")).toHaveText("이 링크 들어가 보세요\nhttps://example.com/free");
+    await expect(report.getByRole("link")).toHaveCount(0);
+    await shot(page, phone ? "R-dialog-412" : "R-dialog-1920");
+    await report.getByRole("radio", { name: "스팸·광고" }).check();
+    await report.getByRole("button", { name: "신고하기" }).click();
+    await expect(page.getByText("신고했어요. 운영자가 확인할게요")).toBeVisible();
+    await expect(report).toBeHidden();
+    expect(reports).toEqual([{ id: newest!.id, body: { reason: "SPAM" } }]);
+    // Reporting blocks nothing and keeps the conversation open.
+    expect(server.requests.blocks).toEqual([]);
+    await expect(thread.getByText("누구세요?")).toBeVisible();
+
+    // A single older message from its bubble's ⋯ (hover on desktop, always shown and 44 px on the phone; my bubbles have none).
+    const bubble = thread.locator(`[data-message-id="${older!.id}"]`);
+    const menuButton = bubble.getByRole("button", { name: "쪽지 메뉴" });
+    await expect(thread.locator("[data-own]").getByRole("button", { name: "쪽지 메뉴" })).toHaveCount(0);
+    if (phone) {
+      await expect(menuButton).toBeVisible();
+      const box = (await menuButton.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    } else {
+      await expect(menuButton).toHaveCSS("opacity", "0");
+      await bubble.hover();
+      await expect(menuButton).toHaveCSS("opacity", "1");
+    }
+    await menuButton.click();
+    await thread.getByRole("menu", { name: "쪽지 메뉴" }).getByRole("menuitem", { name: "신고" }).click();
+    await expect(report.getByTestId("report-message-quote")).toHaveText("아까 홀에서 튼 곡 제목 알 수 있을까요?");
+    if (phone) await shot(page, "R-bubble-dialog-412");
+    await report.getByRole("radio", { name: "기타" }).check();
+    await report.getByRole("textbox").fill("계속 링크를 보내요");
+    await report.getByRole("button", { name: "신고하기" }).click();
+    await expect(report).toBeHidden();
+    expect(reports[1]).toEqual({ id: older!.id, body: { reason: "OTHER", detail: "계속 링크를 보내요" } });
+  });
+}
+
+test("desktop 1920: the bubble ⋯ menu is keyboard reachable (Tab, ArrowDown, Enter)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.route("**/api/me/messages/*/report", route => route.fulfill({ status: 201, json: { id: "report-1" } }));
+  await setup(page);
+  await envelope(page, 2).click();
+  const dialog = messagesDialog(page);
+  await dialog.getByRole("button", { name: /루나/ }).click();
+  const thread = dialog.getByRole("region", { name: "루나" });
+  const menuButton = thread.getByRole("button", { name: "쪽지 메뉴" });
+  await expect(menuButton).toHaveCount(1);
+  await menuButton.focus();
+  await expect(menuButton).toHaveCSS("opacity", "1");
+  await page.keyboard.press("ArrowDown");
+  await expect(thread.getByRole("menuitem", { name: "신고" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "루나 신고" })).toBeVisible();
+});
