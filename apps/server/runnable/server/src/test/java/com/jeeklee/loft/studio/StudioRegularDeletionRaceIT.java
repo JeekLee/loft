@@ -337,6 +337,62 @@ class StudioRegularDeletionRaceIT {
                 .isZero();
     }
 
+    @Test
+    void ownerAccountDeletionDeletesTheReturnedStudiosRegularsAndBans() {
+        // Final review candidate 3: StudioReturned is published from the owner cleanup, itself a BEFORE_COMMIT
+        // listener of the deletion. The studio's regulars and bans must still go with it.
+        regulars.add(owner, null, victim.value());
+        bans.ban(studio, other, 10);
+
+        accounts.delete(new UserId(owner.value()));
+
+        assertThat(studioStatus()).isEqualTo("RETURNED");
+        assertThat(rows(victim)).as("regulars of the returned studio").isZero();
+        assertThat(banRows()).as("bans of the returned studio").isZero();
+    }
+
+    @Test
+    void ownerDeletionThatWaitsOnAConcurrentRevokeOfTheStudioStillDeletesTheAccount() throws Exception {
+        // Final review F4: the deletion finds the studio active, then waits on the row lock of an admin revoke of it.
+        // Once the revoke commits the studio is ended: there is nothing left to return, and the deletion succeeds.
+        var revoked = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var revoke = executor.submit(() -> transaction.executeWithoutResult(status -> {
+                allocation.revoke(studio, other, "회수");
+                revoked.countDown();
+                try {
+                    await(resume);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+            }));
+            java.util.concurrent.Future<?> delete;
+            try {
+                await(revoked);
+                delete = executor.submit(() -> accounts.delete(new UserId(owner.value())));
+                org.awaitility.Awaitility.await()
+                        .atMost(10, TimeUnit.SECONDS)
+                        .until(() -> delete.isDone() || lockWaiters() > 0);
+                assertThat(delete.isDone())
+                        .as("the deletion waits on the revoke's studio row lock")
+                        .isFalse();
+            } finally {
+                resume.countDown();
+            }
+            revoke.get(10, TimeUnit.SECONDS);
+            delete.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(users.findById(new UserId(owner.value()))).isEmpty();
+        assertThat(studioStatus()).isEqualTo("REVOKED");
+    }
+
+    private String studioStatus() {
+        return jdbc.queryForObject("select status from loft.studio where id=?", String.class, studio.value());
+    }
+
     private int lockWaiters() {
         Integer n = jdbc.queryForObject(
                 "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()",

@@ -53,6 +53,8 @@ public class StudioAllocationService {
     private final StudioRepository studios;
     private final StudioAnnouncementService announcements;
     private final StudioDoorService doors;
+    private final StudioRegularsService regulars;
+    private final StudioBanService bans;
     private final StudioApplicationRepository applications;
     private final StudioFloorRepository floors;
     private final PasswordHasher hasher;
@@ -66,6 +68,8 @@ public class StudioAllocationService {
             StudioRepository studios,
             StudioAnnouncementService announcements,
             StudioDoorService doors,
+            StudioRegularsService regulars,
+            StudioBanService bans,
             StudioApplicationRepository applications,
             StudioFloorRepository floors,
             PasswordHasher hasher,
@@ -77,6 +81,8 @@ public class StudioAllocationService {
         this.studios = studios;
         this.announcements = announcements;
         this.doors = doors;
+        this.regulars = regulars;
+        this.bans = bans;
         this.applications = applications;
         this.floors = floors;
         this.hasher = hasher;
@@ -176,8 +182,7 @@ public class StudioAllocationService {
                 studios.lockById(studioId).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
         Instant now = clock.instant();
         Studio ended = studio.revoke(now);
-        doors.cleanup(studioId);
-        announcements.clearForLifecycle(studioId);
+        clearEnded(studioId);
         Studio revoked = studios.save(ended);
         MemberId owner = Objects.requireNonNull(revoked.owner(), "allocated studio without owner");
         events.publishEvent(new StudioRevoked(studioId, owner, revoked.location(), revoked.name(), reason));
@@ -201,22 +206,44 @@ public class StudioAllocationService {
      * the new studio; if this holds it, the approval waits and then fails its existence check ({@code STU-040}).
      * Lock order here is user row (the delete) → allocation lock → studio row; {@link #approve} takes the
      * allocation lock and never a user row (it only reads users, and nothing it writes has a foreign key to them),
-     * so the two cannot deadlock.
+     * so the two cannot deadlock. This is the only studio cleanup in the deleting transaction: the door photo goes with
+     * the return ({@link #clearEnded}), not from a listener of its own that could race a revoke.
      */
     @Transactional
     public void returnStudioOfDeletedAccount(MemberId owner) {
         floors.lockForAllocation();
-        studios.findActiveByOwner(owner).ifPresent(studio -> returnOwned(owner, studio.id()));
+        studios.findActiveByOwner(owner)
+                .flatMap(found -> studios.lockById(found.id()))
+                // A revoke of the same studio may have committed while the row lock waited: it is already ended,
+                // nothing is left to return, and the account deletion goes on (final review F4).
+                .filter(Studio::active)
+                .ifPresent(studio -> returnLocked(owner, studio));
     }
 
     private void returnOwned(MemberId owner, StudioId studioId) {
-        Studio studio =
-                studios.lockById(studioId).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
+        returnLocked(
+                owner,
+                studios.lockById(studioId).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND)));
+    }
+
+    private void returnLocked(MemberId owner, Studio studio) {
         Studio ended = studio.returnStudio(clock.instant());
-        doors.cleanup(studio.id());
-        announcements.clearForLifecycle(studio.id());
+        clearEnded(studio.id());
         Studio returned = studios.save(ended);
         events.publishEvent(new StudioReturned(returned.id(), owner, returned.location(), returned.name()));
+    }
+
+    /**
+     * What ends with a studio, in the ending transaction under its row lock: door photo, announcements, regulars and
+     * bans. Called here and not from a {@code BEFORE_COMMIT} listener of {@link StudioReturned}: the account-deletion
+     * return publishes that event from inside a {@code BEFORE_COMMIT} listener, and a listener registered then never
+     * gets its own {@code beforeCommit} (Spring iterates a snapshot), so the regulars and bans stayed.
+     */
+    private void clearEnded(StudioId studioId) {
+        doors.cleanup(studioId);
+        announcements.clearForLifecycle(studioId);
+        regulars.deleteStudio(studioId);
+        bans.deleteStudio(studioId);
     }
 
     /**
