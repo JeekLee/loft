@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { http as mswHttp, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -140,4 +141,57 @@ it("keeps typed photo-report detail and persistently describes invalid controls 
   expect(group.getAttribute("aria-invalid")).toBe("false");
   expect(field.value).toBe(blankDetail);
   expect(mock.calls).toEqual([]);
+});
+
+describe("ReportDialog message mode (M22 R26, R36)", () => {
+  const message: ReportTarget = { kind: "MESSAGE", messageId: "m-1", userId: "sol", name: "솔", body: "광고\n<b>사세요</b>" };
+
+  function setupMessage(answers: Array<{ status: number; body: unknown }>) {
+    const calls: Array<{ path: string; body: unknown }> = [];
+    server.use(
+      mswHttp.post("/api/me/messages/:id/report", async ({ request, params }) => {
+        calls.push({ path: String(params.id), body: await request.json() });
+        const next = answers.shift() ?? { status: 201, body: { id: "r-1" } };
+        return HttpResponse.json(next.body as object, { status: next.status });
+      }),
+      mswHttp.post("/api/reports", () => HttpResponse.json({ code: "COM-500" }, { status: 500 })),
+    );
+    const onClose = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
+        <ReportDialog target={message} onClose={onClose} />
+      </QueryClientProvider>,
+    );
+    return { calls, onClose };
+  }
+
+  it("quotes the reported message as plain text and files it through the message endpoint", async () => {
+    const { calls, onClose } = setupMessage([]);
+    const quote = screen.getByTestId("report-message-quote");
+    expect(dialog().contains(quote)).toBe(true);
+    expect(quote.textContent).toBe("광고\n<b>사세요</b>");
+    expect(quote.querySelector("b")).toBeNull();
+    fireEvent.click(reason("SPAM"));
+    fireEvent.change(screen.getByRole("textbox", { name: t("report.detail") }), { target: { value: " 광고 " } });
+    await act(async () => fireEvent.click(submit()));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls).toEqual([{ path: "m-1", body: { reason: "SPAM", detail: "광고" } }]);
+    expect(toastStore.getState().toasts.map((x) => x.message)).toEqual([t("report.done")]);
+  });
+
+  it("keeps the dialog open with the gone, detail and rate copy", async () => {
+    const { onClose } = setupMessage([
+      { status: 404, body: { code: "MSG-011" } },
+      { status: 404, body: { code: "MOD-002" } },
+      { status: 429, body: { code: "COM-429" } },
+    ]);
+    fireEvent.click(reason("HARASSMENT"));
+    await act(async () => fireEvent.click(submit()));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("report.messageGone"));
+    await act(async () => fireEvent.click(submit()));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(t("moderation.error.gone")));
+    await act(async () => fireEvent.click(submit()));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(t("moderation.error.tooMany")));
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

@@ -7,6 +7,7 @@ import { friendsApi, friendsQueryKey } from "@/entities/friend";
 import { applyMessagesChanged, messageApi, type ConversationSummary, type ConversationThread, type MessageItem } from "@/entities/message";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { activeWindowStore, openMessages } from "@/features/game-shell";
+import { closeReport, reportStore } from "@/features/report-user";
 import { ApiError } from "@/shared/api/http";
 import { worldMessages as m } from "@/shared/api/mocks";
 import { moderationApi } from "@/shared/api/moderation";
@@ -163,7 +164,42 @@ describe("쪽지함 window (⑤)", () => {
     await waitFor(() => expect(request.mock.calls[0]?.[0]).toEqual({ userId: "luna" }));
     fireEvent.click(within(thread).getByRole("button", { name: "차단" }));
     await waitFor(() => expect(block).toHaveBeenCalledWith("luna"));
-    expect(within(thread).queryByRole("button", { name: "신고" })).toBeNull();
+  });
+
+  it("R26: the bar's 신고 reports the newest received message", async () => {
+    setup({ list: [summary({ unreadCount: 0 })], thread: { conversation: summary({ unreadCount: 0 }), items: [item("m3", "me", "제 거예요", "2026-11-16T09:55:00Z"), item("m2", "luna", "최신 받은 쪽지", "2026-11-16T09:50:00Z"), item("m1", "luna", "예전 쪽지")] } });
+    act(() => openMessages({ conversationId: "c1" }));
+    const thread = await screen.findByRole("region", { name: "루나" });
+    await within(thread).findByText("최신 받은 쪽지");
+    fireEvent.click(within(thread).getByRole("button", { name: "신고" }));
+    expect(reportStore.getState().target).toEqual({ kind: "MESSAGE", messageId: "m2", userId: "luna", name: "루나", body: "최신 받은 쪽지" });
+    act(() => closeReport());
+  });
+
+  it("R26: with no received message the bar's 신고 is disabled", async () => {
+    setup({ list: [summary({ unreadCount: 0 })], thread: { conversation: summary({ unreadCount: 0 }), items: [item("m1", "me", "안녕")] } });
+    act(() => openMessages({ conversationId: "c1" }));
+    const thread = await screen.findByRole("region", { name: "루나" });
+    await within(thread).findByText("안녕");
+    expect((within(thread).getByRole("button", { name: "신고" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("R26/R36: a received bubble has a ⋯ 쪽지 메뉴 with 신고 (keyboard reachable); my bubbles have none", async () => {
+    setup({ list: [summary({ unreadCount: 0 })], thread: { conversation: summary({ unreadCount: 0 }), items: [item("m2", "luna", "받은 쪽지", "2026-11-16T09:50:00Z"), item("m1", "me", "보낸 쪽지")] } });
+    act(() => openMessages({ conversationId: "c1" }));
+    const thread = await screen.findByRole("region", { name: "루나" });
+    await within(thread).findByText("받은 쪽지");
+    const menus = within(thread).getAllByRole("button", { name: "쪽지 메뉴" });
+    expect(menus).toHaveLength(1);
+    expect(menus[0]!.closest("[data-message-id]")?.getAttribute("data-message-id")).toBe("m2");
+    fireEvent.keyDown(menus[0]!, { key: "ArrowDown" });
+    const menu = await within(thread).findByRole("menu", { name: "쪽지 메뉴" });
+    const report = within(menu).getByRole("menuitem", { name: "신고" });
+    await waitFor(() => expect(document.activeElement).toBe(report));
+    fireEvent.click(report);
+    expect(reportStore.getState().target).toEqual({ kind: "MESSAGE", messageId: "m2", userId: "luna", name: "루나", body: "받은 쪽지" });
+    expect(within(thread).queryByRole("menu")).toBeNull();
+    act(() => closeReport());
   });
 
   it("opens an empty thread for a person without a conversation; the first send creates it", async () => {

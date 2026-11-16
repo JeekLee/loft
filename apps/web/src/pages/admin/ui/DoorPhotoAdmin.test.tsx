@@ -16,7 +16,7 @@ afterAll(() => server.close());
 const report: AdminReport = {
   id: "report", reporterId: "reporter", reporterName: "하늘#1234", targetId: "owner", targetName: "루나#1234", reason: "SPAM", detail: "광고 사진", createdAt: "2026-11-06T10:00:00Z",
   context: { capturedAt: "2026-11-06T10:00:00Z", targetNickname: "루나#1234", floorId: null, reporterPosition: null, targetPosition: null },
-  subject: { kind: "DOOR_PHOTO", studioId: "studio-1", studioName: "새벽작업실", floor: 2, slot: 1, photoVersion: 3, currentPhotoVersion: 7 },
+  subject: { kind: "DOOR_PHOTO", studioId: "studio-1", studioName: "새벽작업실", floor: 2, slot: 1, photoVersion: 3, currentPhotoVersion: 7, message: null },
 };
 function setup(tab: "reports" | "studios") {
   const mock = createStudioMock({ studio: { name: "새벽작업실", floor: 2, slot: 1, doorPhotoVersion: 7 }, reports: [structuredClone(report)] });

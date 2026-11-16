@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 
 import { moderationErrorKey } from "@/entities/block";
+import { messageApi } from "@/entities/message";
 import { studioInfoQueryKey } from "@/entities/studio";
 import { isApiError } from "@/shared/api/http";
 import { moderationApi, REPORT_DETAIL_MAX, type ReportReason, reportReasons } from "@/shared/api/moderation";
@@ -11,12 +12,15 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 import { Modal } from "@/shared/ui/modal";
 import { showToast } from "@/shared/ui/toast";
+import "./report-dialog.css";
 
 export type ReportTarget =
   | { kind?: "MEMBER"; userId: string; name: string }
-  | { kind: "DOOR_PHOTO"; studioId: string; photoVersion: number; name?: string; floor?: number; slot?: number };
+  | { kind: "DOOR_PHOTO"; studioId: string; photoVersion: number; name?: string; floor?: number; slot?: number }
+  /** M22 R26: a 쪽지 I received; the sender is the person, the body is quoted (R36). */
+  | { kind: "MESSAGE"; messageId: string; userId: string; name: string; body: string };
 
-type Problem = "report.photoGone" | "report.photoSelf" | "report.needReason" | "report.needDetail" | ReturnType<typeof moderationErrorKey>;
+type Problem = "report.messageGone" | "report.photoGone" | "report.photoSelf" | "report.needReason" | "report.needDetail" | ReturnType<typeof moderationErrorKey>;
 
 /**
  * 신고 (plan default, ruling R12): one of four reasons and a detail (optional, at most 500 characters, required
@@ -45,14 +49,20 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
   const reasonInvalid = problem === "report.needReason";
   const detailInvalid = problem === "report.needDetail";
 
+  const message = target.kind === "MESSAGE" ? target : null;
   const report = useMutation({
-    mutationFn: moderationApi.report,
+    mutationFn: ({ reason, detail }: { reason: ReportReason; detail?: string }) => {
+      const text = detail === undefined ? {} : { detail };
+      if (target.kind === "MESSAGE") return messageApi.report(target.messageId, { reason, ...text });
+      return moderationApi.report({ ...(target.kind === "DOOR_PHOTO" ? { subject: { kind: "DOOR_PHOTO" as const, studioId: target.studioId } } : { targetUserId: target.userId }), reason, ...text });
+    },
     onSuccess: () => {
       showToast(t("report.done"));
       onClose();
     },
     onError: (error) => setProblem(
       isApiError(error, 404) && error.code === "MOD-008" ? "report.photoGone"
+        : isApiError(error, 404) && error.code === "MSG-011" ? "report.messageGone"
         : photo !== null && isApiError(error, 400) && error.code === "MOD-004" ? "report.photoSelf"
         : isApiError(error, 400) && error.code === "MOD-005" ? "report.needDetail" : moderationErrorKey(error)),
   });
@@ -64,7 +74,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
     if (reason === null) return setProblem("report.needReason");
     if (needsDetail && text === "") return setProblem("report.needDetail");
     setProblem(null);
-    report.mutate({ ...(target.kind === "DOOR_PHOTO" ? { subject: { kind: "DOOR_PHOTO" as const, studioId: target.studioId } } : { targetUserId: target.userId }), reason, ...(text === "" ? {} : { detail: text }) });
+    report.mutate({ reason, ...(text === "" ? {} : { detail: text }) });
   };
 
   return (
@@ -75,6 +85,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
           {floor !== undefined && slot !== undefined ? <p className="text-xs text-text-muted">{t("report.photoLocation", { floor, slot })}</p> : null}
         </div>
       </div> : null}
+      {message !== null ? <p data-testid="report-message-quote" className="report-message-quote border-l-2 border-border pl-3 text-sm text-text-muted">{message.body}</p> : null}
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <fieldset
           aria-describedby={reasonInvalid ? errorId : undefined}

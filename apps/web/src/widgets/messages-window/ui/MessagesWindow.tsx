@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { moderationErrorKey, useBlockUser, useIsBlocked } from "@/entities/block";
 import { friendErrorKey, refreshFriends, useFriendMutations, useFriendRelationship } from "@/entities/friend";
 import {
@@ -9,11 +9,13 @@ import {
 import { notificationRelativeTime } from "@/entities/notification";
 import { useWorld, useWorldState } from "@/entities/world";
 import { closeMessages, openMessages, showMessageList, useMessagesWindow } from "@/features/game-shell";
+import { openReport } from "@/features/report-user";
 import { Composer, NewMessageDialog } from "@/features/send-message";
 import { useTranslation } from "@/shared/lib/i18n";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { buttonClass } from "@/shared/ui/button";
 import { CloseIcon } from "@/shared/ui/icons";
+import { useMenuKeyboard } from "@/shared/ui/menu";
 import { OverlayPanel } from "@/shared/ui/overlay-panel";
 import { showToast } from "@/shared/ui/toast";
 import { tokens } from "@/shared/ui/tokens";
@@ -141,10 +143,10 @@ function ThreadPane({ conversationId, person, loading, failed, phone, covered, c
       <b className="text-base">{name}</b>
       {place ? <span className="text-xs text-live">{place}</span> : null}
     </div>}
-    {!counterpart.deleted && !counterpart.friend ? <NonFriendBar counterpart={counterpart} /> : null}
+    {!counterpart.deleted && !counterpart.friend ? <NonFriendBar counterpart={counterpart} name={name} newestReceived={threadMessages(query.data).find(message => message.senderId === counterpart.userId) ?? null} /> : null}
     {counterpart.deleted
       ? <p className="flex flex-1 items-center justify-center px-6 text-center text-sm text-text-muted" style={{ wordBreak: "keep-all" }}>{t("message.tombstone")}</p>
-      : <Bubbles conversationId={conversationId} counterpart={counterpart} now={world.now} />}
+      : <Bubbles conversationId={conversationId} counterpart={counterpart} name={name} phone={phone} now={world.now} />}
     {counterpart.deleted ? null : <Composer key={counterpart.userId} recipientId={counterpart.userId} reach={summary ?? person} />}
   </section>;
 }
@@ -158,8 +160,15 @@ function PhoneThreadHeader({ name, closeButton }: { name: string | null; closeBu
   </div>;
 }
 
-/** ⑨: 친구 신청 and 차단 reuse the existing friend and block flows; unit R adds 신고 here. */
-function NonFriendBar({ counterpart }: { counterpart: Counterpart }) {
+/** R26: the existing report dialog, in its message mode: the sender is the person, the text is quoted (R36). */
+const reportMessage = (message: MessageItem, name: string) =>
+  openReport({ kind: "MESSAGE", messageId: message.id, userId: message.senderId, name, body: message.body });
+
+/**
+ * ⑨: 친구 신청, 차단 and 신고 reuse the existing friend, block and report flows. 신고 reports the newest received message
+ * among those loaded (disabled when there is none); a single message is reported from its bubble's ⋯ menu.
+ */
+function NonFriendBar({ counterpart, name, newestReceived }: { counterpart: Counterpart; name: string; newestReceived: MessageItem | null }) {
   const { t } = useTranslation();
   const world = useWorld();
   const client = useQueryClient();
@@ -180,11 +189,13 @@ function NonFriendBar({ counterpart }: { counterpart: Counterpart }) {
         .then(() => Promise.all([refreshFriends(client), client.invalidateQueries({ queryKey: conversationsQueryKey })]))
         .catch(error => showToast(t(moderationErrorKey(error)), "error"));
     }}>{t("message.block")}</button>}
+    <button type="button" className={`${small} text-text-muted`} disabled={newestReceived === null}
+      onClick={() => { if (newestReceived !== null) reportMessage(newestReceived, name); }}>{t("message.report")}</button>
   </div>;
 }
 
 /** Oldest at the top; scrolling up loads older pages without moving what is on screen; new messages stick to the bottom. */
-function Bubbles({ conversationId, counterpart, now }: { conversationId: string | null; counterpart: Counterpart; now: () => number }) {
+function Bubbles({ conversationId, counterpart, name, phone, now }: { conversationId: string | null; counterpart: Counterpart; name: string; phone: boolean; now: () => number }) {
   const { t } = useTranslation();
   const query = useThread(conversationId);
   const scroller = useRef<HTMLDivElement>(null);
@@ -213,15 +224,55 @@ function Bubbles({ conversationId, counterpart, now }: { conversationId: string 
     {query.isError ? <p role="alert" className="text-sm text-danger">{t("message.loadFailed")}</p> : null}
     {query.isFetchingNextPage ? <p className="text-center text-xs text-text-muted">{t("message.loadingOlder")}</p> : null}
     <div className="mt-auto" />
-    {messages.map(message => <Bubble key={message.id} message={message} own={message.senderId !== counterpart.userId} read={message.id === readMark} now={now} />)}
+    {messages.map(message => <Bubble key={message.id} message={message} own={message.senderId !== counterpart.userId} read={message.id === readMark} now={now} name={name} phone={phone} />)}
   </div>;
 }
 
-function Bubble({ message, own, read, now }: { message: MessageItem; own: boolean; read: boolean; now: () => number }) {
+function Bubble({ message, own, read, now, name, phone }: { message: MessageItem; own: boolean; read: boolean; now: () => number; name: string; phone: boolean }) {
   const { t } = useTranslation();
   const time = messageTime(message.createdAt, now);
-  return <div data-message-id={message.id} data-own={own || undefined} className={`flex flex-col ${own ? "items-end" : "items-start"}`}>
-    <p style={{ maxWidth: "72%" }} className={`message-bubble-text border px-3 py-2 text-sm leading-normal ${own ? "border-primary/50 bg-primary/20" : "border-border bg-surface-raised"}`}>{message.body}</p>
+  const text = <p style={{ maxWidth: "72%" }} className={`message-bubble-text border px-3 py-2 text-sm leading-normal ${own ? "border-primary/50 bg-primary/20" : "border-border bg-surface-raised"}`}>{message.body}</p>;
+  return <div data-message-id={message.id} data-own={own || undefined} className={`group flex flex-col ${own ? "items-end" : "items-start"}`}>
+    {own ? text : <div className="flex w-full items-center gap-1">{text}<BubbleMenu message={message} name={name} phone={phone} /></div>}
     <time dateTime={message.createdAt} className="mt-1 text-xs text-text-muted">{own && read ? t("message.ownTime", { time }) : time}</time>
+  </div>;
+}
+
+/**
+ * R26/R36: a received bubble's ⋯ (쪽지 메뉴) with one item, 신고. Desktop shows it on hover or keyboard focus, the phone
+ * always (48 px target, like the window's other phone targets); it is always in the tab order. Menu keys are the shared menu pattern (people/friends ⋯).
+ */
+function BubbleMenu({ message, name, phone }: { message: MessageItem; name: string; phone: boolean }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const container = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const keyboard = useMenuKeyboard({ open, setOpen, trigger, menu });
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+  const label = t("message.bubbleMenu");
+  return <div ref={container} className="relative shrink-0">
+    <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} aria-label={label}
+      onClick={keyboard.onTriggerClick} onKeyDown={keyboard.onTriggerKeyDown}
+      className={`flex items-center justify-center text-text-muted hover:bg-surface-raised hover:text-text aria-expanded:bg-surface-raised aria-expanded:text-text ${phone ? "size-12" : "size-8 opacity-0 focus:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"}`}>
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-4">
+        <rect x="4" y="11" width="3" height="3" />
+        <rect x="10.5" y="11" width="3" height="3" />
+        <rect x="17" y="11" width="3" height="3" />
+      </svg>
+    </button>
+    {open ? <div ref={menu} id={menuId} role="menu" aria-label={label} onKeyDown={keyboard.onMenuKeyDown}
+      className="absolute right-0 top-full z-10 mt-1 flex min-w-24 flex-col border border-border bg-surface-raised p-1 shadow-lg">
+      <button type="button" role="menuitem" className={`flex items-center px-3 text-left text-sm text-text hover:bg-surface ${phone ? "min-h-12" : "min-h-10"}`}
+        onClick={() => { keyboard.close(); reportMessage(message, name); }}>{t("message.report")}</button>
+    </div> : null}
   </div>;
 }

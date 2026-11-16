@@ -6,6 +6,7 @@ import { formatStudioTime } from "@/shared/lib/studio";
 import { buttonClass } from "@/shared/ui/button";
 
 import { DoorPhoto } from "@/shared/ui/door-photo";
+import "./reports-tab.css";
 
 import { DoorPhotoRemoval } from "./DoorPhotoRemoval";
 import { reportsQuery } from "../api/admin.queries";
@@ -48,6 +49,7 @@ export function ReportsTab() {
               {t("admin.reports.reason", { reason: t(`report.reasons.${report.reason}`) })}
             </p>
             {report.subject.kind === "MEMBER" ? <span className="self-start rounded-lg border border-border px-2 text-xs text-text-muted">{t("admin.doorPhoto.memberKind")}</span> : null}
+            {report.subject.kind === "MESSAGE" ? <MessageReportSubject report={report} /> : null}
             {report.detail ? <p className="break-words text-sm text-text">{report.detail}</p> : null}
             <p className="text-xs text-text-muted">{formatStudioTime(report.createdAt)}</p>
             {report.subject.kind === "DOOR_PHOTO" && report.subject.studioId !== null ? <div className="flex justify-end"><DoorPhotoRemoval studioId={report.subject.studioId} name={report.subject.studioName ?? t("admin.doorPhoto.ended")} version={report.subject.currentPhotoVersion} changed={report.subject.currentPhotoVersion !== report.subject.photoVersion} /></div> : null}
@@ -80,6 +82,23 @@ function targetOf(report: AdminReport, deleted: string) {
   if (report.targetName !== null) return report.targetName;
   const then = report.context.targetNickname;
   return then ? `${deleted} (${then})` : deleted;
+}
+
+/**
+ * M22 R26: a reported 쪽지 as filed — the text exactly as sent (plain text, line breaks kept), who sent it now (or
+ * 탈퇴한 사용자), when, and the conversation id. The message itself may be gone (purge, deletion); the snapshot stays.
+ */
+function MessageReportSubject({ report }: { report: AdminReport }) {
+  const { t } = useTranslation();
+  const message = report.subject.message;
+  return <>
+    <span className="self-start rounded-lg border border-border px-2 text-xs text-text-muted">{t("admin.reports.messageKind")}</span>
+    {message ? <>
+      <p data-testid="admin-report-message" className="admin-report-message rounded-lg border border-border bg-bg p-3 text-sm text-text">{message.body}</p>
+      <p className="text-xs text-text-muted">{t("admin.reports.messageSender", { sender: report.targetName ?? t("admin.deletedUser"), time: formatStudioTime(message.sentAt) })}</p>
+      <p className="break-all text-xs text-text-muted">{t("admin.reports.messageConversation", { id: message.conversationId })}</p>
+    </> : null}
+  </>;
 }
 
 function PhotoReportSubject({ report }: { report: AdminReport }) {
