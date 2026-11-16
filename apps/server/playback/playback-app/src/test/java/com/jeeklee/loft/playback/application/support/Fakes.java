@@ -76,6 +76,14 @@ public final class Fakes {
             studios.remove(studioId);
         }
 
+        /** Ids the studio BC would reject (none by default). */
+        public final Set<String> malformed = new HashSet<>();
+
+        @Override
+        public boolean wellFormed(String studioId) {
+            return !malformed.contains(studioId);
+        }
+
         @Override
         public Optional<StudioRef> studio(String studioId) {
             return Optional.ofNullable(studios.get(studioId));

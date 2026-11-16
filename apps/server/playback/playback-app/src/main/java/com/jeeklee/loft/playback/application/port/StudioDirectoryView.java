@@ -15,6 +15,12 @@ public interface StudioDirectoryView {
         return List.of();
     }
 
+    /**
+     * Whether the studio BC accepts {@code studioId} as an id at all. {@link #studio} answers empty for a malformed id
+     * too; a caller that deletes on "empty" (the studio reconcile, TD-024) must not read that as an ended studio.
+     */
+    boolean wellFormed(String studioId);
+
     /** An active studio by id, empty when there is none (an empty slot, a revoked or unknown studio). */
     Optional<StudioRef> studio(String studioId);
 

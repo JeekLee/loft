@@ -65,12 +65,27 @@ class StudioChannelReconcilerTest {
             public boolean isRegular(String studioId, MemberId member) {
                 return false;
             }
+
+            @Override
+            public boolean wellFormed(String studioId) {
+                return true;
+            }
         });
 
         assertThat(blind.reconcile()).isZero();
 
         assertThat(f.channels.has(ENDED)).isTrue();
         assertThat(f.channels.has(ALLOCATED)).isTrue();
+    }
+
+    @Test
+    void aChannelWhoseStudioIdTheStudioBcRejectsIsNeverCleared() {
+        store(ENDED);
+        f.studios.malformed.add(ENDED.studioId().orElseThrow());
+
+        assertThat(reconciler.reconcile()).isZero();
+
+        assertThat(f.channels.has(ENDED)).isTrue();
     }
 
     @Test

@@ -263,6 +263,11 @@ class PlaybackFakes {
         }
 
         @Override
+        public boolean wellFormed(String studioId) {
+            return true;
+        }
+
+        @Override
         public Optional<StudioRef> studio(String studioId) {
             if (studioId.equals("public-1") || studioId.equals("public-2")) {
                 return Optional.of(new StudioRef(StudioKindView.PUBLIC, null));
