@@ -158,3 +158,52 @@ V25 이전으로 롤백할 때는 **배포 호스트의 메인 체크아웃**에
 ```
 
 순서는 서버 중지 → 기록한 배포 전 백업 복원 → 배포 호스트에서 이전 이미지 롤백 → 그 이전 이미지만 시작이다. 복원한 V24 DB에 현재 M20b 컨테이너를 먼저 시작하면 V25가 다시 적용되어 복원한 테이블이 삭제된다. 이미지 태그만 되돌리는 롤백으로는 복구할 수 없다.
+
+## M22 코드 롤백 (V26–V29 적용 후 pre-M22 이미지, ADR-0030·ADR-0031)
+
+pre-M22 이미지(M21 이하)는 V26–V29 가 만든 새 표·열·인덱스(`notification_preference`, 쪽지 표, `reports` 의 쪽지 스냅샷 열, 새 부분 인덱스)를 문제 삼지 않는다. `ddl-auto: validate` 는 남는 표·열을 검사하지 않고, Flyway 는 기본값(`ignoreMigrationPatterns=*:future`)으로 이미 적용된 미래 버전을 무시한다. 문제는 **행**이다. 옛 코드는 아래 값을 enum 으로 읽지 못해 500 을 낸다.
+
+| 행 | 언제부터 생기나 | 옛 이미지에서 |
+|---|---|---|
+| `loft.notification` 의 `kind='FRIEND_PERFORM_STARTED'` | M22 배포 즉시(운영은 perform 이 켜져 있다) | 그 받는 사람의 `GET /api/me/notifications` 500, 알림 push 조용히 실패 |
+| `loft.notification` 의 `kind='MESSAGE_RECEIVED'` | 쪽지 LAUNCH(`LOFT_FEATURES_MESSAGES=true`) 뒤 | 같음 |
+| `loft.reports` 의 `subject_kind='MESSAGE'` | 쪽지 LAUNCH 뒤 | 관리자 신고 목록 500 |
+
+**쓸 경로: 정리 SQL(기본).** 서버를 멈추고 아래 SQL 을 한 트랜잭션으로 실행한 뒤 이전 이미지로 롤백한다. 친구 공연 알림은 공연이 끝나면 의미가 없고, 쪽지 알림 행은 다시 앞으로 배포했을 때 대화 목록의 안 읽음 수(`conversation_participant`)가 그대로 남아 있으므로 지워도 쪽지는 잃지 않는다. 쪽지 신고는 증거라서 지우지 않고 옆 표로 옮겨 둔다. **배포 전 백업 복원(ADR-0029 경로, 위 절)은 배포 뒤 쓰인 모든 것(가입, 큐, 쪽지…)을 버리므로 DB 자체가 깨졌을 때만 쓴다.** 이미지 태그만 되돌리고 행을 그대로 두지 않는다: 옛 이미지가 그 사용자들의 알림함을 500 으로 만든다.
+
+순서는 서버 중지 → 정리 SQL → `deploy.sh --rollback`(이전 이미지로 컨테이너를 만들고 시작한다) 이다. 서버를 먼저 멈춰야 정리와 롤백 사이에 새 공연 알림이 생기지 않는다. **배포 호스트의 메인 체크아웃**에서 실행한다.
+
+```bash
+(
+  set -euo pipefail
+  read -r -p 'Pre-M22 SHA to roll back to: ' previous_sha
+  [[ "$previous_sha" =~ ^[0-9a-f]{7,40}$ ]]
+  pdc='env -u COMPOSE_PROFILES docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod'
+  ssh prod-app-01 "$pdc stop server"
+  ssh prod-app-01 "$pdc exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"'" <<'SQL'
+begin;
+create table if not exists loft.m22_rollback_message_reports as select * from loft.reports where false;
+insert into loft.m22_rollback_message_reports select * from loft.reports where subject_kind = 'MESSAGE';
+delete from loft.reports where subject_kind = 'MESSAGE';
+delete from loft.notification where kind in ('FRIEND_PERFORM_STARTED', 'MESSAGE_RECEIVED');
+select kind, count(*) from loft.notification group by kind order by kind;
+select count(*) as message_reports_left from loft.reports where subject_kind = 'MESSAGE';
+commit;
+SQL
+  bash infra/scripts/deploy.sh --rollback "$previous_sha"
+)
+```
+
+- 확인: 출력의 `kind` 가 `STUDIO_APPROVED`·`STUDIO_REJECTED`·`STUDIO_REVOKED`·`FRIEND_REQUEST_RECEIVED`·`FRIEND_REQUEST_ACCEPTED` 뿐이고 `message_reports_left` 가 0, `deploy.sh` 가 스모크를 통과한다.
+- 실패하면: SQL 이 실패하면 트랜잭션이 통째로 되돌려지고 `set -e` 가 롤백 전에 멈춘다. 서버는 멈춘 채다. 원인을 고친 뒤 블록을 다시 실행한다(`create table if not exists` 라 멱등, 이미 옮긴 신고는 원래 표에 없으므로 두 번 옮기지 않는다). 지금 이미지로 다시 켜려면 `ssh prod-app-01 "$pdc start server"`.
+
+다시 M22 이상으로 배포할 때(Flyway 는 할 일이 없다) 서버가 뜬 뒤 옮겨 둔 쪽지 신고를 되돌린다.
+
+```sql
+begin;
+insert into loft.reports select * from loft.m22_rollback_message_reports on conflict (id) do nothing;
+drop table loft.m22_rollback_message_reports;
+commit;
+```
+
+V25 이전(pre-M20b)까지 내려가는 롤백은 이 절이 아니라 위의 "M20b V25 파괴적 마이그레이션 복구" 를 따른다(백업 복원이 이 행들도 함께 없앤다).

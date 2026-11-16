@@ -198,6 +198,11 @@ already serialises one pair's sends.
 rows, the inbox list neither shows MESSAGE_RECEIVED rows nor marks them read on open, and pushes keep dropping kind 7.
 The unread badge already counts them in dev/e2e (the flag is off in production).
 
+**Kill switch (final review web m4).** While `loft.features.messages` is off, the notification DAO leaves
+`MESSAGE_RECEIVED` out of the inbox page, the pushed items and the unread count (REST and push alike), so items left
+from a time the flag was on never show a bell count a client without 쪽지 cannot clear. The rows stay and reappear
+when the flag is on again; the 30-day retention removes them as usual.
+
 ## 신고 (M22 R, rulings R2, R26, R36)
 
 **Who.** `POST /api/me/messages/{id}/report {reason, detail?}` (flag-gated like every message route). Only the
@@ -234,3 +239,12 @@ to one person (cheap; sends are small transactions), make the quota exact and cl
 shared store with multiple instances (ADR-0002). `canSend` per summary costs a few indexed queries per listed
 conversation (a page is at most 50). Push is best-effort; REST stays the source of truth. Adding a new consumer means a
 new BC edge to message, never message calling out.
+
+**Rollback to pre-M22 code (final review serverB I1).** V27–V29 only add tables, columns, indexes and widened
+CHECKs, which a pre-M22 image ignores (`ddl-auto: validate` does not look at extra tables or columns; Flyway ignores
+applied future versions by default). Rows are the hazard: a pre-M22 image cannot read `notification.kind =
+'MESSAGE_RECEIVED'` (ADR-0031 has the perform kind) or `reports.subject_kind = 'MESSAGE'` and answers 500 for the
+inbox and the admin reports list. Rolling the code back is therefore: stop the server, run the cleanup SQL (delete the
+kind 6/7 notification rows, move the MESSAGE reports to `loft.m22_rollback_message_reports`), then `deploy.sh
+--rollback <sha>`. The pre-deploy backup (ADR-0029) is restored only when the database itself is damaged, because it
+drops everything written since the deploy. Procedure and SQL: `docs/runbooks/db-backup-restore.md` "M22 코드 롤백".
