@@ -66,6 +66,7 @@ class SdkOciStorageClientTest {
             var service = new UploadService(
                     new InMemoryUploadRepository(),
                     objects,
+                    new com.jeeklee.loft.upload.application.testing.InMemoryObjectWriteJournal(),
                     new StubMp3Probe(),
                     new UploadIdGenerator(clock, new SplittableRandom(7)),
                     event -> {},

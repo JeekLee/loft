@@ -1,0 +1,223 @@
+package com.jeeklee.loft.upload.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jeeklee.loft.support.IntegrationTest;
+import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.upload.application.port.ObjectStore;
+import com.jeeklee.loft.upload.application.service.ImageObjects;
+import com.jeeklee.loft.upload.application.service.UploadService;
+import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
+import java.net.http.HttpResponse;
+import java.sql.Connection;
+import java.sql.Statement;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+/**
+ * TD-024 (#539): an mp3 or cover written before its row commits is never left behind. A write that never commits
+ * (the process died, or the commit and its cleanup failed) keeps its durable write intent, and the removal sweep
+ * removes the object once the intent is older than {@link ImageObjects#ORPHAN_GRACE}; a committed upload is never
+ * swept, also when the sweep runs while its row is still being committed. Faults come from database triggers on the
+ * real schema (no new Spring context, KI-008); the store is the context's local store.
+ */
+@IntegrationTest
+@ActiveProfiles("e2e")
+class UploadOrphanRecoveryIT {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final long BLOCK_KEY = 539_539L;
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    DataSource dataSource;
+
+    @Autowired
+    ImageObjects images;
+
+    @Autowired
+    UploadService uploads;
+
+    @Autowired
+    ObjectStore objects;
+
+    @AfterEach
+    void dropTriggers() {
+        jdbc.execute("drop trigger if exists td024_upload_insert on loft.uploads");
+        jdbc.execute("drop function if exists loft.td024_upload_insert()");
+    }
+
+    @Test
+    void anObjectWhoseRowNeverCommitsIsSweptAfterTheGraceAndTheLateRowIsRefused() throws Exception {
+        String session = new LoftHttp(port).devLogin("orphan-mp3@example.com", "고아");
+        // The row's insert waits on an advisory lock this test holds: the object is written, the row not committed —
+        // the state a process that dies right here leaves behind.
+        insertTrigger("perform pg_advisory_lock(" + BLOCK_KEY + "); perform pg_advisory_unlock(" + BLOCK_KEY + ");");
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try (Connection holder = dataSource.getConnection();
+                Statement lock = holder.createStatement()) {
+            lock.execute("select pg_advisory_lock(" + BLOCK_KEY + ")");
+            Future<HttpResponse<String>> upload = executor.submit(() -> new Multipart()
+                    .file("file", "late.mp3", "audio/mpeg", Mp3Fixtures.cbr(50))
+                    .send(port, "POST", "/api/uploads", session, true));
+            await("the row's insert waits", () -> waitingOnAdvisoryLock() > 0);
+
+            List<String> intents = intents();
+            assertThat(intents).as("committed before the write").hasSize(1);
+            String key = intents.getFirst();
+            assertThat(key).startsWith("uploads/").endsWith(".mp3");
+            assertThat(status(key)).as("written").isEqualTo(200);
+            assertThat(count("uploads")).isZero();
+
+            assertThat(images.reconcile())
+                    .as("young intents wait for the grace")
+                    .isZero();
+            jdbc.update("update loft.image_write_intents set started_at = started_at - interval '2 hours'");
+            assertThat(images.reconcile()).isEqualTo(1);
+            assertThat(uploads.removeQueuedObjects()).isEqualTo(1);
+            assertThat(status(key)).as("swept").isEqualTo(404);
+            assertThat(intents()).isEmpty();
+
+            // The stalled writer resumes: its intent is gone, so it must not commit a row naming a removed object.
+            lock.execute("select pg_advisory_unlock(" + BLOCK_KEY + ")");
+            HttpResponse<String> late = upload.get(20, TimeUnit.SECONDS);
+            assertThat(late.statusCode()).as(late.body()).isEqualTo(503);
+            assertThat(JSON.readTree(late.body()).get("code").asText()).isEqualTo("UPL-008");
+            assertThat(count("uploads")).isZero();
+            assertThat(intents()).isEmpty();
+            assertThat(status(key)).isEqualTo(404);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void aFailedRowCommitRemovesItsObjectsAndLeavesNoIntent() throws Exception {
+        String session = new LoftHttp(port).devLogin("failed-commit@example.com", "실패");
+        // Stall the insert long enough to see what was written, then fail it.
+        insertTrigger("perform pg_advisory_lock(" + BLOCK_KEY + "); perform pg_advisory_unlock(" + BLOCK_KEY + ");"
+                + " raise exception 'injected upload insert failure';");
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try (Connection holder = dataSource.getConnection();
+                Statement lock = holder.createStatement()) {
+            lock.execute("select pg_advisory_lock(" + BLOCK_KEY + ")");
+            Future<HttpResponse<String>> upload = executor.submit(() -> new Multipart()
+                    .file("file", "song.mp3", "audio/mpeg", Mp3Fixtures.cbr(50))
+                    .file("cover", "cover.png", "image/png", Mp3Fixtures.png(500))
+                    .send(port, "POST", "/api/uploads", session, true));
+            await("the row's insert waits", () -> waitingOnAdvisoryLock() > 0);
+            List<String> written = intents();
+            assertThat(written).hasSize(2);
+            for (String key : written) {
+                assertThat(status(key)).as(key).isEqualTo(200);
+            }
+            lock.execute("select pg_advisory_unlock(" + BLOCK_KEY + ")");
+
+            HttpResponse<String> failed = upload.get(20, TimeUnit.SECONDS);
+            assertThat(failed.statusCode()).as(failed.body()).isEqualTo(500);
+            assertThat(count("uploads")).isZero();
+            assertThat(intents()).isEmpty();
+            assertThat(count("upload_object_removals")).isZero();
+            for (String key : written) {
+                assertThat(status(key)).as(key).isEqualTo(404);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void committedUploadsAreNeverSwept() throws Exception {
+        LoftHttp http = new LoftHttp(port);
+        String session = http.devLogin("kept@example.com", "보존");
+        HttpResponse<String> created = new Multipart()
+                .file("file", "song.mp3", "audio/mpeg", Mp3Fixtures.cbr(50))
+                .file("cover", "cover.png", "image/png", Mp3Fixtures.png(500))
+                .send(port, "POST", "/api/uploads", session, true);
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        String id = JSON.readTree(created.body()).get("id").asText();
+        HttpResponse<String> recovered = new Multipart()
+                .file("cover", "cover.png", "image/png", Mp3Fixtures.png(700))
+                .send(port, "PUT", "/api/uploads/" + id + "/cover", session, true);
+        assertThat(recovered.statusCode()).as(recovered.body()).isEqualTo(200);
+
+        assertThat(intents()).as("claimed by the committed rows").isEmpty();
+        List<String> keys = storedObjects();
+        assertThat(keys).hasSize(2);
+        // Much later: nothing is abandoned, and a sweep never removes what a row names.
+        assertThat(images.reconcile()).isZero();
+        uploads.removeQueuedObjects();
+        for (String key : keys) {
+            assertThat(status(key)).as(key).isEqualTo(200);
+        }
+        JsonNode listed = JSON.readTree(
+                http.send("GET", "/api/me/uploads", session, null, false).body());
+        assertThat(listed.toString()).contains(id);
+    }
+
+    private void insertTrigger(String body) {
+        jdbc.execute("create function loft.td024_upload_insert() returns trigger language plpgsql as $$ begin " + body
+                + " return new; end $$");
+        jdbc.execute("create trigger td024_upload_insert before insert on loft.uploads for each row execute function"
+                + " loft.td024_upload_insert()");
+    }
+
+    /** The keys the stored upload rows name (audio and cover). */
+    private List<String> storedObjects() {
+        return jdbc.queryForList(
+                "select object_key from (select 'uploads/' || owner_id || '/' || id || '.mp3' as object_key from"
+                        + " loft.uploads union all select 'covers/' || id || '-' || cover_token || '.' ||"
+                        + " lower(cover_format) from loft.uploads where cover_token is not null) k order by 1",
+                String.class);
+    }
+
+    private List<String> intents() {
+        return jdbc.queryForList("select object_key from loft.image_write_intents order by object_key", String.class);
+    }
+
+    private int count(String table) {
+        Integer n = jdbc.queryForObject("select count(*) from loft." + table, Integer.class);
+        return n == null ? 0 : n;
+    }
+
+    private int waitingOnAdvisoryLock() {
+        Integer n = jdbc.queryForObject(
+                "select count(*) from pg_locks where locktype = 'advisory' and not granted", Integer.class);
+        return n == null ? 0 : n;
+    }
+
+    private int status(String key) {
+        return Multipart.getBytes(
+                        port, objects.readUrl(key, Duration.ofMinutes(5)).uri().toString())
+                .statusCode();
+    }
+
+    private static void await(String what, BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!condition.getAsBoolean()) {
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("timed out: " + what);
+            }
+            Thread.sleep(20);
+        }
+    }
+}

@@ -7,6 +7,7 @@ import com.jeeklee.loft.upload.application.event.UploadDeleted;
 import com.jeeklee.loft.upload.application.port.Mp3Probe;
 import com.jeeklee.loft.upload.application.port.ObjectStore;
 import com.jeeklee.loft.upload.application.port.ObjectStoreException;
+import com.jeeklee.loft.upload.application.port.ObjectWriteJournal;
 import com.jeeklee.loft.upload.application.port.ProbedMp3;
 import com.jeeklee.loft.upload.application.repository.UploadRepository;
 import com.jeeklee.loft.upload.domain.exception.UploadErrorCode;
@@ -49,6 +50,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * and checks the quota again ({@code UPL-003}), so concurrent uploads of one person never pass 200 MB together. A
  * store failure is {@code UPL-008} with no row; objects stored for an upload that then fails are removed again.
  *
+ * <p>Every object is journaled ({@link ObjectWriteJournal}, committed on its own) before it is written, and the row's
+ * transaction claims those intents (TD-024). A process that dies between the write and the commit, or a failed
+ * commit whose cleanup also fails, leaves intents behind; {@link ImageObjects#reconcile()} hands them to the removal
+ * queue after {@link ImageObjects#ORPHAN_GRACE}. A row commits only if all its intents are still there, so the
+ * sweep never removes an object a committed row names. Lock order: the owner's lock, then the intents.
+ *
  * <p>Object keys are never reused (a cover key carries a fresh token). Objects of deleted uploads and replaced covers
  * are queued in the same transaction as the change and removed right after it commits (only that change's keys); a removal that fails stays queued for {@link #removeQueuedObjects()}, which
  * upload-infra also runs periodically.
@@ -65,6 +72,7 @@ public class UploadService {
 
     private final UploadRepository uploads;
     private final ObjectStore objects;
+    private final ObjectWriteJournal journal;
     private final Mp3Probe probe;
     private final UploadIdGenerator ids;
     private final ApplicationEventPublisher events;
@@ -76,6 +84,7 @@ public class UploadService {
     public UploadService(
             UploadRepository uploads,
             ObjectStore objects,
+            ObjectWriteJournal journal,
             Mp3Probe probe,
             UploadIdGenerator ids,
             ApplicationEventPublisher events,
@@ -84,6 +93,7 @@ public class UploadService {
         this(
                 uploads,
                 objects,
+                journal,
                 probe,
                 ids,
                 events,
@@ -95,6 +105,7 @@ public class UploadService {
     public UploadService(
             UploadRepository uploads,
             ObjectStore objects,
+            ObjectWriteJournal journal,
             Mp3Probe probe,
             UploadIdGenerator ids,
             ApplicationEventPublisher events,
@@ -103,6 +114,7 @@ public class UploadService {
             Path staging) {
         this.uploads = uploads;
         this.objects = objects;
+        this.journal = journal;
         this.probe = probe;
         this.ids = ids;
         this.events = events;
@@ -145,7 +157,9 @@ public class UploadService {
                     clock.instant());
             StorageQuota.requireRoom(uploads.usedBytes(owner), upload.storedBytes());
 
+            List<String> journaled = upload.objectKeys();
             List<String> stored = new ArrayList<>(2);
+            journal(journaled);
             try {
                 put(upload.audioKey(), audioFile, MP3_CONTENT_TYPE, stored);
                 if (finalCover != null) {
@@ -159,9 +173,10 @@ public class UploadService {
                     uploads.lockOwner(owner);
                     StorageQuota.requireRoom(uploads.usedBytes(owner), upload.storedBytes());
                     uploads.add(upload);
+                    claim(journaled);
                 });
             } catch (RuntimeException e) {
-                discard(stored);
+                discard(stored, journaled);
                 throw e;
             }
             return UploadView.of(upload);
@@ -201,9 +216,11 @@ public class UploadService {
             StorageQuota.requireRoom(uploads.usedBytes(owner), preview.storedBytes() - current.storedBytes());
             // A fresh key (Cover.token): the live cover is never overwritten, and no queued removal names this key.
             String newKey = preview.coverKey().orElseThrow();
+            List<String> journaled = List.of(newKey);
             List<String> stored = new ArrayList<>(1);
             List<String> released = new ArrayList<>(1);
             Upload saved;
+            journal(journaled);
             try {
                 put(newKey, next.file(), next.format().contentType(), stored);
                 saved = transaction.execute(status -> {
@@ -214,10 +231,11 @@ public class UploadService {
                     uploads.update(changed);
                     fresh.coverKey().ifPresent(released::add);
                     uploads.queueObjectRemoval(released);
+                    claim(journaled);
                     return changed;
                 });
             } catch (RuntimeException e) {
-                discard(stored);
+                discard(stored, journaled);
                 throw e;
             }
             removeObjects(released);
@@ -332,8 +350,27 @@ public class UploadService {
         stored.add(key);
     }
 
-    /** Best effort: removes what was stored for a failed change; what cannot be removed now is queued. */
-    private void discard(List<String> stored) {
+    /** Commits the write intents of {@code keys} before any of them is written (its own transaction). */
+    private void journal(List<String> keys) {
+        transaction.executeWithoutResult(status -> keys.forEach(key -> journal.record(key, clock.instant())));
+    }
+
+    /**
+     * In the row's transaction: forgets the intents of {@code keys}. One already gone means the sweep took it (the
+     * write outlived {@link ImageObjects#ORPHAN_GRACE}) and its object is queued for removal: refuse the row.
+     */
+    private void claim(List<String> keys) {
+        if (journal.claim(keys) != keys.size()) {
+            throw ExceptionCreator.create(UploadErrorCode.STORAGE_UNAVAILABLE);
+        }
+    }
+
+    /**
+     * Best effort: removes what was stored for a failed change; what cannot be removed now is queued, and the change's
+     * intents are forgotten in that same transaction. If even that fails, the intents stay and the sweep removes the
+     * objects later.
+     */
+    private void discard(List<String> stored, List<String> journaled) {
         List<String> left = new ArrayList<>();
         for (String key : stored) {
             try {
@@ -342,12 +379,15 @@ public class UploadService {
                 left.add(key);
             }
         }
-        if (!left.isEmpty()) {
-            try {
-                transaction.executeWithoutResult(status -> uploads.queueObjectRemoval(left));
-            } catch (RuntimeException e) {
-                // Nothing else to do: the original failure is what the caller must see.
-            }
+        try {
+            transaction.executeWithoutResult(status -> {
+                if (!left.isEmpty()) {
+                    uploads.queueObjectRemoval(left);
+                }
+                journaled.forEach(journal::remove);
+            });
+        } catch (RuntimeException e) {
+            // Nothing else to do now: the original failure is what the caller must see.
         }
     }
 

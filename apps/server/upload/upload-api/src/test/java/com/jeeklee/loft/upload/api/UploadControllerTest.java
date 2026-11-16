@@ -60,6 +60,7 @@ class UploadControllerTest {
         UploadService service = new UploadService(
                 uploads,
                 store,
+                new com.jeeklee.loft.upload.application.testing.InMemoryObjectWriteJournal(),
                 new StubMp3Probe(),
                 new UploadIdGenerator(clock, new SplittableRandom(3)),
                 events,

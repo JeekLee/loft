@@ -1,16 +1,18 @@
 package com.jeeklee.loft.upload.infrastructure.persistence;
 
-import com.jeeklee.loft.upload.application.port.ImageWriteJournal;
+import com.jeeklee.loft.upload.application.port.ObjectWriteJournal;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.stereotype.Repository;
 
+/** {@link ObjectWriteJournal} over {@code loft.image_write_intents} (native SQL: the table has no entity). */
 @Repository
-class ImageWriteJournalImpl implements ImageWriteJournal {
+class ObjectWriteJournalImpl implements ObjectWriteJournal {
     private final EntityManager entityManager;
 
-    ImageWriteJournalImpl(EntityManager entityManager) {
+    ObjectWriteJournalImpl(EntityManager entityManager) {
         this.entityManager = entityManager;
     }
 
@@ -33,6 +35,18 @@ class ImageWriteJournalImpl implements ImageWriteJournal {
         entityManager
                 .createNativeQuery("delete from loft.image_write_intents where object_key=?1")
                 .setParameter(1, key)
+                .executeUpdate();
+    }
+
+    public int claim(Collection<String> keys) {
+        if (keys.isEmpty()) {
+            return 0;
+        }
+        // Blocks on a row a reconciliation holds (FOR UPDATE SKIP LOCKED there); once that commits, the row is gone
+        // and is not counted, so the caller sees the loss instead of committing a row whose object is being removed.
+        return entityManager
+                .createNativeQuery("delete from loft.image_write_intents where object_key in (:keys)")
+                .setParameter("keys", keys)
                 .executeUpdate();
     }
 
