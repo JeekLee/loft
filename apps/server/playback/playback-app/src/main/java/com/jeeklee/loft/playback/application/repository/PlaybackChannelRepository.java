@@ -36,6 +36,12 @@ public interface PlaybackChannelRepository {
      */
     void delete(ChannelId channel);
 
+    /**
+     * Stored studio channels ({@code studio:*}, never the hall) whose id sorts after {@code after}, in id order, at
+     * most {@code limit}: one page of TD-024's studio reconcile. Pass {@code ""} for the first page.
+     */
+    List<ChannelId> studioChannelsAfter(String after, int limit);
+
     /** The channels that have an item playing upload {@code uploadId}. */
     List<ChannelId> channelsWithUpload(UploadId uploadId);
 
