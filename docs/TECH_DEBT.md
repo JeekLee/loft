@@ -238,7 +238,7 @@
 
 ### TD-024: 객체·DB 및 커밋 뒤 정리 실패를 맞추는 복구가 일부 없다 (M5)
 
-- 상태: 상환됨 (2026-11-16, PR #TBD) — [#539](https://github.com/JeekLee/loft/issues/539)
+- 상태: 상환됨 (2026-11-16, PR #562) — [#539](https://github.com/JeekLee/loft/issues/539)
 - 영역: backend
 - 위치: `apps/server/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/service/UploadService.java`(`upload`, `replaceCover`), `apps/server/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/cleanup/ObjectRemovalSweeper.java`, `apps/server/playback/playback-infra/src/main/java/com/jeeklee/loft/playback/infrastructure/{upload/UploadQueueCleanup,studio/StudioQueueCleanup}.java`; 해결 뒤: `upload-app` `application/port/ObjectWriteJournal.java`·`application/service/ImageObjects.java`, `upload-infra` `persistence/ObjectWriteJournalImpl.java`, `playback-app` `application/service/StudioChannelReconciler.java`, `playback-infra` `infrastructure/studio/StudioChannelSweeper.java`
 - 내용: (1) PUT 뒤 DB 커밋 전에 프로세스가 죽으면 어떤 행도 대기열도 모르는 비공개 객체가 남는다(P2 M7, 저장 비용). (2) P6 리뷰 M4 에서 미룬 커밋 뒤 정리 실패도 이 항목에 포함한다: 회수·반납 이벤트의 채널 삭제가 DB 장애로 실패하면 이전 작업실의 채널·항목 행이 남는다. 새 분양은 새 작업실 id 를 쓰므로 재사용되지는 않지만 단순 저장 비용만의 문제라고 보지는 않는다. 현재 리스너는 로그만 남기며 재시도·작업실 존재 대조가 없다.
