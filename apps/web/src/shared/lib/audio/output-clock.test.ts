@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { canReadOutputLatency, outputClock } from "./output-clock";
 
@@ -28,5 +28,26 @@ describe("outputClock", () => {
     perf = 2500;
     expect(clock.getOutputTimestamp()).toEqual({ contextTime: 10.5, performanceTime: 2500 });
     expect(getOutputTimestamp).not.toHaveBeenCalled();
+  });
+});
+
+describe("outputClock default wiring (no readOutputLatency argument)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    expect("mozInnerScreenX" in globalThis).toBe(false);
+  });
+  const context = (getOutputTimestamp: () => AudioTimestamp) => ({ getOutputTimestamp, currentTime: 10 });
+
+  it("on a Gecko global never calls the native getOutputTimestamp", () => {
+    vi.stubGlobal("mozInnerScreenX", 0);
+    const native = vi.fn((): AudioTimestamp => { throw new Error("KI-066: native getOutputTimestamp read on Gecko"); });
+    expect(outputClock(context(native), () => 2000).getOutputTimestamp()).toEqual({ contextTime: 10, performanceTime: 2000 });
+    expect(native).not.toHaveBeenCalled();
+  });
+  it("on a non-Gecko global uses the native method even when the UA says Firefox", () => {
+    vi.stubGlobal("navigator", { ...globalThis.navigator, userAgent: "Mozilla/5.0 (X11; Linux aarch64; rv:157.0) Gecko/20100101 Firefox/157.0" });
+    const native = vi.fn((): AudioTimestamp => ({ contextTime: 9.97, performanceTime: 1999 }));
+    expect(outputClock(context(native), () => 2000).getOutputTimestamp()).toEqual({ contextTime: 9.97, performanceTime: 1999 });
+    expect(native).toHaveBeenCalledOnce();
   });
 });
