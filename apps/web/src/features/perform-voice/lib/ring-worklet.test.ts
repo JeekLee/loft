@@ -81,3 +81,26 @@ it("acknowledges only future scheduled PCM and actual tagged output, excluding l
   h.send({ type: "clear" }); const count = h.messages.length;
   h.render(50000); expect(h.messages).toHaveLength(count);
 });
+
+it.each([1, 2, 4])("renders contiguous queued PCM when currentFrame sticks for %i quanta then heals", (repeats) => {
+  const start = 48000, h = harness(start);
+  // Chromium's observed label shape: X, X repeated k times, X + 128*(k+1).
+  // The callback stream keeps advancing. Compare every sample, including the stale callbacks;
+  // concealment or repeating the consumed slot must not substitute for already queued PCM.
+  const pcm = Float32Array.from({ length: 128 * (repeats + 3) }, (_, i) => Math.sin(i / 13) * 0.3);
+  h.send({ type: "chunk", target: start, pcm });
+  const output = [h.render(start).out];
+  for (let i = 0; i < repeats; i++) output.push(h.render(start).out);
+  output.push(h.render(start + 128 * (repeats + 1)).out);
+  output.push(h.render(start + 128 * (repeats + 2)).out);
+  expect(output.flatMap((block) => [...block])).toEqual([...pcm]);
+});
+
+it("honours a real forward render-frame skip instead of playing elapsed queued PCM", () => {
+  const start = 48000, h = harness(start);
+  const pcm = Float32Array.from({ length: 1024 }, (_, i) => i / 1024);
+  h.send({ type: "chunk", target: start, pcm });
+  expect(h.render(start).out).toEqual(pcm.slice(0, 128));
+  expect(h.render(start + 512).out).toEqual(pcm.slice(512, 640));
+  expect(h.render(start + 640).out).toEqual(pcm.slice(640, 768));
+});
