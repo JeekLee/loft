@@ -117,12 +117,14 @@ test("Android hidden boundary keeps native output alive and starts the new item 
     }, { once: true });
     const gaps: number[] = [];
     let observing = false;
-    // Product times measured in the page (10 ms sampler), not when a Node poll happens to look: under CPU pressure each
-    // poll round trip costs hundreds of ms, which made `time < expectedStart` measure the harness (F27).
+    // F27: measure in the page, not at the Node poll. F8: subscribe before the trigger, so observing playing
+    // cannot race the next 10ms gap sample and leave secondPlayingAt null.
     let secondPlayingAt: number | null = null, hidden = false, triggerError: string | null = null;
+    const offPlaying = session.store.subscribe((state: { player: string }, previous: { player: string }) => {
+      if (secondPlayingAt === null && session.debugView().itemId() === "second" && state.player === "playing" && previous.player !== "playing") secondPlayingAt = Date.now();
+    });
     const observer = setInterval(() => {
       if (observing && elements.every(el => el.paused || el.ended)) gaps.push(Date.now());
-      if (secondPlayingAt === null && session.debugView().itemId() === "second" && session.store.getState().player === "playing") secondPlayingAt = Date.now();
     }, 10);
     Object.assign(window, { transitionProbe: () => ({ id: session.debugView().itemId(), status: session.store.getState().player,
       hidden, triggerError, secondPlayingAt, gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
@@ -136,7 +138,7 @@ test("Android hidden boundary keeps native output alive and starts the new item 
         document.dispatchEvent(new Event("visibilitychange"));
         // Arrives at the server end; preserve D's outgoing tail, then start the future next item at zero.
         session.receive(state("second", start + 4500, 2n));
-      }, disposeTransition: () => { clearInterval(observer); session.dispose(); } });
+      }, disposeTransition: () => { clearInterval(observer); offPlaying(); session.dispose(); } });
     // The scenario clock runs in the page: once the first item plays (the precondition the Node side used to poll for
     // before calling hideAndQueue), hide at the server boundary. A Node-driven call arrived late whenever poll round
     // trips under CPU pressure outlasted the boundary, shifting the whole scenario (F27).
@@ -195,6 +197,23 @@ test("Android normal to perform keeps native continuity through delayed bytes an
         await new Promise(resolve => setTimeout(resolve, 600));
         return (await fetch("/transition.mp3")).arrayBuffer();
       } });
+    // Observe the native scheduling boundary, including start(0) ("now") and starts with a PCM offset.
+    // isAudible() describes render readiness: currentTime runs ahead of the hardware output timestamp. Comparing
+    // Date.now() at that notification to the server's output deadline incorrectly reports an early lead (F7).
+    // Keep both the actual source start and the authoritative SongAnchor deadline on the AudioContext clock.
+    const ctx = shared.context();
+    const leadStarts: { actualStart: number; expectedStart: number | null; offset: number }[] = [];
+    const createBufferSource = ctx.createBufferSource;
+    ctx.createBufferSource = () => {
+      const source = createBufferSource.call(ctx);
+      const startSource = source.start.bind(source);
+      source.start = (...args: Parameters<AudioBufferSourceNode["start"]>) => {
+        leadStarts.push({ actualStart: Math.max(ctx.currentTime, args[0] ?? 0),
+          expectedStart: preciseAudio.anchor()?.ctxTimeAt(0) ?? null, offset: args[1] ?? 0 });
+        startSource(...args);
+      };
+      return source;
+    };
     const session = createPlaybackSession({ now: () => Date.now(), clockOffset: () => 0, requestPlayback() {}, audio, preciseAudio,
       fetchMedia: async () => ({ audioUrl: "/transition.mp3", expiresAt: Date.now() + 600000 }),
       unlock: { report() {}, clear() {} }, storage: null });
@@ -210,18 +229,26 @@ test("Android normal to perform keeps native continuity through delayed bytes an
     }, { once: true });
     const gaps: number[] = [];
     let observing = false;
-    // Product times measured in the page (10 ms sampler), not when a Node poll happens to look (F27, see above).
-    let secondPlayingAt: number | null = null, loopAtSecondPlaying: boolean | null = null, audibleAt: number | null = null, hidden = false, triggerError: string | null = null;
-    const observer = setInterval(() => {
-      if (observing && elements.every(el => el.paused || el.ended) && !preciseAudio.isAudible()) gaps.push(Date.now());
-      if (secondPlayingAt === null && session.debugView().itemId() === "second" && session.store.getState().player === "playing") {
+    // F27/F8: record state transitions synchronously in the page; only gap observation needs the 10ms sampler.
+    let secondPlayingAt: number | null = null, loopAtSecondPlaying: boolean | null = null, audibleAt: number | null = null,
+      expectedAudibleStart: number | null = null, hidden = false, triggerError: string | null = null;
+    const offPlaying = session.store.subscribe((state: { player: string }, previous: { player: string }) => {
+      if (secondPlayingAt === null && session.debugView().itemId() === "second" && state.player === "playing" && previous.player !== "playing") {
         secondPlayingAt = Date.now();
         loopAtSecondPlaying = elements.some(el => el.src.startsWith("blob:") && !el.paused && !el.ended);
       }
-      if (audibleAt === null && observing && preciseAudio.isAudible()) audibleAt = Date.now();
+    });
+    const offAudible = preciseAudio.onAudibilityChange((audible: boolean) => {
+      if (audibleAt === null && observing && audible) {
+        audibleAt = ctx.currentTime;
+        expectedAudibleStart = preciseAudio.anchor()?.ctxTimeAt(0) ?? null;
+      }
+    });
+    const observer = setInterval(() => {
+      if (observing && elements.every(el => el.paused || el.ended) && !preciseAudio.isAudible()) gaps.push(Date.now());
     }, 10);
     Object.assign(window, { transitionProbe: () => ({ id: session.debugView().itemId(), status: session.store.getState().player,
-      aligned: preciseAudio.alignmentAvailable(), audible: preciseAudio.isAudible(), hidden, triggerError, secondPlayingAt, loopAtSecondPlaying, audibleAt, gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
+      aligned: preciseAudio.alignmentAvailable(), audible: preciseAudio.isAudible(), hidden, triggerError, secondPlayingAt, loopAtSecondPlaying, audibleAt, expectedAudibleStart, leadStarts, gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
       endedItems: elements.filter(el => el.src.includes("transition.mp3") && el.ended).length,
       loopPlaying: elements.some(el => el.src.startsWith("blob:") && !el.paused && !el.ended),
       items: elements.filter(el => el.src.includes("transition.mp3")).length }),
@@ -232,7 +259,7 @@ test("Android normal to perform keeps native continuity through delayed bytes an
         document.dispatchEvent(new Event("visibilitychange"));
         // Arrives at the server end; preserve D's outgoing tail, then start the future next item at zero.
         session.receive(state("second", start + 4500, 2n));
-      }, disposeTransition: () => { clearInterval(observer); session.dispose(); } });
+      }, disposeTransition: () => { clearInterval(observer); offPlaying(); offAudible(); session.dispose(); ctx.createBufferSource = createBufferSource; } });
     // The scenario clock runs in the page: once the first item plays (the precondition the Node side used to poll for
     // before calling hideAndQueue), hide at the server boundary. A Node-driven call arrived late whenever poll round
     // trips under CPU pressure outlasted the boundary, shifting the whole scenario (F27).
@@ -244,7 +271,7 @@ test("Android normal to perform keeps native continuity through delayed bytes an
     })().catch((error: unknown) => { triggerError = String(error); }), { once: true });
   });
   await page.locator("body").click({ position: { x: 4, y: 4 } });
-  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; hidden: boolean; triggerError: string | null; secondPlayingAt: number | null; loopAtSecondPlaying: boolean | null; audibleAt: number | null; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean; audible: boolean; aligned: boolean } }).transitionProbe());
+  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; hidden: boolean; triggerError: string | null; secondPlayingAt: number | null; loopAtSecondPlaying: boolean | null; audibleAt: number | null; expectedAudibleStart: number | null; leadStarts: { actualStart: number; expectedStart: number | null; offset: number }[]; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean; audible: boolean; aligned: boolean } }).transitionProbe());
   await expect.poll(async () => (await probe()).status).toBe("playing");
   // At the server boundary the listener is still playing its last 500ms.
   // A rejected in-page trigger fails at once (a throw inside the poll callback is not retried).
@@ -257,10 +284,21 @@ test("Android normal to perform keeps native continuity through delayed bytes an
   // Read at that same instant: once the precise lead takes over at expectedStart the loop rightly stops.
   expect(result.loopAtSecondPlaying).toBe(true);
   expect(result.gaps).toBe(0);
-  await expect.poll(async () => (await probe()).audible).toBe(true);
+  // A bad start(0) could finish all PCM before isAudible ever becomes true. Inspect native starts while waiting,
+  // so that failure is reported as an early schedule rather than merely an audibility timeout.
+  await expect.poll(async () => {
+    const p = await probe();
+    for (const source of p.leadStarts) {
+      expect(source.expectedStart).not.toBeNull();
+      expect(source.actualStart, `precise source start (offset ${source.offset})`).toBeGreaterThanOrEqual(source.expectedStart!);
+    }
+    return p.audible;
+  }).toBe(true);
   const audible = await probe();
   expect(audible.audibleAt).not.toBeNull();
-  expect(audible.audibleAt!).toBeGreaterThanOrEqual(audible.expectedStart);
+  expect(audible.expectedAudibleStart).not.toBeNull();
+  expect(audible.audibleAt!).toBeGreaterThanOrEqual(audible.expectedAudibleStart!);
+  expect(audible.leadStarts.length).toBeGreaterThan(0);
   expect(audible.aligned).toBe(true);
   expect(audible.loopPlaying).toBe(false);
   expect(audible.gaps).toBe(0);

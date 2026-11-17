@@ -31,7 +31,7 @@ vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 import { createPreciseMp3Player, type DecodedAudio } from "./precise-mp3-player";
 
-function harness(options: { browser?: boolean; late?: boolean; unsupported?: boolean; suspended?: boolean; bytes?: Uint8Array; delayed?: boolean; realFallback?: boolean; calibration?: boolean; delayProbe?: (rate: number) => Promise<number> } = {}) {
+function harness(options: { clock?: { now: number; performanceNow: number }; browser?: boolean; late?: boolean; unsupported?: boolean; suspended?: boolean; bytes?: Uint8Array; delayed?: boolean; realFallback?: boolean; calibration?: boolean; delayProbe?: (rate: number) => Promise<number> } = {}) {
   vi.useFakeTimers();
   let offset = 0;
   let running = !options.suspended;
@@ -74,7 +74,7 @@ function harness(options: { browser?: boolean; late?: boolean; unsupported?: boo
   const player = createPreciseMp3Player({
     audio: { context: () => ctx as unknown as AudioContext, master: () => gain as unknown as GainNode,
       resume, isRunning: () => running } satisfies SharedAudio,
-    fallback: options.realFallback ? realFallback : fallback, now: () => 100000, performanceNow: () => 2000, clockOffset: () => offset,
+    fallback: options.realFallback ? realFallback : fallback, now: () => options.clock?.now ?? 100000, performanceNow: () => options.clock?.performanceNow ?? 2000, clockOffset: () => offset,
     fetchBytes: async () => options.delayed ? bytesReady : (options.bytes ?? frames).buffer as ArrayBuffer,
     decoderDelay: options.browser ? async () => 529 : options.delayProbe ?? (options.calibration ? mp3DecoderDelay : undefined),
     codecs: options.browser ? undefined : () => {
@@ -503,5 +503,27 @@ it("applies a pending delay update to a previously prepared incoming mapping aft
   h.player.setDelay(750); h.player.load("mp3", 0); h.player.play(); await vi.advanceTimersByTimeAsync(0);
   expect(h.player.anchor()).toBeNull(); resolve(529); await vi.advanceTimersByTimeAsync(0);
   expect(h.player.anchor()).toBe(incoming); expect(incoming.ctxTimeAt(0)).toBeCloseTo(18.75);
+  h.player.dispose();
+});
+
+it("F7: render readiness does not mean the output deadline has passed", async () => {
+  const clock = { now: 100000, performanceNow: 2000 };
+  const h = harness({ clock });
+  h.player.load("mp3", 0); h.player.play();
+  await vi.advanceTimersByTimeAsync(0);
+  const zero = h.player.anchor()!.ctxTimeAt(0);
+  expect(zero).toBe(11);
+  // Same output mapping (contextTime - performanceTime/1000 = 8), but the render head is 40ms ahead of output.
+  clock.now = 100970; clock.performanceNow = 2970;
+  h.ctx.currentTime = 11.01;
+  h.ctx.getOutputTimestamp = () => ({ contextTime: 10.97, performanceTime: 2970 });
+  await vi.advanceTimersByTimeAsync(100);
+  expect(h.player.isAudible()).toBe(true);
+  expect(h.sources[0]!.start.mock.calls[0]![0]).toBe(zero);
+  // F7: the old wall/output-clock assertion rejects this valid schedule. The render-clock oracle accepts it.
+  expect(clock.now).toBeLessThan(101000);
+  expect(h.ctx.getOutputTimestamp().contextTime).toBeLessThan(zero);
+  expect(h.ctx.currentTime).toBeGreaterThanOrEqual(zero);
+  for (const source of h.sources) expect(source.start.mock.calls[0]![0]).toBeGreaterThanOrEqual(zero);
   h.player.dispose();
 });
