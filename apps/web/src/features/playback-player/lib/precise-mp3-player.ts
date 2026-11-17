@@ -1,5 +1,5 @@
 import type { AudioTrackPlayer, NowPlaying, PlaybackMedia, PlayerEvent } from "@/entities/playback";
-import { createSongAnchor, keepAudioClockAlive, type ManagedSongAnchor, type SharedAudio, type SongAnchor } from "@/shared/lib/audio";
+import { createSongAnchor, keepAudioClockAlive, type ManagedSongAnchor, outputClock, type SharedAudio, type SongAnchor } from "@/shared/lib/audio";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { createAudioDecoder } from "@/shared/lib/webcodecs";
 
@@ -87,7 +87,7 @@ export function createPreciseMp3Player(options: {
     const key = `${np.item.itemId}@${np.startedAtServerMs}`;
     let mapping = anchors.get(key);
     if (!mapping) {
-      mapping = createSongAnchor({ context: audio.context(), now: options.now, performanceNow: options.performanceNow,
+      mapping = createSongAnchor({ context: outputClock(audio.context(), options.performanceNow), now: options.now, performanceNow: options.performanceNow,
         clockOffset: options.clockOffset, startedAtServerMs: np.startedAtServerMs, delayMs });
       anchors.set(key, mapping);
       // Only an outgoing and an incoming song can own aligned audio simultaneously.

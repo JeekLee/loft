@@ -24,4 +24,8 @@ describe("device calibration storage", () => {
     expect(estimateLatency({ baseLatency: 0.01, outputLatency: 0.02 }, 0.007)).toBe(37);
     expect(estimateLatency({})).toBe(0);
   });
+  it("leaves the output latency out (unread) where reading it can hang the tab (KI-066)", () => {
+    const ctx = { baseLatency: 0.01, get outputLatency(): number { throw new Error("read outputLatency"); } };
+    expect(estimateLatency(ctx, 0.007, false)).toBe(17);
+  });
 });

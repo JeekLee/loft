@@ -1,3 +1,5 @@
+import { canReadOutputLatency } from "@/shared/lib/audio";
+
 export type CalibrationDevices = { inputDeviceId?: string | null; outputDeviceId?: string | null };
 export type CalibratedLatency = { latencyMs: number; measuredAt: number; method: "loopback" | "estimate" };
 export const latencyKey = (devices: CalibrationDevices) =>
@@ -30,6 +32,10 @@ const browserStorage = createCalibrationStorage({
 export const getCalibratedLatency = browserStorage.get;
 export const saveCalibratedLatency = browserStorage.set;
 
-export function estimateLatency(ctx: { baseLatency?: number; outputLatency?: number }, inputLatency = 0): number {
-  return Math.round(((ctx.baseLatency ?? 0) + (ctx.outputLatency ?? 0) + inputLatency) * 1000);
+/** Without a loopback measurement. On Gecko the output latency is never read (KI-066), so the estimate leaves it out. */
+export function estimateLatency(
+  ctx: { baseLatency?: number; outputLatency?: number }, inputLatency = 0, readOutputLatency = canReadOutputLatency(),
+): number {
+  const output = readOutputLatency ? (ctx.outputLatency ?? 0) : 0;
+  return Math.round(((ctx.baseLatency ?? 0) + output + inputLatency) * 1000);
 }

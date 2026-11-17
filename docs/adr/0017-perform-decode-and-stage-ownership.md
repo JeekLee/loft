@@ -9,7 +9,7 @@
 
 world 는 작업실별 메모리 무대(공연자·복귀 자리·부스 잠금·토크백·비대칭 듣기)를 소유한다. playback 은 곡 타임라인·시작/종료·청중 D boost 를 소유한다. PLAYING 커밋 직후 1.5초 준비 시간에 world-app PerformStage 의 begin 을 큐에 넣고, 곡이 멈추는 모든 경로에서 end 를 큐에 넣는다. 월드 액터는 playback/DB/I/O 를 기다리지 않는다. StageMove 는 공연자에게 직접 전달하고 클라이언트 이동 예측을 초기화한다.
 
-perform 업로드의 반주는 WebCodecs mp3 정밀 플레이어를 쓴다. 공연자 D=0, 청중 D=그 곡의 고정 delay 이며 반주와 음성 링이 동일한 가변 SongAnchor 를 읽는다. getOutputTimestamp 기반 매핑, LAME 지연+실측 Chromium 디코더 지연 529 샘플 정규화, 기준점의 양방향 이동을 함께 적용한다.
+perform 업로드의 반주는 WebCodecs mp3 정밀 플레이어를 쓴다. 공연자 D=0, 청중 D=그 곡의 고정 delay 이며 반주와 음성 링이 동일한 가변 SongAnchor 를 읽는다. getOutputTimestamp 기반 매핑(Firefox 는 출력 지연 없이, 아래 2026-11-17 보정), LAME 지연+실측 Chromium 디코더 지연 529 샘플 정규화, 기준점의 양방향 이동을 함께 적용한다.
 
 공연자는 보정 지연을 뺀 곡 위치를 Opus padding 에 싣는다. 청중은 WebCodecs 로 디코드해 자기 반주의 AudioWorklet 링 위치에 놓는다. 이미 지난 목소리는 버리고 곡 중간 위치를 움직이지 않는다. 다음 곡 경계에서만 D 를 조정한다. 보고는 매 5초 또는 늦음/p01<120 때 일찍, 보고자당 최소 4초, 누적 창이며 곡 끝 보고는 없다.
 
@@ -47,3 +47,17 @@ R30 규칙은 그대로다.
 비용: 정밀 mp3 플레이어의 `realignDecoder` 는 기준점 이동(20ms 초과)·탐색·곡 변경마다 디코더를 닫고 새로 만든다. 워커가 디코더와 수명이 같으므로 그때마다 워커를 종료하고 새 `Worker` 를 띄운다. 새 워커가 모듈을 읽고 구성을 마칠 때까지 디코더는 `pending` 이고, 받은 명령은 쌓았다가 같은 순서로 다시 보낸다. 그동안 디코드가 늦어지므로 부하 아래에서 재정렬 뒤 다시 들리기까지의 시간에 워커 시작 시간이 더해진다. 라이브 측정 표본에도 `pending` 한 번이 측정 3곳에서 보였다(허용한 이동 뒤). P2 로 이동이 드물어져 지금은 받아들인다. 후속 후보: 워커를 다시 쓰는 `reset` 명령(워커 안의 `AudioDecoder` 만 닫고 다시 구성)으로 시작 지연과 `pending` 구간을 없앤다.
 
 워커에 `AudioDecoder` 가 없거나 워커를 띄울 수 없으면, 먼저 받은 명령을 같은 순서로 메인 스레드 디코더에서 다시 실행한다(같은 계약). 이 대체는 이 보정이 피하려는 경로이므로 조용히 하지 않는다. `audio_decoder_main_thread`(이유 `unsupported`·`worker_failed`·`constructor_threw`)를 기록하고, 디코더 스레드를 링 통계(`decoderThread`)와 재생 진단(`__loftPlayback.decoderThread()`)에 보인다. 라이브 perform 측정은 둘 다 `worker` 인지 확인한다. Chromium 156·Firefox 157·WebKit 27.2(Playwright)는 모두 워커에서 Opus·mp3 를 지원한다. 공연자 쪽 잠금 보정의 짧은 디코드와 코덱 지연 측정은 메인 스레드에 남는다.
+
+## 보정: Firefox 는 출력 지연을 읽지 않는다 (2026-11-17, M22 FX4 #577, KI-066)
+
+Firefox(Gecko) 에서는 SongAnchor 의 출력 부분을 `getOutputTimestamp()` 가 아니라 `currentTime − performance.now()/1000` 으로 쓴다. Firefox 의 도장 `{ currentTime − outputLatency, performance.now() }` 에서 `− outputLatency` 만 뺀 값이다. 보정 추정(`estimateLatency`, 루프백 측정이 없을 때)도 Firefox 에서는 `outputLatency` 를 더하지 않는다. 판정은 UA 문자열이 아니라 Gecko 에만 있는 `mozInnerScreenX` 로 한다(`shared/lib/audio/output-clock.ts` 의 `canReadOutputLatency`·`outputClock`). Chromium 은 그대로 `getOutputTimestamp()` 를 쓴다.
+
+이유: Linux Firefox(cubeb-pulse, AudioIPC 원격 오디오)에서는 그래프마다 첫 출력 지연 읽기가 탭을 영영 멈출 수 있다(KI-066). 그 읽기는 그래프 모니터를 쥔 채 오디오 서버에 동기로 묻는다. 그 순간 서버의 PulseAudio 메인루프가 이 그래프의 렌더 콜백 안에 있으면, 콜백은 그래프 모니터를 기다리고 요청은 메인루프를 기다린다. JS 에서 안전한 때는 없다. 오디오 드라이버가 돌기 전에는 0 을 돌려주고 캐시하지 않기 때문이다. 그래서 읽는 때를 옮기는 방법(시작할 때 미리 읽기, FX4 B안)은 경합을 옮길 뿐이라 채택하지 않았다.
+
+대가(L = 출력 지연, 이 호스트의 PulseAudio/PipeWire-pulse 에서 31ms, Bluetooth A2DP 는 약 100–300ms):
+
+- 청중(Firefox): 반주와 공연자 목소리 링은 같은 기준점으로 놓이므로 둘 다 L 만큼 늦게 들린다. 일정하고 흐르지 않는다. 둘 사이 정렬(perform.spec 과 이 ADR 이 재는 것)은 그대로다. 링의 늦은 조각 여유는 L 만큼 늘어난다. `positionMs()` 가 렌더 위치를 읽으므로 진행 바 등 위치를 따르는 화면이 소리보다 L 앞선다(가사 없음 ADR-0023, 무대·아바타는 곡 위치와 무관). Chromium 청중보다 방 소리를 L 늦게 듣는다. 31ms 는 느껴지지 않고, Bluetooth 의 100–300ms 는 곡에 반응하는 음성 대화에서 느껴질 수 있다(흔한 Bluetooth 입술 싱크 차이 정도).
+- 공연자(Firefox): 반주를 L 늦게 듣고 그에 맞춰 부른다. **루프백 측정 보정**이 있으면 도장은 정확하다. 측정이 렌더 시계 왕복 L + I 를 기준점과 무관하게 재므로 L 이 상쇄된다. **추정만** 있으면(`baseLatency + inputLatency`, L 없음) 도장이 L 늦어 청중은 공연자 목소리를 반주보다 L 늦게 듣는다(31ms, Bluetooth 는 100–300ms 로 이 ADR 기준에서 깨진 것). 추정에서 L 을 읽지 않는 것은 이 위험을 받아들인 것이다. 그 읽기 자체가 같은 교착을 일으킬 수 있다.
+- 서버·프로토콜·Chromium 경로는 바뀌지 않는다.
+
+검증: `output-clock.test.ts`, `storage.test.ts`(Firefox 추정은 `outputLatency` 를 읽지 않음), 라이브 `perform.spec.ts` 의 Firefox 페이지가 `AudioContext` 의 `getOutputTimestamp`·`outputLatency` 를 한 번도 부르지 않는다는 단언. 다시 볼 때: Firefox 가 AudioIPC 의 동기 지연 조회를 고치면(그래프 모니터 밖에서 묻거나 비동기로) Firefox 도 `getOutputTimestamp()` 로 돌아가 L 을 되찾는다.

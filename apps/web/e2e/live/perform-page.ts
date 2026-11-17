@@ -174,6 +174,20 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
   return result;
 }
 
+function countOutputLatencyReads() {
+  const g = globalThis as { __loftOutputLatencyReads?: number };
+  g.__loftOutputLatencyReads = 0;
+  const proto = AudioContext.prototype;
+  const stamp = proto.getOutputTimestamp, latency = Object.getOwnPropertyDescriptor(proto, "outputLatency");
+  proto.getOutputTimestamp = function (this: AudioContext) { g.__loftOutputLatencyReads!++; return stamp.call(this); };
+  if (latency?.get) Object.defineProperty(proto, "outputLatency", { ...latency,
+    get(this: AudioContext) { g.__loftOutputLatencyReads!++; return latency.get!.call(this) as number; } });
+}
+
+/** How many times the page read the audio output latency (Firefox pages only; KI-066). */
+export const outputLatencyReads = (page: Page) =>
+  page.evaluate(() => (globalThis as { __loftOutputLatencyReads?: number }).__loftOutputLatencyReads ?? null);
+
 export async function participant(browser: Browser, baseURL: string | undefined, name: string, label: string, scriptReceiver = false) {
   const context = await browser.newContext({ baseURL,
     ...(browser.browserType().name() === "firefox" ? {} : { permissions: ["microphone", "local-network-access"] }),
@@ -212,6 +226,8 @@ export async function participant(browser: Browser, baseURL: string | undefined,
       }
     };
   }, process.env.LOFT_PERFORM_RECEIVER_TIMING === "late");
+  // KI-066: Firefox must never read the output latency (the first read can deadlock the tab). Count the app's reads.
+  if (browser.browserType().name() === "firefox") await context.addInitScript(countOutputLatencyReads);
   const diagnostics = process.env.LOFT_PERFORM_DIAGNOSTICS === "true";
   await context.addInitScript(installPerformObservers, diagnostics);
   if (diagnostics) await context.route(/\/ring-worklet\.js(?:\?.*)?$/u, async (route) => {
