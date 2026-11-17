@@ -236,8 +236,8 @@ export async function participant(browser: Browser, baseURL: string | undefined,
     let body = await response.text();
     const replacements = [
       ["const out = outputs[0]?.[0];", "let diagnosticHoles = 0; const out = outputs[0]?.[0];"],
-      ["const at = currentFrame + i, slot = at % CAPACITY;", "const at = currentFrame + i, slot = at % CAPACITY; if (this.tags[slot] !== at) diagnosticHoles++;"],
-      ["this.until = currentFrame + out.length;", `this.until = currentFrame + out.length;
+      ["const at = frame + i, slot = at % CAPACITY;", "const at = frame + i, slot = at % CAPACITY; if (this.tags[slot] !== at) diagnosticHoles++;"],
+      ["this.until = frame + out.length;", `this.until = frame + out.length;
         this.diagnosticHoles = (this.diagnosticHoles ?? 0) + diagnosticHoles;
         if (currentFrame >= (this.diagnosticNext ?? 0)) {
           this.port.postMessage({diagnostic:'render', frame:currentFrame, holes:this.diagnosticHoles});

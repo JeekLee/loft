@@ -49,9 +49,13 @@ class PerformRing extends AudioWorkletProcessor {
     if (this.stopped) return false;
     const out = outputs[0]?.[0];
     if (!out) return true;
+    // Chromium can repeat currentFrame for several callbacks, then heal to the contiguous
+    // frame. PCM still advances: reading the consumed slots again would emit concealment
+    // and discard the queued voice when the label heals. Honour genuine forward skips.
+    const frame = Math.max(currentFrame, this.until);
     let played = false;
     for (let i = 0; i < out.length; i++) {
-      const at = currentFrame + i, slot = at % CAPACITY;
+      const at = frame + i, slot = at % CAPACITY;
       if (this.tags[slot] === at) {
         played = true; out[i] = this.samples[slot]; this.tags[slot] = -1;
         this.lastWave[this.waveAt++ % 960] = out[i]; this.hole = 0;
@@ -59,10 +63,10 @@ class PerformRing extends AudioWorkletProcessor {
         out[i] = this.hole < 960 ? this.lastWave[this.waveAt++ % 960] * (1 - this.hole++ / 960) : 0;
       }
     }
-    if (played && currentFrame - this.playedAt >= 960) {
-      this.playedAt = currentFrame; this.port.postMessage({ type: "played" });
+    if (played && frame - this.playedAt >= 960) {
+      this.playedAt = frame; this.port.postMessage({ type: "played" });
     }
-    this.until = currentFrame + out.length;
+    this.until = frame + out.length;
     for (let c = 1; c < outputs[0].length; c++) outputs[0][c].set(out);
     return true;
   }
