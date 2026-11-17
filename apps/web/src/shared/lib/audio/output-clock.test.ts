@@ -13,9 +13,11 @@ describe("canReadOutputLatency (KI-066)", () => {
 
 describe("outputClock", () => {
   it("passes the engine's output timestamp through when the latency is safe to read", () => {
-    const getOutputTimestamp = vi.fn(() => ({ contextTime: 9.97, performanceTime: 2000 }));
-    const clock = outputClock({ getOutputTimestamp, currentTime: 10 }, () => 2001, true);
-    expect(clock.getOutputTimestamp()).toEqual({ contextTime: 9.97, performanceTime: 2000 });
+    const stamp = { contextTime: 9.97, performanceTime: 2000 };
+    const getOutputTimestamp = vi.fn(function (this: unknown) { expect(this).toBe(context); return stamp; });
+    const context = { getOutputTimestamp, currentTime: 10 };
+    const clock = outputClock(context, () => 2001, true);
+    expect(clock.getOutputTimestamp()).toBe(stamp);
     expect(getOutputTimestamp).toHaveBeenCalledOnce();
   });
   it("on Gecko stamps currentTime against performance.now() and never asks the engine", () => {
