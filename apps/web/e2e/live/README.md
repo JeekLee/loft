@@ -97,6 +97,11 @@ offset from the anchor in force within ±10 ms (a backing that ignored a move si
 is not judged, the recorder's labels can start whole 512-frame blocks off). The beep−click thresholds are unchanged
 (p95 ≤ 30 ms, dropout ≤ 2 %, no capture gaps).
 
+The late-join perform listener boots its page and hall map before the finite song starts. Its real voice-token
+request stays pending until the initial listener has received over 50 decoded chunks; only then does it connect
+to the SFU and enter the studio. This keeps voice/receiver creation genuinely late while excluding variable cold
+page/map boot from the beat-measurement window. Token requests and responses pass through unchanged.
+
 ## Writing a live spec
 
 - Wait on observable state: the map hook (`world-page.ts` `mapView`), the decoded wire (`recordWire`), the
