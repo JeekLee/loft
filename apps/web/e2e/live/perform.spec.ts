@@ -5,7 +5,7 @@ import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 import { ApiSession } from "./live-client";
 import { clearPublic, closeOpened, onFailureServerPlayback, enterPublic, leaveStudio, playbackOf, playing, PUBLIC, sample } from "./playback-page";
-import { participant as listener, decoded, enableSinger, locked, measure, queuePerform, stage, startCapture, uploadPerform, voiceIds, sendWorldCommand, snapshotBarrier } from "./perform-page";
+import { participant as listener, decoded, enableSinger, locked, measure, outputLatencyReads, queuePerform, stage, startCapture, uploadPerform, voiceIds, sendWorldCommand, snapshotBarrier } from "./perform-page";
 import { avatarOf, blurPage } from "./world-page";
 
 async function logReceiverFailure(page: Page) {
@@ -86,6 +86,9 @@ for (const scriptReceiver of [false, true]) for (const lateJoiner of [false, tru
   console.log("M13 alignment", `${scriptReceiver ? "script-transform" : "encoded-streams"}/${standardBrowser.browserType().name()}`,
     JSON.stringify(measurements.map(({ listener, p95, dropoutPct, n, gaps }) => ({ listener, p95, dropoutPct, n, gaps }))));
   await info.attach("alignment.json", { body: JSON.stringify(measurements, null, 2), contentType: "application/json" });
+  if (useFirefox) for (const page of [b.page, ...(c ? [c.page] : [])]) {
+    expect(await outputLatencyReads(page), "KI-066: a Firefox page never reads the output latency").toBe(0);
+  }
   await expect.poll(async () => (await playbackOf(admin, PUBLIC)).nowPlaying, { timeout: 30_000 }).toBeNull();
   await expect.poll(() => avatarOf(a.page, a.id)).toMatchObject({ x: origin!.x, y: origin!.y });
 });

@@ -595,13 +595,13 @@
 - 수정: 연속 디코더(링 Opus, 정밀 mp3)를 전용 워커에서 돌린다. 워커에 `AudioDecoder` 가 없으면 메인 스레드로 대체하되 `audio_decoder_main_thread`(이유 포함)로 기록하고, 디코더 스레드를 진단(`decoderThread`)에 보인다. 라이브 perform 측정이 `worker` 를 확인한다.
 - 다시 볼 때: 새 연속 `AudioDecoder`/`VideoDecoder` 를 메인 스레드에 두지 않는다. 짧은 일회성 디코드(공연자 잠금 보정, 코덱 지연 측정)만 예외다. 이 이벤트는 서버로 보내지 않는다. 클라이언트 이벤트(`__LOFT_E2E__.events`, 개발 콘솔)와 진단(링 통계 `decoderThread`, `__loftPlayback.decoderThread()`)에만 남는다. 거기에 `audio_decoder_main_thread` 가 보이면 워커 자산·CSP(`worker-src`)부터 본다. 운영 이미지에서는 `check-production-bundle` 의 워커 자산 검사와 라이브 perform 측정의 스레드 검사가 막는다.
 
-### KI-064: 라이브 perform 의 Firefox 청중은 테스트 환경에서만 CPU 를 조정해 돌고, 원인 미확정 간헐 실패 둘(F2 정지·L11 ICE 실패)이 열려 있다 (M21 L, L2)
+### KI-064: 라이브 perform 의 Firefox 청중은 테스트 환경에서만 CPU 를 조정해 돌고, 원인 미확정 간헐 실패 L11(ICE 실패)이 열려 있다 (M21 L, L2; F2 정지는 KI-066 으로 해결)
 
-- 상태: Open (L1 은 해결, F2·L11 은 계측해 두고 재발 때 판단한다. M21 T16·T18·T24·T25)
+- 상태: Open (L1 은 해결, F2 는 원인을 찾아 해결(2026-11-17, M22 FX4 #577, KI-066), L11 은 계측해 두고 재발 때 판단한다. M21 T16·T18·T24·T25)
 - 영역: frontend / 라이브 e2e(`apps/web/e2e/live/perform.spec.ts:35` script-transform 두 경우)
 - 근거: `apps/web/e2e/live/README.md`("Defaults", "When a test fails"), `apps/web/e2e/live/support/{live-env,diagnostics}.ts`, [L 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/L-report.md), [L2 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/L2-report.md), 원장 flake 표 L1·L11.
 - L1 (해결, T16): 이 호스트(GB10, 다른 작업과 나눠 쓰는 통합 메모리)에서 GPU 메모리가 모자라면 GPU 를 쓰는 Firefox 가 테스트 도중 죽었다(두 실패 모두 `journalctl` 에 NVRM `NV_ERR_NO_MEMORY`). 그래서 perform.spec 이 직접 띄우는 Firefox 는 Mesa llvmpipe(`SOFTWARE_GL_ENV`, GPU 컨텍스트 없음, Chromium 의 SwiftShader 와 같은 소프트웨어 GL)로 돈다. llvmpipe 는 GPU 보다 CPU 를 약 2.6배 써서 테스트 환경에서만 `LP_NUM_THREADS=2` 와 `layout.frame_rate=30` 으로 줄였다(평균/p95 253/401 % → 144/220 %, GPU 96/183 %). perform 오디오 경로(AudioWorklet, script transform, WebCodecs)는 rAF 에 묶이지 않아 판정 대상은 그대로다. 운영 사용자 브라우저와는 상관없다.
-- F2 (열림, T18): Firefox 청중 페이지의 메인 스레드가 10초 넘게 응답하지 않아 "plays <id>" 대기가 끝난 적이 있다(M18 LAUNCH-2, M21 L 게이트 한 번). 원인은 증명되지 않았다. `watchResponsiveness` 가 1초마다 페이지를 찔러 3초 무응답이면 Firefox 프로세스들의 스레드별 CPU·상태 표본을 진단에 남긴다(`… responsiveness`).
+- F2 (해결, T18 → M22 FX4): Firefox 청중 페이지의 메인 스레드가 영영 응답하지 않아 "plays <id>" 대기가 끝났다(M18 LAUNCH-2, M21 L 게이트 한 번, M22 FX3 게이트 F5). 원인: 첫 perform 곡 시작 때 SongAnchor 가 처음 부른 `getOutputTimestamp()` 가 Firefox 오디오 교착(KI-066)을 일으켰다. 수정: Firefox 는 출력 지연을 읽지 않는다(ADR-0017 2026-11-17 보정). `watchResponsiveness` 의 표본은 이제 스레드별 `wchan`·syscall 과 프로세스별 메인 스레드도 남기고, `LOFT_E2E_FIREFOX_PTRACER` 를 주면 6초 무응답 때 모든 Firefox 프로세스의 네이티브 스택(`gdb`)을 남긴다(`apps/web/e2e/live/README.md`).
 - L11 (열림, T24·T25): Firefox 청중이 `WebRTC: ICE failed, add a TURN server` 를 두 번 남기고 LiveKit 이 전체 재연결(`leave-reconnect`, ICE restart, "Received leave request while trying to (re)connect")을 해서 목소리 박자 몇 개(약 1.5초)를 잃었다. 빈도는 Firefox 청중 실행 약 59번에 1번이다(P3 8번 중 1번, L2 51번 중 0번: 부하 없음·20개 바쁜 루프·STUN 차단 모두 재현 안 됨). CPU 부족, STUN 도달성, mDNS, docker 포트 매핑, N1, 정지 표본기는 실험이나 기록으로 배제했다. Firefox 는 LAN 주소(`192.168.21.62`)에서 LiveKit 의 유일한 후보 `127.0.0.1:<udp>` 로 가는 쌍 하나만 쓴다.
 - 볼 것: 재발하면 실행 출력의 `ICE failed …` 줄과 그 테스트의 `live-failure-diagnostics.json`(통과해도 남는다)을 본다. `page: <label> ICE trace`(연결마다 후보·상태 변화별 candidate-pair `getStats`·1초 표본)와 `node: LiveKit log since test start`(debug, 키·시크릿 가림)로 어느 쪽이 어느 쌍을 먼저 잃었는지 가린다. 증거 없이 `force_interface` 같은 추측성 수정은 하지 않는다(T25). 라이브 e2e 의 LiveKit 은 공개 STUN 대신 실행마다 띄우는 루프백 STUN 만 클라이언트에 준다(T25, 외부 의존 제거이며 L11 의 수정은 아니다).
 
@@ -613,3 +613,12 @@
 - 증상: 행 트랜잭션의 커밋이 DB 에서는 성공했는데 응답이 끊겨 예외로 보이면, 업로드는 실패로 처리돼 방금 저장한 객체를 지운다. 행은 남고 그 객체는 없다(재생·커버 읽기 실패).
 - 원인: 커밋 예외가 "커밋 안 됨"인지 "결과 모름"인지 구분하지 않고 실패한 업로드로 정리한다. 의도 저널(TD-024)도 이 경우를 막지 않는다.
 - 피하는 법: 업로드 실패 정리를 바꿀 때 바로 지우지 말고 대기열에 넣는다. 대기열 스위퍼의 `inUse()` 검사가 살아 있는 행이 가리키는 키를 지키므로, 모호한 실패에서는 대기열 경로가 안전하다.
+
+### KI-066: Linux Firefox 는 그래프마다 첫 AudioContext 출력 지연 읽기에서 탭이 영영 멈출 수 있다 (cubeb-pulse, AudioIPC) (M22 FX4)
+
+- 상태: Resolved (2026-11-17, M22 FX4 #577). 앱은 Firefox 에서 출력 지연을 읽지 않는다. Firefox 쪽 교착은 남아 있으니 아래 "피하는 법"을 지킨다.
+- 영역: frontend / perform 오디오
+- 근거 파일: `apps/web/src/shared/lib/audio/output-clock.ts`(`canReadOutputLatency`, `outputClock`), `apps/web/src/features/playback-player/lib/precise-mp3-player.ts`(SongAnchor 를 `outputClock` 으로 만듦), `apps/web/src/features/perform-calibration/model/storage.ts`(`estimateLatency`), ADR-0017 "보정: Firefox 는 출력 지연을 읽지 않는다", 라이브 단언 `apps/web/e2e/live/perform.spec.ts`(`outputLatencyReads`), [FX4 보고서](../.superpowers/sdd/2026-11-16-m22-messages/FX4-report.md).
+- 증상: perform 곡이 시작되는 순간 Firefox 탭의 메인 스레드가 돌아오지 않는다. 페이지는 아무것도 그리지 않고 응답하지 않으며 브라우저 닫기도 시간을 넘긴다. 서버 프레임은 제때 왔다. 라이브 e2e 의 "plays <id>" 대기 실패(KI-064 F2, M22 F5)가 이것이었다. 실제 Linux Firefox 사용자(PulseAudio·PipeWire-pulse)도 같은 방식으로 멈출 수 있었다.
+- 원인: Firefox 의 교착이다. 콘텐츠 메인 스레드의 `getOutputTimestamp()`/`outputLatency` 는 `MediaTrackGraphImpl::AudioOutputLatency` 에서 그래프 모니터를 쥔 채 AudioIPC 로 `cubeb_stream_get_latency` 를 동기로 묻는다. 부모 프로세스의 AudioIPC 서버 스레드는 PulseAudio 메인루프 잠금을 기다리는데, 메인루프 스레드는 이 그래프의 쓰기 콜백 안에서 콘텐츠의 데이터 콜백을 기다린다. 데이터 콜백은 GraphRunner 를, GraphRunner 는 그래프 모니터를 기다린다. 네이티브 스택(gdb, 5개 스레드)과 중단점으로 확인했다. Firefox 는 그래프(창 + 샘플레이트)마다 0 이 아닌 첫 값을 캐시하므로 위험한 읽기는 그래프마다 한 번이다. 앱에서는 첫 perform 곡 시작의 SongAnchor 생성이었고, 같은 순간 keep-alive `<audio>` 가 출력 스트림을 열어 창이 넓어졌다. 부하가 높을수록 잦다(재현: perform.spec 반복 80번 중 1번, 단독 페이지 새 그래프 600번 중 1번). 오디오 드라이버가 돌기 전에는 0 을 돌려주고 캐시하지 않으므로 JS 에서 안전한 때는 없다.
+- 피하는 법: Firefox(`canReadOutputLatency()` 가 false)에서 `AudioContext.outputLatency` 와 `getOutputTimestamp()` 를 읽지 않는다. 출력 시계가 필요하면 `outputClock(context, performanceNow)` 를 쓴다. 읽는 때를 옮기는 것(미리 읽기)은 고침이 아니다. 라이브 perform.spec 이 Firefox 페이지의 읽기 수 0 을 단언한다. 다시 멈춤이 보이면 `LOFT_E2E_FIREFOX_PTRACER` 로 네이티브 스택을 받는다(`apps/web/e2e/live/README.md`). Firefox 가 지연 조회를 그래프 모니터 밖이나 비동기로 바꾸면 ADR-0017 보정을 되돌릴지 본다.

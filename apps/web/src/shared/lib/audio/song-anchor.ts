@@ -36,7 +36,8 @@ const OUTPUT_WINDOW = 3;
  *   re-estimate (`PlaybackSession.clockOffsetChanged`) applies at once.
  */
 export function createSongAnchor(options: {
-  context: Pick<AudioContext, "getOutputTimestamp">;
+  /** The output clock: `outputClock(context, …)`, never the raw context on Gecko (KI-066). */
+  context: { getOutputTimestamp(): Pick<AudioTimestamp, "contextTime" | "performanceTime"> };
   now: () => number;
   performanceNow: () => number;
   clockOffset: () => number | null;
