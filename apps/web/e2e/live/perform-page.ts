@@ -188,12 +188,29 @@ function countOutputLatencyReads() {
 export const outputLatencyReads = (page: Page) =>
   page.evaluate(() => (globalThis as { __loftOutputLatencyReads?: number }).__loftOutputLatencyReads ?? null);
 
-export async function participant(browser: Browser, baseURL: string | undefined, name: string, label: string, scriptReceiver = false) {
+export async function participant(browser: Browser, baseURL: string | undefined, name: string, label: string, scriptReceiver = false, startup: { deferVoiceJoin?: boolean } = {}) {
   const context = await browser.newContext({ baseURL,
     ...(browser.browserType().name() === "firefox" ? {} : { permissions: ["microphone", "local-network-access"] }),
   });
   // perform.spec launches its own Firefox: watch its contexts too.
   watchContext(context);
+  let releaseVoiceJoin = () => {};
+  let voiceJoinRequested = Promise.resolve();
+  if (startup.deferVoiceJoin) {
+    let requested = () => {};
+    const gate = new Promise<void>((resolve) => { releaseVoiceJoin = resolve; });
+    voiceJoinRequested = new Promise<void>((resolve) => { requested = resolve; });
+    let closed = false;
+    context.once("close", () => { closed = true; releaseVoiceJoin(); });
+    // Prepare the page outside the finite song window, while retaining a genuinely
+    // late SFU connection. The real request and response pass through when released.
+    await context.route("**/api/voice/token", async (route) => {
+      requested();
+      await gate;
+      if (!closed) await route.continue();
+    });
+  }
+
   await watchIce(context, label);
   if (scriptReceiver) await context.addInitScript((late: boolean) => {
     (globalThis as { __loftTestLateScriptReceiver?: boolean }).__loftTestLateScriptReceiver = late;
@@ -272,7 +289,7 @@ export async function participant(browser: Browser, baseURL: string | undefined,
   onFailure(`perform ${label} page`, "page", () => performPageState(page));
   // F2: a stalled Firefox listener main thread leaves a dated per-thread sample (support/diagnostics.ts).
   if (browser.browserType().name() === "firefox") watchResponsiveness(page, `perform ${label}`);
-  return { page, id, wire, sent };
+  return { page, id, wire, sent, voiceJoinRequested, releaseVoiceJoin };
 }
 
 /** One participant's perform/voice/playback state as its page sees it. Each hook is optional (a performer's

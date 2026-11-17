@@ -7,6 +7,7 @@ import { ApiSession } from "./live-client";
 import { clearPublic, closeOpened, onFailureServerPlayback, enterPublic, leaveStudio, playbackOf, playing, PUBLIC, sample } from "./playback-page";
 import { participant as listener, decoded, enableSinger, locked, measure, outputLatencyReads, queuePerform, stage, startCapture, uploadPerform, voiceIds, sendWorldCommand, snapshotBarrier } from "./perform-page";
 import { avatarOf, blurPage } from "./world-page";
+import { FIRST_BOOT_MS, waitForMap } from "../support";
 
 async function logReceiverFailure(page: Page) {
   const diagnostic = await page.evaluate(async () => {
@@ -52,6 +53,14 @@ for (const scriptReceiver of [false, true]) for (const lateJoiner of [false, tru
     (globalThis as { __loftVoice?: { status(): string } }).__loftVoice?.status()),
     { timeout: 25_000, message: "standard listener completes its real voice connection before the song starts" }).toBe("connected").catch(async (error: unknown) => { await logReceiverFailure(b.page); throw error; });
   await enableSinger(a.page); await startCapture(b.page);
+  // Cold page/map boot is readiness, not part of the 24 s playout measurement.
+  // Keep C's real voice-token request gated so its SFU join still happens mid-song.
+  const c = lateJoiner ? await listener(standardBrowser, baseURL, "청중씨", "perform-c", scriptReceiver, { deferVoiceJoin: true }) : undefined;
+  if (c) {
+    await waitForMap(c.page, "hall-1f", { self: c.id, timeout: FIRST_BOOT_MS });
+    await c.voiceJoinRequested;
+  }
+
   const origin = await avatarOf(a.page, a.id);
   const upload = await uploadPerform(a.page, 24), item = await queuePerform(a.page, upload.id);
   await expect.poll(() => stage(bWire)?.performerUserId).toBe(a.id);
@@ -70,11 +79,12 @@ for (const scriptReceiver of [false, true]) for (const lateJoiner of [false, tru
   });
   await a.page.keyboard.up("ArrowLeft");
   await expect.poll(() => avatarOf(a.page, a.id)).toMatchObject(booth);
-  let c: Awaited<ReturnType<typeof listener>> | undefined;
-  if (lateJoiner) {
-    c = await listener(standardBrowser, baseURL, "청중씨", "perform-c", scriptReceiver);
+  if (c) {
+    expect(await c.page.evaluate(() => (globalThis as { __loftVoice?: { status(): string } }).__loftVoice?.status()),
+      "the prepared late listener has not joined the SFU before the initial listener received PCM").toBe("connecting");
+    c.releaseVoiceJoin();
     await enterPublic(c.page); await startCapture(c.page);
-    await playing(c.page, item.id); await expect.poll(() => decoded(c!.page)).toBeGreaterThan(25);
+    await playing(c.page, item.id); await expect.poll(() => decoded(c.page)).toBeGreaterThan(25);
   }
   // Wait on the actual timeline, leaving the stage/anchor alive for measurement.
   const first = Math.max(4, Math.ceil(((await sample(c?.page ?? b.page)).pos ?? 0) / 500) + 2);
