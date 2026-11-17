@@ -73,9 +73,19 @@ Specs import `test`/`expect` from `support/diagnostics.ts`. Nothing is retried; 
   The diagnostics also carry the LiveKit container's log since the test started (debug level under `--dev`, last
   3000 lines, the run's API key and secret redacted). A page that logs Firefox's `WebRTC: ICE failed` gets an
   `ICE failed` annotation and run-output line, and the diagnostics are written even if the test passed. The
-  open flakes they serve (L11 ICE failure, F2 Firefox listener stall) are `docs/KNOWN_ISSUES.md` KI-064.
-- A Firefox listener page that stops answering for 3 s gets a dated per-thread CPU/state sample of its Firefox
-  processes (`watchResponsiveness`; ptrace-free `/proc`).
+  open flake they serve (L11 ICE failure) is `docs/KNOWN_ISSUES.md` KI-064.
+- A Firefox listener page that stops answering for 3 s gets a dated per-thread sample of its Firefox processes
+  (`watchResponsiveness`; ptrace-free `/proc`): state, CPU, kernel wait channel and syscall per thread, and each
+  process's main thread (`mainThreads`). The F2 stall this was built for was a Firefox audio deadlock (KI-066).
+
+### Native stacks of a frozen Firefox
+
+The `/proc` sample says which thread waits, not on what. For that, build the shim in `support/firefox-ptracer.c`
+(its header has the command) and set `LOFT_E2E_FIREFOX_PTRACER=<path to the .so>`. The Firefox that perform.spec
+launches then preloads it, and a page that stays unanswered for 6 s gets `gdb thread apply all bt 40` of every Firefox
+process once, one file per process under the test's `stacks/` output directory (needs `gdb`; no root). Playwright's
+Firefox has no symbols: libxul frames are bare addresses. The FX4 report (KI-066) shows how they were attributed
+(the load base solved from return addresses, then breakpoints at those offsets).
 
 ## Perform measurement model
 

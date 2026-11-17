@@ -130,7 +130,7 @@ export function firefoxLaunchOptions(): Pick<LaunchOptions, "executablePath" | "
     // refresh driver. Measured on the perform script-transform cases: Firefox CPU mean/p95 253/401 % → 144/220 %
     // (hardware GPU 96/183 %). The perform audio path (AudioWorklet, script transform, WebCodecs) does not run on
     // rAF, so what perform.spec asserts is unchanged.
-    env: { ...process.env, ...SOFTWARE_GL_ENV, LP_NUM_THREADS: "2" } as Record<string, string>,
+    env: { ...process.env, ...SOFTWARE_GL_ENV, LP_NUM_THREADS: "2", ...(process.env.LOFT_E2E_FIREFOX_PTRACER ? { LD_PRELOAD: process.env.LOFT_E2E_FIREFOX_PTRACER } : {}) } as Record<string, string>,
     firefoxUserPrefs: { "layout.frame_rate": 30 },
   };
 }
@@ -138,8 +138,8 @@ export function firefoxLaunchOptions(): Pick<LaunchOptions, "executablePath" | "
 // Firefox processes this test launched (pid files written by the wrapper), for stall samples.
 let firefoxPidFiles: string[] = [];
 
-/** Every thread of the process trees rooted at `roots`: name, state and CPU ms over `windowMs` (ptrace-free /proc). */
-async function threadSample(roots: number[], windowMs = 500) {
+/** Every pid in the process trees rooted at `roots`. */
+function processTree(roots: number[]) {
   const children = new Map<number, number[]>();
   for (const name of readdirSync("/proc")) {
     if (!/^\d+$/u.test(name)) continue;
@@ -152,8 +152,18 @@ async function threadSample(roots: number[], windowMs = 500) {
   const pids: number[] = [];
   const walk = (pid: number) => { pids.push(pid); (children.get(pid) ?? []).forEach(walk); };
   roots.forEach(walk);
+  return pids;
+}
+
+/**
+ * Every thread of the process trees rooted at `roots` (ptrace-free /proc): name, state, kernel wait channel, syscall
+ * number and CPU ms over `windowMs`. `mainThreads` (one per process, `roles` names each process) shows at a glance
+ * which process is stuck and where in the kernel (KI-066: a hung tab main thread sits in a futex wait).
+ */
+async function threadSample(roots: number[], windowMs = 500) {
+  const pids = processTree(roots);
   const read = () => {
-    const out = new Map<string, { comm: string; state: string; ticks: number }>();
+    const out = new Map<string, { comm: string; state: string; ticks: number; wchan: string; sys: string }>();
     for (const pid of pids) {
       let tasks: string[] = [];
       try { tasks = readdirSync(`/proc/${pid}/task`); } catch { continue; }
@@ -162,7 +172,8 @@ async function threadSample(roots: number[], windowMs = 500) {
           const stat = readFileSync(`/proc/${pid}/task/${tid}/stat`, "utf8");
           const comm = stat.slice(stat.indexOf("(") + 1, stat.lastIndexOf(")"));
           const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-          out.set(`${pid}/${tid}`, { comm, state: fields[0]!, ticks: Number(fields[11]) + Number(fields[12]) });
+          const extra = (file: string) => { try { return readFileSync(`/proc/${pid}/task/${tid}/${file}`, "utf8").trim().split(" ")[0]!; } catch { return "?"; } };
+          out.set(`${pid}/${tid}`, { comm, state: fields[0]!, ticks: Number(fields[11]) + Number(fields[12]), wchan: extra("wchan"), sys: extra("syscall") });
         } catch { /* gone */ }
       }
     }
@@ -172,12 +183,38 @@ async function threadSample(roots: number[], windowMs = 500) {
   await new Promise((resolve) => setTimeout(resolve, windowMs));
   const after = read();
   const tick = 1000 / 100; // USER_HZ
-  const threads = [...after.entries()].map(([id, t]) => ({ id, comm: t.comm, state: t.state, cpuMs: (t.ticks - (before.get(id)?.ticks ?? t.ticks)) * tick }));
+  const threads = [...after.entries()].map(([id, t]) => ({ id, comm: t.comm, state: t.state, cpuMs: (t.ticks - (before.get(id)?.ticks ?? t.ticks)) * tick, wchan: t.wchan, sys: t.sys }));
+  const role = (pid: number) => { try { return readFileSync(`/proc/${pid}/comm`, "utf8").trim(); } catch { return "?"; } };
   return {
-    windowMs, processes: pids.length,
+    windowMs, processes: pids.length, roles: pids.map((pid) => `${pid} ${role(pid)}`),
+    mainThreads: threads.filter((t) => t.id.split("/")[0] === t.id.split("/")[1]).map((t) => `${t.id} ${t.comm} ${t.state} ${t.wchan} sys=${t.sys} cpu=${t.cpuMs}`),
+    all: threads.map((t) => `${t.id} ${t.comm} ${t.state} ${t.wchan} sys=${t.sys} cpu=${t.cpuMs}`),
     busiest: threads.sort((a, b) => b.cpuMs - a.cpuMs).slice(0, 20),
     notSleeping: threads.filter((t) => t.state !== "S" && t.state !== "I").map((t) => `${t.id} ${t.comm} ${t.state}`).slice(0, 40),
   };
+}
+
+/**
+ * Native stacks (`gdb thread apply all bt`) of every Firefox process, one file per process in the test's `stacks`
+ * output directory. Opt-in: `LOFT_E2E_FIREFOX_PTRACER` must name the `firefox-ptracer.c` shim (README, "native stacks").
+ */
+async function firefoxStacks(roots: number[]) {
+  const pids = processTree(roots);
+  const dir = base.info().outputPath("stacks");
+  mkdirSync(dir, { recursive: true });
+  const out: Record<string, string> = {};
+  for (const pid of pids) {
+    let comm = "?"; try { comm = readFileSync(`/proc/${pid}/comm`, "utf8").trim(); } catch { /* gone */ }
+    if (comm === "tee" || comm === "bash") continue;
+    const args = ["-p", String(pid), "-batch", "-ex", "set pagination off", "-ex", "thread apply all bt 40"];
+    const text = await new Promise<string>((resolve) => {
+      execFile("gdb", args, { timeout: 60_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) =>
+        resolve(`${stdout}\n--- stderr\n${stderr}${error ? `\n--- error\n${String(error).slice(0, 300)}` : ""}`));
+    });
+    writeFileSync(join(dir, `${pid}-${comm.replace(/[^a-z]/giu, "_")}.txt`), text);
+    out[pid] = `${comm}: ${text.split("\n").filter((l) => l.startsWith("Thread ")).length} threads`;
+  }
+  return { dir, out };
 }
 
 /**
@@ -187,8 +224,9 @@ async function threadSample(roots: number[], windowMs = 500) {
  * Observes only; nothing waits on it.
  */
 export function watchResponsiveness(page: Page, label: string) {
-  const stalls: { startedAt: string; endedAt?: string; unansweredMs: number; sample?: unknown }[] = [];
-  let pending: number | null = null, current: (typeof stalls)[number] | null = null, stopped = false;
+  const stalls: { startedAt: string; endedAt?: string; unansweredMs: number; sample?: unknown; stacks?: unknown }[] = [];
+  const roots = () => firefoxPidFiles.flatMap((file) => { try { return [Number(readFileSync(file, "utf8").trim())]; } catch { return []; } });
+  let pending: number | null = null, current: (typeof stalls)[number] | null = null, stopped = false, stacked = false;
   const timer = setInterval(() => {
     if (stopped || page.isClosed()) { clearInterval(timer); return; }
     const now = Date.now();
@@ -196,11 +234,16 @@ export function watchResponsiveness(page: Page, label: string) {
       if (!current && now - pending >= 3_000) {
         current = { startedAt: new Date(pending).toISOString(), unansweredMs: now - pending };
         stalls.push(current);
-        const roots = firefoxPidFiles.flatMap((file) => { try { return [Number(readFileSync(file, "utf8").trim())]; } catch { return []; } });
         const stall = current;
-        void threadSample(roots).then((sample) => { stall.sample = sample; }, (error: unknown) => { stall.sample = { error: String(error) }; });
+        void threadSample(roots()).then((sample) => { stall.sample = sample; }, (error: unknown) => { stall.sample = { error: String(error) }; });
       }
       if (current) current.unansweredMs = now - pending;
+      // Once per page, after 6 s: by then a deadlock (KI-066) is the only explanation left worth a gdb attach.
+      if (current && !stacked && now - pending >= 6_000 && process.env.LOFT_E2E_FIREFOX_PTRACER) {
+        stacked = true;
+        const stall = current;
+        void firefoxStacks(roots()).then((stacks) => { stall.stacks = stacks; }, (error: unknown) => { stall.stacks = { error: String(error) }; });
+      }
       return;
     }
     pending = now;
