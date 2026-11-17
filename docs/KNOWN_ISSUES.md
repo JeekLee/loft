@@ -616,9 +616,27 @@
 
 ### KI-066: Linux Firefox 는 그래프마다 첫 AudioContext 출력 지연 읽기에서 탭이 영영 멈출 수 있다 (cubeb-pulse, AudioIPC) (M22 FX4)
 
-- 상태: Resolved (2026-11-17, M22 FX4 #577). 앱은 Firefox 에서 출력 지연을 읽지 않는다. Firefox 쪽 교착은 남아 있으니 아래 "피하는 법"을 지킨다.
+- 상태: Resolved (2026-11-17, M22 FX4 #577) — [#582](https://github.com/JeekLee/loft/issues/582). 앱은 Firefox 에서 출력 지연을 읽지 않는다. Firefox 쪽 교착은 남아 있으니 아래 "피하는 법"을 지킨다.
 - 영역: frontend / perform 오디오
 - 근거 파일: `apps/web/src/shared/lib/audio/output-clock.ts`(`canReadOutputLatency`, `outputClock`), `apps/web/src/features/playback-player/lib/precise-mp3-player.ts`(SongAnchor 를 `outputClock` 으로 만듦), `apps/web/src/features/perform-calibration/model/storage.ts`(`estimateLatency`), ADR-0017 "보정: Firefox 는 출력 지연을 읽지 않는다", 라이브 단언 `apps/web/e2e/live/perform.spec.ts`(`outputLatencyReads`), [FX4 보고서](../.superpowers/sdd/2026-11-16-m22-messages/FX4-report.md).
 - 증상: perform 곡이 시작되는 순간 Firefox 탭의 메인 스레드가 돌아오지 않는다. 페이지는 아무것도 그리지 않고 응답하지 않으며 브라우저 닫기도 시간을 넘긴다. 서버 프레임은 제때 왔다. 라이브 e2e 의 "plays <id>" 대기 실패(KI-064 F2, M22 F5)가 이것이었다. 실제 Linux Firefox 사용자(PulseAudio·PipeWire-pulse)도 같은 방식으로 멈출 수 있었다.
 - 원인: Firefox 의 교착이다. 콘텐츠 메인 스레드의 `getOutputTimestamp()`/`outputLatency` 는 `MediaTrackGraphImpl::AudioOutputLatency` 에서 그래프 모니터를 쥔 채 AudioIPC 로 `cubeb_stream_get_latency` 를 동기로 묻는다. 부모 프로세스의 AudioIPC 서버 스레드는 PulseAudio 메인루프 잠금을 기다리는데, 메인루프 스레드는 이 그래프의 쓰기 콜백 안에서 콘텐츠의 데이터 콜백을 기다린다. 데이터 콜백은 GraphRunner 를, GraphRunner 는 그래프 모니터를 기다린다. 네이티브 스택(gdb, 5개 스레드)과 중단점으로 확인했다. Firefox 는 그래프(창 + 샘플레이트)마다 0 이 아닌 첫 값을 캐시하므로 위험한 읽기는 그래프마다 한 번이다. 앱에서는 첫 perform 곡 시작의 SongAnchor 생성이었고, 같은 순간 keep-alive `<audio>` 가 출력 스트림을 열어 창이 넓어졌다. 부하가 높을수록 잦다(재현: perform.spec 반복 80번 중 1번, 단독 페이지 새 그래프 600번 중 1번). 오디오 드라이버가 돌기 전에는 0 을 돌려주고 캐시하지 않으므로 JS 에서 안전한 때는 없다.
 - 피하는 법: Firefox(`canReadOutputLatency()` 가 false)에서 `AudioContext.outputLatency` 와 `getOutputTimestamp()` 를 읽지 않는다. 출력 시계가 필요하면 `outputClock(context, performanceNow)` 를 쓴다. 읽는 때를 옮기는 것(미리 읽기)은 고침이 아니다. 라이브 perform.spec 이 Firefox 페이지의 읽기 수 0 을 단언한다. 다시 멈춤이 보이면 `LOFT_E2E_FIREFOX_PTRACER` 로 네이티브 스택을 받는다(`apps/web/e2e/live/README.md`). Firefox 가 지연 조회를 그래프 모니터 밖이나 비동기로 바꾸면 ADR-0017 보정을 되돌릴지 본다.
+
+### KI-067: 느린 CPU 에서 Chromium perform 청중의 목소리가 곡 시작 몇 초 동안 끊긴다 (M22 FX5)
+
+- 상태: Open — [#584](https://github.com/JeekLee/loft/issues/584)
+- 영역: frontend / perform 오디오
+- 근거 파일: `apps/web/src/features/perform-voice/lib/receiver.ts`, `apps/web/src/features/perform-voice/lib/ring-worklet.js`, 라이브 `apps/web/e2e/live/perform.spec.ts:35`, [FX5 보고서](../.superpowers/sdd/2026-11-16-m22-messages/FX5-report.md)와 `FX5-evidence/fixed-vs-base.md`.
+- 증상: 4 느린 코어(`taskset -c 10-13`, heavy → slow4)에서 perform.spec ×20 을 돌리면 손대지 않은 `aef21a0f` 에서 160건 중 12건, Chromium 청중이 곡 시작 무렵 목소리 박자 여러 개를 잃는다. 청중은 `perform_align_starved` 를 남기고 몇 초(예: 6.72 s, 3.98 s) 뒤에 돌아오거나 끝까지 돌아오지 않는다. 같은 실행에서 반주 클릭이 하나 사라지는 경우도 160건 중 1–2건 있다. 기본 CPU 의 전체 `e2e:live` 게이트는 통과한다.
+- 원인: 확정되지 않았다. 청크는 제때 왔고(늦거나 버린 청크 0, 여유 약 375 ms) 디코더 워커도 건강했으므로 청중 쪽 소유권·정렬 단계(100 ms 연속성, 500 ms 복구 정책)를 의심한다.
+- 피하는 법: perform 청중의 소유권·복구 정책을 바꿀 때 이 조건의 ×20 비교(고친 쪽 대 손대지 않은 기준)를 증거로 남긴다. 이 실패를 다른 단위의 회귀로 판단하기 전에 같은 조건의 기준 실행과 비교한다.
+
+### KI-068: rebase 뒤 오래된 vitest 모듈 캐시와 protocol 생성물이 테스트 수집을 깬다 (M22 F2)
+
+- 상태: Open — [#588](https://github.com/JeekLee/loft/issues/588)
+- 영역: frontend / 빌드
+- 근거 파일: `packages/protocol/package.json`(`generate`), git 이 무시하는 `packages/protocol/gen/`, `node_modules/.vitest-cache`, M22 원장 flake 표 F2, LAUNCH 보고서.
+- 증상: `.proto` 나 테스트 파일이 바뀐 rebase 뒤 루트 `pnpm test` 가 `packages/protocol` 에서 "Cannot read properties of undefined (reading 'config')" 나 "Vitest failed to find the current suite" 로 실패한다. 코드와 상관없이 같은 HEAD 에서 되풀이된다.
+- 원인: git 이 무시하는 생성물 `packages/protocol/gen` 과 vitest 의 파일 시스템 모듈 캐시가 바뀐 소스를 따라가지 않는다.
+- 피하는 법: rebase 뒤 테스트 전에 `rm -rf packages/protocol/gen node_modules/.vitest-cache` 후 `corepack pnpm --filter @loft/protocol run generate` 를 돈다(M22 게이트가 매번 한다).

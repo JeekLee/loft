@@ -443,3 +443,12 @@
 - 내용: `started` 가 `friendsOf(performer)` 를 읽은 뒤 친구마다 따로 넣는데, 그 사이 친구 F 의 탈퇴 정리(REQUIRES_NEW, AFTER_COMMIT)가 끝나면 비운 알림함에 새 `FRIEND_PERFORM_STARTED` 행이 생긴다. 탈퇴와 겹친 `PUT /api/me/notification-preferences` 도 `preferences.delete` 뒤에 `notification_preference` 행을 다시 만든다. 알림 행은 30일 정리가 지우지만 설정 행은 영원히 남는다. 화면에 보이지 않고 uuid 말고 개인 정보는 없다.
 - 이유: 창이 좁고 사용자에게 보이는 영향이 없다. 교차 BC FK 는 설계상 없다.
 - 갚는 시점: 탈퇴 데이터 감사 때. 보관 정리가 identity 에 없는 사용자의 `notification_preference` 행(과 알림 행)을 지운다(identity 조회 포트 필요).
+
+### TD-048: 보정 없이 추정 지연으로 노래하는 Firefox 공연자의 목소리는 출력 지연만큼 늦다 (M22 FX4)
+
+- 상태: Open — [#583](https://github.com/JeekLee/loft/issues/583)
+- 영역: frontend
+- 위치: `apps/web/src/shared/lib/audio/output-clock.ts`, `apps/web/src/features/perform-calibration/model/storage.ts`(`estimateLatency`), ADR-0017 "보정: Firefox 는 출력 지연을 읽지 않는다".
+- 내용: KI-066 을 피하려고 Firefox 는 출력 지연을 읽지 않는다. 루프백 보정을 재지 않은 Firefox 공연자는 목소리 시각을 출력 지연만큼 늦게 찍는다(PulseAudio 약 31 ms, 블루투스 100–300 ms). 청중은 모두 같은 만큼 늦어 서로 맞고, 위치 표시가 그만큼 앞선다.
+- 이유: 탭이 멈추는 것보다 일정한 지연이 낫다는 사용자 결정(2026-11-17, R39)이다.
+- 갚는 시점: Firefox 공연자가 실제로 생기거나 Firefox 가 교착을 고치면. 후보는 Firefox 에서 노래 전에 측정 보정을 요구하는 것이다.
