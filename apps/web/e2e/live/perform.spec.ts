@@ -54,6 +54,9 @@ for (const scriptReceiver of [false, true]) for (const lateJoiner of [false, tru
     { timeout: 25_000, message: "standard listener completes its real voice connection before the song starts" }).toBe("connected").catch(async (error: unknown) => { await logReceiverFailure(b.page); throw error; });
   await enableSinger(a.page); await startCapture(b.page);
   // Cold page/map boot is readiness, not part of the 24 s playout measurement.
+  // Budget rationale: ../support/world.ts FIRST_BOOT_MS (four-core full suite, n=55, max 9.4 s).
+  // FX5-evidence/late-join-trace-phases.json: four-core full ×20, six cold late-join failures,
+  // context creation → studio entry max 17.074 s; bootstrap must precede the finite song window.
   // Keep C's real voice-token request gated so its SFU join still happens mid-song.
   const c = lateJoiner ? await listener(standardBrowser, baseURL, "청중씨", "perform-c", scriptReceiver, { deferVoiceJoin: true }) : undefined;
   if (c) {

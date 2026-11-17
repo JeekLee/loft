@@ -104,3 +104,18 @@ it("honours a real forward render-frame skip instead of playing elapsed queued P
   expect(h.render(start + 512).out).toEqual(pcm.slice(512, 640));
   expect(h.render(start + 640).out).toEqual(pcm.slice(640, 768));
 });
+
+it("keeps the consumed cursor through a backward label, clear, empty callbacks and future refill", () => {
+  const start = 48000, h = harness(start);
+  const pcm = Float32Array.from({ length: 384 }, (_, i) => Math.sin(i / 13) * 0.3);
+  h.send({ type: "chunk", target: start, pcm });
+  expect(h.render(start).out).toEqual(pcm.slice(0, 128));
+  expect(h.render(start - 128).out).toEqual(pcm.slice(128, 256));
+  h.send({ type: "clear" }); // queued tail and concealment history must both disappear
+  expect(h.render(start).out).toEqual(new Float32Array(128));
+  expect(h.render(start + 128).out).toEqual(new Float32Array(128));
+  const refill = pcm.slice(0, 128);
+  h.send({ type: "chunk", target: start + 640, pcm: refill });
+  expect(h.render(start + 128).out).toEqual(new Float32Array(128)); // cursor 512 → 640
+  expect(h.render(start + 128).out).toEqual(refill); // stale label, exact future interval
+});
