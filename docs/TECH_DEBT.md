@@ -143,6 +143,7 @@
   - 장착 상태의 `corepack pnpm run deploy`(경고 없이 `--profile tunnel`, 공개 스모크, `done -> https://loft.jeeklee.com`).
   - M7 최종 수정의 `backup-db.sh`(Spring Session 행 제외). VM 의 `/opt/loft/scripts/backup-db.sh` 는 다음 일반 배포 전까지 옛 파일이다(**M7 뒤 첫 배포 대기**).
   - `deployed-tags` 를 최근 3개로 줄이는 이력 정리.
+- 확인된 범위: M21은 2026-11-16에 `6f532c64`를 일반 배포했고 공개·로컬 스모크와 배포 전 백업 복원 비교(25개 테이블 일치), 롤백 태그 3개를 확인했다(M21 실행 레저 `M21-final-report.md`). 다만 배포 뒤 VM 백업 스크립트 교체·수동 백업 및 Spring Session 제외 확인 기록은 이 자료에 없어, 일반 배포 성공만으로 전체 상환을 단정하지 않는다. 위 목록은 컷오버 당시의 기록이다.
 - 이유: 컷오버 동안 제품을 바꾸지 않기로 했다(플래너). 장착 뒤에는 worktree 시험 모드가 거절하므로, 일반 배포는 `main` 의 HEAD 를 내보낸다.
 - 갚는 시점: M7 뒤 첫 일반 배포(보통 M3). 그 배포는 `main` 의 HEAD 를 내보내므로 플래너의 배포 잠금 아래에서 한다. 끝나면 `bash infra/scripts/deploy.sh --status`(`configured tag` = `running:` = 그 SHA, `marker tunnel-armed: SET`, `rollback tags` 3개 이하)와 수동 백업 한 번(`ssh prod-app-01 'sudo systemctl start loft-db-backup.service; journalctl -u loft-db-backup -n 5 --no-pager -o cat'` → `uploaded …`)을 확인하고 이 항목을 Paid 로 바꾼다. 확인하고 싶으면 그 덤프를 `restore-db.sh --compare` 로 되살려 `loft.spring_session` 이 0 인지 본다.
 
@@ -175,19 +176,19 @@
 
 ### TD-017: 거절 알림(REJECTED)의 통합 테스트가 없다 (M4)
 
-- 상태: Open
+- 상태: 상환됨 (2026-11-12, `4820ce6b`)
 - 영역: backend
-- 위치: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/api/realtime/StudioRealtimeIT.java`
-- 내용: REJECTED 알림은 `StudioEventRelayTest`·`WorldMessagesTest` 로만 확인한다(S5 리뷰 M7, 최종 리뷰 M10).
+- 위치: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/notification/NotificationIT.java`, `apps/server/runnable/server/src/test/java/com/jeeklee/loft/api/realtime/NotificationRealtimeIT.java`
+- 내용: M20의 `NotificationIT`가 실제 신청 거절 뒤 사유 저장·알림 push를, `NotificationRealtimeIT`가 `STUDIO_REJECTED`의 실시간 전달을 검증한다. 아래는 상환 전 기록이다. REJECTED 알림은 `StudioEventRelayTest`·`WorldMessagesTest` 로만 확인한다(S5 리뷰 M7, 최종 리뷰 M10).
 - 이유: 계획의 IT 목록은 승인만 요구했다.
 - 갚는 시점: 다음에 `StudioRealtimeIT` 를 고칠 때. 승인 IT 에 거절 하나를 더한다.
 
 ### TD-018: 테스트 전용 생성자 오버로드가 `studios=false` 를 기본으로 둔다 (M4)
 
-- 상태: Open
+- 상태: 상환됨 (2026-11-13, `7ae71dd4`)
 - 영역: backend
 - 위치: `RealtimeWebSocketHandler`(4인자), `WorldGateway`(5인자), `WorldOutbound`(6인자), `WorldRuntime`(6인자) — 모두 `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/`
-- 내용: 테스트만 쓰는 오버로드가 늘었고, 플래그를 조용히 꺼 두어 테스트가 틀린 모드를 볼 수 있다(S5 리뷰 M8, 최종 리뷰 M11). 운영 기본은 이제 켜짐이다.
+- 내용: `7ae71dd4`가 출시된 서버 `studios` 플래그와 그 분기를 제거해 `studios=false` 기본값 문제를 없앴다. 아래는 상환 전 기록이다. 테스트만 쓰는 오버로드가 늘었고, 플래그를 조용히 꺼 두어 테스트가 틀린 모드를 볼 수 있다(S5 리뷰 M8, 최종 리뷰 M11). 운영 기본은 이제 켜짐이다.
 - 이유: 단위 테스트를 짧게 쓰려고.
 - 갚는 시점: 다음에 이 클래스들을 고칠 때. 작은 빌더나 `FeatureProperties` 를 그대로 넘기는 쪽으로 줄인다.
 
@@ -309,13 +310,13 @@
 - 내용: `(pointer: coarse)`이며 `(any-pointer: fine)`가 없는 기기는 직접 부르기 체크박스를 비활성화하고 “공연은 PC에서 해 주세요”를 표시한다. 보정 창과 마이크·sender를 시작하지 않는다. 일반 곡 추가(내 업로드 포함), 공연 듣기와 토크백은 유지한다. PC에서 넣은 공연의 차례가 휴대폰에서 오면 sender만 막고 안내한다. 기존 프로토콜에는 공연 거절 명령이 없어 서버의 정상 곡 종료가 원래 위치를 복원할 때까지 부스에 남으며 청중에게는 보컬 없이 반주가 들린다(승인된 예외).
 - 갚는 시점: Android Chrome 실기기 체크리스트에서 내장·유선·Bluetooth 입출력 보정과 지연, 화면 꺼짐·백그라운드 복귀를 확인한 뒤 공연 지원 및 거절 경로를 재검토한다. 에뮬레이터 검증은 이 부채를 닫지 않는다.
 
-### TD-032: Android 실기기·실제 SoundCloud 검증이 남아 있다 (M9)
+### TD-032: Android 실기기 검증이 남아 있다 (M9)
 
 - 상태: Open
 - 영역: test / audio
 - 내용: 물리 Android 기기 확인은 아직 남아 있다. [사용자의 실기기 확인(user's real-device check)](../.superpowers/sdd/2026-11-05-m9-soundcloud-mobile/android-checklist.md)에서 화면 꺼짐·앱 전환·복귀와 내장·유선·Bluetooth를 확인한다. TD-031의 휴대폰 공연 제한은 유지한다.
-- 내용: SoundCloud e2e는 hermetic fake만 있고 실제 soundcloud.com에 붙는 live e2e는 없다. 외부 위젯·네트워크에 의존하는 실제 재생은 사용자 스모크로 확인해야 하며 가짜 위젯 테스트 통과를 실제 서비스 검증으로 보지 않는다.
-- 갚는 시점: 사용자 실기기 체크리스트 완료 및 실제 SoundCloud 경로 스모크. 안정적인 live 검증 방법은 별도 후속 작업에서 정한다.
+- 내용: M21 `af812cf2`에서 실제 SoundCloud live 경로를 `LOFT_E2E_SOUNDCLOUD_REAL=1` 명시 실행으로 분리했다(`apps/web/e2e/live/README.md`, `support/live-env.ts`). 기본 live는 가짜 제공자를 쓰며 실서비스 통과를 뜻하지 않는다. 실제 제공자 검증 경로의 부재는 해소됐고 Android 실기기 확인만 남는다.
+- 갚는 시점: 사용자 Android 실기기 체크리스트 완료. 실제 SoundCloud 경로는 릴리스 시 명시 실행으로 별도 확인한다.
 
 ### TD-033: 라이브 재생 late-comer 시각 검증의 호스트 부하 민감도 (M11)
 
@@ -323,14 +324,15 @@
 - 영역: realtime / test
 - 위치: `apps/web/e2e/live/playback.spec.ts`
 - 내용: 150ms 검증 실패가 변경 없는 `be5d54ac`에서도 재현됐다(KI-049). 공유 호스트 부하와 실제 재생 오차를 분리할 증거가 더 필요하다.
+- 확인된 범위: M21은 실패 시 시각 표본·재생 상태·호스트 부하 진단을 추가했다(`af812cf2`). L 단위에서 4/4 실행의 차이가 100ms 이하였고, 2026-11-14 최종 live도 62/0/2로 2회 연속 통과했다(`650dda30`). 다만 L 보고서는 L4를 재현되지 않은 항목으로 기록하며 부하 민감도의 원인·수정은 확정하지 않았다. 남은 범위는 높은 부하에서 재발 시 진단 자료로 원인을 분리하는 것이다. 150ms 한도는 유지하므로 전체 상환으로 바꾸지 않는다.
 - 갚는 시점: 재생 검증 후속 작업에서 부하·시계·브라우저 관측을 함께 기록하고 안정적인 검증 조건을 정한다. 현재 허용 오차를 완화하지 않는다. M12 R23/K2Q에서도 변경 없는 `eb756278`에 278.907 / 163.844 / 257.377ms 실패가 3/3 재현됐다(호스트 부하 약 80). 최종 통합 live 검증은 조용한 호스트에서 공유 `heavy.sh`의 timing 전용 `--exclusive`로 실행하고, 로그·부하를 남긴다.
 
 ### TD-034: hermetic 지도 시작·이동 표본 검사의 호스트 부하 민감도 (M11b)
 
-- 상태: Open
+- 상태: 상환됨 (2026-11-14, `650dda30`)
 - 영역: frontend / test
 - 위치: `apps/web/e2e/notices.spec.ts`(움직이는 이름표 회피, `samples.travel` 임계값), `apps/web/e2e/interaction-prompt.spec.ts`(카메라 준비 대기 `expect.poll` 5초), `apps/web/src/app/settings-window.test.tsx`(전체 실행 중 MSW 미처리 `GET /api/notices`)
-- 내용: 공유 호스트의 부하 평균이 20–60 일 때 카메라가 5초 안에 준비되지 않거나, 표본 창 안에서 아바타 이동량이 임계값보다 작아 실패한다. 다시 돌리면 통과한다. M11b 에서 번갈아 돌린 A/B(N2 이전 main 1/3 실패, N2 0/3 실패)로 변경과 무관한 기존 부하 민감도임을 확인했다. `settings-window.test.tsx` 는 pre-push 전체 실행에서 한 번 실패했고 단독 6/6 통과했다.
+- 내용: M21 `d6903b54`의 지도·카메라 준비 신호, `d468ba10`의 명시적 시계 진행과 프레임 표본으로 시간 창 의존을 제거했다. 설정 창 테스트는 `createBulletinMock().handlers`로 `/api/notices`를 처리한다. `650dda30`의 최종 hermetic은 기본 3회와 느린 4코어 1회 모두 325/0/5로 통과했다. 아래는 상환 전 기록이다. 공유 호스트의 부하 평균이 20–60 일 때 카메라가 5초 안에 준비되지 않거나, 표본 창 안에서 아바타 이동량이 임계값보다 작아 실패한다. 다시 돌리면 통과한다. M11b 에서 번갈아 돌린 A/B(N2 이전 main 1/3 실패, N2 0/3 실패)로 변경과 무관한 기존 부하 민감도임을 확인했다. `settings-window.test.tsx` 는 pre-push 전체 실행에서 한 번 실패했고 단독 6/6 통과했다.
 - 이유: 임계값이나 대기를 그냥 늘리면 실제 회귀를 가릴 수 있다. 부하와 무관한 검증 조건(프레임 수 기준 표본, 카메라 준비 신호, 명시적 MSW 처리기)을 먼저 정해야 한다.
 - 갚는 시점: 다음 지도·셸 테스트 정비 때. 시간 대신 프레임·이벤트 기준으로 기다리고, `/api/notices` 처리기를 설정 창 테스트에 넣는다. 허용 오차를 완화하지 않는다.
 

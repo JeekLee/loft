@@ -444,10 +444,13 @@
 - waiting은 시작 시각이 지났으면 재생, blocked는 기존 소리 켜기 알약/제스처, 오래된 loading과 일시 오류는 같은 어댑터로 재시작한다. 자동 재시작은 곡별 2→4→8→16→30초 간격이며 playing에서 초기화하고 별도 재시도 루프는 만들지 않는다.
 - SoundCloud READY/PLAY 예산은 보이는 시간만 센다. READY 시간 초과·API 네트워크 실패는 재시도 가능하지만 widget ERROR·snippet·미디어 HTTP 4xx는 곡 끝까지 유지한다. Media Session pause는 개인 음소거이며 서버 타임라인을 바꾸지 않는다.
 
-### KI-048: SoundCloud short links cannot load directly in the widget (M10b)
+### KI-048: SoundCloud 짧은 링크를 위젯에서 직접 불러올 수 없다 (M10b)
 
-- `on.soundcloud.com` links can fire widget READY while `getCurrentSound()` returns null, leaving the add preview pending. Browser redirect resolution is blocked by CORS.
-- Always resolve server-side through the existing SoundCloud parser and metadata adapter before previewing or submitting, including full track URLs. Studio and admin hall resolve routes share a per-user sliding-window budget of 20 requests per 60 seconds (`playback-soundcloud-resolve`), separate from add's 10/min budget; input retains the parser's 2048-character bound.
+- 상태: Resolved (2026-11-06, `ed1d7adf`) — 서버 해석으로 우회했다. 문서 형식은 #547에서 정리한다.
+- 영역: frontend / playback / backend
+- 근거 파일: `apps/server/playback/playback-api/src/main/java/com/jeeklee/loft/playback/api/PlaybackApi.java:65`, `apps/server/playback/playback-api/src/main/java/com/jeeklee/loft/playback/api/AdminHallPlaylistApi.java:53`, `apps/server/playback/playback-api/src/main/java/com/jeeklee/loft/playback/api/StudioPlaylistApi.java:32`
+- 증상: `on.soundcloud.com` 링크는 위젯 READY가 와도 `getCurrentSound()`가 null이라 곡 추가 미리보기가 대기 상태로 남을 수 있다. 브라우저의 리다이렉트 해석은 CORS에 막힌다.
+- 피하는 법: 짧은 링크와 전체 트랙 URL 모두 미리보기·제출 전에 서버의 기존 SoundCloud 파서·메타데이터 어댑터로 해석한다. 세 API는 `@RateLimited(key = "playback-soundcloud-resolve", permits = 20, windowSeconds = 60)`으로 사용자별 60초당 20회 예산을 공유한다. 추가의 분당 10회 예산과 별개이며 입력은 파서의 2048자 제한을 유지한다.
 
 ### KI-049: 호스트 부하가 높으면 라이브 재생의 늦은 입장자 시각 검증이 흔들린다 (M11)
 
@@ -456,6 +459,7 @@
 - 근거 파일: `apps/web/e2e/live/playback.spec.ts`
 - 증상: late-comer 재생 차이가 150ms 한도를 넘을 수 있다. M11 N2에서 315.966ms, 변경 없는 기준 `be5d54ac`에서도 164.672ms로 같은 검증이 실패했다.
 - M12 R23 추가 근거: K2Q 최종 측정 225.174ms, 변경 없는 `eb756278`에서 278.907 / 163.844 / 257.377ms로 3/3 재현(호스트 부하 약 80). TD-033과 함께 추적하며 최종 통합 live 검증은 조용한 호스트에서 timing 전용 `heavy.sh --exclusive`로 실행한다.
+- M21 추가 근거: `af812cf2`에서 실패 진단에 시각 표본·서버 재생 상태·호스트 부하를 추가했다. L 단위 4/4에서 차이가 100ms 이하였고, 2026-11-14 `650dda30`의 최종 live는 62/0/2로 2회 연속 통과했다. 다만 L4는 재현되지 않았고 원인·수정이 확정되지 않아 TD-033과 함께 Open을 유지한다. 남은 범위는 높은 부하에서 재발할 때 진단 자료로 원인을 분리하는 것이다.
 - 원인: 병렬 빌드·브라우저 실행 중 호스트 부하에 민감한 시각 검증이다. 제품 결함 여부를 이 관측만으로 확정하지 않는다.
 - 피하는 법: 다른 무거운 작업을 멈추고 해당 라이브 스펙을 다시 실행해 로그와 호스트 부하를 함께 남긴다. 한도나 재시도를 늘려 실패를 숨기지 않는다.
 
