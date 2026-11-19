@@ -12,9 +12,12 @@ import {
 } from "@/entities/avatar";
 import { boardUnreadStore } from "@/entities/bulletin";
 import { emoteEmoji, worldNoticeKey, type World, type WorldFloor, type WorldPerson, type WorldState } from "@/entities/world";
+import { features } from "@/shared/config/features";
 import { t } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color, font, presenceOpacity } from "@/shared/ui/tokens";
+
+import { createNeonFlicker, neonLayout } from "../model/studio-neon";
 
 import { routePersonClick } from "../model/person-hit";
 
@@ -44,6 +47,8 @@ import { startLoading } from "../model/texture-load";
 
 export type MapEngineOptions = {
   parent: HTMLElement;
+  /** Injected for deterministic sign flicker; clock defaults to world.now. */
+  random?: () => number;
   safeInsets?: Insets;
   world: World;
   onDoor: (target: string) => void;
@@ -84,6 +89,7 @@ export type MapEngine = {
 /** The drawn scene, read by the live e2e: avatars as rendered (bubble/emote text only while visible). */
 export type MapView = {
   mapId: string | null;
+  neons: { studioId: string; text: string; alpha: number; x: number; y: number; bounds: ScreenBounds; color: string }[];
   boardUnreadDot: boolean;
   boardPromptDot: boolean;
   boardMarker: { alpha: number; pulsing: boolean; x: number; y: number } | null;
@@ -244,6 +250,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     show: (slot, key) => this.showDoorPhoto(slot, key),
   });
   private intro: { background: Phaser.GameObjects.Graphics; text: Phaser.GameObjects.Text; report: Phaser.GameObjects.Text; button: HTMLButtonElement; description: HTMLParagraphElement; disclosure: ReturnType<typeof createDoorIntroDisclosure>; fullRect: Rect | null; data: ReturnType<typeof visibleDoorIntro>; slot: number; layoutKey: string; width: number; height: number; x: number; y: number } | null = null;
+  private readonly neonObjects = new Map<string, Phaser.GameObjects.Text>();
+  private neonFlicker: ReturnType<typeof createNeonFlicker> | null = null;
   private appliedSlots: WorldState["slots"] | null = null;
   /** Door sprite names already reported missing (once each, review S6 M3). */
   private readonly missingSprites = new Set<string>();
@@ -337,6 +345,9 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   dispose() {
     this.photos.clear();
+    for (const text of this.neonObjects.values()) text.destroy();
+    this.neonObjects.clear();
+    this.neonFlicker = null;
     this.destroyIntro();
     this.boardBadge?.destroy();
     this.boardBadge = null;
@@ -369,6 +380,9 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   clear() {
     this.photos.clear();
+    for (const text of this.neonObjects.values()) text.destroy();
+    this.neonObjects.clear();
+    this.neonFlicker = null;
     this.destroyIntro();
     this.map = null;
     this.prompt?.setVisible(false);
@@ -719,6 +733,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     } else this.prompt?.setVisible(false);
 
     const state = this.options.world.store.getState();
+    this.updateNeons(state, map);
     if (this.doorObjects.size > 0 && state.slots !== this.appliedSlots) this.applySlots(state.slots, map);
     for (const [userId, avatar] of this.avatars) {
       if (!(userId in state.people)) {
@@ -814,6 +829,32 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     // Names have now moved to their current rendered positions; never use last frame's bounds.
     this.updateDoorIntro();
     this.positionPrompt();
+  }
+
+  /** Emissive pixel signs, sized in map pixels above their door props. */
+  private updateNeons(state: WorldState, map: MapModel) {
+    const signs = features.studioNeon && !state.studio ? neonLayout(map, state.slots, state.neons) : [];
+    const ids = signs.map(sign => sign.studioId);
+    this.neonFlicker ??= createNeonFlicker({ now: this.options.world.now, random: this.options.random ?? Math.random });
+    this.neonFlicker.retain(ids);
+    for (const [id, text] of this.neonObjects) {
+      if (!ids.includes(id)) { text.destroy(); this.neonObjects.delete(id); }
+    }
+    for (const sign of signs) {
+      let text = this.neonObjects.get(sign.studioId);
+      if (!text) {
+        text = this.makeText(10, { color: color.neon, padding: { x: 6, y: 6 },
+          shadow: { offsetX: 0, offsetY: 0, color: color.neon, blur: 6, fill: true, stroke: false } })
+          .setOrigin(0.5, 1).setDepth(DEPTH.night + 0.5);
+        this.neonObjects.set(sign.studioId, text);
+      }
+      if (text.text !== sign.text) text.setText(sign.text);
+      // Font metrics are screen-independent: size the glyphs to the mockup's door-local sign area.
+      const scaleY = sign.height / 10;
+      const scaleX = sign.width * (sign.text === "LIVE" ? 0.7 : 1) / Math.max(1, text.width - 12);
+      text.setScale(scaleX, scaleY).setPosition(sign.x, sign.y + 6 * scaleY)
+        .setAlpha(this.neonFlicker.alpha(sign.studioId, this.motion.matches));
+    }
   }
 
   /** Door sprite by slot state + plate colour, and the studio name on its plate (M4, Ruling R3). */
@@ -1080,6 +1121,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         emoteBounds: a.emote.visible ? this.textBounds(a.emote) : null,
       })),
       elevators: map ? map.elevators.map((r) => ({ ...r })) : [],
+      neons: [...this.neonObjects].map(([studioId, text]) => ({ studioId, text: text.text, alpha: text.alpha, x: text.x, y: text.y, bounds: this.textBounds(text), color: color.neon })),
       doors: map ? map.doors.map((d) => ({ target: d.target, slot: d.slot, ...d.rect })) : [],
       doorIntro: this.intro?.data ? { ...this.intro.data, text: this.intro.text.text, fullText: this.intro.data.intro,
         bounds: { x: this.cameras.main.x + (this.intro.x - this.cameras.main.worldView.x) * this.zoom,

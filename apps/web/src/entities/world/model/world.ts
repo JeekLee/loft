@@ -5,6 +5,7 @@ import {
   create,
   type EmoteKind,
   Facing,
+  NeonSign,
   type Presence,
   type ServerMessage,
   type Scope,
@@ -17,6 +18,7 @@ import {
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import { estimateClockOffset, type ClockSample } from "@/shared/api/realtime";
+import { features } from "@/shared/config/features";
 import { t } from "@/shared/lib/i18n";
 import { showToast } from "@/shared/ui/toast";
 import { recordClientEvent } from "@/shared/lib/telemetry";
@@ -109,6 +111,8 @@ export type WorldState = {
   studio: WorldStudio | null;
   /** M4: the current floor's studio doors by slot number (empty inside a studio and on floor 1). */
   slots: Readonly<Record<number, WorldSlot>>;
+  /** Lit signs on the current floor; empty inside rooms. */
+  neons: Readonly<Record<string, NeonSign>>;
   /** M4: the EnterStudio in progress (password dialog included). */
   entry: StudioEntry | null;
   selfUserId: string | null;
@@ -228,6 +232,7 @@ const initialState = (): WorldState => ({
   floor: null,
   studio: null,
   slots: {},
+  neons: {},
   entry: null,
   selfUserId: null,
   seq: 0n,
@@ -391,6 +396,7 @@ export function createWorld(options: WorldOptions): World {
       floor: { floorId: snapshot.floor.floorId, number: snapshot.floor.number, mapId: snapshot.floor.mapId },
       studio,
       slots: Object.fromEntries(snapshot.slots.map((slot) => [slot.slot, toSlot(slot)])),
+      neons: features.studioNeon && !studio ? Object.fromEntries(snapshot.neons.filter(n => n.sign === NeonSign.LIVE || n.sign === NeonSign.LISTEN).map(n => [n.studioId, n.sign])) : {},
       selfUserId: snapshot.selfUserId,
       seq: snapshot.seq,
       people,
@@ -483,8 +489,12 @@ export function createWorld(options: WorldOptions): World {
     notificationsChanged: () => {},
     // Message updates (M22) are consumed by the messages entity (W1), not world state.
     messagesChanged: () => {},
-    // M23 NS: consume the floor sequence; rendering is added by WN.
-    studioNeonChanged: () => {},
+    studioNeonChanged: ({ neon }, message) => {
+      if (!features.studioNeon || !neon || message.seq === 0n || getState().studio) return;
+      setState({ neons: neon.sign === NeonSign.LIVE || neon.sign === NeonSign.LISTEN
+        ? { ...getState().neons, [neon.studioId]: neon.sign }
+        : without(getState().neons, neon.studioId) });
+    },
     // Direct, full playback state (M5): the playback feature consumes it (P7), the world store does not.
     playbackState: () => {},
     // Direct stage state (M6): consumed by the perform feature, not the world store.
