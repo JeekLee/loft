@@ -1,3 +1,4 @@
+import { studioEventsOff } from "./support/studio-events-flag";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
@@ -9,6 +10,7 @@ test.use({ hasTouch: true });
 
 for (const width of [1920, 412]) {
   test(`door photo report and admin removal at ${width}px`, async ({ page }) => {
+    await studioEventsOff(page);
     await page.setViewportSize({ width, height: width === 412 ? 915 : 1080 });
     let version = 7;
     const photo = await readFile(new URL("./fixtures/door-photo.png", import.meta.url));

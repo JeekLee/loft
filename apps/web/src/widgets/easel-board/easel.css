@@ -1,0 +1,5 @@
+.easel-window { word-break: keep-all; }
+@media (max-width: 639px) {
+  .easel-window .game-window-position { align-items: flex-end; }
+  .easel-window .game-window { height: 90dvh; padding-top: 0; }
+}

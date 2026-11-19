@@ -48,3 +48,7 @@ M19와 같이 방문자 신고 버튼은 없다. 관리자의 분양 작업실 �
 액터는 작업실별 표시를 보관하고 문이 있는 층에 `StudioNeonChanged`(ServerMessage 240)를 순번 있는 방송(seq ≥ 1)으로 보낸다. 공개 작업실 두 곳은 홀 층(1층), 분양 작업실은 그 작업실 층을 사용한다. 층 스냅샷 `Snapshot.neons`(7)는 해당 층의 켜진 표시만 담으며 방 스냅샷에는 비운다. 디렉터리에서 작업실이 사라지면 켜진 표시의 OFF를 방송하고 상태를 삭제한다. 부팅 시에는 모두 OFF다.
 
 `neon.proto`: `NeonSign` = OFF(0), LISTEN(1), LIVE(2); 3은 향후 JAM용 주석만 둔다. `StudioNeon { studio_id=1; sign=2; }`, `StudioNeonChanged { neon=1; }`. `loft.features.studio-neon`/`LOFT_FEATURES_STUDIO_NEON` 기본 false이며 dev/e2e/IT에서는 true다. 꺼져 있으면 발행기는 동작하지 않고 방송은 없으며 스냅샷 네온도 비어 있다. 운영 compose 기본값은 출시 전까지 false로 둔다.
+
+## 이젤
+
+M23 이젤은 활성 분양 작업실의 소개·주인·문 사진 버전·활성 공지를 로그인한 누구에게나 문 앞에서 제공한다. ADR-0027의 공지 열람 범위(방 청중·주인·공개 작업실 관리자)는 이젤 API에 한해 문 앞의 모든 회원으로 넓어진다. 기존 방 안 API의 청중 검사는 유지하며 새 테이블은 없다. 활성 공지의 모양과 정렬은 방문자 조회를 그대로 재사용한다. `nextChangeAt`은 같은 조회의 다음 경계(예정 공지 시작 또는 활성 공지 만료 중 먼저 오는 시각, 없으면 null)를 재사용한다(R23a). 이젤 REST·문 앞 스프라이트·상호작용·소개 이동은 studio-events 플래그로 함께 켜지고, 꺼지면 기존 문 소개 말풍선과 신고 동작을 유지한다.

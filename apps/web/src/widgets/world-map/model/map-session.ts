@@ -1,3 +1,5 @@
+import { features } from "@/shared/config/features";
+import { withEasels } from "./easels";
 import { type AvatarManifest, loadAvatarManifest } from "@/entities/avatar";
 import type { World, WorldFloor } from "@/entities/world";
 import { recordClientEvent } from "@/shared/lib/telemetry";
@@ -46,6 +48,7 @@ export function createMapSession(options: {
   target: Window;
   onStatus: (status: MapStatus) => void;
   onDoor: (target: string) => void;
+  onEasel?: (slot: number) => void;
   onWindow?: (kind: "board" | "computer") => void;
   onHint: (hint: Interaction | null) => void;
   loadMap?: (mapId: string) => Promise<MapModel>;
@@ -94,13 +97,14 @@ export function createMapSession(options: {
     if (!inPlace) setStatus({ kind: "loading" });
     void (async () => {
       try {
-        const [map, avatars] = await Promise.all([loadMap(floor.mapId), loadManifest()]);
+        const [sourceMap, avatars] = await Promise.all([loadMap(floor.mapId), loadManifest()]);
         if (disposed || current !== generation) return;
+        const map = withEasels(sourceMap, floor.number, features.studioEvents);
         await renderer.prepare(map, avatars);
         if (disposed || current !== generation) return;
         manifest = avatars;
         renderer.show(map, floor);
-        controller = createMapController({ world, map, now: world.now, onDoor, onWindow: options.onWindow });
+        controller = createMapController({ world, map, now: world.now, onDoor, onEasel: options.onEasel, onWindow: options.onWindow });
         setStatus({ kind: "ready" });
       } catch (error) {
         if (disposed || current !== generation) return;

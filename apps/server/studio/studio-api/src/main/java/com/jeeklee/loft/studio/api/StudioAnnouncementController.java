@@ -103,6 +103,10 @@ public class StudioAnnouncementController implements StudioAnnouncementApi {
     }
 
     private AnnouncementItem item(StudioAnnouncement a) {
+        return item(a, clock);
+    }
+
+    static AnnouncementItem item(StudioAnnouncement a, Clock clock) {
         var state = a.state(clock.instant());
         return new AnnouncementItem(
                 a.id().toString(),

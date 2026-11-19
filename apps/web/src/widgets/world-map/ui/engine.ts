@@ -1,3 +1,4 @@
+import { EASEL_IMAGE, easelPlacements } from "../model/easels";
 import { type Insets } from "@/shared/lib/geometry";
 import { Facing, StudioSlotState } from "@loft/protocol";
 import Phaser from "phaser";
@@ -60,6 +61,7 @@ export type MapEngineOptions = {
   openPrompt: string;
   boardPrompt?: string;
   computerPrompt?: string;
+  onEasel?: (slot: number) => void;
   onWindow?: (kind: "board" | "computer") => void;
   seatPrompt?: string;
   standPrompt?: string;
@@ -100,6 +102,7 @@ export type MapView = {
   /** `speaking`: the `live` ring is drawn around the avatar (M3 V7). */
   avatars: { userId: string; frame: string; name: string; awayLabel: string | null; alpha: number; x: number; y: number; bubble: string | null; emote: string | null; speaking: boolean; labelBounds: ScreenBounds; bubbleBounds: ScreenBounds | null; emoteBounds: ScreenBounds | null }[];
   elevators: { x: number; y: number; width: number; height: number }[];
+  easels: { slot: number; x: number; y: number; depth: number }[];
   doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
   /** M4: each slotted studio door as drawn: sprite name and the name plate text (empty when none). */
   doorIntro: { studioId: string; text: string; fullText: string; photoVersion: number; bounds: ScreenBounds } | null;
@@ -243,6 +246,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private mapObjects: Phaser.GameObjects.GameObject[] = [];
   private readonly avatars = new Map<string, AvatarObjects>();
   /** M4: the floor's slotted doors and plates; refreshed when `state.slots` changes. */
+  private easelObjects: { slot: number; image: Phaser.GameObjects.Image }[] = [];
   private readonly doorObjects = new Map<number, DoorObjects>();
   private readonly photos = createDoorPhotos({
     load: (key, url, signal) => this.loadDoorPhoto(key, url, signal),
@@ -330,6 +334,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       onStatus: this.options.onStatus,
       onDoor: this.options.onDoor,
       onWindow: this.options.onWindow,
+      onEasel: this.options.onEasel,
 
       onHint: this.options.onHint,
     });
@@ -393,6 +398,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.mapObjects = [];
     this.plateLighting = null;
     this.doorObjects.clear();
+    this.easelObjects = [];
     this.appliedSlots = null;
     for (const avatar of this.avatars.values()) this.destroyAvatar(avatar);
     this.avatars.clear();
@@ -446,7 +452,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   private loadTileTextures(map: MapModel, extra: TileImage[] = []): Promise<void> {
     let queued = 0;
-    for (const image of [...map.tiles.values(), ...extra]) {
+    for (const image of [...map.tiles.values(), ...extra, ...(features.studioEvents && map.doors.some(d => d.target.startsWith("studio:")) ? [EASEL_IMAGE] : [])]) {
       const key = tileKey(image);
       if (this.textures.exists(key)) continue;
       if (image.kind === "frame") {
@@ -515,6 +521,11 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         this.addTile(gid, (i % layer.width) * map.tile, Math.floor(i / layer.width) * map.tile, depth, map);
       });
     });
+    for (const p of easelPlacements(map, floor.number, features.studioEvents)) {
+      const image = this.add.image(p.x, p.y, tileKey(EASEL_IMAGE)).setOrigin(0.5, 1).setDepth(DEPTH.sorted + p.y);
+      this.mapObjects.push(image);
+      this.easelObjects.push({ slot: p.slot, image });
+    }
     const doors = doorSprites(map);
     for (const prop of map.props) {
       const object = this.addTile(prop.gid, prop.x, prop.y, propDepth(prop), map);
@@ -722,7 +733,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       const kind = controller.hint()?.kind;
       const text = feedback ? t(worldNoticeKey(feedback.code)) : kind === "seat" ? (this.options.seatPrompt ?? this.options.openPrompt)
         : kind === "stand" ? (this.options.standPrompt ?? this.options.openPrompt)
-        : kind === "board" ? (this.options.boardPrompt ?? this.options.openPrompt)
+        : (kind === "board" || kind === "easel") ? (this.options.boardPrompt ?? this.options.openPrompt)
         : kind === "computer" ? (this.options.computerPrompt ?? this.options.openPrompt) : this.options.openPrompt;
       if (this.prompt.text !== text) {
         this.prompt.setText(text);
@@ -954,6 +965,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   }
 
   private updateDoorIntro() {
+    if (features.studioEvents) { this.destroyIntro(); return; }
     const hint = this.session?.controller()?.hint() ?? null;
     const slotNumber = hint?.kind === "door" ? Number(hint.target.split(":")[1]) : 0;
     const data = visibleDoorIntro(hint, this.options.world.store.getState().slots[slotNumber]);
@@ -1122,6 +1134,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       })),
       elevators: map ? map.elevators.map((r) => ({ ...r })) : [],
       neons: [...this.neonObjects].map(([studioId, text]) => ({ studioId, text: text.text, alpha: text.alpha, x: text.x, y: text.y, bounds: this.textBounds(text), color: color.neon })),
+      easels: this.easelObjects.map(({ slot, image }) => ({ slot, x: image.x, y: image.y, depth: image.depth })),
       doors: map ? map.doors.map((d) => ({ target: d.target, slot: d.slot, ...d.rect })) : [],
       doorIntro: this.intro?.data ? { ...this.intro.data, text: this.intro.text.text, fullText: this.intro.data.intro,
         bounds: { x: this.cameras.main.x + (this.intro.x - this.cameras.main.worldView.x) * this.zoom,

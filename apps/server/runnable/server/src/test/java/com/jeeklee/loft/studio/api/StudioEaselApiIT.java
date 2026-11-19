@@ -1,0 +1,121 @@
+package com.jeeklee.loft.studio.api;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jeeklee.loft.support.*;
+import java.time.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.*;
+
+@IntegrationTest
+@ActiveProfiles("e2e")
+@TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
+class StudioEaselApiIT {
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioAllocationService allocation;
+
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioQueries queries;
+
+    @org.springframework.test.context.bean.override.convention.TestBean(methodName = "easelClock")
+    Clock clock;
+
+    static Clock easelClock() {
+        return new EaselClock();
+    }
+
+    static final class EaselClock extends Clock {
+        private volatile Instant value = Instant.parse("2026-11-19T12:00:00Z");
+
+        void set(Instant next) {
+            value = next;
+        }
+
+        @Override
+        public Instant instant() {
+            return value;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return Clock.fixed(value, zone);
+        }
+    }
+
+    final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void allocatedDoorIsReadableByAnyMemberWithVisitorOrderAndExpiry() throws Exception {
+        var http = new LoftHttp(port);
+        String admin = http.devLogin("owner@example.com", "사장님");
+        String owner = http.devLogin("easel-owner@example.com", "이젤주인");
+        String outsider = http.devLogin("easel-reader@example.com", "독자");
+        String id = StudioDesignApiIT.allocate(http, admin, owner);
+        String path = "/api/studios/" + id + "/easel";
+        assertThat(http.get(path, null).statusCode()).isEqualTo(401);
+        var initial = http.get(path, outsider);
+        assertThat(initial.statusCode()).isEqualTo(200);
+        var body = json.readTree(initial.body());
+        assertThat(body.get("intro").isNull()).isTrue();
+        assertThat(body.path("owner").path("displayName").asText()).isEqualTo("이젤주인");
+        assertThat(body.path("announcements").size()).isZero();
+        assertThat(body.get("nextChangeAt").isNull()).isTrue();
+        assertThat(http.get("/api/studios/" + id + "/announcements", outsider).statusCode())
+                .isEqualTo(403);
+        for (boolean pinned : new boolean[] {false, true}) {
+            assertThat(http.send(
+                                    "POST",
+                                    "/api/me/studio/announcements",
+                                    owner,
+                                    "{\"title\":\"공지\",\"body\":\"내용\",\"startDate\":\"2026-11-19\",\"endDate\":\"2026-11-19\",\"pinned\":"
+                                            + pinned + "}",
+                                    true)
+                            .statusCode())
+                    .isEqualTo(201);
+        }
+        var notices = json.readTree(
+                http.get("/api/studios/" + id + "/announcements", owner).body());
+        var easel = json.readTree(http.get(path, outsider).body());
+        assertThat(easel.get("announcements")).isEqualTo(notices.get("items"));
+        assertThat(easel.get("announcements").get(0).get("pinned").asBoolean()).isTrue();
+        assertThat(easel.get("nextChangeAt")).isEqualTo(notices.get("nextChangeAt"));
+        assertThat(easel.get("nextChangeAt").asText()).isEqualTo("2026-11-19T15:00:00Z");
+        ((EaselClock) clock).set(Instant.parse("2026-11-19T15:00:01Z"));
+        var expired = json.readTree(http.get(path, outsider).body());
+        assertThat(expired.path("announcements").size()).isZero();
+        assertThat(expired.get("nextChangeAt").isNull()).isTrue();
+        assertThat(http.send(
+                                "POST",
+                                "/api/me/studio/announcements",
+                                owner,
+                                "{\"title\":\"예정 공지\",\"body\":\"미래 내용\",\"startDate\":\"2026-11-21\",\"endDate\":null,\"pinned\":false}",
+                                true)
+                        .statusCode())
+                .isEqualTo(201);
+        var future = json.readTree(http.get(path, outsider).body());
+        assertThat(future.path("announcements").size()).isZero();
+        assertThat(future.path("nextChangeAt").asText()).isEqualTo("2026-11-20T15:00:00Z");
+        ((EaselClock) clock).set(Instant.parse("2026-11-20T15:00:01Z"));
+        var started = json.readTree(http.get(path, outsider).body());
+        assertThat(started.path("announcements").get(0).get("title").asText()).isEqualTo("예정 공지");
+        assertThat(started.get("nextChangeAt").isNull()).isTrue();
+        for (String missing : new String[] {"public-1", "unknown"})
+            assertThat(http.get("/api/studios/" + missing + "/easel", outsider).statusCode())
+                    .isEqualTo(404);
+        var studio = queries.active(new com.jeeklee.loft.studio.domain.model.StudioId(id))
+                .orElseThrow();
+        allocation.returnStudio(java.util.Objects.requireNonNull(studio.ownerId()));
+        assertThat(http.get(path, outsider).statusCode()).isEqualTo(404);
+    }
+}

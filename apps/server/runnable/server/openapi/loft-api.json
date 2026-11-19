@@ -8689,6 +8689,47 @@
         "tags" : [ "studio" ]
       }
     },
+    "/api/studios/{studioId}/easel" : {
+      "get" : {
+        "description" : "Any authenticated member. Active announcements have the room visitor shape and ordering. Requires studio-events; public, unknown and returned studios are 404.",
+        "operationId" : "studioEasel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudioEasel"
+                }
+              }
+            },
+            "description" : "Door introduction, owner, photo version and active announcements"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Feature disabled or active allocated studio missing"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Read an allocated studio's door easel",
+        "tags" : [ "studio" ]
+      }
+    },
     "/api/studios/{studioId}/gatherings" : {
       "get" : {
         "operationId" : "studioList",
@@ -11000,6 +11041,21 @@
         },
         "required" : [ "design" ]
       },
+      "EaselOwner" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "tag" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "displayName", "tag", "userId" ]
+      },
       "EditGatheringRequest" : {
         "properties" : {
           "clientId" : {
@@ -12784,6 +12840,46 @@
           }
         },
         "required" : [ "floor", "slot", "studioId" ]
+      },
+      "StudioEasel" : {
+        "type" : "object",
+        "properties" : {
+          "announcements" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AnnouncementItem"
+            }
+          },
+          "floor" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "intro" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nextChangeAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "owner" : {
+            "$ref" : "#/components/schemas/EaselOwner"
+          },
+          "photoVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "slot" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "studioId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "announcements", "floor", "intro", "name", "nextChangeAt", "owner", "photoVersion", "slot", "studioId" ]
       },
       "StudioInfo" : {
         "type" : "object",

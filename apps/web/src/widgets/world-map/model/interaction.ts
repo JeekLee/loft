@@ -14,6 +14,7 @@ export type InteractionTarget =
   | { kind: "elevator" }
   | { kind: "board" }
   | { kind: "computer" }
+  | { kind: "easel"; slot: number }
   /** Studio and public-studio doors, and a studio's `exit` door (M4). */
   | { kind: "door"; target: string };
 export type Interaction = InteractionTarget | { kind: "stand" };
@@ -83,11 +84,15 @@ function inReach(map: MapModel, feet: Point, ctx: InteractionContext): { target:
       found.push({ target: { kind }, distance: distanceToRect(rect, feet) });
     }
   }
+  for (const easel of map.easels ?? []) {
+    if (within(easel.rect, feet, map.tile / 2)) found.push({ target: { kind: "easel", slot: easel.slot }, distance: distanceToRect(easel.rect, feet) });
+  }
   return found;
 }
 
 const sameTarget = (a: InteractionTarget, b: InteractionTarget) =>
   a.kind === b.kind &&
+  (a.kind !== "easel" || a.slot === (b as { slot: number }).slot) &&
   (a.kind !== "seat" || a.seatId === (b as { seatId: string }).seatId) &&
   (a.kind !== "door" || a.target === (b as { target: string }).target);
 
@@ -109,6 +114,9 @@ export function canInteract(map: MapModel, feet: Point, target: InteractionTarge
 
 /** The target under a click/tap in map pixels: a seat's cell, the elevator, a door (its sprite included). */
 export function hitTarget(map: MapModel, p: Point): InteractionTarget | null {
+  for (const easel of map.easels ?? []) {
+    if (within({ ...easel.rect, y: easel.rect.y - map.tile }, p, 0)) return { kind: "easel", slot: easel.slot };
+  }
   for (const [kind, rects] of [["board", map.boards], ["computer", map.computers]] as const) {
     for (const rect of rects) if (within(rect, p, 0)) return { kind };
   }

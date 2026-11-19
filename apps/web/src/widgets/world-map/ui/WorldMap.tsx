@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { setBoardUnread } from "@/entities/bulletin";
 import { useVoice } from "@/entities/voice";
 import { useWorld } from "@/entities/world";
-import { openBoard, openComputer } from "@/features/game-shell";
+import { openBoard, openComputer, openEasel } from "@/features/game-shell";
 import { useTranslation } from "@/shared/lib/i18n";
 import { clientEnv } from "@/shared/config/client-env";
 import { recordClientEvent } from "@/shared/lib/telemetry";
@@ -74,6 +74,7 @@ export function WorldMap({ onPersonClicked, loadEngine, safeInsets = zeroInsets,
             // K5 owns opening the report form.
             reportRef.current?.(studioId, version);
           },
+          onEasel: (slot) => { const studio = world.store.getState().slots[slot]; if (studio?.studioId) openEasel(studio.studioId, slot); },
           onWindow: (kind) => kind === "board" ? openBoard() : openComputer(),
           boardPrompt: windowPrompts.current.boardPrompt,
           computerPrompt: windowPrompts.current.computerPrompt,

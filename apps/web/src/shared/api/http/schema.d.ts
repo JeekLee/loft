@@ -1678,6 +1678,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/studios/{studioId}/easel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an allocated studio's door easel
+         * @description Any authenticated member. Active announcements have the room visitor shape and ordering. Requires studio-events; public, unknown and returned studios are 404.
+         */
+        get: operations["studioEasel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/studios/{studioId}/gatherings": {
         parameters: {
             query?: never;
@@ -2301,6 +2321,11 @@ export interface components {
         };
         DesignResponse: {
             design: string;
+        };
+        EaselOwner: {
+            displayName: string;
+            tag: string;
+            userId: string;
         };
         EditGatheringRequest: {
             /**
@@ -3033,6 +3058,21 @@ export interface components {
              */
             slot: number;
             /** @description The new studio's id (UUID v7) */
+            studioId: string;
+        };
+        StudioEasel: {
+            announcements: components["schemas"]["AnnouncementItem"][];
+            /** Format: int32 */
+            floor: number;
+            intro: string | null;
+            name: string;
+            /** Format: date-time */
+            nextChangeAt: string | null;
+            owner: components["schemas"]["EaselOwner"];
+            /** Format: int64 */
+            photoVersion: number;
+            /** Format: int32 */
+            slot: number;
             studioId: string;
         };
         StudioInfo: {
@@ -10094,6 +10134,37 @@ export interface operations {
             };
             /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    studioEasel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Door introduction, owner, photo version and active announcements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioEasel"];
+                };
+            };
+            /** @description Feature disabled or active allocated studio missing */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

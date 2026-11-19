@@ -14,3 +14,5 @@ export { useSettingsWindow, openSettings, closeSettings, settingsTab, settingsTa
 
 export { openGatheringBoard, openBoard, closeBoard, openComputer, closeComputer, useBoardWindow, useComputerWindow, useWorldWindowShortcut, type BoardTab } from "./model/world-windows";
 export { openMessages, closeMessages, showMessageList, useMessagesWindow } from "./model/messages-window";
+
+export { openEasel, closeEasel } from "./model/world-windows";

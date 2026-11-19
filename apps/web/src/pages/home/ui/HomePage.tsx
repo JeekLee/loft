@@ -17,6 +17,7 @@ import { NotificationInbox } from "@/widgets/notification-inbox";
 import { MessagesHudButton, MessagesWindow } from "@/widgets/messages-window";
 import { GameHud } from "@/widgets/game-hud";
 import { QuickBar } from "@/widgets/quick-bar";
+import { EaselBoard } from "@/widgets/easel-board";
 import { BoardWindow } from "@/widgets/board-window";
 import { StudioComputer } from "@/widgets/studio-computer";
 import { InventoryWindowHost } from "@/widgets/inventory-window";
@@ -80,6 +81,7 @@ export function HomePage() {
       {personClick ? <PersonPopover {...personClick} onClose={() => setPersonClick(null)} /> : null}
       <InventoryWindowHost />
       <BoardWindow />
+      <EaselBoard />
       <StudioComputer />
       <ElevatorDialog />
       <StudioPasswordDialog />

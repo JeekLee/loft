@@ -62,6 +62,7 @@ export function createMapController(options: {
   now: () => number;
   /** A studio, public-studio or exit door was used (E, click/tap). */
   onDoor: (target: string) => void;
+  onEasel?: (slot: number) => void;
   onWindow?: (kind: "board" | "computer") => void;
 }): MapController {
   const { world, now, onDoor } = options;
@@ -155,7 +156,7 @@ export function createMapController(options: {
   };
 
   const perform = (interaction: Interaction) => {
-    world.rememberInteraction(interaction.kind, { x: self.x, y: self.y });
+    world.rememberInteraction(interaction.kind === "easel" ? "board" : interaction.kind, { x: self.x, y: self.y });
     switch (interaction.kind) {
       case "seat":
         world.sendSit(interaction.seatId);
@@ -169,6 +170,9 @@ export function createMapController(options: {
       case "board":
       case "computer":
         options.onWindow?.(interaction.kind);
+        return;
+      case "easel":
+        options.onEasel?.(interaction.slot);
         return;
       case "door":
         onDoor(interaction.target);

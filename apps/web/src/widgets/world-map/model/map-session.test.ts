@@ -97,6 +97,17 @@ describe("map session", () => {
     session.dispose();
   });
 
+  it("shares the decorated easel map between renderer and controller", async () => {
+    const { world, session, renderer } = setup();
+    await flush();
+    world.receive(m.floorChanged("1", { seq: 4, floorId: "2", selfUserId: "me", presences: [{ userId: "me", x: 80, y: 144 }] }));
+    await flush();
+    const drawn = vi.mocked(renderer.show).mock.calls.at(-1)![0];
+    expect(session.controller()!.map).toBe(drawn);
+    expect(drawn.easels).toHaveLength(4);
+    session.dispose();
+  });
+
   it("M4: entering and leaving a studio switches to the studio map and back; another room rebuilds too", async () => {
     const { world, session, renderer } = setup();
     await flush();
