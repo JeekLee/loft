@@ -22,7 +22,11 @@ public class GatheringQueries {
     private final Clock clock;
 
     public GatheringQueries(
-            GatheringDao dao, GatheringVenues venues, GatheringFriends friends, GatheringService service, Clock clock) {
+            GatheringDao dao,
+            GatheringVenues venues,
+            GatheringFriends friends,
+            GatheringService service,
+            @org.springframework.beans.factory.annotation.Qualifier("gatheringClock") Clock clock) {
         this.dao = dao;
         this.venues = venues;
         this.friends = friends;

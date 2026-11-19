@@ -36,7 +36,7 @@ public class GatheringService {
             GatheringChanges changes,
             GatheringInvitationRedactor redactor,
             GatheringIds ids,
-            Clock clock) {
+            @org.springframework.beans.factory.annotation.Qualifier("gatheringClock") Clock clock) {
         this.gatherings = gatherings;
         this.venues = venues;
         this.members = members;

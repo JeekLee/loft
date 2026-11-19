@@ -17,7 +17,7 @@ public class GatheringIds {
     private long lastMillis = -1;
     private int counter;
 
-    public GatheringIds(Clock clock) {
+    public GatheringIds(@org.springframework.beans.factory.annotation.Qualifier("gatheringClock") Clock clock) {
         this.clock = clock;
     }
 

@@ -113,3 +113,19 @@ page/map boot from the beat-measurement window. Token requests and responses pas
   world `/ws` with `routeWebSocket` (LiveKit untouched) to prove KI-024's fail-closed rules live.
 - Contexts you open: `track(page)` and `test.afterEach(closeOpened)` (it also collects the failure diagnostics
   before the pages close).
+
+## M23 gathering clock (R30)
+
+Only the `e2e` profile registers `E2eGatheringClock` and
+`POST /api/admin/e2e/gathering-clock { advanceMs, reset }`. The route requires the normal
+current-admin session, CSRF and a loopback peer. `advanceMs` must be nonnegative; reset restores
+zero offset for teardown. Only gathering constructors select this clock; the primary system
+clock still drives playback, world, messages and announcements. A jump invalidates gathering
+queries through the real GatheringsChanged transport. Board/computer clients derive their time
+from their real serverNow envelopes; do not shift browser Date or world Pong time. Tests reset
+the offset before setup and after cleanup. The default profile aliases gatheringClock to the
+single system clock and has neither the mutable clock nor the control endpoint, verified by
+GatheringClockProfileTest.
+`prepareGatherings` resets and advances to one second into the next gathering minute for
+current-minute creation scenarios, avoiding a rollover race without waiting on wall time.
+Teardown uses `resetGatherings` alone, restoring zero offset.
