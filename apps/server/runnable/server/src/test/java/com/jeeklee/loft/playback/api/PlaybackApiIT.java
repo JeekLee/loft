@@ -2,17 +2,20 @@ package com.jeeklee.loft.playback.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.playback.application.port.ChannelAudience;
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.support.PlaybackAudienceTestConfig;
 import java.net.http.HttpResponse;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -21,9 +24,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  * The playback HTTP endpoints on the real app (M5 P5): real sessions and security chain, PostgreSQL, the identity
  * adapter for the caller's name and role, and the world and upload adapters (M5 P6; no test client joins the world
  * here, so nobody is inside any channel; the audience and media paths are in {@code PlaybackRealtimeIT}). The full contract over fakes: {@link PlaybackControllerWebTest}.
- * Same context configuration as {@code StudioApiIT}, so the context is shared (KI-008).
+ * Shares a primary test audience with the playlist/library API suites; real-world audience tests stay separate (KI-008, KI-069).
  */
 @IntegrationTest
+@Import(PlaybackAudienceTestConfig.class)
 @ActiveProfiles("e2e")
 @TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
 class PlaybackApiIT {
@@ -31,8 +35,8 @@ class PlaybackApiIT {
     @MockitoBean
     SoundCloudMetadata soundcloud;
 
-    @MockitoBean
-    ChannelAudience audience;
+    @Autowired
+    PlaybackAudienceTestConfig.Audience audience;
 
     @LocalServerPort
     int port;
@@ -41,8 +45,14 @@ class PlaybackApiIT {
 
     String admin;
 
+    @AfterEach
+    void resetAudience() {
+        audience.reset();
+    }
+
     @BeforeEach
     void logIn() {
+        audience.reset();
         http = new LoftHttp(port);
         admin = http.devLogin("owner@example.com", "사장님");
     }
@@ -123,9 +133,21 @@ class PlaybackApiIT {
                 "https://example.com/first 산책 https://soundcloud.com/artist/track"
             })
     void soundCloudQueueAndHallContract(String share) {
-        org.mockito.Mockito.when(
-                        audience.isInside(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
-                .thenReturn(true);
+        audienceInside(true);
+        assertSoundCloudQueueAndHallContract(share);
+    }
+
+    @Test
+    void schedulerReadCannotRedirectAudienceGrant() throws Exception {
+        Runnable pendingGrant = () -> audienceInside(true);
+        var scheduler = Thread.ofPlatform()
+                .start(() -> audience.isOccupied(com.jeeklee.loft.playback.domain.model.ChannelId.studio("public-2")));
+        scheduler.join();
+        pendingGrant.run();
+        assertSoundCloudQueueAndHallContract("Listen to 산책\r\nhttps://soundcloud.com/artist/track\r\n뒤의 설명");
+    }
+
+    private void assertSoundCloudQueueAndHallContract(String share) {
         org.mockito.Mockito.when(soundcloud.lookup(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> {
                     var url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class);
@@ -156,9 +178,7 @@ class PlaybackApiIT {
 
     @Test
     void soundCloudInvalidPrivateAndLengthFailures() {
-        org.mockito.Mockito.when(
-                        audience.isInside(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
-                .thenReturn(true);
+        audienceInside(true);
         String luna = http.devLogin("soundcloud-validation@example.com", "검사");
         for (String duration : new String[] {"", ",\"durationMs\":999", ",\"durationMs\":1200001"}) {
             assertCode(
@@ -206,12 +226,15 @@ class PlaybackApiIT {
     @ParameterizedTest
     @ValueSource(strings = {"산책 by 최강성윤", "Listen https://soundcloud.com/a/sets/b"})
     void invalidShareTextKeepsExistingError(String share) {
-        org.mockito.Mockito.when(
-                        audience.isInside(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
-                .thenReturn(true);
+        audienceInside(true);
         for (String endpoint : new String[] {"/api/studios/public-1/queue", "/api/admin/hall-playlist"}) {
             assertCode(http.send("POST", endpoint, admin, sc(share, ",\"durationMs\":120000"), true), 400, "PLY-014");
         }
+    }
+
+    /** A permission update is one volatile write; schedulers cannot redirect it to occupancy. */
+    void audienceInside(boolean value) {
+        audience.inside(value);
     }
 
     private static String sc(String url, String duration) {

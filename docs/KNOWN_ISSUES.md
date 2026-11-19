@@ -644,3 +644,14 @@
 - 증상: `.proto` 나 테스트 파일이 바뀐 rebase 뒤 루트 `pnpm test` 가 `packages/protocol` 에서 "Cannot read properties of undefined (reading 'config')" 나 "Vitest failed to find the current suite" 로 실패한다. 코드와 상관없이 같은 HEAD 에서 되풀이된다.
 - 원인: git 이 무시하는 생성물 `packages/protocol/gen` 과 vitest 의 파일 시스템 모듈 캐시가 바뀐 소스를 따라가지 않는다.
 - 피하는 법: rebase 뒤 테스트 전에 `rm -rf packages/protocol/gen node_modules/.vitest-cache` 후 `corepack pnpm --filter @loft/protocol run generate` 를 돈다(M22 게이트가 매번 한다).
+
+
+### KI-069: Playback API IT 의 audience mock 스텁이 재생 스케줄러와 경합한다 (M23 FIX)
+
+- 상태: Resolved (2026-11-19, M23 FIX round 3) — [#622](https://github.com/JeekLee/loft/issues/622). 테스트만 바뀌었으며 재생 제품 코드는 그대로다.
+- 영역: backend / integration tests
+- 근거 파일: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/support/PlaybackAudienceTestConfig.java`, `PlaybackApiIT`, `StudioPlaylistApiIT`, `SoundCloudResolveIT`, `LibraryApiIT`, [FIX 보고서](../.superpowers/sdd/2026-11-19-m23-events/FIX-report.md) "Fix round 3".
+- 증상: 드물게 `PlaybackApiIT.soundCloudQueueAndHallContract` 의 큐 POST 가 201 대신 403 PLY-005 를 받는다. 같은 mock 을 다시 스텁하던 나머지 세 IT 에도 같은 위험이 있었다.
+- 원인: Mockito 는 mock 마다 스텁 대기 중인 호출을 저장한다. `when(audience.isInside(...))` 과 `thenReturn(true)` 사이에 기존 `PlaybackEngine.sweep()` 스케줄러가 같은 mock 의 `isOccupied` 를 읽으면 true 가 `isOccupied` 에 붙고 `isInside` 는 false 로 남는다. 두 메서드가 모두 boolean 이라 타입 오류 없이 진행된다. 손대지 않은 d7c3941f 의 원래 HTTP 테스트에 이 순서를 강제해 같은 403 과 `ACTUAL AUDIENCE STUBS: [isOccupied]` 를 재현했다.
+- 수정: 네 IT 에 공통 `@TestConfiguration` 의 `@Primary` audience fake 를 주입한다. 컨텍스트 시작부터 fake 의 독립된 volatile inside/occupied 값을 읽으며, 테스트는 Mockito 스텁 대신 그 값을 직접 바꾸고 `BeforeEach` / `AfterEach` 에 초기화한다. 실제 재생 스케줄러는 계속 돈다. 권한 변경 사이에 occupancy 읽기를 강제하는 영구 HTTP 회귀 테스트와 외부 제어 진단이 기존 큐 201 단언을 그대로 지킨다.
+- 피하는 법: 독립적으로 도는 스케줄러가 읽는 mock 을 런타임에 다시 스텁하지 않는다. 단순히 `when` 을 `doReturn` 으로 바꾸어도 호출 선택과 답 등록의 공유 상태를 없앴다는 증거가 되지 않는다. 스레드 안전한 제어용 fake 또는 스케줄러 시작 전 고정된 답을 쓴다.

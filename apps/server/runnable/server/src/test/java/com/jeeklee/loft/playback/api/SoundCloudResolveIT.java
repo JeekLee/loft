@@ -1,12 +1,10 @@
 package com.jeeklee.loft.playback.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 
-import com.jeeklee.loft.playback.application.port.ChannelAudience;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.support.PlaybackAudienceTestConfig;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -14,19 +12,22 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /** Real routes/security/service/parser/HTTP metadata adapter, with only SoundCloud's transport served locally. */
 @IntegrationTest
+@Import(PlaybackAudienceTestConfig.class)
 @ActiveProfiles("e2e")
 @TestPropertySource(properties = "loft.identity.admin-bootstrap.email=resolve-admin@example.com")
 class SoundCloudResolveIT {
@@ -39,8 +40,8 @@ class SoundCloudResolveIT {
         "/api/studios/public-1/queue/soundcloud/resolve", "/api/admin/hall-playlist/soundcloud/resolve"
     };
 
-    @MockitoBean
-    ChannelAudience audience;
+    @Autowired
+    PlaybackAudienceTestConfig.Audience audience;
 
     @LocalServerPort
     int port;
@@ -55,14 +56,20 @@ class SoundCloudResolveIT {
         registry.add("loft.playback.soundcloud.short-url", () -> base);
     }
 
+    @AfterEach
+    void resetAudience() {
+        audience.reset();
+    }
+
     @BeforeEach
     void login() {
+        audience.reset();
         EMBED_STATUS.set(200);
         SHORT_CALLS.set(0);
         EMBED_CALLS.set(0);
         http = new LoftHttp(port);
         admin = http.devLogin("resolve-admin@example.com", "사장님");
-        when(audience.isInside(any(), any())).thenReturn(true);
+        audience.inside(true);
     }
 
     @AfterAll
@@ -109,7 +116,7 @@ class SoundCloudResolveIT {
     @Test
     void authMatchesAddAndUpstreamFailuresKeepTheExistingCode() {
         String member = http.devLogin("resolve-member@example.com", "멤버");
-        when(audience.isInside(any(), any())).thenReturn(false);
+        audience.inside(false);
         assertCode(ROUTES[0], CANONICAL, member, 403, "PLY-005");
         assertCode(ROUTES[1], CANONICAL, member, 403, "COM-403");
         assertCode(ROUTES[0], CANONICAL, null, 401, "COM-401");
