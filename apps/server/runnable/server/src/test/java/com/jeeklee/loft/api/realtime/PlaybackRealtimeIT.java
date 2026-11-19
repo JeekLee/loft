@@ -121,6 +121,42 @@ class PlaybackRealtimeIT {
     }
 
     @Test
+    void playbackNeonReachesCorridorAsListenThenLiveThenOffWhenStudioEmpties() throws Exception {
+        StudioTestClient corridor = inHall("neon-corridor@example.com", "복도");
+        // The shared real context outlives tests: observe the previous test's empty-room OFF before starting.
+        corridor.send(com.jeeklee.loft.protocol.v1.ClientMessage.newBuilder()
+                .setRequestSnapshot(com.jeeklee.loft.protocol.v1.RequestSnapshot.getDefaultInstance())
+                .build());
+        var initial = corridor.next(ServerMessage::hasSnapshot).getSnapshot();
+        if (initial.getNeonsList().stream().anyMatch(n -> n.getStudioId().equals("public-1"))) {
+            corridor.next(m -> m.hasStudioNeonChanged()
+                    && m.getStudioNeonChanged().getNeon().getStudioId().equals("public-1")
+                    && m.getStudioNeonChanged().getNeon().getSign()
+                            == com.jeeklee.loft.protocol.v1.NeonSign.NEON_SIGN_OFF);
+        }
+        StudioTestClient performer = inHall("neon-performer@example.com", "연주자");
+        enterPublic(performer, 1);
+        ItemView song = add(performer, PUBLIC_1, "음악");
+        var listen = corridor.next(m -> m.hasStudioNeonChanged()
+                && m.getStudioNeonChanged().getNeon().getSign()
+                        == com.jeeklee.loft.protocol.v1.NeonSign.NEON_SIGN_LISTEN);
+        assertThat(listen.getScope().getFloorId()).isEqualTo("1");
+        assertThat(listen.getScope().getStudioId()).isEmpty();
+        assertThat(listen.getSeq()).isPositive();
+        assertThat(listen.getStudioNeonChanged().getNeon().getStudioId()).isEqualTo("public-1");
+        queue.addUpload(actor(performer, "연주자"), PUBLIC_1, uploadId(upload(performer, "공연")), true);
+        queue.skip(actor(performer, "연주자"), PUBLIC_1, song.id());
+        corridor.next(m -> m.hasStudioNeonChanged()
+                && m.getStudioNeonChanged().getNeon().getSign()
+                        == com.jeeklee.loft.protocol.v1.NeonSign.NEON_SIGN_LIVE);
+        // A perform moves its owner to the booth, away from the exit door. Leave the world (as logout does),
+        // rather than issuing a LeaveStudio command that must be refused at that position.
+        world.tell(new WorldCommand.Leave(new ParticipantId(performer.selfId)));
+        corridor.next(m -> m.hasStudioNeonChanged()
+                && m.getStudioNeonChanged().getNeon().getSign() == com.jeeklee.loft.protocol.v1.NeonSign.NEON_SIGN_OFF);
+    }
+
+    @Test
     void defaultPlaylistStateAndUploadDeletionReachTheRealSocket() throws Exception {
         StudioTestClient admin = inHall("owner@example.com", "사장님");
         Actor manager = new Actor(member(admin), "사장님", true);

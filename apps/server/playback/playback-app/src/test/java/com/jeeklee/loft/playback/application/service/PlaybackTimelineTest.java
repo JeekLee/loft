@@ -34,6 +34,17 @@ class PlaybackTimelineTest {
     }
 
     @Test
+    void closingAStudioPublishesOffThroughTheSameSignFeed() {
+        java.util.List<StudioSign> signs = new java.util.ArrayList<>();
+        f.engine.studioSigns(state -> signs.add(StudioSign.from(state)));
+        enter(ALICE, PUBLIC_1);
+        f.add(ALICE, PUBLIC_1, 60_000);
+        assertThat(signs).endsWith(StudioSign.LISTEN);
+        f.engine.close(PUBLIC_1);
+        assertThat(signs).endsWith(StudioSign.OFF);
+    }
+
+    @Test
     void anOccupiedEmptyChannelStartsTheAddedItemOneAndAHalfSecondsAhead() {
         enter(ALICE, PUBLIC_1);
         long addedAt = f.now();

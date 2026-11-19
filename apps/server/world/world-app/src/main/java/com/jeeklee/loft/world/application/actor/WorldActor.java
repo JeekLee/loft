@@ -32,6 +32,7 @@ import com.jeeklee.loft.world.domain.model.FloorSummary;
 import com.jeeklee.loft.world.domain.model.Hearer;
 import com.jeeklee.loft.world.domain.model.HearingPair;
 import com.jeeklee.loft.world.domain.model.LeaveReason;
+import com.jeeklee.loft.world.domain.model.NeonSign;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.PositionUpdate;
 import com.jeeklee.loft.world.domain.model.Presence;
@@ -41,6 +42,7 @@ import com.jeeklee.loft.world.domain.model.StudioEntry;
 import com.jeeklee.loft.world.domain.model.StudioExitReason;
 import com.jeeklee.loft.world.domain.model.StudioInfo;
 import com.jeeklee.loft.world.domain.model.StudioKind;
+import com.jeeklee.loft.world.domain.model.StudioNeon;
 import com.jeeklee.loft.world.domain.model.StudioSlot;
 import com.jeeklee.loft.world.domain.model.StudioSlotState;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
@@ -127,6 +129,9 @@ public final class WorldActor {
     private final RoomRegistry roomRegistry;
     /** Studio rooms with someone inside, by studio id; a room is dropped when its last person leaves (M4). */
     private final Map<String, FloorState> rooms = new LinkedHashMap<>();
+
+    private final Map<String, NeonSign> neons = new LinkedHashMap<>();
+    private final boolean studioNeonEnabled;
 
     private final StudioDirectoryState directory = new StudioDirectoryState();
     private final WorldMaps maps;
@@ -221,6 +226,59 @@ public final class WorldActor {
             Executor occupancyEvents,
             boolean perform,
             com.jeeklee.loft.world.application.port.StudioBans bans) {
+        this(
+                settings,
+                maps,
+                outbox,
+                connections,
+                scheduler,
+                clock,
+                mailbox,
+                metrics,
+                occupancyEvents,
+                perform,
+                bans,
+                false);
+    }
+
+    public WorldActor(
+            WorldSettings settings,
+            WorldMaps maps,
+            WorldOutbox outbox,
+            WorldConnections connections,
+            WorldScheduler scheduler,
+            Clock clock,
+            Executor mailbox,
+            boolean studioNeon) {
+        this(
+                settings,
+                maps,
+                outbox,
+                connections,
+                scheduler,
+                clock,
+                mailbox,
+                WorldMetrics.NONE,
+                Runnable::run,
+                false,
+                com.jeeklee.loft.world.application.port.StudioBans.UNAVAILABLE,
+                studioNeon);
+    }
+
+    public WorldActor(
+            WorldSettings settings,
+            WorldMaps maps,
+            WorldOutbox outbox,
+            WorldConnections connections,
+            WorldScheduler scheduler,
+            Clock clock,
+            Executor mailbox,
+            WorldMetrics metrics,
+            Executor occupancyEvents,
+            boolean perform,
+            com.jeeklee.loft.world.application.port.StudioBans bans,
+            boolean studioNeon) {
+        this.studioNeonEnabled = studioNeon;
         this.bans = bans;
         this.stages = new WorldStages(
                 perform, clock, rooms, members, this::reply, this::broadcast, pending::add, pending::add);
@@ -378,6 +436,7 @@ public final class WorldActor {
             case WorldCommand.KickPersisted c -> kickPersisted(c, now);
             case WorldCommand.LeaveStudio c -> leaveStudio(c, now);
             case WorldCommand.BeginStage c -> stages.beginStage(c, now);
+            case WorldCommand.SetStudioSign c -> studioSign(c.studioId(), c.sign());
             case WorldCommand.EndStage c -> stages.endStage(c.studioId(), c.itemId(), now);
             case WorldCommand.TalkbackHold c -> stages.talkback(c, now);
             case WorldCommand.SetTalkbackEnabled c -> stages.setTalkback(c);
@@ -948,6 +1007,8 @@ public final class WorldActor {
         if (entry == null) {
             return;
         }
+        studioSign(studioId, NeonSign.OFF);
+        neons.remove(studioId);
         directory.remove(studioId); // first, so the snapshots of those coming out already show the empty slot
         FloorState room = rooms.get(studioId);
         if (room != null) {
@@ -1436,7 +1497,36 @@ public final class WorldActor {
                 floor.map.info(),
                 presences,
                 floor.room == null ? slotsOf(floor) : List.of(),
-                studio == null ? null : studio.info());
+                studio == null ? null : studio.info(),
+                floor.room == null ? neonsOn(floor.map.id()) : List.of());
+    }
+
+    private FloorId doorFloor(StudioEntry studio) {
+        return studio.info().kind() == StudioKind.PUBLIC
+                ? maps.hall().id()
+                : studio.info().floor();
+    }
+
+    private void studioSign(String id, NeonSign sign) {
+        StudioEntry studio = directory.get(id);
+        if (!studioNeonEnabled || studio == null) return;
+        var before = neons.getOrDefault(id, NeonSign.OFF);
+        if (before == sign) return;
+        if (sign == NeonSign.OFF) neons.remove(id);
+        else neons.put(id, sign);
+        FloorState floor = floors.get(doorFloor(studio));
+        if (floor != null) broadcast(floor, new FloorEvent.StudioNeonChanged(new StudioNeon(id, sign)));
+    }
+
+    private List<StudioNeon> neonsOn(FloorId floor) {
+        if (!studioNeonEnabled) return List.of();
+        return neons.entrySet().stream()
+                .filter(e -> {
+                    StudioEntry studio = directory.get(e.getKey());
+                    return studio != null && doorFloor(studio).equals(floor);
+                })
+                .map(e -> new StudioNeon(e.getKey(), e.getValue()))
+                .toList();
     }
 
     private void broadcast(FloorState floor, FloorEvent event) {

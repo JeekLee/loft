@@ -18,6 +18,7 @@ loft:
     perform: true
     # M22 messages (ruling R4).
     messages: true
+    studio-neon: true
     voice: true
   voice:
     livekit:

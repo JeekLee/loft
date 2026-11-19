@@ -83,6 +83,8 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 
 ## world (M2 W2 에서 구현)
 
+M23 네온: 기존 `playback → world` 간선에서 `playback-app.StudioSignFeed`를 `playback-infra.world.WorldStudioSigns`가 구현한다. 채널 잠금 아래서는 커밋된 상태를 전용 단일 스레드 실행기에 넣기만 하며, 작업실마다 2초 동안 안정된 OFF/LISTEN/LIVE를 world-app inbound `StudioSigns.set`으로 전달한다. `api.realtime.WorldRuntime`은 `SetStudioSign` 명령만 큐에 넣는다. world 액터가 문 층의 sequenced 방송과 층 스냅샷을 소유하며 공개 작업실의 문은 홀 층에 속한다. 새 BC 간선은 없다.
+
 M6 F2: 작업실 무대(공연자, 부스 이동·복귀, 토크백, 비대칭 듣기)는 world 액터가 소유한다. world-app 의 inbound `PerformStage.begin(studioId, itemId, ParticipantId)` / `end(studioId, itemId)` 는 `api.realtime.WorldRuntime` 이 액터 명령을 큐에 넣기만 하는 포트다(대기·I/O 없음). F3 의 playback 어댑터는 기존 `playback → world` 간선으로 호출하고, 사용자 ID 를 world 의 `ParticipantId` 로 변환한다. 곡의 수명주기·타임라인은 계속 playback 소유이며 액터는 playback 을 호출하지 않는다. `loft.features.perform=false` 면 무대와 120·121 은 동작하지 않고 `PerformState` 도 내보내지 않는다. 켜져 있으면 방 기준점과 무대 상태를 함께 송신 큐에 넣은 뒤 다른 기준점 관찰자(playback)에 알린다.
 
 허용 방향 `world → identity`, `world → studio`(M4 S5): 사용자는 world 자신의 값 객체 `ParticipantId`(identity `UserId` 의 문자열 값, 정규 소문자 UUID)로 가리키고, 실시간 어댑터가 값으로 바꾼다. 이름·태그·외형은 `world-app` 의 포트 `ParticipantProfiles` 를 `world-infra` 의 `IdentityParticipantProfiles` 가 identity-app(`UserRepository`, `AvatarService.resolve`)으로 구현한다(M2 W5). 건물 하나 = 월드 액터 하나(ADR-0002, `loft-realtime`). 작업실 목록·층·비밀번호 확인은 `world-app` 의 포트 `StudioDirectory`·`StudioPasswords` 를 `world-infra` 의 `studio.StudioDirectoryAdapter` 가 studio-app(`StudioQueries`, `StudioAccessService`)으로 구현하고, studio 이벤트(AFTER_COMMIT)는 `studio.StudioEventRelay` 가 한 스레드에서 차례로 `world-app` 의 포트 `StudioFeed`(구현 `api.realtime.StudioWorldFeed`: 액터 명령·실시간 알림)로 넘긴다(M4 S5).

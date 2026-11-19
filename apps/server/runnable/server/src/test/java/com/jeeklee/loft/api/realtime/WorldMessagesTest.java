@@ -51,6 +51,26 @@ class WorldMessagesTest {
     private final WorldMessages messages = new WorldMessages("loft");
 
     @Test
+    void neonWireRoundTripsFloorSequenceAndSnapshotFieldSeven() throws Exception {
+        var neon = new com.jeeklee.loft.world.domain.model.StudioNeon(
+                "public-1", com.jeeklee.loft.world.domain.model.NeonSign.LISTEN);
+        var update = messages.broadcast(
+                new FloorBroadcast(new FloorId("1"), 7, new FloorEvent.StudioNeonChanged(neon), List.of(CONN)));
+        var decoded = ServerMessage.parseFrom(update.toByteArray());
+        assertThat(decoded.getStudioNeonChanged().getNeon().getStudioId()).isEqualTo("public-1");
+        assertThat(decoded.getStudioNeonChanged().getNeon().getSign())
+                .isEqualTo(com.jeeklee.loft.protocol.v1.NeonSign.NEON_SIGN_LISTEN);
+        assertThat(decoded.getSeq()).isEqualTo(7);
+        assertThat(decoded.getScope().getFloorId()).isEqualTo("1");
+        assertThat(ServerMessage.STUDIO_NEON_CHANGED_FIELD_NUMBER).isEqualTo(240);
+        assertThat(com.jeeklee.loft.protocol.v1.Snapshot.NEONS_FIELD_NUMBER).isEqualTo(7);
+        var baseline = messages.reply(new WorldReply.Snapshot(
+                new FloorSnapshot(7, LUNA, HALL, List.of(SEATED), List.of(), null, List.of(neon))));
+        assertThat(ServerMessage.parseFrom(baseline.toByteArray()).getSnapshot().getNeonsList())
+                .containsExactly(decoded.getStudioNeonChanged().getNeon());
+    }
+
+    @Test
     void announcementRevisionSurvivesUpdateAndReconnectSnapshotWire() throws Exception {
         var studio = new StudioInfo(
                 "s", "방", LUNA, false, new FloorId("2"), 1, StudioKind.ALLOCATED, "", "", 0, "default", 42);

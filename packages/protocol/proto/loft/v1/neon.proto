@@ -1,0 +1,21 @@
+syntax = "proto3";
+package loft.v1;
+option java_multiple_files = true;
+option java_package = "com.jeeklee.loft.protocol.v1";
+
+// Playback-derived studio door sign. Value 3 is reserved for a future JAM sign (not built).
+enum NeonSign {
+  // OFF is a meaningful default, as required by the M23 additive wire contract.
+  // buf:lint:ignore ENUM_ZERO_VALUE_SUFFIX
+  NEON_SIGN_OFF = 0;
+  NEON_SIGN_LISTEN = 1;
+  NEON_SIGN_LIVE = 2;
+}
+message StudioNeon {
+  string studio_id = 1;
+  NeonSign sign = 2;
+}
+// Floor-scoped sequenced broadcast, including public studio doors on floor 1.
+message StudioNeonChanged {
+  StudioNeon neon = 1;
+}

@@ -67,6 +67,8 @@ public sealed interface FloorEvent {
     /** A studio door on the floor changed state, name or head count (floor scope only). */
     record SlotUpdated(StudioSlot slot) implements FloorEvent {}
 
+    record StudioNeonChanged(com.jeeklee.loft.world.domain.model.StudioNeon neon) implements FloorEvent {}
+
     /** The studio's name or lock changed (room scope only). */
     record StudioUpdated(StudioInfo studio) implements FloorEvent {}
 }

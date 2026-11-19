@@ -123,3 +123,13 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 - 실제 두/세 브라우저+늦은 입장 최종 믹스 수치는 S1 보고서 M6 측정으로 관리한다. 합성 입력은 음향 보정을 제외하며 사용자 실기기 확인을 통과로 주장하지 않는다.
 
 - R30: WebCodecs 입력 메타데이터는 제출 순서 FIFO + 출력 timestamp sanity check 로 대응한다. 네이티브 출력이 −1μs 반올림될 수 있어 exact timestamp Map 조회로 정상 PCM 을 누락하면 안 된다. 불일치는 카운트한 resync 로 관측하며 Opus 링과 mp3 정밀 플레이어 모두 같은 원칙이다.
+
+## 네온
+
+네온은 이벤트 일정과 독립적으로 playback 채널의 발행 상태에서 계산한다. 작업실의 perform 곡 재생은 `LIVE`, 일반 곡과 기본 재생목록 재생은 `LISTEN`, IDLE 및 닫힌 채널은 `OFF`다. 홀 채널에는 네온이 없다. `TimelineTest.anEmptiedChannelStopsAndTheCutItemCountsAsPlayed`가 빈 작업실의 재생 중단을 검증한다.
+
+`playback-app.StudioSignFeed`는 커밋된 상태를 받아 `playback-infra.world.WorldStudioSigns`의 전용 단일 스레드 실행기에 넣기만 한다. `StudioSignDebouncer`는 주입한 Clock/PlaybackScheduler로 작업실마다 2초 동안 유지된 마지막 값만, 직전 발행 값과 다를 때 발행한다. world 호출과 디바운스는 채널 잠금 아래에서 실행하지 않는다. 기존 `playback → world` 간선으로 world-app `StudioSigns.set(studioId, sign)`를 호출하며 `api.realtime.WorldRuntime`은 `SetStudioSign` 액터 명령만 큐에 넣는다.
+
+액터는 작업실별 표시를 보관하고 문이 있는 층에 `StudioNeonChanged`(ServerMessage 240)를 순번 있는 방송(seq ≥ 1)으로 보낸다. 공개 작업실 두 곳은 홀 층(1층), 분양 작업실은 그 작업실 층을 사용한다. 층 스냅샷 `Snapshot.neons`(7)는 해당 층의 켜진 표시만 담으며 방 스냅샷에는 비운다. 디렉터리에서 작업실이 사라지면 켜진 표시의 OFF를 방송하고 상태를 삭제한다. 부팅 시에는 모두 OFF다.
+
+`neon.proto`: `NeonSign` = OFF(0), LISTEN(1), LIVE(2); 3은 향후 JAM용 주석만 둔다. `StudioNeon { studio_id=1; sign=2; }`, `StudioNeonChanged { neon=1; }`. `loft.features.studio-neon`/`LOFT_FEATURES_STUDIO_NEON` 기본 false이며 dev/e2e/IT에서는 true다. 꺼져 있으면 발행기는 동작하지 않고 방송은 없으며 스냅샷 네온도 비어 있다. 운영 compose 기본값은 출시 전까지 false로 둔다.

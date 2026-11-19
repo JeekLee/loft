@@ -4,6 +4,7 @@ package loft.v1;
 
 import "loft/v1/common.proto";
 import "loft/v1/message.proto";
+import "loft/v1/neon.proto";
 import "loft/v1/notification.proto";
 import "loft/v1/perform.proto";
 import "loft/v1/playback.proto";
@@ -76,6 +77,7 @@ message ServerMessage {
     NotificationsChanged notifications_changed = 220;
     // M22 messages (230–239, message.proto). Direct, seq 0, after commit, per participant.
     MessagesChanged messages_changed = 230;
+    StudioNeonChanged studio_neon_changed = 240;
     // M18 studio designs (200–209). Direct, seq 0, room snapshot after relayout.
     StudioRedesigned studio_redesigned = 200;
   }
@@ -103,6 +105,8 @@ message Snapshot {
   repeated StudioSlot slots = 5;
   // Room snapshot (scope.studio_id set, floor.map_id = "studio"): the studio. Unset in a floor snapshot.
   StudioInfo studio = 6;
+  // Lit door signs on this floor (including public studios on floor 1); empty in rooms.
+  repeated StudioNeon neons = 7;
 }
 
 // Position changes on one floor since the previous tick (20 Hz), only people who moved. Floor-scoped

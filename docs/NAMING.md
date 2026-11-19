@@ -332,3 +332,12 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 
 - M20b 폐기 이름: studio 도메인의 `StudioNotice`·`NoticeId`·`NoticeKind`, 프로토콜 `StudioNotice`·`StudioNoticeKind`, 봉투 65/`studio_notice`(영구 예약). bulletin `NoticeId`는 유지한다. 옛 확인 API의 전용 에러 번호는 없으며 번호 재사용은 하지 않는다(ADR-0029).
 - Studio notification dedupe: `studio-decision:application:<applicationId>:approved` / `:rejected`, `studio-decision:allocation:<studioId>:revoked` (B5). V24의 `studio-notice:<id>`는 저장된 키로만 남는다.
+
+### M23 네온
+
+| 용어 | 뜻 |
+|---|---|
+| `NeonSign` | 작업실 문 표시: `OFF` 꺼짐, `LISTEN` 일반/기본 재생목록 재생, `LIVE` perform 곡 재생. JAM 미구현. |
+| `StudioNeon` | 작업실 id와 네온 표시. 층 스냅샷에는 켜진 표시만 포함. |
+| `StudioNeonChanged` | 문이 있는 층에 보내는 순번 있는 네온 변경 방송. |
+| `StudioSignFeed` / `StudioSigns` | playback 상태를 2초 trailing debounce 뒤 world 액터 명령으로 전달하는 기존 playback → world 간선의 포트. |

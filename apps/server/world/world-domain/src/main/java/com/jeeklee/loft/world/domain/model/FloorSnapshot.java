@@ -18,11 +18,23 @@ public record FloorSnapshot(
         FloorInfo floor,
         List<Presence> presences,
         List<StudioSlot> slots,
-        @Nullable StudioInfo studio) {
+        @Nullable StudioInfo studio,
+        List<StudioNeon> neons) {
 
     public FloorSnapshot {
         presences = List.copyOf(presences);
         slots = List.copyOf(slots);
+        neons = List.copyOf(neons);
+    }
+
+    public FloorSnapshot(
+            long seq,
+            ParticipantId self,
+            FloorInfo floor,
+            List<Presence> presences,
+            List<StudioSlot> slots,
+            @Nullable StudioInfo studio) {
+        this(seq, self, floor, presences, slots, studio, List.of());
     }
 
     /** A floor snapshot without studio doors. */

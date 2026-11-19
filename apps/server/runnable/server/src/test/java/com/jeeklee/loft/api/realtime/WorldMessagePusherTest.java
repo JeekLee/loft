@@ -36,7 +36,7 @@ class WorldMessagePusherTest {
 
     @Test
     void sendsTheReceiversViewDirectlyToAllTheirConnections() {
-        new WorldMessagePusher(world, new FeatureProperties(false, false, true)).changed(user, change);
+        new WorldMessagePusher(world, new FeatureProperties(false, false, true, false)).changed(user, change);
         var sent = ArgumentCaptor.forClass(ServerMessage.class);
         verify(outbound).toUser(eq(new ParticipantId(user.toString())), sent.capture());
         var m = sent.getValue();
@@ -69,7 +69,7 @@ class WorldMessagePusherTest {
                 List.of(),
                 null,
                 0);
-        new WorldMessagePusher(world, new FeatureProperties(false, false, true)).changed(user, tombstone);
+        new WorldMessagePusher(world, new FeatureProperties(false, false, true, false)).changed(user, tombstone);
         var sent = ArgumentCaptor.forClass(ServerMessage.class);
         verify(outbound).toUser(any(), sent.capture());
         var changed = sent.getValue().getMessagesChanged();
@@ -81,15 +81,15 @@ class WorldMessagePusherTest {
 
     @Test
     void dropsEverythingWhileTheFlagIsOff() {
-        new WorldMessagePusher(world, new FeatureProperties(false, false, false)).changed(user, change);
+        new WorldMessagePusher(world, new FeatureProperties(false, false, false, false)).changed(user, change);
         verifyNoInteractions(outbound);
     }
 
     @Test
     void neverThrows() {
         when(outbound.toUser(any(), any())).thenThrow(new IllegalStateException("closed"));
-        assertThatCode(() ->
-                        new WorldMessagePusher(world, new FeatureProperties(false, false, true)).changed(user, change))
+        assertThatCode(() -> new WorldMessagePusher(world, new FeatureProperties(false, false, true, false))
+                        .changed(user, change))
                 .doesNotThrowAnyException();
     }
 }

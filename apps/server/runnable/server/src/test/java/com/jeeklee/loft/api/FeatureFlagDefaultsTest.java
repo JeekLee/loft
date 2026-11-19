@@ -40,6 +40,16 @@ class FeatureFlagDefaultsTest {
         assertThat(property(file, "loft.features.messages")).isEqualTo(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "application.yml, ${LOFT_FEATURES_STUDIO_NEON:false}",
+        "application-dev.yml, true",
+        "application-e2e.yml, true"
+    })
+    void studioNeonIsDarkInProductionAndOnInDevelopment(String file, String expected) throws IOException {
+        assertThat(property(file, "loft.features.studio-neon")).isEqualTo(expected);
+    }
+
     private static String property(String file, String name) throws IOException {
         List<PropertySource<?>> sources = new YamlPropertySourceLoader().load(file, new ClassPathResource(file));
         assertThat(sources).hasSize(1);
