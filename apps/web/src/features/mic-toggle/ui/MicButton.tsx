@@ -1,12 +1,16 @@
-import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useMicState, useParticipantMic, useVoice, useVoiceStatus } from "@/entities/voice";
 import { useWorldState } from "@/entities/world";
 import { detectBrowserSupport } from "@/shared/lib/browser-support";
+import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
 import { showToast } from "@/shared/ui/toast";
 
 import { isMicShortcut, type MicButtonKind, micButtonView } from "../model/mic-button";
+import { hasBluetoothInput, micTipMemory } from "../model/mic-tip";
+import "./mic-tip.css";
 import { MicIcon } from "./MicIcon";
 
 const tone: Record<MicButtonKind, string> = {
@@ -42,6 +46,33 @@ function MicToggle({ voice }: { voice: NonNullable<ReturnType<typeof useVoice>> 
   const selfUserId = useWorldState((s) => s.selfUserId);
   const self = useParticipantMic(selfUserId ?? "");
   const view = micButtonView(status, mic, self);
+  const phone = usePhoneLayout() !== "desktop";
+  const [tipVisible, setTipVisible] = useState(false);
+  const anchor = useRef<HTMLDivElement>(null);
+  const micButton = useRef<HTMLButtonElement>(null);
+  const [tipPosition, setTipPosition] = useState({ left: 16, bottom: 0 });
+  useLayoutEffect(() => {
+    if (!tipVisible) return;
+    const place = () => {
+      const box = anchor.current?.getBoundingClientRect();
+      if (!box) return;
+      const width = Math.min(320, window.innerWidth - 32);
+      setTipPosition({ left: Math.max(16, Math.min(box.left, window.innerWidth - 16 - width)), bottom: window.innerHeight - box.top + 12 });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [tipVisible, phone]);
+  useEffect(() => {
+    if (mic !== "on") { setTipVisible(false); return; }
+    let current = true;
+    const consider = async () => {
+      const eligible = phone || await hasBluetoothInput(voice.store.getState().selectedInputId);
+      if (current && eligible && micTipMemory.claim()) setTipVisible(true);
+    };
+    void consider();
+    return () => { current = false; };
+  }, [mic, phone, voice]);
 
   const toggle = async () => {
     if (view.inert) return;
@@ -73,8 +104,15 @@ function MicToggle({ voice }: { voice: NonNullable<ReturnType<typeof useVoice>> 
 
   const hint = t(view.hintKey);
   return (
-    <div className="rounded-full border border-border bg-surface-raised p-1">
+    <div ref={anchor} className="relative rounded-full border border-border bg-surface-raised p-1">
+      {tipVisible && mic === "on" && createPortal(<div role="status" data-mic-tip style={tipPosition}>
+        <p>{t("voice.mic.bluetoothTip")}</p>
+        <button type="button" aria-label={t("voice.mic.dismissTip")} onClick={() => {
+          micTipMemory.dismiss(); setTipVisible(false); micButton.current?.focus();
+        }}><svg viewBox="0 0 24 24" className="size-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+      </div>, document.body)}
       <button
+        ref={micButton}
         type="button"
         aria-label={t("voice.mic.label")}
         aria-pressed={view.pressed}

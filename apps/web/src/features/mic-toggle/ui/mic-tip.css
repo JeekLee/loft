@@ -1,0 +1,29 @@
+[data-mic-tip] {
+  position: fixed;
+  z-index: 50;
+  width: min(320px, calc(100vw - 32px));
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  padding: 12px;
+  @apply border border-border bg-surface-raised text-text;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
+}
+[data-mic-tip] button {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: auto;
+  min-height: 44px;
+  padding: 4px;
+  white-space: normal;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
