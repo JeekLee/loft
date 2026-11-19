@@ -144,6 +144,7 @@ public class GatheringService {
         requireAdmin(actor);
         var g = gatherings.find(id).orElseThrow(() -> ExceptionCreator.create(GatheringErrorCode.NOT_FOUND));
         gatherings.lock(g.venue().key());
+        requireAdmin(actor);
         g = gatherings.find(id).orElseThrow(() -> ExceptionCreator.create(GatheringErrorCode.NOT_FOUND));
         var saved = save(g.cancel(CancelReason.TAKEDOWN, version, clock.instant()));
         redactor.redact(id);

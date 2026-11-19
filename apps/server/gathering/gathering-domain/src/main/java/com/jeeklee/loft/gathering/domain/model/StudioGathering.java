@@ -118,8 +118,12 @@ public record StudioGathering(
     public StudioGathering cancel(CancelReason reason, int expected, Instant now) {
         checkVersion(expected);
         var state = state(now);
-        if (state != GatheringState.SCHEDULED && state != GatheringState.LIVE && reason != CancelReason.TAKEDOWN)
-            throw ExceptionCreator.create(GatheringErrorCode.WRONG_STATE);
+        boolean allowed = switch (reason) {
+            case OWNER, ADMIN -> state == GatheringState.SCHEDULED;
+            case STUDIO_CLOSED, OWNER_DELETED -> state == GatheringState.SCHEDULED || state == GatheringState.LIVE;
+            case TAKEDOWN -> true;
+        };
+        if (!allowed) throw ExceptionCreator.create(GatheringErrorCode.WRONG_STATE);
         return new StudioGathering(
                 id,
                 venue,

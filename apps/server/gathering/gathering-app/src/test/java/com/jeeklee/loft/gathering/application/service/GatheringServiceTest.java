@@ -130,6 +130,19 @@ class GatheringServiceTest {
     }
 
     @Test
+    void moderationRechecksRoleAfterWaitingForTheVenueLock() {
+        var g = create("22:00", "23:00");
+        memory.onLock = key -> when(members.isAdmin(ADMIN)).thenReturn(false);
+        assertThatThrownBy(() -> service.takeDown(ADMIN, g.id().value(), 0))
+                .isInstanceOfSatisfying(
+                        AbstractException.class,
+                        e -> assertThat(e.errorCode())
+                                .isEqualTo(com.jeeklee.loft.shared.exception.CommonErrorCode.FORBIDDEN));
+        assertThat(memory.find(g.id().value()).orElseThrow().cancelReason()).isNull();
+        verifyNoInteractions(redactor);
+    }
+
+    @Test
     void takedownRedactsAndSystemCancellationTargetsOnlyActive() {
         var live = create("21:00", "21:30");
         var future = create("22:00", "23:00");
@@ -231,7 +244,11 @@ class GatheringServiceTest {
     static class Memory implements GatheringRepository, GatheringDao {
         final Map<String, StudioGathering> items = new LinkedHashMap<>();
 
-        public void lock(String key) {}
+        java.util.function.Consumer<String> onLock = key -> {};
+
+        public void lock(String key) {
+            onLock.accept(key);
+        }
 
         public Optional<StudioGathering> find(String id) {
             return Optional.ofNullable(items.get(id));

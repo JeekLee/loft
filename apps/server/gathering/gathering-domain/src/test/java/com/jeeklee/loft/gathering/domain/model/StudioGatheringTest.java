@@ -115,10 +115,20 @@ class StudioGatheringTest {
         error(() -> g.endEarly(1, START), GatheringErrorCode.STALE_VERSION);
         error(() -> g.cancel(CancelReason.OWNER, 1, START), GatheringErrorCode.STALE_VERSION);
         error(() -> g.edit(GatheringKind.JAM, "x", "", g.schedule(), 1, START), GatheringErrorCode.STALE_VERSION);
-        var cancelled = g.cancel(CancelReason.OWNER, 0, START);
+        var cancelled = g.cancel(CancelReason.OWNER, 0, START.minusSeconds(1));
         error(() -> cancelled.edit(GatheringKind.JAM, "x", "", g.schedule(), 1, START), GatheringErrorCode.WRONG_STATE);
         assertThat(g.cancel(CancelReason.TAKEDOWN, 0, START.plusSeconds(4000)).cancelReason())
                 .isEqualTo(CancelReason.TAKEDOWN);
+    }
+
+    @Test
+    void liveOwnerAndAdminMustEndEarlyWhileSystemCancellationRemainsAllowed() {
+        var g = gathering();
+        error(() -> g.cancel(CancelReason.OWNER, 0, START), GatheringErrorCode.WRONG_STATE);
+        error(() -> g.cancel(CancelReason.ADMIN, 0, START), GatheringErrorCode.WRONG_STATE);
+        assertThat(g.cancel(CancelReason.STUDIO_CLOSED, 0, START).state(START)).isEqualTo(GatheringState.CANCELLED);
+        assertThat(g.cancel(CancelReason.OWNER_DELETED, 0, START).state(START)).isEqualTo(GatheringState.CANCELLED);
+        assertThat(g.cancel(CancelReason.TAKEDOWN, 0, START).state(START)).isEqualTo(GatheringState.CANCELLED);
     }
 
     @Test
