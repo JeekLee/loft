@@ -16,7 +16,12 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 class GatheringClockProfileTest {
     @Test
@@ -27,6 +32,46 @@ class GatheringClockProfileTest {
             assertThat(context.getBeansOfType(E2eGatheringClock.class)).isEmpty();
             assertThat(context.getBeansOfType(E2eGatheringClockController.class))
                     .isEmpty();
+        }
+    }
+
+    @Test
+    void productionWebContextHasNoControlRouteWhileE2eRegistersPostRoute() {
+        for (boolean e2e : new boolean[] {false, true}) {
+            try (var context = new AnnotationConfigWebApplicationContext()) {
+                context.setServletContext(new MockServletContext());
+                context.getEnvironment().setActiveProfiles(e2e ? "e2e" : "prod");
+                context.getEnvironment()
+                        .getPropertySources()
+                        .addFirst(new org.springframework.core.env.MapPropertySource(
+                                "features", java.util.Map.of("loft.features.studio-events", true)));
+                context.register(
+                        WebConfig.class, ClockConfig.class, E2eGatheringClock.class, E2eGatheringClockController.class);
+                context.refresh();
+                var mappings = context.getBean(RequestMappingHandlerMapping.class)
+                        .getHandlerMethods()
+                        .keySet();
+                assertThat(mappings.stream()
+                                .anyMatch(
+                                        mapping -> mapping.getPatternValues().contains("/api/admin/e2e/gathering-clock")
+                                                && mapping.getMethodsCondition()
+                                                        .getMethods()
+                                                        .contains(RequestMethod.POST)))
+                        .as("POST control route under profile %s", e2e ? "e2e" : "prod")
+                        .isEqualTo(e2e);
+                assertThat(context.getBeansOfType(E2eGatheringClock.class)).hasSize(e2e ? 1 : 0);
+                assertThat(context.getBeansOfType(E2eGatheringClockController.class))
+                        .hasSize(e2e ? 1 : 0);
+            }
+        }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    @EnableWebMvc
+    static class WebConfig {
+        @Bean
+        GatheringPusher gatheringPusher() {
+            return mock(GatheringPusher.class);
         }
     }
 
