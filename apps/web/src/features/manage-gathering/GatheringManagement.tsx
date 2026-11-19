@@ -7,6 +7,7 @@ import { buttonClass } from '@/shared/ui/button';
 import { Modal } from '@/shared/ui/modal';
 import { GatheringForm } from './GatheringForm';
 import { gatheringErrorKey } from './model';
+const actionKeys = { cancel: { title: 'gathering.confirmTitle.cancel', body: 'gathering.confirmBody.cancel' }, end: { title: 'gathering.confirmTitle.end', body: 'gathering.confirmBody.end' }, takedown: { title: 'gathering.confirmTitle.takedown', body: 'gathering.confirmBody.takedown' } } as const;
 export function GatheringManagement({ venue, studioId, now = systemNow }: { venue?: string; studioId?: string; now?: () => number }) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -57,8 +58,8 @@ export function GatheringManagement({ venue, studioId, now = systemNow }: { venu
       </> : null}
     </> : null}
     {editing ? <GatheringForm items={items} item={editing.item} friendCount={query.data?.friendCount ?? 0} admin={venue !== undefined} api={api} now={() => now() + offset} onClose={() => setEditing(null)} onStale={stale} onSaved={async () => { setEditing(null); setMessage(t('gathering.saved')); await refresh(); }} /> : null}
-    {confirm ? <Modal hideCloseButton title={t(`gathering.confirmTitle.${confirm.action}`)} onClose={() => { if (!action.isPending) setConfirm(null); }}>
-      <p className="break-words text-sm text-text-muted">{t(`gathering.confirmBody.${confirm.action}`, { title: confirm.item.title })}</p>
+    {confirm ? <Modal hideCloseButton title={t(actionKeys[confirm.action].title)} onClose={() => { if (!action.isPending) setConfirm(null); }}>
+      <p className="break-words text-sm text-text-muted">{t(actionKeys[confirm.action].body, { title: confirm.item.title })}</p>
       {action.isError ? <p role="alert" className="text-sm text-danger">{t(gatheringErrorKey(action.error))}</p> : null}
       <div className="flex justify-end gap-3"><button type="button" disabled={action.isPending} className={`${buttonClass('secondary')} min-h-11`} onClick={() => setConfirm(null)}>{t('gathering.cancel')}</button><button type="button" disabled={action.isPending} className={`${buttonClass('dangerSolid')} min-h-11`} onClick={() => action.mutate(confirm)}>{t(confirm.action === 'end' ? 'gathering.endAction' : confirm.action === 'cancel' ? 'gathering.cancelAction' : 'gathering.takedown')}</button></div>
     </Modal> : null}

@@ -60,8 +60,8 @@ check() { # check NAME EXPECTED_STATUS EXPECTED_OUTPUT_REGEX -- command...
 
 # Launched features must not regain infrastructure switches: only configuration/capability gates remain.
 repo_root="$here/../../.."
-# M23 WN adds a pre-LAUNCH neon build flag; its false default is checked by web feature-flags.test.ts.
-expected=$'MESSAGES\nPERFORM\nSTUDIO_NEON\nVOICE'
+# M23 web build flags remain off before LAUNCH; web feature-flags.test.ts checks their false defaults.
+expected=$'MESSAGES\nPERFORM\nSTUDIO_EVENTS\nSTUDIO_NEON\nVOICE'
 actual="$(sed -n 's/^ARG VITE_FEATURE_\([A-Z_]*\)=.*/\1/p' "$repo_root/apps/web/Dockerfile" | sort)"
 [ "$actual" = "$expected" ] || { echo "FAIL unexpected Docker feature args: $actual" >&2; exit 1; }
 expected=$'MESSAGES\nPERFORM\nSTUDIO_NEON\nVOICE'
