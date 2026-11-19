@@ -8,9 +8,9 @@
   .message-bubble-menu[aria-haspopup] { opacity: 1; }
 }
 
-/* Match the invitation's reserved loading space and keep long titles/URLs within the bubble flow. */
+/* Compact skeletons/terminal cards; the thread compensates for asynchronous content growth. */
 .message-invite-card { flex: 1; width: 100%; min-width: 0; padding: theme('spacing.4'); border: theme('spacing.px') solid theme('colors.border.DEFAULT'); background: theme('colors.surface.raised'); word-break: keep-all; overflow-wrap: anywhere; }
 .message-invite-active { border-color: var(--invite-neon); }
 .message-invite-inactive { color: theme('colors.text.muted'); }
 
-.message-invite-active, .message-invite-card[data-invite-state="LOADING"] { min-height: var(--invite-min-height); }
+[data-message-thread] { overflow-anchor: none; }

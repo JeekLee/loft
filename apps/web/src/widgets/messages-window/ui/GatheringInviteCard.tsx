@@ -7,16 +7,19 @@ import { closeMessages, openGatheringBoard } from '@/features/game-shell';
 import { useTranslation } from '@/shared/lib/i18n';
 import { afterPhoneSheetClose } from '@/shared/ui/overlay';
 import { tokens } from '@/shared/ui/tokens';
+import { useCardVisibility } from './use-card-visibility';
 import './messages-window.css';
 
 /** Detail responses have no list clock envelope: reuse the same Pong offset as the playback engine (R17a). */
 export function GatheringInviteCard({ gatheringId, body }: { gatheringId: string; body: string }) {
   const { t } = useTranslation();
   const world = useWorld();
+  const { ref, visible } = useCardVisibility();
+  const enabled = visible && body !== '';
   const offset = useClockOffset() ?? 0;
   const client = useQueryClient();
   const [, tick] = useReducer((n: number) => n + 1, 0);
-  const query = useQuery({ queryKey: gatheringKeys.detail(gatheringId), queryFn: ({ signal }) => gatheringApi.detail(gatheringId, signal), enabled: body !== '', retry: false, refetchOnMount: 'always', refetchOnWindowFocus: false });
+  const query = useQuery({ queryKey: gatheringKeys.detail(gatheringId), queryFn: ({ signal }) => gatheringApi.detail(gatheringId, signal), enabled, retry: false, refetchOnMount: 'always', refetchOnWindowFocus: false });
   // A failed refresh must not expose data retained by React Query from an earlier successful read.
   const detail = query.isError ? undefined : query.data;
   const takenDown = body === '' || (detail !== undefined && ('takenDown' in detail || detail.cancelReason === 'TAKEDOWN'));
@@ -26,16 +29,16 @@ export function GatheringInviteCard({ gatheringId, body }: { gatheringId: string
   const active = item !== undefined && (state === 'SCHEDULED' || state === 'LIVE');
   const boundary = active ? state === 'SCHEDULED' ? item.startsAt : item.endsAt : null;
   useEffect(() => {
-    if (!boundary) return;
+    if (!boundary || !enabled) return;
     return scheduleGatheringRefresh({ serverNow: new Date(Date.now() + offset).toISOString(), nextChangeAt: boundary }, () => {
       // Re-derive immediately, even if this HTTP response is slow or fails; same-id requests dedupe.
       tick();
       void client.invalidateQueries({ queryKey: gatheringKeys.detail(gatheringId), exact: true }, { cancelRefetch: false });
     });
-  }, [boundary, offset, client, gatheringId]);
+  }, [boundary, offset, client, gatheringId, enabled]);
   const loading = body !== '' && query.isPending;
-  return <article data-invite-state={loading ? 'LOADING' : takenDown ? 'TAKEDOWN' : state} className={`message-invite-card ${active ? 'message-invite-active' : 'message-invite-inactive'}`} style={{ '--invite-neon': tokens.color.neon, '--invite-min-height': tokens.layout.messages.inviteMinHeight } as CSSProperties}>
-    {loading ? <div role="status" aria-label={t('message.loading')} className="flex flex-col gap-3" aria-busy="true"><span className="h-4 w-24 bg-border" /><span className="h-6 w-3/4 bg-border" /><span className="h-4 w-full bg-border" /><span className="h-4 w-3/4 bg-border" /></div> : <>
+  return <article ref={ref} data-invite-id={gatheringId} data-invite-state={loading ? 'LOADING' : takenDown ? 'TAKEDOWN' : state} className={`message-invite-card ${active ? 'message-invite-active' : 'message-invite-inactive'}`} style={{ '--invite-neon': tokens.color.neon } as CSSProperties}>
+    {loading ? <div role="status" aria-label={t('message.loading')} className="flex flex-col gap-3" aria-busy="true"><span className="h-4 w-24 bg-border" /><span className="h-4 w-3/4 bg-border" /></div> : <>
       <p className={`text-xs font-semibold ${active ? 'text-primary' : 'text-text-muted'}`}>{t('message.invite.label')}</p>
       {item ? <>
         <h3 className="mt-2 text-base font-semibold">{item.title}</h3>

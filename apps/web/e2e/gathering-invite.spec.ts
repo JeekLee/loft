@@ -25,7 +25,7 @@ function backend(seed = true) {
       if (path === '/api/me/conversations/c1/messages') return json({ conversation: summary(), items: [...state.messages].reverse(), counterpartReadUpTo: null, nextBefore: null });
       if (path === '/api/me/conversations/c1/read') return json({ conversation: summary(), unreadConversations: 0 });
       if (path === '/api/me/messages') { const body = route.request().postDataJSON(); const message: Item = { id: 'm2', conversationId: 'c1', senderId: 'friend', kind: 'TEXT', gatheringId: null, body: body.body, createdAt: new Date(NOW).toISOString() }; state.messages.push(message); return json({ message, conversation: summary() }, 201); }
-      if (path === '/api/gatherings/invite-event') return state.status === 200 ? json(state.gathering.cancelReason === 'TAKEDOWN' ? { id: base.id, state: 'CANCELLED', takenDown: true } : state.gathering) : json({ code: 'GTH-009' }, state.status);
+      if (path.startsWith('/api/gatherings/')) return state.status === 200 ? json(state.gathering.cancelReason === 'TAKEDOWN' ? { id: base.id, state: 'CANCELLED', takenDown: true } : { ...state.gathering, id: path.split('/').at(-1) }) : json({ code: 'GTH-009' }, state.status);
       const list = { items: [state.gathering], serverNow: new Date(NOW).toISOString(), nextChangeAt: state.gathering.startsAt, friendCount: 1, scheduledCount: 1, maxScheduled: 5, pastCount: 0 };
       if (path === '/api/gatherings') return json(list);
       if (path === '/api/me/studio/gatherings') {
@@ -54,7 +54,7 @@ async function setup(page: Page, server = backend(), query = '', owner = false) 
 async function openCard(page: Page) {
   await page.getByRole('button', { name: /^쪽지함 ·/ }).click();
   await page.getByRole('button', { name: /새벽/ }).click();
-  await expect(page.locator('[data-invite-state]')).toBeVisible();
+  await expect(page.locator('[data-invite-state]').last()).toBeVisible();
 }
 async function capture(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready);
@@ -111,17 +111,53 @@ for (const width of [1920, 412]) {
     for (const redacted of [false, true]) test(`flag off text fallback (redacted=${redacted}) without detail fetch`, async ({ page }) => {
       const server = backend(); if (redacted) server.state.messages[0]!.body = ''; await setup(page, server, 'flag=off'); await openCardText(page, redacted ? '이벤트 초대' : base.title); expect(server.state.calls).not.toContain('GET /api/gatherings/invite-event'); expect(server.state.unexpected).toEqual([]);
     });
-    test('loading reserves the resolved card height', async ({ page }) => {
+    for (const history of [false, true]) for (const outcome of ['scheduled', 'cancelled', 'takedown', '404'] as const) test(`held ${outcome} resolution preserves the last visible message (history=${history})`, async ({ page }) => {
       const { server } = await setup(page);
+      const invite = server.state.messages[0]!;
+      server.state.messages.unshift(...Array.from({ length: 20 }, (_, n) => ({ ...invite, id: `a${String(n).padStart(3, '0')}`, kind: 'TEXT' as const, gatheringId: null, body: `지난 쪽지 ${n}` })));
+      server.state.messages.push({ ...invite, id: 'n000', senderId: 'friend', kind: 'TEXT', gatheringId: null, body: '마지막 쪽지 기준점' });
+      if (history) server.state.messages.push(...Array.from({ length: 20 }, (_, n) => ({ ...invite, id: `z${String(n).padStart(3, '0')}`, kind: 'TEXT' as const, gatheringId: null, body: `다음 쪽지 ${n}` })));
       let release!: () => void; const ready = new Promise<void>(resolve => { release = resolve; });
-      await page.route('**/api/gatherings/invite-event', async route => { await ready; await route.fulfill({ json: server.state.gathering }); });
+      await page.route('**/api/gatherings/invite-event', async route => {
+        await ready;
+        await route.fulfill(outcome === '404' ? { status: 404, json: { code: 'GTH-009' } } : { json: outcome === 'takedown' ? { id: base.id, state: 'CANCELLED', takenDown: true } : { ...server.state.gathering, ...(outcome === 'cancelled' ? { state: 'CANCELLED', cancelReason: 'OWNER' } : {}) } });
+      });
       try {
-        await openCard(page); const card = page.locator('[data-invite-state="LOADING"]'); await expect(card.getByRole('status')).toBeVisible();
-        const before = await card.boundingBox(); await capture(page, `loading-${width}`); release();
-        await expect(page.locator('[data-invite-state="SCHEDULED"]')).toContainText(base.title);
-        expect((await page.locator('[data-invite-state]').boundingBox())?.height).toBe(before?.height);
+        await page.getByRole('button', { name: /^쪽지함 ·/ }).click(); await page.getByRole('button', { name: /새벽/ }).click();
+        const last = page.locator('[data-message-id="n000"]');
+        if (history) await last.evaluate(el => el.scrollIntoView({ block: 'center' }));
+        await expect(last).toBeVisible();
+        const card = page.locator('[data-invite-state="LOADING"]'); await expect(card.getByRole('status')).toBeVisible();
+        const before = await last.boundingBox();
+        await capture(page, `loading-${outcome}-${history ? "history" : "bottom"}-${width}`);
+        if (!history && outcome === 'scheduled') await capture(page, `loading-${width}`);
+        release();
+        await expect(page.locator('[data-invite-state]')).toHaveAttribute('data-invite-state', outcome === 'scheduled' ? 'SCHEDULED' : outcome === 'cancelled' ? 'CANCELLED' : outcome === 'takedown' ? 'TAKEDOWN' : 'ENDED');
+        await expect.poll(async () => Math.abs((await last.boundingBox())!.y - before!.y)).toBeLessThanOrEqual(1);
+        await expect(last).toBeVisible(); await capture(page, `resolved-${outcome}-${history ? "history" : "bottom"}-${width}`);
+        if (outcome !== 'scheduled') expect((await page.locator('[data-invite-state]').boundingBox())!.height).toBeLessThan(180);
       } finally { release(); }
       expect(server.state.unexpected).toEqual([]);
+    });
+    test('history reads only visible invitations and push refetches only the viewport', async ({ page }) => {
+      const server = backend(); const original = server.state.messages[0]!;
+      server.state.messages = Array.from({ length: 20 }, (_, n) => ({ ...original, id: `m${String(n).padStart(3, '0')}`, gatheringId: `invite-${n}` }));
+      const { world } = await setup(page, server); await openCard(page);
+      const reads = () => server.state.calls.filter(call => call.startsWith('GET /api/gatherings/invite-')).map(call => call.split('/').at(-1)!);
+      const visible = () => page.locator('[data-message-thread]').evaluate(el => {
+        const root = el.getBoundingClientRect();
+        return [...el.querySelectorAll<HTMLElement>('[data-invite-id]')].filter(card => { const box = card.getBoundingClientRect(); return box.bottom > root.top - 220 && box.top < root.bottom + 220; }).map(card => ({ id: card.dataset.inviteId!, loading: card.dataset.inviteState === 'LOADING' }));
+      });
+      await expect.poll(async () => (await visible()).filter(card => card.loading).length).toBe(0);
+      const initial = reads(); expect(initial.length).toBeGreaterThan(0);
+      // Max phone scroller 650px + two 220px overscans, divided by the compact row (~110px), plus rounding.
+      expect(initial.length).toBeLessThanOrEqual(12); expect(new Set(initial).size).toBe(initial.length); expect(initial).not.toContain('invite-0'); await capture(page, `viewport-newest-${width}`);
+      const active = (await visible()).map(card => card.id).sort(); const before = reads().length;
+      world.send({ body: { case: 'gatheringsChanged', value: { revision: 1n } } });
+      await expect.poll(() => reads().slice(before).sort()).toEqual(active);
+      await page.locator('[data-message-id="m000"]').evaluate(el => el.scrollIntoView({ block: 'start' }));
+      await expect(page.locator('[data-invite-id="invite-0"]')).toHaveAttribute('data-invite-state', 'SCHEDULED');
+      expect(reads()).toContain('invite-0'); await capture(page, `viewport-oldest-${width}`); expect(server.state.unexpected).toEqual([]);
     });
     test('sent invitations use the same card without a received-message report menu', async ({ page }) => {
       const server = backend(); server.state.messages[0]!.senderId = 'friend'; await setup(page, server); await openCard(page);
