@@ -23,9 +23,6 @@ it('selects the nearest easel, keeps door E and resolves an equal distance in fa
   expect(availableInteraction(decorated, { x: door.rect.x + door.rect.width / 2, y: door.rect.y + 8 }, ctx)).toEqual({ kind: 'door', target: door.target });
   expect(availableInteraction(decorated, { x: p.x, y: p.y + 8 }, ctx)).toEqual({ kind: 'easel', slot: p.slot });
   expect(hitTarget(decorated, { x: p.x, y: p.y - 16 })).toEqual({ kind: 'easel', slot: p.slot });
-  // At the shared edge only the easel remains in reach under the server door-cell rule.
-  expect(availableInteraction(decorated, { x: door.rect.x + door.rect.width, y: door.rect.y + 8 }, ctx)).toEqual({ kind: 'easel', slot: p.slot });
-  // Equal rectangle distance in the door cell: the door retains stable priority.
-  const tied = { ...decorated, easels: [{ slot: p.slot, rect: { ...door.rect } }] };
-  expect(availableInteraction(tied, { x: door.rect.x + 24, y: door.rect.y + 8 }, ctx)).toEqual({ kind: 'door', target: door.target });
+  // Exactly between the real adjacent centres: equal distance, so the door keeps E.
+  expect(availableInteraction(decorated, { x: door.rect.x + door.rect.width, y: door.rect.y + map.tile / 2 }, ctx)).toEqual({ kind: 'door', target: door.target });
 });

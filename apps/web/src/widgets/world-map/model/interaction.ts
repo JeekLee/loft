@@ -35,6 +35,8 @@ const distanceToRect = (r: Rect, p: Point) => {
   return Math.hypot(dx, dy);
 };
 
+const distanceToCentre = (r: Rect, p: Point) => Math.hypot(p.x - r.x - r.width / 2, p.y - r.y - r.height / 2);
+
 /** Every door but the elevator's: studio doors on floors, the studio's exit door inside (M4). */
 const studioDoors = (map: MapModel) => map.doors.filter((d) => d.target !== "elevator");
 
@@ -75,8 +77,12 @@ function inReach(map: MapModel, feet: Point, ctx: InteractionContext): { target:
     if (within(area, feet, ELEVATOR_MARGIN_PX)) found.push({ target: { kind: "elevator" }, distance: distanceToRect(area, feet) });
   }
   for (const door of studioDoors(map)) {
-    if (onDoor(map, door, feet)) {
-      found.push({ target: { kind: "door", target: door.target }, distance: distanceToRect(door.rect, feet) });
+    const besideEasel = map.easels?.some(easel => easel.slot === door.slot) ?? false;
+    // R22: adjacent door/easel centres share a midpoint. Keep the door eligible there (well within
+    // the server's 48px entry margin), compare centres, and retain its stable first position on ties.
+    // Without an easel, the original door-cell eligibility and rectangle distance remain unchanged.
+    if (onDoor(map, door, feet) || besideEasel && within(door.rect, feet, map.tile / 2)) {
+      found.push({ target: { kind: "door", target: door.target }, distance: besideEasel ? distanceToCentre(door.rect, feet) : distanceToRect(door.rect, feet) });
     }
   }
   for (const [kind, rects] of [["board", map.boards], ["computer", map.computers]] as const) {
@@ -85,7 +91,7 @@ function inReach(map: MapModel, feet: Point, ctx: InteractionContext): { target:
     }
   }
   for (const easel of map.easels ?? []) {
-    if (within(easel.rect, feet, map.tile / 2)) found.push({ target: { kind: "easel", slot: easel.slot }, distance: distanceToRect(easel.rect, feet) });
+    if (within(easel.rect, feet, map.tile / 2)) found.push({ target: { kind: "easel", slot: easel.slot }, distance: distanceToCentre(easel.rect, feet) });
   }
   return found;
 }
