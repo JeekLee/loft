@@ -173,6 +173,11 @@ PINNED = {
         "bar-pendant",
         "audience-bench",
         "vinyl-exit-door",
+        "default-exit-door",
+        "listening-exit-door",
+        "recording-exit-door",
+        "live-exit-door",
+        "framed-record-plate",
     ],
 }
 

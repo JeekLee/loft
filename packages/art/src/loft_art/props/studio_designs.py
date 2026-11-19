@@ -1,6 +1,7 @@
 """M18 room signatures, drawn with the shared palette at native resolution."""
 
 from ..grid import Canvas
+from . import exit_doors
 from .base import Prop, part, place
 from .seating import corridor_bench
 
@@ -320,23 +321,13 @@ TILES += (
 )
 
 
-def vinyl_exit_door() -> Canvas:
-    """Bright brass/cream finish, retaining the shared exit's exact silhouette."""
-    from ..interior.doors import glass_door
-    from ..recolor import recolor
-
-    return recolor(
-        glass_door(),
-        {"GREY_14": "BONE", "GLASS_2": "GLASS_3", "GREY_9": "GOLD_PALE"},
-    )
-
-
+# Retain the existing vinyl tile ID, now used as the actual exit rather than
+# an overlay; append the other designs so every existing GID stays stable.
 TILES += (
-    Prop(
-        "vinyl-exit-door",
-        vinyl_exit_door,
-        collides=False,
-        wall_mounted=True,
-        kind="wall-decor",
-    ),
+    exit_doors.VINYL,
+    exit_doors.DEFAULT,
+    exit_doors.LISTENING,
+    exit_doors.RECORDING,
+    exit_doors.LIVE,
+    exit_doors.RECORD_PLATE,
 )

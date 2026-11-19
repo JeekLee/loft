@@ -322,7 +322,7 @@
      "y": 64,
      "width": 32,
      "height": 64,
-     "gid": 1013
+     "gid": 5022
     },
     {
      "id": 4,
@@ -1226,6 +1226,10 @@
   {
    "firstgid": 3001,
    "source": "tilesets/studio.tsj"
+  },
+  {
+   "firstgid": 5001,
+   "source": "tilesets/studio-designs.tsj"
   }
  ]
 }

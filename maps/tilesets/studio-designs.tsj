@@ -9,7 +9,7 @@
   "name": "studio-designs",
   "objectalignment": "bottomleft",
   "spacing": 0,
-  "tilecount": 21,
+  "tilecount": 26,
   "tiledversion": "1.11.2",
   "tileheight": 96,
   "tiles": [
@@ -1058,6 +1058,246 @@
           "name": "name",
           "type": "string",
           "value": "vinyl-exit-door"
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "image": "../../apps/web/public/assets/art/props/studio-designs/default-exit-door.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "default-exit-door"
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "image": "../../apps/web/public/assets/art/props/studio-designs/listening-exit-door.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "listening-exit-door"
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "image": "../../apps/web/public/assets/art/props/studio-designs/recording-exit-door.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "recording-exit-door"
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "image": "../../apps/web/public/assets/art/props/studio-designs/live-exit-door.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "live-exit-door"
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "image": "../../apps/web/public/assets/art/props/studio-designs/framed-record-plate.png",
+      "imageheight": 64,
+      "imagewidth": 64,
+      "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "framed-record-plate"
         },
         {
           "name": "underlay",

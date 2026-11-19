@@ -1,0 +1,47 @@
+{
+  "studio": {
+    "collision": "39ac95560ba737c82f91f5ae2656dca1c90845ae04e07e6855cd0ebe90951f98",
+    "spawn": "7520b4161105f238544efda0393247d80320fc821f056e7e4dfe451141fbc543",
+    "door": "eeda0426b3c9eb3352917ea721a218657445b6a43fd38b66a5c8a99e4be0b82c",
+    "booth": "55f2b0bf651a13614393df163aab39235eeeee5bf2120bf4022ee4cdcedb355b",
+    "seat": "969511c7f5bf31c23cc95f016db472858ec74d06fb3e6f53416016b343bdb9a7",
+    "light": "d4071fa2ef179f60d0af8839c8b743c53b75ea7bb9471ebc91a5b02790390f40",
+    "computer": "225af55fcd07ac66070d0f3c847feaf5f9e5e3c630ff614f50d9b9c596c90616"
+  },
+  "studio-listening": {
+    "collision": "bdbb81dff65e5e83655e28659c294c5fd53b808f557374c5e87976f100d96be5",
+    "spawn": "53abc6930fcbcefed00da4d14da86ef7175ecfc35fc8d0248c049bb021660867",
+    "door": "260a4542f1e85bfa0c63cc35deabca89961fce340fcf6864808ec720700ba8ae",
+    "seat": "a35d5fff2fe1230587b02bffadb2bda21bafc8f9d10f6cfd91bcf5b85d2c3086",
+    "light": "39e88f5a916efe69f9e6e3691ef39ebab5b80654d70ea76948251fbb48ca8edb",
+    "computer": "fb05e4fa509c4ec8c59c208b3e33804d754e606cc0bbe2f49811c33f75e664cb",
+    "booth": "25c54e280e4d7d82179be6e57307c5775e2d2e9660dccdddc3c078906a3036d5"
+  },
+  "studio-recording": {
+    "collision": "33a7f42ba8fdf46c70ac4aa805c4a5922333835ae3a723db9bdd119ebbaed200",
+    "spawn": "77e1b7be7885abbb787354be59a4bc7951a6c8bd2dead60d11b8ea94aace0c08",
+    "door": "2a97526db14c2285dcb86ff79b2426d87c06a01130b7062d38f9a4d20abfc397",
+    "seat": "1153154c3f8469beaaa08affe448e66c6b25369368e51b0dc60e285ecf09ae35",
+    "light": "02cb6acf9f360e42428e9bd82f2d947462427dbbfddd7f9853e1a1b845b27419",
+    "computer": "fa4836b71f53eadf74a0f0917d0762c44319cae409d3aec06f2ecdbebf0b0348",
+    "booth": "09ea5f456c70a067abde9eec8b2f94391591a7a25ed0353513504685b3fc98a5"
+  },
+  "studio-vinyl": {
+    "collision": "522fde2d029af00d47a4f78830ba3ed509a2b3569af78ab470d67935edc9bc65",
+    "spawn": "e3fb0bf601a51502e3ffa4b0ffde34166d6428d1e50bc286d7a315d4695244db",
+    "door": "e31a3d506bd62c4a31b41b3a8ba0d909793a3cd72a1d95c15cbc78f5dee3765c",
+    "seat": "75e40866d72309d3cebf126e19094975a9eecfa597aca14a6c76b870dcea836b",
+    "light": "17eded5888b086a5f044f1d95282dc83a9ca411f66f860f0bb04e25da2912b2c",
+    "computer": "e9eaaf27921b74517dca392e4e48ba5b9c1f17345ad66ba832add177cb270bc5",
+    "booth": "4e43a7a7da706fc0c62d42861aa1c0b11f180d853a948d0a56669fe629c25528"
+  },
+  "studio-live": {
+    "collision": "2ef9e355c8cb16a48f764cd0f42c055088aeaeff80d68e656977643a44fc7657",
+    "spawn": "e45dd43b4db01ad28d91140ca1ac067b56f8c2b5323cc588cbb9d1a7db6deba7",
+    "door": "1e5a596674223de74cf7f4daa44a35ee8e77bc6c90fb135cdce11b0e39ac46e7",
+    "seat": "4b0c7623dfb5ccccc840e4243454dae0631412da0144d99c3dd5e9a231d08720",
+    "light": "4fa171e91973dd16aa6cb576cf4013fd85a0b8a171dcb174b50faf3400649c91",
+    "computer": "dc77f82a6e425b96216f02c3d22c42ce2b46c991b88c13cc3212b24d606dba05",
+    "booth": "4b885fab4eddd2518ccbd85828d3cbcc5c10d5e2e7bf8a15dc5e1f8af5b09ffb"
+  }
+}

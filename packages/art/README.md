@@ -549,3 +549,19 @@ maps do not grow. Only the four design maps reference `studio-design-interior`
 dedicated image collection under `props/studio-designs/`). New entries append
 within these sets. The layout builder resolves material/prop names into their
 owning tileset; the appearance and object/collision layouts are unchanged.
+
+
+## Per-design studio exit doors (#612)
+
+`props/exit_doors.py` draws the approved five 32×64 doors and the 64×64 framed
+record plate with shared palette tokens and generated exterior outlines. They
+live in `studio-designs.tsj`; the existing `vinyl-exit-door` tile ID is retained
+as the actual exit sprite, and its extra overlay object is removed. The default
+studio references this collection without changing any shared fixture sprites.
+
+`exit-door-clearance` rejects a wall-mounted prop whose half-open rectangle
+intersects an exit sprite rectangle. Edge contact is allowed, including the
+vinyl record plate at x=224 ending exactly where its door begins at x=288.
+The regression fixture `tests/fixtures/pre-612-object-layers.json` records SHA-256
+hashes of each non-props object layer from the pre-612 main branch; all five
+maps must preserve those layers, including object IDs and properties.

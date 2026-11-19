@@ -842,11 +842,15 @@ def _studio_design(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
         yield "exit must be one tile directly in front of the top wall (y=64)"
     if (spawn.x, spawn.y, spawn.width, spawn.height) != (door.x, door.y + TILE, TILE, TILE):
         yield "spawn must be the walkable tile directly below the exit"
-    glass_doors = [
-        o for o in m.objects if o.gid and m.tile(o.gid) and m.tile(o.gid).name == "glass-door"
+    exit_doors = [
+        o
+        for o in m.objects
+        if o.gid
+        and m.tile(o.gid)
+        and m.tile(o.gid).name == m.name.removeprefix("studio-") + "-exit-door"
     ]
-    if not any(o.x == door.x and o.y == door.y for o in glass_doors):
-        yield "exit needs the default glass-door sprite in the top wall"
+    if not any(o.x == door.x and o.y == door.y for o in exit_doors):
+        yield "exit needs its design exit-door sprite in the top wall"
     grid = WalkGrid.from_map(m)
     reachable = grid.reachable(cells_of(spawn))
     walkable = {(x, y) for y in range(m.height) for x in range(m.width) if grid.walkable((x, y))}
@@ -858,3 +862,26 @@ def _studio_design(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
 
     if len(map_bytes(web_map(m.raw, tileset_outputs(), used_only=True))) > 60 * 1024:
         yield "web map exceeds 60 KB"
+
+
+@rule("exit-door-clearance")
+def _exit_door_clearance(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
+    """Wall props must leave the full exit sprite rectangle unobscured.
+
+    Use half-open rectangles: a decoration touching the door edge is legal.
+    Include the legacy glass door so older layouts get the same protection.
+    """
+    props = [(o, m.tile(o.gid)) for o in m.objects if o.layer == "props" and o.gid]
+    exits = [
+        o
+        for o, tile in props
+        if tile and (tile.name == "glass-door" or tile.name.endswith("-exit-door"))
+    ]
+    for door in exits:
+        dx0, dy0, dx1, dy1 = door.rect()
+        for obj, tile in props:
+            if obj.id == door.id or not tile or not tile.prop("wallMounted"):
+                continue
+            x0, y0, x1, y1 = obj.rect()
+            if x0 < dx1 and dx0 < x1 and y0 < dy1 and dy0 < y1:
+                yield f"{obj.describe()}: wall prop intersects exit-door #{door.id}"

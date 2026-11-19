@@ -46,7 +46,7 @@ def test_constraints_reject_disconnected_floor(tmp_path):
         ("seat", "seat count"),
         ("light", "light count"),
         ("booth", "reachable unblocked cell"),
-        ("glass-door", "glass-door sprite"),
+        ("listening-exit-door", "exit-door sprite"),
     ],
 )
 def test_design_limits_are_enforced(tmp_path, change, message):
@@ -69,7 +69,7 @@ def test_design_limits_are_enforced(tmp_path, change, message):
         layers[change]["objects"][0].update(x=0, y=0, width=32, height=32)
     else:
         layers["props"]["objects"] = [
-            o for o in layers["props"]["objects"] if o["name"] != "glass-door"
+            o for o in layers["props"]["objects"] if o["name"] != "listening-exit-door"
         ]
     path = tmp_path / "studio-listening.tmj"
     path.write_text(json.dumps(raw))
@@ -182,10 +182,6 @@ def test_shared_tilesets_and_existing_web_maps_keep_main_bytes():
             "82e2c6773b9833c92f822c95467a7621e1a8e8177bebfdf9c02fa2387b1c202d",
         ),
         (
-            "apps/web/public/assets/art/maps/studio.json",
-            "870e0b145fd781d70b24e0af954542ef209a8ea3e1cf9675b49cec99247da782",
-        ),
-        (
             "apps/web/public/assets/art/maps/hall-1f.json",
             "158051269c8b7f5ee0dccb3f3af6bdf01f5532006b16494494f333fabf53a845",
         ),
@@ -207,36 +203,8 @@ def test_original_maps_and_all_shared_sprite_images_match_main_baseline():
         (Path(__file__).parent / "fixtures/pre-m18-shared-assets.json").read_text()
     )
     assert len(expected) == 87
+    # #612 changes only the default studio exit prop and its web representation.
+    expected.pop("maps/studio.tmj")
+    expected.pop("apps/web/public/assets/art/maps/studio.json")
     for path, digest in expected.items():
         assert hashlib.sha256((REPO / path).read_bytes()).hexdigest() == digest, path
-
-
-def test_vinyl_exit_has_unobscured_bright_door_overlay():
-    """Record sleeves must stay behind the exit, with no new walking obstacle."""
-    from loft_art.maps.tmj import load_map
-
-    m = load_map(REPO / "maps/studio-vinyl.tmj")
-    props = [o for o in m.objects if o.gid]
-    door = next(o for o in props if m.tile(o.gid).name == "glass-door")
-    finish = next(o for o in props if m.tile(o.gid).name == "vinyl-exit-door")
-    assert finish.rect() == door.rect()
-    assert props.index(finish) > max(
-        i for i, o in enumerate(props) if m.tile(o.gid).name == "record-wall"
-    )
-    assert not m.tile(finish.gid).prop("collides")
-
-
-def test_vinyl_exit_finish_keeps_silhouette_and_brightens_glass():
-    from PIL import ImageStat
-
-    from loft_art.interior.doors import glass_door
-    from loft_art.props.studio_designs import vinyl_exit_door
-
-    source = glass_door().image()
-    finish = vinyl_exit_door().image()
-    assert finish.size == source.size == (32, 64)
-    assert finish.getchannel("A").tobytes() == source.getchannel("A").tobytes()
-    pane = (4, 36, 27, 63)
-    assert ImageStat.Stat(finish.convert("L").crop(pane)).mean[0] > (
-        ImageStat.Stat(source.convert("L").crop(pane)).mean[0] + 15
-    )

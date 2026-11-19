@@ -370,10 +370,10 @@
       "name": "props",
       "objects": [
         {
-          "gid": 1013,
+          "gid": 5023,
           "height": 64,
           "id": 5,
-          "name": "glass-door",
+          "name": "listening-exit-door",
           "rotation": 0,
           "type": "",
           "visible": true,
