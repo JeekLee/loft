@@ -85,6 +85,22 @@ id order (append only) and write `props/{lpbar,studio}/<name>.png` plus
 - No glow is drawn; lamps are bodies only (`light` map objects add the glow).
 - The studio tileset reuses `props/lpbar/potted-plant.png`.
 
+### Door easel (M23)
+
+`generators/easel_props.py` registers the dedicated `easel` image collection
+(`maps/tilesets/easel.tsj`, tile 0: `studio-easel`) and writes
+`apps/web/public/assets/art/props/easel/studio-easel.png`. Its drawing lives in
+`props/easel.py`: a wooden frame and legs, cork face, and three pinned paper
+notes without text, using only existing palette names and the automatic outline.
+
+The static sprite is **32×32**, with an outlined **16×26** drawing. Its feet
+anchor is **(16, 32)** (bottom-centre, measured on pixel edges); floor contact
+is the canvas bottom. This matches mockup ①'s small easel beside a 32×64 door.
+There is one frame: existing door/hall-board assets have no focus variant.
+Intended placement: **right of each 2F+ door, offset decided by EASEL**. No
+easel goes beside the 1F public doors. It is non-colliding and client-placed;
+no source map, collision rectangle or existing map tileset changes are needed.
+
 ### Prop scale (H = 32 px)
 
 Keep the 32×32 grid and the one-tile, two-head-tall 32×32 character frame.
