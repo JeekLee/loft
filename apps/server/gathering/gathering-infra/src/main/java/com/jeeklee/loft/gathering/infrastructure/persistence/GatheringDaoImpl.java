@@ -32,4 +32,11 @@ class GatheringDaoImpl implements GatheringDao {
                 .map(GatheringEntityMapper::toDomain)
                 .toList();
     }
+
+    @Override
+    public List<StudioGathering> visibleForVenue(String key, Instant now) {
+        return jpa.visibleForVenue(key, now, now.plus(Duration.ofDays(30))).stream()
+                .map(GatheringEntityMapper::toDomain)
+                .toList();
+    }
 }

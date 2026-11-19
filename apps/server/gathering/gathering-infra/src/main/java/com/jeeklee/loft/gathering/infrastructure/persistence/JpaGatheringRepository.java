@@ -18,6 +18,12 @@ public interface JpaGatheringRepository extends JpaRepository<GatheringJpaEntity
             nativeQuery = true)
     List<GatheringJpaEntity> visible(Instant now, Instant horizon);
 
+    @Query(
+            value =
+                    "select * from loft.gathering where venue_key=:key and cancelled_at is null and effective_ends_at>:now and starts_at<:horizon order by starts_at",
+            nativeQuery = true)
+    List<GatheringJpaEntity> visibleForVenue(String key, Instant now, Instant horizon);
+
     @Modifying
     @Query(
             value =
