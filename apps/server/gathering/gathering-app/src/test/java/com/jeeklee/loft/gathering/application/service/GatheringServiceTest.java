@@ -56,6 +56,19 @@ class GatheringServiceTest {
     }
 
     @Test
+    void studioListUsesOnlyTheVenueScopedVisibleQuery() {
+        var dao = mock(GatheringDao.class);
+        when(dao.visibleForVenue(STUDIO, NOW)).thenReturn(List.of());
+        when(dao.visible(NOW)).thenReturn(List.of());
+        var queries = new GatheringQueries(dao, venues, friends, service, clock);
+        assertThat(queries.publicList(OWNER, STUDIO).items()).isEmpty();
+        verify(dao).visibleForVenue(STUDIO, NOW);
+        verify(dao, never()).visible(any());
+        queries.publicList(OWNER, null);
+        verify(dao).visible(NOW);
+    }
+
+    @Test
     void capCountsScheduledOnlyAndExcludesTheEditedOne() {
         var live = create("21:00", "21:30");
         for (int h = 22; h < 27; h++) {
@@ -281,6 +294,12 @@ class GatheringServiceTest {
 
         public int purge(Instant cutoff, int limit) {
             throw new UnsupportedOperationException();
+        }
+
+        public List<StudioGathering> visibleForVenue(String key, Instant now) {
+            return visible(now).stream()
+                    .filter(g -> g.venue().key().equals(key))
+                    .toList();
         }
 
         public List<StudioGathering> visible(Instant now) {

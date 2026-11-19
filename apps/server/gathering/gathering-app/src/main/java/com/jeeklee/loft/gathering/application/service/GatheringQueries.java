@@ -43,8 +43,8 @@ public class GatheringQueries {
 
     public Page publicList(UUID user, @Nullable String studio) {
         var now = clock.instant();
-        var items = dao.visible(now).stream()
-                .filter(g -> studio == null || g.venue().key().equals(studio))
+        var visible = studio == null ? dao.visible(now) : dao.visibleForVenue(studio, now);
+        var items = visible.stream()
                 .sorted(Comparator.comparingInt((StudioGathering g) -> g.state(now) == GatheringState.LIVE ? 0 : 1)
                         .thenComparing(g -> g.schedule().startsAt())
                         .thenComparing(g -> g.id().value()))

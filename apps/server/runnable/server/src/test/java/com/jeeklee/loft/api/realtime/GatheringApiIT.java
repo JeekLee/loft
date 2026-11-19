@@ -220,6 +220,37 @@ class GatheringApiIT {
     }
 
     @Test
+    void studioVisibleListExcludesOtherVenuesCancelledEndedAndBeyondHorizon() throws Exception {
+        var running = live();
+        var scheduled = future();
+        var cancelled = service.create(owner.id(), studio, false, command(2, "21:00", "22:00"));
+        service.cancel(owner.id(), cancelled.id().value(), false, 0);
+        var ended = service.create(owner.id(), studio, false, command(3, "21:00", "22:00"));
+        jdbc.update(
+                "update loft.gathering set starts_at=?,ends_at=? where id=?",
+                Timestamp.from(clock.instant().minusSeconds(7200)),
+                Timestamp.from(clock.instant().minusSeconds(3600)),
+                ended.id().value());
+        var far = service.create(owner.id(), studio, false, command(4, "21:00", "22:00"));
+        jdbc.update(
+                "update loft.gathering set starts_at=?,ends_at=? where id=?",
+                Timestamp.from(clock.instant().plus(Duration.ofDays(31))),
+                Timestamp.from(clock.instant().plus(Duration.ofDays(31)).plusSeconds(3600)),
+                far.id().value());
+        service.create(admin.id(), "hall", true, command(1, "21:00", "22:00"));
+        service.create(admin.id(), "public-1", true, command(1, "21:00", "22:00"));
+        var response = tree(http.get("/api/studios/" + studio + "/gatherings", other.cookie()));
+        List<String> ids = new ArrayList<>();
+        response.path("items").forEach(item -> ids.add(item.path("id").asText()));
+        assertThat(ids).containsExactly(running.id().value(), scheduled.id().value());
+        assertThat(tree(http.get("/api/studios/missing/gatherings", other.cookie()))
+                        .path("items"))
+                .isEmpty();
+        assertThat(tree(http.get("/api/gatherings", other.cookie())).path("items"))
+                .hasSize(4);
+    }
+
+    @Test
     void ownerRestCrudIdempotencyAndShapes() throws Exception {
         String base = "/api/me/studio/gatherings";
         String body = payload(1, "21:00", "22:00");

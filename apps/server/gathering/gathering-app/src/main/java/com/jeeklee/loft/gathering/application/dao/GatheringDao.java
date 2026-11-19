@@ -10,4 +10,6 @@ public interface GatheringDao {
     List<StudioGathering> venue(String key);
 
     List<StudioGathering> visible(Instant now);
+
+    List<StudioGathering> visibleForVenue(String key, Instant now);
 }
