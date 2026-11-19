@@ -67,6 +67,7 @@ class StudioEaselApiIT {
         var initial = http.get(path, outsider);
         assertThat(initial.statusCode()).isEqualTo(200);
         var body = json.readTree(initial.body());
+        assertThat(body.path("serverNow").asText()).isEqualTo(clock.instant().toString());
         assertThat(body.get("intro").isNull()).isTrue();
         assertThat(body.path("owner").path("displayName").asText()).isEqualTo("이젤주인");
         assertThat(body.path("announcements").size()).isZero();
@@ -93,6 +94,7 @@ class StudioEaselApiIT {
         assertThat(easel.get("nextChangeAt").asText()).isEqualTo("2026-11-19T15:00:00Z");
         ((EaselClock) clock).set(Instant.parse("2026-11-19T15:00:01Z"));
         var expired = json.readTree(http.get(path, outsider).body());
+        assertThat(expired.path("serverNow").asText()).isEqualTo(clock.instant().toString());
         assertThat(expired.path("announcements").size()).isZero();
         assertThat(expired.get("nextChangeAt").isNull()).isTrue();
         assertThat(http.send(
@@ -108,6 +110,7 @@ class StudioEaselApiIT {
         assertThat(future.path("nextChangeAt").asText()).isEqualTo("2026-11-20T15:00:00Z");
         ((EaselClock) clock).set(Instant.parse("2026-11-20T15:00:01Z"));
         var started = json.readTree(http.get(path, outsider).body());
+        assertThat(started.path("serverNow").asText()).isEqualTo(clock.instant().toString());
         assertThat(started.path("announcements").get(0).get("title").asText()).isEqualTo("예정 공지");
         assertThat(started.get("nextChangeAt").isNull()).isTrue();
         for (String missing : new String[] {"public-1", "unknown"})

@@ -34,6 +34,7 @@ public class StudioEaselController implements StudioEaselApi {
                 content.items().stream()
                         .map(a -> StudioAnnouncementController.item(a, clock))
                         .toList(),
-                content.nextChangeAt());
+                content.nextChangeAt(),
+                clock.instant());
     }
 }

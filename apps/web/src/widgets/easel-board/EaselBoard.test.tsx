@@ -9,7 +9,7 @@ import { EaselBoard } from './EaselBoard';
 import { activeWindowStore, openEasel } from '@/features/game-shell';
 const useDoor = vi.fn();
 vi.mock('@/entities/world', () => ({ useWorld: () => ({ useDoor, onStudioEntered: () => () => {}, store: createStore(() => ({ floor: { number: 2 }, slots: {} })) }) }));
-const response = { studioId: 's', name: '작업실', floor: 2, slot: 1, intro: '같이 곡을 만들어요' as string | null, owner: { userId: 'u', displayName: '루나', tag: '1234' }, photoVersion: 1, announcements: [], nextChangeAt: null as string | null };
+const response = { serverNow: new Date().toISOString(), studioId: 's', name: '작업실', floor: 2, slot: 1, intro: '같이 곡을 만들어요' as string | null, owner: { userId: 'u', displayName: '루나', tag: '1234' }, photoVersion: 1, announcements: [], nextChangeAt: null as string | null };
 let data = { ...response };
 let reads = 0;
 let items: Gathering[] = [];
@@ -34,6 +34,7 @@ it.each([0, 1])('omits an absent intro but retains reporting only with a photo (
 it('refetches at nextChangeAt with a fake clock', async () => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
   vi.setSystemTime(new Date('2026-11-19T12:00:00Z'));
+  data.serverNow = new Date().toISOString();
   data.nextChangeAt = '2026-11-19T12:00:10Z';
   mount();
   await act(async () => { await vi.advanceTimersByTimeAsync(1); });

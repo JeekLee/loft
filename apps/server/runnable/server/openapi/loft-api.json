@@ -12871,6 +12871,11 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "serverNow" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Server instant when the response is produced"
+          },
           "slot" : {
             "type" : "integer",
             "format" : "int32"
@@ -12879,7 +12884,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "announcements", "floor", "intro", "name", "nextChangeAt", "owner", "photoVersion", "slot", "studioId" ]
+        "required" : [ "announcements", "floor", "intro", "name", "nextChangeAt", "owner", "photoVersion", "serverNow", "slot", "studioId" ]
       },
       "StudioInfo" : {
         "type" : "object",
