@@ -37,7 +37,7 @@ async function setup(page: Page, width: number, { intro = true, locked = false, 
   // A request which reaches the closed backend is always a missing fixture, never silently ignored.
   page.on('response', response => { if (response.url().includes('/api/') && response.status() >= 500) unexpected.push(response.url()); });
   const room = { studioId: 'room', name: '비밀 작업실', ownerUserId: 'owner', locked, kind: StudioKind.ALLOCATED, floorId: '2', slot: 1 };
-  const person = { userId: 'me', displayName: '하늘', tag: '0001', appearance: avatar.default, x: 144, y: off || atDoor ? 112 : 144 };
+  const person = { userId: 'me', displayName: '하늘', tag: '0001', appearance: avatar.default, x: atDoor ? 160 : 144, y: off || atDoor ? 112 : 144 };
   const corridor = { seq: 1n, selfUserId: 'me', floor: { floorId: '2', number: 2, mapId: 'floor-template' }, presences: [person], slots: [{ slot: 1, studioId: 'room', name: room.name, state: locked ? StudioSlotState.LOCKED : StudioSlotState.OCCUPIED, intro: data.intro ?? '', photoVersion: 1n }, { slot: 2, state: StudioSlotState.EMPTY }, { slot: 3, state: StudioSlotState.EMPTY }, { slot: 4, state: StudioSlotState.EMPTY }] };
   let inside = false;
   const inRoom = () => ({ ...corridor, studio: room, floor: { ...corridor.floor, mapId: 'studio' }, presences: [{ ...person, x: 208, y: 112 }], slots: [] });
@@ -66,7 +66,7 @@ async function open(page: Page, width: number) {
   return dialog;
 }
 for (const width of [1920, 412]) {
-  test(`${width}px door E retains normal entry while easels are enabled`, async ({ page }) => {
+  test(`${width}px door E wins at the real door/easel midpoint`, async ({ page }) => {
     const state = await setup(page, width, { atDoor: true });
     await waitForPrompt(page, ko.world.map.openPrompt);
     expect((await mapView(page))?.doorIntro).toBeNull();
