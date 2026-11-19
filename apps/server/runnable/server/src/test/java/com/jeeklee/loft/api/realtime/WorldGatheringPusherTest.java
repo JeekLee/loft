@@ -43,7 +43,9 @@ class WorldGatheringPusherTest {
     void flagOffNeverQueues() {
         var world = mock(WorldRuntime.class);
         var pusher = new WorldGatheringPusher(
-                world, new FeatureProperties(false, false, false, false, false), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+                world,
+                new FeatureProperties(false, false, false, false, false),
+                Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
         pusher.changed();
         pusher.flush();
         verifyNoInteractions(world);

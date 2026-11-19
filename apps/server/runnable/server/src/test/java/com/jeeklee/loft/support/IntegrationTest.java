@@ -39,7 +39,6 @@ import org.springframework.context.annotation.Import;
             // M22 messages on in tests (ruling R4); MessageFeatureFlagIT turns it off.
             "loft.features.messages=true",
             "loft.features.studio-neon=true",
-
             "loft.features.studio-events=true",
             "loft.voice.livekit.url=ws://127.0.0.1:9",
             "loft.voice.livekit.api-key=test-livekit-key",
