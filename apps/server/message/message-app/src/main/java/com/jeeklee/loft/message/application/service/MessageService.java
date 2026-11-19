@@ -107,7 +107,7 @@ public class MessageService {
                 conversation.id().value(),
                 sender.value(),
                 recipient.value(),
-                message.body().preview(),
+                message.preview(),
                 message.createdAt()));
         changes.sent(conversation.id(), message.id());
         Conversation stored = dao.conversation(conversation.id()).orElseThrow();

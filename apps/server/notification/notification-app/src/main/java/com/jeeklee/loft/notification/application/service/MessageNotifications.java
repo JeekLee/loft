@@ -89,6 +89,15 @@ public class MessageNotifications {
         repository.forgetMessagePreviews(sender).forEach(c -> changes.changed(c.recipient(), List.of(c.id())));
     }
 
+    /** Keeps the item/count/read state; a newer collapsed message's preview must remain intact (M23 R28). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void redactPreviews(List<String> messageIds, List<UUID> recipients, String preview) {
+        if (messageIds.isEmpty() || recipients.isEmpty()) return;
+        repository
+                .redactMessagePreviews(messageIds, recipients, preview)
+                .forEach(c -> changes.changed(c.recipient(), List.of(c.id())));
+    }
+
     /**
      * The message BC forgot every message of {@code user} (account deletion, under that user's message locks; rulings
      * R30/R32): their own inbox goes (M20 R10; a send to them that was in flight has committed its item by now) and

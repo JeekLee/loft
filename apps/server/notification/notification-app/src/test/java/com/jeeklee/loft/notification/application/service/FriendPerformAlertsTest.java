@@ -291,6 +291,29 @@ class FriendPerformAlertsTest {
         }
 
         @Override
+        public List<MessageChange> redactMessagePreviews(
+                Collection<String> messageIds, Collection<UUID> recipients, String preview) {
+            List<MessageChange> changed = new ArrayList<>();
+            rows.replaceAll(n -> {
+                if (n.kind() != NotificationKind.MESSAGE_RECEIVED
+                        || !recipients.contains(n.recipient().value())) return n;
+                var m = (NotificationPayload.Message) n.payload();
+                if (!messageIds.contains(m.lastMessageId()) || m.preview().equals(preview)) return n;
+                changed.add(new MessageChange(n.recipient().value(), n.id().value()));
+                return new Notification(
+                        n.id(),
+                        n.recipient(),
+                        n.kind(),
+                        n.actor(),
+                        new NotificationPayload.Message(m.conversationId(), m.count(), preview, m.lastMessageId()),
+                        n.dedupeKey(),
+                        n.createdAt(),
+                        n.readAt());
+            });
+            return changed;
+        }
+
+        @Override
         public List<MessageChange> forgetMessagePreviews(UUID actor) {
             List<MessageChange> changed = new ArrayList<>();
             rows.replaceAll(n -> {

@@ -60,4 +60,8 @@ public interface NotificationRepository {
      * counterpart keeps no copy of a deleted user's messages). Rows, counts and read state stay.
      */
     List<MessageChange> forgetMessagePreviews(UUID actor);
+
+    /** Neutralizes only previews whose current last message was redacted (M23 R28), read items included. */
+    List<MessageChange> redactMessagePreviews(
+            Collection<String> messageIds, Collection<UUID> recipients, String preview);
 }

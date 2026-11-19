@@ -22,6 +22,8 @@ message ConversationLastMessage {
   // One line, at most 80 code points.
   string preview = 3;
   int64 created_at_ms = 4;
+  // TEXT or GATHERING_INVITE; unknown kinds render as text.
+  string kind = 5;
 }
 
 // One conversation from the receiver's point of view.
@@ -36,13 +38,15 @@ message ConversationSummary {
   optional string refusal = 6;
 }
 
-// Plain text: render as text only.
+// Plain text body (invitation titles are also text). Kind/id let newer clients resolve an invitation card.
 message MessageItem {
   string id = 1;
   string conversation_id = 2;
   string sender_id = 3;
   string body = 4;
   int64 created_at_ms = 5;
+  string kind = 6;
+  optional string gathering_id = 7;
 }
 
 // Direct (seq 0), after commit, to all of a participant's connections including unjoined tabs (ruling R11). Sent on a

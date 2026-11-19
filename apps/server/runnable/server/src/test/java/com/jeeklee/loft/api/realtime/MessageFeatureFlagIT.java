@@ -39,6 +39,92 @@ class MessageFeatureFlagIT {
     @Autowired
     org.springframework.jdbc.core.JdbcTemplate jdbc;
 
+    @Autowired
+    com.jeeklee.loft.gathering.application.service.GatheringCreation gatheringCreation;
+
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioApplicationService applications;
+
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioAllocationService allocation;
+
+    @Autowired
+    java.time.Clock clock;
+
+    @Autowired
+    com.jeeklee.loft.message.application.service.GatheringInvitations invitations;
+
+    @Test
+    void takedownAlsoRedactsRetainedInboxRowsWhileMessagesAreOff() {
+        var api = new MessageItSupport(new LoftHttp(port));
+        var owner = api.login("redact-off-owner@example.com", "이전주인");
+        var friend = api.login("redact-off-friend@example.com", "이전친구");
+        String gathering = UUID.randomUUID().toString();
+        assertThat(invitations.send(owner.id(), gathering, "숨길 제목", java.util.List.of(friend.id())))
+                .isOne();
+        String message =
+                jdbc.queryForObject("select id from loft.message where gathering_id=?", String.class, gathering);
+        String payload = "{\"conversationId\":\"c\",\"count\":1,\"lastMessageId\":\"" + message
+                + "\",\"preview\":\"이벤트 초대: 숨길 제목\"}";
+        jdbc.update(
+                "insert into loft.notification(id,recipient_id,kind,actor_id,payload,dedupe_key,created_at) values (?,?,'MESSAGE_RECEIVED',?,cast(? as jsonb),?,now())",
+                UUID.randomUUID().toString(),
+                friend.id(),
+                owner.id(),
+                payload,
+                "message:" + message);
+        invitations.redact(gathering);
+        assertThat(jdbc.queryForObject(
+                        "select payload->>'preview' from loft.notification where recipient_id=?",
+                        String.class,
+                        friend.id()))
+                .isEqualTo("이벤트 초대");
+    }
+
+    @Test
+    void gatheringCreationWithMessagesOffNeverInvitesFriends() {
+        var http = new LoftHttp(port);
+        var api = new MessageItSupport(http);
+        var admin = api.login("owner@example.com", "사장님");
+        var owner = api.login("invite-off-owner@example.com", "초대주인");
+        var friend = api.login("invite-off-friend@example.com", "초대친구");
+        var studio = allocation
+                .approve(
+                        applications.submit(
+                                new com.jeeklee.loft.studio.domain.model.MemberId(
+                                        owner.id().toString()),
+                                "초대방",
+                                ""),
+                        new com.jeeklee.loft.studio.domain.model.MemberId(
+                                admin.id().toString()))
+                .studioId()
+                .value();
+        jdbc.update(
+                "insert into loft.social_friendships(user_low,user_high,created_at) values (least(?::uuid,?::uuid),greatest(?::uuid,?::uuid),now())",
+                owner.id(),
+                friend.id(),
+                owner.id(),
+                friend.id());
+        var created = gatheringCreation.create(
+                owner.id(),
+                studio,
+                false,
+                new com.jeeklee.loft.gathering.application.service.GatheringCommand(
+                        "공연",
+                        com.jeeklee.loft.gathering.domain.model.GatheringKind.PERFORMANCE,
+                        "",
+                        java.time.LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Seoul")))
+                                .plusDays(1),
+                        "21:00",
+                        "22:00",
+                        true,
+                        UUID.randomUUID()));
+        assertThat(created.invitedCount()).isZero();
+        assertThat(created.notifyFriends()).isFalse();
+        assertThat(jdbc.queryForObject("select count(*) from loft.message", Integer.class))
+                .isZero();
+    }
+
     @Test
     void everyEndpointIs404AndNothingIsPushed() throws Exception {
         var http = new LoftHttp(port);

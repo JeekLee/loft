@@ -12,11 +12,17 @@ import org.springframework.web.bind.annotation.RestController;
 @ConditionalOnProperty(name = "loft.features.studio-events", havingValue = "true")
 public class GatheringsController implements GatheringsApi {
     private final GatheringService service;
+    private final GatheringCreation creation;
     private final GatheringQueries queries;
     private final HttpServletRequest request;
 
-    public GatheringsController(GatheringService service, GatheringQueries queries, HttpServletRequest request) {
+    public GatheringsController(
+            GatheringService service,
+            GatheringCreation creation,
+            GatheringQueries queries,
+            HttpServletRequest request) {
         this.service = service;
+        this.creation = creation;
         this.queries = queries;
         this.request = request;
     }
@@ -58,7 +64,7 @@ public class GatheringsController implements GatheringsApi {
     @Override
     public GatheringResponses.Created createMine(GatheringRequests.Form body) {
         var user = me();
-        var g = service.create(user, service.ownedVenue(user), false, body.command(true));
+        var g = creation.create(user, service.ownedVenue(user), false, body.command(true));
         return new GatheringResponses.Created(
                 GatheringResponses.Item.of(queries.mutation(user, g, true)), g.invitedCount());
     }
@@ -98,7 +104,7 @@ public class GatheringsController implements GatheringsApi {
     @Override
     public GatheringResponses.Created createAdmin(String venue, GatheringRequests.Form body) {
         var user = me();
-        var g = service.create(user, venue, true, body.command(true));
+        var g = creation.create(user, venue, true, body.command(true));
         return new GatheringResponses.Created(
                 GatheringResponses.Item.of(queries.mutation(user, g, false)), g.invitedCount());
     }

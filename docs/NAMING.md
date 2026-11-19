@@ -366,3 +366,10 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 | GTH-016 | 지금 찾아갈 수 있는 작업실 이벤트가 아니에요 |
 
 GTH-016은 알 수 없음·진행 중 아님·홀 이벤트 방문 거절이다. 잠금·입장 금지·정원은 기존 STU 방문 오류와 한국어 문구를 재사용한다.
+
+### M23 invitation messages
+
+- `MessageKind`: `TEXT` | `GATHERING_INVITE`; `Message.gatheringId` is present iff GATHERING_INVITE. The id is opaque to message BC; no gathering dependency or FK.
+- `Message.INVITATION_PREVIEW` = `"이벤트 초대"`. `Message.preview()` appends `": " + title` for a non-redacted invitation; redacted bodies are empty and previews stay the constant. TEXT keeps MessageBody.preview().
+- `GatheringInvitations.send(ownerId, gatheringId, title, recipientIds)` returns deliveredCount; one per owner→recipient per rolling 24 h, idempotent per gathering/conversation, silent refusal, no quota/send budget. `redact(gatheringId)` keeps kind/id while blanking bodies.
+- `MessagesRedacted(messageIds, recipientIds, preview)` (M23 R28): message-app event inside TAKEDOWN redaction; notification consumes it BEFORE_COMMIT to neutralize only matching lastMessageId previews, preserving counts and read state, including retained rows while messages are off.

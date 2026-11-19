@@ -8,14 +8,14 @@ import {
 
 const summary = (id: string, over: Partial<ConversationSummary> = {}): ConversationSummary => ({
   id, counterpart: { userId: `user-${id}`, displayName: `이름${id}`, tag: "1234", friend: false, deleted: false },
-  lastMessage: { id: `${id}-m1`, senderIsMe: false, preview: "안녕", createdAt: "2026-11-16T03:00:00.000Z" },
+  lastMessage: { kind: "TEXT", id: `${id}-m1`, senderIsMe: false, preview: "안녕", createdAt: "2026-11-16T03:00:00.000Z" },
   unreadCount: 0, canSend: true, refusal: null, ...over,
 });
 // Ids sort in time order like the server's UUIDv7 ids (S1): the list and the thread sort by them (FWW m2).
-const message = (id: string, conversationId: string, createdAt: string, senderId = "other"): MessageItem => ({ id, conversationId, senderId, body: id, createdAt });
+const message = (id: string, conversationId: string, createdAt: string, senderId = "other"): MessageItem => ({ kind: "TEXT", gatheringId: null, id, conversationId, senderId, body: id, createdAt });
 function setup() {
   const client = new QueryClient();
-  client.setQueryData<ConversationsData>(conversationsQueryKey, { pages: [{ items: [summary("b", { lastMessage: { id: "02-b", senderIsMe: false, preview: "b", createdAt: "2026-11-16T02:00:00.000Z" } }), summary("c", { lastMessage: { id: "01-c", senderIsMe: true, preview: "c", createdAt: "2026-11-16T01:00:00.000Z" } })], unreadConversations: 0, nextBefore: null }], pageParams: [null] });
+  client.setQueryData<ConversationsData>(conversationsQueryKey, { pages: [{ items: [summary("b", { lastMessage: { kind: "TEXT", id: "02-b", senderIsMe: false, preview: "b", createdAt: "2026-11-16T02:00:00.000Z" } }), summary("c", { lastMessage: { kind: "TEXT", id: "01-c", senderIsMe: true, preview: "c", createdAt: "2026-11-16T01:00:00.000Z" } })], unreadConversations: 0, nextBefore: null }], pageParams: [null] });
   client.setQueryData<ThreadData>(threadQueryKey("b"), { pages: [{ conversation: summary("b"), items: [message("m2", "b", "2026-11-16T02:00:00.000Z"), message("m1", "b", "2026-11-16T01:00:00.000Z", "me")], counterpartReadUpTo: null, nextBefore: null }], pageParams: [null] });
   return client;
 }
@@ -23,7 +23,7 @@ function setup() {
 describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
   it("a new message moves the conversation to the top, adds the bubble and sets the badge", () => {
     const client = setup();
-    const updated = summary("b", { unreadCount: 2, lastMessage: { id: "m3", senderIsMe: false, preview: "새 쪽지", createdAt: "2026-11-16T04:00:00.000Z" } });
+    const updated = summary("b", { unreadCount: 2, lastMessage: { kind: "TEXT", id: "m3", senderIsMe: false, preview: "새 쪽지", createdAt: "2026-11-16T04:00:00.000Z" } });
     applyMessagesChanged(client, { conversation: updated, added: [message("m3", "b", "2026-11-16T04:00:00.000Z")], unreadConversations: 1 });
     expect(conversationItems(client.getQueryData(conversationsQueryKey)).map(c => [c.id, c.unreadCount])).toEqual([["b", 2], ["c", 0]]);
     expect(messageBadgeCount(client.getQueryData(conversationsQueryKey))).toBe(1);
@@ -33,13 +33,13 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
 
   it("a conversation that is not listed yet is inserted at its place (newest first)", () => {
     const client = setup();
-    applyMessagesChanged(client, { conversation: summary("a", { lastMessage: { id: "0130-a", senderIsMe: false, preview: "a", createdAt: "2026-11-16T01:30:00.000Z" } }), added: [message("0130-a", "a", "2026-11-16T01:30:00.000Z")], unreadConversations: 2 });
+    applyMessagesChanged(client, { conversation: summary("a", { lastMessage: { kind: "TEXT", id: "0130-a", senderIsMe: false, preview: "a", createdAt: "2026-11-16T01:30:00.000Z" } }), added: [message("0130-a", "a", "2026-11-16T01:30:00.000Z")], unreadConversations: 2 });
     expect(conversationItems(client.getQueryData(conversationsQueryKey)).map(c => c.id)).toEqual(["b", "a", "c"]);
   });
 
   it("the same push twice (and an id already loaded) never duplicates", () => {
     const client = setup();
-    const change = { conversation: summary("b", { lastMessage: { id: "m3", senderIsMe: false, preview: "x", createdAt: "2026-11-16T04:00:00.000Z" } }), added: [message("m3", "b", "2026-11-16T04:00:00.000Z"), message("m2", "b", "2026-11-16T02:00:00.000Z")], unreadConversations: 1 };
+    const change = { conversation: summary("b", { lastMessage: { kind: "TEXT", id: "m3", senderIsMe: false, preview: "x", createdAt: "2026-11-16T04:00:00.000Z" } }), added: [message("m3", "b", "2026-11-16T04:00:00.000Z"), message("m2", "b", "2026-11-16T02:00:00.000Z")], unreadConversations: 1 };
     applyMessagesChanged(client, change);
     applyMessagesChanged(client, change);
     expect(threadMessages(client.getQueryData(threadQueryKey("b"))).map(m => m.id)).toEqual(["m3", "m2", "m1"]);
@@ -86,18 +86,33 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
       counterpartReadUpTo: "m1", unreadConversations: 3,
     }));
     const thread = client.getQueryData<ThreadData>(threadQueryKey("b"))!;
-    expect(thread.pages[0]!.items[0]).toEqual({ id: "m3", conversationId: "b", senderId: "other", body: "줄1\n줄2", createdAt: "2026-11-16T04:00:00.000Z" });
+    expect(thread.pages[0]!.items[0]).toEqual({ id: "m3", conversationId: "b", senderId: "other", body: "줄1\n줄2", createdAt: "2026-11-16T04:00:00.000Z", kind: "TEXT", gatheringId: null });
     expect(thread.pages[0]!.conversation).toMatchObject({ canSend: false, refusal: "MSG-004", counterpart: { friend: true } });
     expect(thread.pages[0]!.counterpartReadUpTo).toBe("m1");
     expect(messageBadgeCount(client.getQueryData(conversationsQueryKey))).toBe(3);
   });
 
+  it("preserves invitation metadata and falls back to text for an unknown protobuf kind", () => {
+    const client = setup();
+    for (const kind of ["GATHERING_INVITE", "FUTURE_KIND"]) {
+      client.setQueryData<ThreadData>(threadQueryKey(kind), { pages: [{ conversation: summary(kind, { lastMessage: null }), items: [], counterpartReadUpTo: null, nextBefore: null }], pageParams: [null] });
+      applyMessagePush(client, create(MessagesChangedSchema, {
+        conversation: { id: kind, counterpart: { userId: "friend" }, lastMessage: { id: kind, kind, preview: "이벤트 초대: 공연" } },
+        added: [{ id: kind, conversationId: kind, senderId: "friend", body: "공연", kind, gatheringId: "g" }],
+      }));
+      const thread = client.getQueryData<ThreadData>(threadQueryKey(kind))!;
+      const expected = kind === "GATHERING_INVITE" ? kind : "TEXT";
+      expect(thread.pages[0]!.items[0]).toMatchObject({ kind: expected, gatheringId: "g", body: "공연" });
+      expect(thread.pages[0]!.conversation.lastMessage?.kind).toBe(expected);
+    }
+  });
+
   it("I1: a read answer that arrives after a newer push never rolls the summary, the badge or unread back", () => {
     const client = setup();
-    const newer = summary("b", { unreadCount: 1, lastMessage: { id: "m3", senderIsMe: false, preview: "m3", createdAt: "2026-11-16T04:00:00.000Z" } });
+    const newer = summary("b", { unreadCount: 1, lastMessage: { kind: "TEXT", id: "m3", senderIsMe: false, preview: "m3", createdAt: "2026-11-16T04:00:00.000Z" } });
     applyMessagesChanged(client, { conversation: newer, added: [message("m3", "b", "2026-11-16T04:00:00.000Z")], unreadConversations: 1 });
     // The HTTP answer to "read up to m2" was computed before m3 existed.
-    const stale = summary("b", { unreadCount: 0, lastMessage: { id: "m2", senderIsMe: false, preview: "m2", createdAt: "2026-11-16T02:00:00.000Z" } });
+    const stale = summary("b", { unreadCount: 0, lastMessage: { kind: "TEXT", id: "m2", senderIsMe: false, preview: "m2", createdAt: "2026-11-16T02:00:00.000Z" } });
     applyMessagesChanged(client, { conversation: stale, added: [], unreadConversations: 0 });
     const row = conversationItems(client.getQueryData(conversationsQueryKey))[0]!;
     expect([row.id, row.lastMessage?.id, row.unreadCount]).toEqual(["b", "m3", 1]);
@@ -107,8 +122,8 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
 
   it("I1: a late push still adds its bubble and read receipt but not its older summary", () => {
     const client = setup();
-    applyMessagesChanged(client, { conversation: summary("b", { unreadCount: 0, lastMessage: { id: "m4", senderIsMe: true, preview: "m4", createdAt: "2026-11-16T05:00:00.000Z" } }), added: [message("m4", "b", "2026-11-16T05:00:00.000Z", "me")], unreadConversations: 0 });
-    applyMessagesChanged(client, { conversation: summary("b", { unreadCount: 1, lastMessage: { id: "m3", senderIsMe: false, preview: "m3", createdAt: "2026-11-16T04:00:00.000Z" } }), added: [message("m3", "b", "2026-11-16T04:00:00.000Z")], counterpartReadUpTo: "m2", unreadConversations: 1 });
+    applyMessagesChanged(client, { conversation: summary("b", { unreadCount: 0, lastMessage: { kind: "TEXT", id: "m4", senderIsMe: true, preview: "m4", createdAt: "2026-11-16T05:00:00.000Z" } }), added: [message("m4", "b", "2026-11-16T05:00:00.000Z", "me")], unreadConversations: 0 });
+    applyMessagesChanged(client, { conversation: summary("b", { unreadCount: 1, lastMessage: { kind: "TEXT", id: "m3", senderIsMe: false, preview: "m3", createdAt: "2026-11-16T04:00:00.000Z" } }), added: [message("m3", "b", "2026-11-16T04:00:00.000Z")], counterpartReadUpTo: "m2", unreadConversations: 1 });
     const thread = client.getQueryData<ThreadData>(threadQueryKey("b"))!;
     expect(threadMessages(thread).map(m => m.id)).toEqual(["m4", "m3", "m2", "m1"]);
     expect(thread.pages[0]!.counterpartReadUpTo).toBe("m2");
@@ -119,7 +134,7 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
 
   it("I1: for the same last message, a read (lower unread) is newer than an earlier push", () => {
     const client = setup();
-    const last = { id: "m3", senderIsMe: false, preview: "m3", createdAt: "2026-11-16T04:00:00.000Z" };
+    const last = { kind: "TEXT" as const, id: "m3", senderIsMe: false, preview: "m3", createdAt: "2026-11-16T04:00:00.000Z" };
     applyMessagesChanged(client, { conversation: summary("b", { unreadCount: 0, lastMessage: last }), added: [], unreadConversations: 0 });
     applyMessagesChanged(client, { conversation: summary("b", { unreadCount: 1, lastMessage: last }), added: [message("m3", "b", last.createdAt)], unreadConversations: 1 });
     expect(conversationItems(client.getQueryData(conversationsQueryKey))[0]!.unreadCount).toBe(0);
@@ -129,7 +144,7 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
   it("M6: the badge count lives on the first page only", () => {
     const client = setup();
     client.setQueryData<ConversationsData>(conversationsQueryKey, previous => ({ ...previous!, pages: [...previous!.pages, { items: [], unreadConversations: 0, nextBefore: null }], pageParams: [null, "x"] }));
-    applyMessagesChanged(client, { conversation: summary("c", { lastMessage: { id: "c-m9", senderIsMe: false, preview: "x", createdAt: "2026-11-16T09:00:00.000Z" }, unreadCount: 1 }), added: [], unreadConversations: 4 });
+    applyMessagesChanged(client, { conversation: summary("c", { lastMessage: { kind: "TEXT", id: "c-m9", senderIsMe: false, preview: "x", createdAt: "2026-11-16T09:00:00.000Z" }, unreadCount: 1 }), added: [], unreadConversations: 4 });
     const data = client.getQueryData<ConversationsData>(conversationsQueryKey)!;
     expect(data.pages.map(page => page.unreadConversations)).toEqual([4, 0]);
   });
@@ -145,7 +160,7 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
       unreadConversations: 1,
     }));
     // The read answer for b has the same last message and fewer unread, so on its own it looks current.
-    applyMessagesChanged(client, { conversation: summary("b", { lastMessage: { id: "02-b", senderIsMe: false, preview: "b", createdAt: "2026-11-16T02:00:00.000Z" } }), added: [], unreadConversations: 0 }, startedAt);
+    applyMessagesChanged(client, { conversation: summary("b", { lastMessage: { kind: "TEXT", id: "02-b", senderIsMe: false, preview: "b", createdAt: "2026-11-16T02:00:00.000Z" } }), added: [], unreadConversations: 0 }, startedAt);
     expect(messageBadgeCount(client.getQueryData(conversationsQueryKey))).toBe(1);
   });
 
@@ -153,7 +168,7 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
     const client = setup();
     client.setQueryData<ConversationsData>(conversationsQueryKey, previous => ({ ...previous!, pages: [{ ...previous!.pages[0]!, unreadConversations: 1 }] }));
     const startedAt = messagesPushVersion(client);
-    applyMessagesChanged(client, { conversation: summary("b", { lastMessage: { id: "02-b", senderIsMe: false, preview: "b", createdAt: "2026-11-16T02:00:00.000Z" } }), added: [], unreadConversations: 0 }, startedAt);
+    applyMessagesChanged(client, { conversation: summary("b", { lastMessage: { kind: "TEXT", id: "02-b", senderIsMe: false, preview: "b", createdAt: "2026-11-16T02:00:00.000Z" } }), added: [], unreadConversations: 0 }, startedAt);
     expect(messageBadgeCount(client.getQueryData(conversationsQueryKey))).toBe(0);
   });
 
@@ -161,10 +176,10 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
     const client = new QueryClient();
     // Jackson ISO_INSTANT drops a zero fraction; a push is rebuilt with toISOString(), which always writes it.
     const rest = message("0190-a", "b", "2026-11-16T10:00:00Z");
-    client.setQueryData<ThreadData>(threadQueryKey("b"), { pages: [{ conversation: summary("b", { lastMessage: { id: rest.id, senderIsMe: false, preview: "a", createdAt: rest.createdAt } }), items: [rest], counterpartReadUpTo: null, nextBefore: null }], pageParams: [null] });
+    client.setQueryData<ThreadData>(threadQueryKey("b"), { pages: [{ conversation: summary("b", { lastMessage: { kind: "TEXT", id: rest.id, senderIsMe: false, preview: "a", createdAt: rest.createdAt } }), items: [rest], counterpartReadUpTo: null, nextBefore: null }], pageParams: [null] });
     client.setQueryData<ConversationsData>(conversationsQueryKey, { pages: [{ items: [
-      summary("b", { lastMessage: { id: rest.id, senderIsMe: false, preview: "a", createdAt: rest.createdAt } }),
-      summary("c", { lastMessage: { id: "0180-c", senderIsMe: false, preview: "c", createdAt: "2026-11-16T09:59:59.900Z" } }),
+      summary("b", { lastMessage: { kind: "TEXT", id: rest.id, senderIsMe: false, preview: "a", createdAt: rest.createdAt } }),
+      summary("c", { lastMessage: { kind: "TEXT", id: "0180-c", senderIsMe: false, preview: "c", createdAt: "2026-11-16T09:59:59.900Z" } }),
     ], unreadConversations: 0, nextBefore: null }], pageParams: [null] });
     const at = BigInt(Date.parse("2026-11-16T10:00:00.400Z"));
     applyMessagePush(client, create(MessagesChangedSchema, {
@@ -183,11 +198,11 @@ describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
 
   it("FWW m2: a read-receipt push on a whole-second last message keeps the row in place", () => {
     const client = new QueryClient();
-    const last = { id: "0190-b", senderIsMe: true, preview: "b", createdAt: "2026-11-16T10:00:00Z" };
+    const last = { kind: "TEXT" as const, id: "0190-b", senderIsMe: true, preview: "b", createdAt: "2026-11-16T10:00:00Z" };
     // Both rows came over REST and their last messages share one whole millisecond; b's id is the later one.
     client.setQueryData<ConversationsData>(conversationsQueryKey, { pages: [{ items: [
       summary("b", { lastMessage: last }),
-      summary("a", { lastMessage: { id: "0189-a", senderIsMe: false, preview: "a", createdAt: "2026-11-16T10:00:00Z" } }),
+      summary("a", { lastMessage: { kind: "TEXT", id: "0189-a", senderIsMe: false, preview: "a", createdAt: "2026-11-16T10:00:00Z" } }),
     ], unreadConversations: 0, nextBefore: null }], pageParams: [null] });
     applyMessagePush(client, create(MessagesChangedSchema, {
       conversation: { id: "b", counterpart: { userId: "user-b", displayName: "이름b", tag: "1234", friend: false, deleted: false }, lastMessage: { id: last.id, senderIsMe: true, preview: "b", createdAtMs: BigInt(Date.parse(last.createdAt)) }, unreadCount: 0, canSend: true },

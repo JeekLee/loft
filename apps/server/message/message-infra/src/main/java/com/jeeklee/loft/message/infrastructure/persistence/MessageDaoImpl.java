@@ -134,6 +134,25 @@ class MessageDaoImpl implements MessageDao {
                 .getSingleResult());
     }
 
+    @Override
+    public boolean invitedSince(UserId sender, ConversationId conversation, Instant since) {
+        return Boolean.TRUE.equals(em.createNativeQuery("select exists(select 1 from loft.message where "
+                        + "sender_id=:s and conversation_id=:c and kind='GATHERING_INVITE' and created_at>:since)")
+                .setParameter("s", sender.value())
+                .setParameter("c", conversation.value())
+                .setParameter("since", since)
+                .getSingleResult());
+    }
+
+    @Override
+    public boolean invitationExists(String gatheringId, ConversationId conversation) {
+        return Boolean.TRUE.equals(em.createNativeQuery("select exists(select 1 from loft.message where "
+                        + "gathering_id=:g and conversation_id=:c and kind='GATHERING_INVITE')")
+                .setParameter("g", gatheringId)
+                .setParameter("c", conversation.value())
+                .getSingleResult());
+    }
+
     private Query conversations(String sql) {
         return em.createNativeQuery(sql, ConversationJpaEntity.class);
     }

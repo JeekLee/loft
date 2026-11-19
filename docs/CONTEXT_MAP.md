@@ -72,7 +72,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `social-infra` | `shared-kernel`, `social-app`, `social-domain`, `setting:database`, `identity-app`, `studio-app`, `moderation-app` |
 | `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
 | `message-infra` | `shared-kernel`, `message-app`, `message-domain`, `setting:database`, `identity-app`, `social-app`, `moderation-app` |
-| `gathering-infra` | `shared-kernel`, `setting:database`, `gathering-app`, `gathering-domain`, `identity-app`, `studio-app`, `social-app` (message-app 예약: INV) |
+| `gathering-infra` | `shared-kernel`, `setting:database`, `gathering-app`, `gathering-domain`, `identity-app`, `studio-app`, `social-app`, `message-app` |
 
 ## identity (M1 에서 구현)
 
@@ -232,6 +232,7 @@ graph LR
   notification --> social
   notification --> playback
   notification --> message
+  gathering --> message
   message --> identity
   message --> social
   message --> moderation
@@ -294,4 +295,6 @@ M20b WB: 웹 작업실·재생·작업실 관리 화면과 문 꾸밈은 항상 
 
 ## gathering
 
-ADR-0032. 모듈 `:gathering:gathering-{domain,app,infra,api}`. gathering-infra → identity-app, studio-app, social-app. message-app 간선은 INV의 초대 구현을 위해 예약되며 G에서는 사용하지 않는다.
+ADR-0032. 모듈 `:gathering:gathering-{domain,app,infra,api}`. gathering-infra → identity-app, studio-app, social-app, message-app. `gathering → message`는 생성 커밋 뒤 `GatheringInvitations.send`로 초대를 전달하고 TAKEDOWN 트랜잭션에서 `redact`로 본문을 지운다. message는 gathering id만 보관하며 역방향 의존이나 FK가 없다.
+
+M23 R28 uses the existing `notification → message` edge for `MessagesRedacted`: a BEFORE_COMMIT consumer neutralizes MESSAGE_RECEIVED previews whose lastMessageId was taken down and pushes their upserts after commit. It creates no item or new notification kind; retained rows are redacted even while the messages flag is off.

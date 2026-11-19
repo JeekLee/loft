@@ -33,17 +33,17 @@ async function messageServer(page: Page) {
   const list = () => [...conversations.values()].sort((a, b) => (b.summary.lastMessage?.createdAt ?? "").localeCompare(a.summary.lastMessage?.createdAt ?? "")).map(view);
   const seed = (counterpart: Counterpart, lines: { from: "me" | "them"; body: string; at: string }[], unreadCount: number) => {
     const conversationId = `conv-${counterpart.displayName}`;
-    const messages = lines.map(line => ({ id: id(), conversationId, senderId: line.from === "me" ? ME : counterpart.userId, body: line.body, createdAt: line.at })).reverse();
+    const messages = lines.map(line => ({ kind: "TEXT" as const, gatheringId: null, id: id(), conversationId, senderId: line.from === "me" ? ME : counterpart.userId, body: line.body, createdAt: line.at })).reverse();
     const last = messages[0]!;
     conversations.set(conversationId, { messages, readUpTo: null, summary: { id: conversationId, counterpart, unreadCount, canSend: true, refusal: null,
-      lastMessage: { id: last.id, senderIsMe: last.senderId === ME, preview: last.body.split("\n")[0]!, createdAt: last.createdAt } } });
+      lastMessage: { kind: "TEXT", id: last.id, senderIsMe: last.senderId === ME, preview: last.body.split("\n")[0]!, createdAt: last.createdAt } } });
     return conversationId;
   };
   const add = (conversationId: string, senderId: string, body: string): Item => {
     const c = conversations.get(conversationId)!;
-    const item = { id: id(), conversationId, senderId, body, createdAt: new Date().toISOString() };
+    const item: Item = { kind: "TEXT", gatheringId: null, id: id(), conversationId, senderId, body, createdAt: new Date().toISOString() };
     c.messages.unshift(item);
-    c.summary = { ...c.summary, lastMessage: { id: item.id, senderIsMe: senderId === ME, preview: body.split("\n")[0]!, createdAt: item.createdAt }, unreadCount: senderId === ME ? c.summary.unreadCount : c.summary.unreadCount + 1 };
+    c.summary = { ...c.summary, lastMessage: { kind: "TEXT", id: item.id, senderIsMe: senderId === ME, preview: body.split("\n")[0]!, createdAt: item.createdAt }, unreadCount: senderId === ME ? c.summary.unreadCount : c.summary.unreadCount + 1 };
     return item;
   };
   await page.route(/\/api\/me\/conversations(\/|\?|$)/, async route => {
@@ -107,7 +107,7 @@ function push(world: FakeWorld, server: Server, conversationId: string, added: I
     conversation: { id: s.id, counterpart: { ...s.counterpart, displayName: s.counterpart.displayName ?? undefined, tag: s.counterpart.tag ?? undefined },
       lastMessage: s.lastMessage ? { ...s.lastMessage, createdAtMs: BigInt(Date.parse(s.lastMessage.createdAt)) } : undefined,
       unreadCount: s.unreadCount, canSend: s.canSend, refusal: s.refusal ?? undefined },
-    added: added.map(item => ({ ...item, createdAtMs: BigInt(Date.parse(item.createdAt)) })),
+    added: added.map(item => ({ ...item, gatheringId: item.gatheringId ?? undefined, createdAtMs: BigInt(Date.parse(item.createdAt)) })),
     counterpartReadUpTo, unreadConversations: server.unread(),
   } } });
 }

@@ -195,6 +195,43 @@ final class InMemoryMessages implements ConversationRepository, MessageSettingRe
     }
 
     @Override
+    public boolean invitedSince(UserId sender, ConversationId conversation, Instant since) {
+        return messages.values().stream()
+                .anyMatch(m -> m.senderId().equals(sender)
+                        && m.conversationId().equals(conversation)
+                        && m.kind() == MessageKind.GATHERING_INVITE
+                        && m.createdAt().isAfter(since));
+    }
+
+    @Override
+    public boolean invitationExists(String gatheringId, ConversationId conversation) {
+        return messages.values().stream()
+                .anyMatch(m -> gatheringId.equals(m.gatheringId())
+                        && m.conversationId().equals(conversation));
+    }
+
+    @Override
+    public List<Message> redactInvitations(String gatheringId) {
+        var matches = messages.values().stream()
+                .filter(m -> gatheringId.equals(m.gatheringId()))
+                .toList();
+        for (var m : matches)
+            messages.put(
+                    m.id(),
+                    new Message(
+                            m.id(),
+                            m.conversationId(),
+                            m.senderId(),
+                            MessageBody.stored(""),
+                            m.clientId(),
+                            false,
+                            m.createdAt(),
+                            m.kind(),
+                            m.gatheringId()));
+        return matches;
+    }
+
+    @Override
     public ReceiveSetting setting(UserId user) {
         return settings.getOrDefault(user, ReceiveSetting.EVERYONE);
     }

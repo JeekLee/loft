@@ -71,6 +71,26 @@ public record StudioGathering(
                 now);
     }
 
+    public StudioGathering withInvitedCount(int count, Instant now) {
+        return new StudioGathering(
+                id,
+                venue,
+                ownerId,
+                createdBy,
+                kind,
+                title,
+                description,
+                schedule,
+                cancelledAt,
+                cancelReason,
+                notifyFriends,
+                count,
+                clientId,
+                version,
+                createdAt,
+                now);
+    }
+
     public GatheringState state(Instant now) {
         if (cancelledAt != null) return GatheringState.CANCELLED;
         if (now.isBefore(schedule.startsAt())) return GatheringState.SCHEDULED;

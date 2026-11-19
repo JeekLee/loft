@@ -199,6 +199,25 @@ class NotificationRepositoryImpl implements NotificationRepository {
     }
 
     @Override
+    public List<MessageChange> redactMessagePreviews(
+            Collection<String> messageIds, Collection<UUID> recipients, String preview) {
+        em.flush();
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery(
+                        "update loft.notification set payload=jsonb_set(payload,'{preview}',to_jsonb(cast(:preview as text))) "
+                                + "where recipient_id in (:recipients) and kind='MESSAGE_RECEIVED' and payload->>'lastMessageId' in (:messages) "
+                                + "and payload->>'preview'<>:preview returning recipient_id,id")
+                .setParameter("preview", preview)
+                .setParameter("recipients", recipients)
+                .setParameter("messages", messageIds)
+                .getResultList();
+        em.clear();
+        return rows.stream()
+                .map(r -> new MessageChange((UUID) r[0], (String) r[1]))
+                .toList();
+    }
+
+    @Override
     public List<MessageChange> forgetMessagePreviews(UUID actor) {
         em.flush();
         @SuppressWarnings("unchecked")

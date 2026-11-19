@@ -26,6 +26,10 @@ public interface MessageDao {
 
     Optional<Message> sentWithClientId(UserId sender, UUID clientId);
 
+    boolean invitedSince(UserId sender, ConversationId conversation, Instant since);
+
+    boolean invitationExists(String gatheringId, ConversationId conversation);
+
     ReceiveSetting setting(UserId user);
 
     /** Distinct conversations holding {@code sender}'s quota-counting messages created after {@code since}. */

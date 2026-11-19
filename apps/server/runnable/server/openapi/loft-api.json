@@ -10785,6 +10785,10 @@
           "id" : {
             "type" : "string"
           },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "TEXT", "GATHERING_INVITE" ]
+          },
           "preview" : {
             "type" : "string",
             "description" : "One line, at most 80 code points"
@@ -10793,7 +10797,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "createdAt", "id", "preview", "senderIsMe" ]
+        "required" : [ "createdAt", "id", "kind", "preview", "senderIsMe" ]
       },
       "ConversationPage" : {
         "type" : "object",
@@ -11833,15 +11837,22 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "gatheringId" : {
+            "type" : [ "string", "null" ]
+          },
           "id" : {
             "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "TEXT", "GATHERING_INVITE" ]
           },
           "senderId" : {
             "type" : "string",
             "format" : "uuid"
           }
         },
-        "required" : [ "body", "conversationId", "createdAt", "id", "senderId" ]
+        "required" : [ "body", "conversationId", "createdAt", "gatheringId", "id", "kind", "senderId" ]
       },
       "MessageRecipient" : {
         "type" : "object",

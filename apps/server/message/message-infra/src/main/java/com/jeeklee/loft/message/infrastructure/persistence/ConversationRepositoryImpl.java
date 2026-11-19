@@ -71,6 +71,32 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
         return locked(pair).orElseThrow(() -> new IllegalStateException("conversation vanished while being created"));
     }
 
+    @Override
+    public List<Message> redactInvitations(String gatheringId) {
+        // Level 2 before 3; sends/deletion use the same order. No participant or advisory locks are needed.
+        @SuppressWarnings("unchecked")
+        List<String> ids = em.createNativeQuery(
+                        "select c.id from loft.conversation c where exists "
+                                + "(select 1 from loft.message m where m.conversation_id=c.id and m.gathering_id=:g "
+                                + "and m.kind='GATHERING_INVITE') order by c.id for update",
+                        String.class)
+                .setParameter("g", gatheringId)
+                .getResultList();
+        if (ids.isEmpty()) return List.of();
+        @SuppressWarnings("unchecked")
+        List<MessageJpaEntity> messages = em.createNativeQuery(
+                        "select * from loft.message where gathering_id=:g and kind='GATHERING_INVITE'",
+                        MessageJpaEntity.class)
+                .setParameter("g", gatheringId)
+                .getResultList();
+        var redacted = messages.stream().map(MessageEntityMapper::domain).toList();
+        em.createNativeQuery("update loft.message set body='' where gathering_id=:g and kind='GATHERING_INVITE'")
+                .setParameter("g", gatheringId)
+                .executeUpdate();
+        em.clear();
+        return redacted;
+    }
+
     private Optional<Conversation> locked(ConversationPair pair) {
         @SuppressWarnings("unchecked")
         List<ConversationJpaEntity> rows = em.createNativeQuery(
@@ -93,11 +119,13 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
                         .intValue()
                 > 0;
         em.createNativeQuery(
-                        "insert into loft.message(id,conversation_id,sender_id,body,client_id,counts_toward_quota,created_at) values (:id,:conversation,:sender,:body,:client,:counts,:at)")
+                        "insert into loft.message(id,conversation_id,sender_id,body,client_id,counts_toward_quota,created_at,kind,gathering_id) values (:id,:conversation,:sender,:body,:client,:counts,:at,:kind,:gathering)")
                 .setParameter("id", m.id().value())
                 .setParameter("conversation", m.conversationId().value())
                 .setParameter("sender", m.senderId().value())
                 .setParameter("body", m.body().value())
+                .setParameter("kind", m.kind().name())
+                .setParameter("gathering", m.gatheringId())
                 .setParameter("client", m.clientId())
                 .setParameter("counts", m.countsTowardQuota())
                 .setParameter("at", m.createdAt())

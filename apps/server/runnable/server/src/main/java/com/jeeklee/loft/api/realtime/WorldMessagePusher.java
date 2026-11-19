@@ -44,13 +44,17 @@ public class WorldMessagePusher implements MessagePusher {
         var result = com.jeeklee.loft.protocol.v1.MessagesChanged.newBuilder()
                 .setConversation(proto(change.conversation()))
                 .setUnreadConversations((int) Math.min(0xffff_ffffL, change.unreadConversations()));
-        change.added()
-                .forEach(m -> result.addAdded(com.jeeklee.loft.protocol.v1.MessageItem.newBuilder()
-                        .setId(m.id())
-                        .setConversationId(m.conversationId())
-                        .setSenderId(m.senderId().toString())
-                        .setBody(m.body())
-                        .setCreatedAtMs(m.createdAt().toEpochMilli())));
+        change.added().forEach(m -> {
+            var item = com.jeeklee.loft.protocol.v1.MessageItem.newBuilder()
+                    .setId(m.id())
+                    .setConversationId(m.conversationId())
+                    .setSenderId(m.senderId().toString())
+                    .setBody(m.body())
+                    .setCreatedAtMs(m.createdAt().toEpochMilli())
+                    .setKind(m.kind().name());
+            if (m.gatheringId() != null) item.setGatheringId(m.gatheringId());
+            result.addAdded(item);
+        });
         if (change.counterpartReadUpTo() != null) result.setCounterpartReadUpTo(change.counterpartReadUpTo());
         return result.build();
     }
@@ -75,7 +79,8 @@ public class WorldMessagePusher implements MessagePusher {
                     .setId(last.id())
                     .setSenderIsMe(last.senderIsMe())
                     .setPreview(last.preview())
-                    .setCreatedAtMs(last.createdAt().toEpochMilli()));
+                    .setCreatedAtMs(last.createdAt().toEpochMilli())
+                    .setKind(last.kind().name()));
         return result.build();
     }
 }

@@ -30,3 +30,17 @@ it("round trips a summary, plain-text bodies, the read cursor and a tombstone", 
   expect(decoded).toEqual(tombstone);
   expect(decoded.body.case === "messagesChanged" && decoded.body.value.conversation?.lastMessage).toBeUndefined();
 });
+
+it("adds invitation kind on MessageItem 6 and summary 5, and gathering id on 7", () => {
+  const message = create(ServerMessageSchema, { body: { case: "messagesChanged", value: {
+    conversation: { lastMessage: { kind: "GATHERING_INVITE", preview: "이벤트 초대: 공연" } },
+    added: [{ kind: "GATHERING_INVITE", gatheringId: "g", body: "공연" }],
+  } } });
+  const bytes = toBinary(ServerMessageSchema, message);
+  expect(fromBinary(ServerMessageSchema, bytes)).toEqual(message);
+  // 0x32 = MessageItem field 6; 0x3a = field 7; summary kind = 0x2a.
+  const text = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  expect(text).toContain("3210474154484552494e475f494e56495445");
+  expect(text).toContain("3a0167");
+  expect(text).toContain("2a10474154484552494e475f494e56495445");
+});
