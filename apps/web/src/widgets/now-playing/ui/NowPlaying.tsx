@@ -46,7 +46,7 @@ export function NowPlaying({ now = systemNow, hall = false }: { now?: () => numb
   return (
     <section data-now-playing aria-label={t("playback.nowPlaying.region")} className="flex flex-col gap-3 border-b border-border p-3">
       {nowPlaying === null ? (
-        <div className="flex items-center gap-3">
+        <div data-now-stage className="flex items-center gap-3">
           <LpArt spinning={false} className="size-16 shrink-0 opacity-60" />
           <p className="text-sm text-text-muted">{t("playback.nowPlaying.empty")}</p>
         </div>
@@ -70,7 +70,7 @@ function Playing({ nowPlaying, player, now, hall }: { nowPlaying: NowPlayingStat
   return (
     <>
       {!hall ? <PlaylistLane /> : null}
-      <div className="relative">
+      <div data-now-stage className="relative">
         {!hall ? <div className="flex justify-end"><SaveToBagButton item={item} currentUserId={viewer.data?.id} title={labels.title} artist={labels.artist} /></div> : null}
         {(item.source === "SOUNDCLOUD" ? <SoundCloudStage item={item} /> : <UploadStage item={item} playing={player === "playing"} now={now} />)}
         {status !== null ? (
@@ -178,7 +178,7 @@ function Controls({ nowPlaying }: { nowPlaying: NowPlayingState }) {
   const onVolume = (event: ChangeEvent<HTMLInputElement>) => playback?.setVolume(Number(event.target.value) / 100);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div data-now-controls className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
         <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-xs text-text-muted">
           <span className="shrink-0">{t("playback.nowPlaying.volume")}</span>
