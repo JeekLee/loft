@@ -123,9 +123,13 @@ zero offset for teardown. Only gathering constructors select this clock; the pri
 clock still drives playback, world, messages and announcements. A jump invalidates gathering
 queries through the real GatheringsChanged transport. Board/computer clients derive their time
 from their real serverNow envelopes; do not shift browser Date or world Pong time. Tests reset
-the offset before setup and after cleanup. The default profile aliases gatheringClock to the
-single system clock and has neither the mutable clock nor the control endpoint, verified by
+the offset before setup and after cleanup. The default gatheringClock bean delegates to the
+selected global clock (including existing test replacements and primary test fixtures) and has neither the mutable clock nor the control endpoint, verified by
 GatheringClockProfileTest.
 `prepareGatherings` resets and advances to one second into the next gathering minute for
 current-minute creation scenarios, avoiding a rollover race without waiting on wall time.
 Teardown uses `resetGatherings` alone, restoring zero offset.
+
+The qualified clock is a Spring fallback candidate: unqualified playback/world/message clocks keep
+the ordinary global clock. The e2e clock delegates to that source and adds only its own offset,
+so existing e2e-profile integration tests can still replace the source with @TestBean.

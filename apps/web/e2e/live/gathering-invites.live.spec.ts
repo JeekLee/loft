@@ -17,9 +17,12 @@ test('real invitation fanout, push, current card, reply, daily cap and relations
   const run = randomUUID().slice(0, 4), admin = await ApiSession.admin();
   const a = await person(browser, baseURL, `초대${run}`, 'invite-owner');
   const b = await person(browser, baseURL, `수신${run}`, 'invite-friend');
-  const c = await person(browser, baseURL, `거절${run}`, 'invite-nobody');
-  await befriend(a, b); await befriend(a, c);
-  await pageApi(c.page, 'PUT', '/api/me/message-settings', { receive: 'NOBODY' });
+  const c = await ApiSession.onboarded(`거절${run}`, 'invite-nobody');
+  const cViewer = await c.ok<{ id: string }>('GET', '/api/me');
+  await befriend(a, b);
+  await pageApi(a.page, 'POST', '/api/friends/requests', { userId: cViewer.id });
+  await c.ok('POST', `/api/friends/requests/${a.id}/accept`);
+  await c.ok('PUT', '/api/me/message-settings', { receive: 'NOBODY' });
   const room = await allocateGathering(a.page, admin, `${PREFIX}${run}`);
   await enterGatheringStudio(a.page, room); await computerEvents(a.page);
   await openMessages(b.page, 0);
@@ -29,7 +32,7 @@ test('real invitation fanout, push, current card, reply, daily cap and relations
   await expect(row(ownerEvents(a.page), event.id)).toContainText('친구 1명에게 쪽지로 알렸어요');
   await expect(messagesWindow(b.page)).toContainText(`이벤트 초대: ${event.title}`);
   expect(b.wire.some(f => f.body.case === 'messagesChanged')).toBe(true);
-  expect((await conversations(c.page)).items).toEqual([]);
+  expect((await c.ok<{ items: unknown[] }>('GET', '/api/me/conversations')).items).toEqual([]);
   const conversation = await openConversation(b.page, a.name);
   const card = conversation.getByRole('article');
   await expect(card).toHaveCount(1);

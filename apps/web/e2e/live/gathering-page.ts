@@ -4,8 +4,9 @@ import { expect, type Page, type Locator } from '@playwright/test';
 import type { components } from '../../src/shared/api/http/schema';
 import ko from '../../src/shared/lib/i18n/ko.json' with { type: 'json' };
 import { selectComputerTab } from '../computer-navigation';
-import { clickDoor, clickMap, mapView, pageApi, rideTo } from './world-page';
+import { clickMap, mapView, pageApi } from './world-page';
 import type { Allocation } from './live-client';
+import { resultCard } from './notifications-page';
 
 /** Real owner and venue, isolated by account and studio name for every scenario. */
 export async function gatheringOwner(prefix: string) {
@@ -51,9 +52,9 @@ export async function allocateGathering(page: Page, admin: ApiSession, name: str
   return approveByName(admin, name);
 }
 export async function enterGatheringStudio(page: Page, room: Allocation) {
-  await rideTo(page, room.floor);
-  await expect.poll(async () => (await mapView(page))?.slots.some(s => s.slot === room.slot && s.sprite === 'studio-door-occupied')).toBe(true);
-  await clickDoor(page, { slot: room.slot });
+  // Reuse the real approval card's VisitOwnStudio setup path; easel cases separately exercise door interaction.
+  await expect(resultCard(page)).toContainText(`${room.floor}층 ${room.slot}호`);
+  await resultCard(page).getByRole('button', { name: ko.notification.visit, exact: true }).click();
   await expect.poll(async () => (await mapView(page))?.mapId).toBe('studio');
 }
 export async function computerEvents(page: Page) {

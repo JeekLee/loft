@@ -3,7 +3,7 @@ import { gatheringForm, gatheringOwner } from './gathering-page';
 import { revokeAllNamed } from './live-client';
 import { randomUUID } from 'node:crypto';
 import { ApiSession } from './live-client';
-import { befriend, person, ko } from './messages-page';
+import { befriend, person, ko, holdSocket, releaseSocket } from './messages-page';
 import { closeOpened } from './playback-page';
 import { allocateGathering, advanceGatherings, boardEvents, computerEvents, createGatheringUi, createGatheringApi, editGatheringUi, enterGatheringStudio, fillGathering, gatheringAction, gatheringNow, ownerEvents, resetGatherings, prepareGatherings, row } from './gathering-page';
 import { openEasel } from './easel-page';
@@ -52,9 +52,10 @@ test('owner computer creates and friend board and door easel receive the event w
   await computerEvents(a.page);
   const board = await boardEvents(b.page);
   const data = gatheringForm('복도에서 만나요', await gatheringNow(a.page) + 120_000);
+  const beforeCreate = b.wire.length;
   const { gathering: event } = await createGatheringUi(a.page, data);
   await expect(row(board, event.id)).toContainText(`${room.floor}층 ${room.slot}번 · ${name} · 친구`);
-  expect(b.wire.some(f => f.body.case === 'gatheringsChanged')).toBe(true);
+  expect(b.wire.slice(beforeCreate).some(f => f.body.case === 'gatheringsChanged')).toBe(true);
   await board.getByRole('button', { name: ko.common.close, exact: true }).click();
   const easel = await openEasel(b.page, room, name);
   await expect(row(easel, event.id)).toContainText(event.title);
@@ -89,33 +90,26 @@ test('real server validation returns Korean inline errors through the owner form
   }
 });
 
-test('sixth scheduled gathering is refused by the real server with inline cap copy', async ({ browser, baseURL }) => {
-  const admin = await ApiSession.admin(), a = await person(browser, baseURL, '상한주인', 'gathering-cap');
+test('a disconnected owner form receives the real sixth scheduled refusal inline', async ({ browser, baseURL }) => {
+  const admin = await ApiSession.admin(), a = await person(browser, baseURL, '상한주인', 'gathering-cap', undefined, { socket: true });
   const room = await allocateGathering(a.page, admin, `${prefix}${randomUUID().slice(0, 6)}`);
   await enterGatheringStudio(a.page, room); await computerEvents(a.page);
   const now = await gatheringNow(a.page);
   await createGatheringUi(a.page, gatheringForm('첫 예약', now + 7_200_000));
   await ownerEvents(a.page).getByRole('button', { name: ko.gathering.create, exact: true }).click();
   const form = await fillGathering(a.page, gatheringForm('여섯 번째 예약', now + 3_600_000));
-  let release!: () => void;
-  const gate = new Promise<void>(resolve => { release = resolve; });
-  const path = '**/api/me/studio/gatherings';
-  // Hold only real GET responses, preserving the open form's version of the list while another tab fills slots.
-  await a.page.route(path, async route => {
-    if (route.request().method() !== 'GET') return route.continue();
-    const response = await route.fetch();
-    await gate;
-    await route.fulfill({ response });
-  });
+  // Real HTTP remains online while the existing socket helper holds reconnect: the form keeps its old list.
+  await holdSocket(a.page);
   try {
     for (let i = 0; i < 4; i++) await createGatheringApi(a.page, gatheringForm(`경쟁 예약 ${i}`, now + (4 + i * 2) * 3_600_000));
     const response = a.page.waitForResponse(r => new URL(r.url()).pathname === '/api/me/studio/gatherings' && r.request().method() === 'POST');
     await form.getByRole('button', { name: ko.gathering.submit, exact: true }).click();
-    expect(await (await response).json()).toMatchObject({ code: 'GTH-006' });
+    const refused = await response;
+    expect(refused.status()).toBe(409);
+    expect(await refused.json()).toMatchObject({ code: 'GTH-006' });
     await expect(form.getByRole('alert')).toHaveText(ko.gathering.errors['GTH-006']);
-  } finally { release(); await a.page.unroute(path); }
+  } finally { await releaseSocket(a.page); }
 });
-
 
 test('admin hall UI creation and allocated studio moderation push to an open hall board', async ({ browser, baseURL }) => {
   const admin = await ApiSession.admin(), run = randomUUID().slice(0, 5);
