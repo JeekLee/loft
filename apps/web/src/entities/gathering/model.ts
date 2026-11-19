@@ -23,7 +23,15 @@ export function formatGatheringVenue(item: Pick<Gathering, 'venue' | 'ownerIsFri
 }
 export function scheduleGatheringRefresh(clock: { serverNow: string; nextChangeAt: string | null }, refresh: () => void): () => void {
   if (!clock.nextChangeAt) return () => {};
-  const delay = Math.max(0, Date.parse(clock.nextChangeAt) - Date.parse(clock.serverNow));
-  const timer = setTimeout(refresh, Math.min(delay, 2_147_483_647));
+  let remaining = Math.max(0, Date.parse(clock.nextChangeAt) - Date.parse(clock.serverNow));
+  let timer: ReturnType<typeof setTimeout>;
+  // A thirty-day start exceeds JS's signed 32-bit timer limit. Consume long waits in chunks,
+  // without an early refetch that leaves a detail card's unchanged boundary unarmed.
+  const schedule = () => {
+    const delay = Math.min(remaining, 2_147_483_647);
+    remaining -= delay;
+    timer = setTimeout(remaining > 0 ? schedule : refresh, delay);
+  };
+  schedule();
   return () => clearTimeout(timer);
 }

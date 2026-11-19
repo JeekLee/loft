@@ -84,3 +84,18 @@ it.each([-300_000, 300_000])('bounds reads with server offset %i when stale resp
   await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
   expect(load).toHaveBeenCalledTimes(3);
 });
+
+it('waits through the JavaScript timer cap for a start thirty days away', async () => {
+  vi.useFakeTimers(); vi.spyOn(Date, 'now').mockRestore();
+  const untilStart = 30 * 86_400_000;
+  vi.setSystemTime(Date.parse(item.startsAt) - untilStart);
+  const { load } = setup();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+  expect(load).toHaveBeenCalledTimes(1);
+  await act(async () => { await vi.advanceTimersByTimeAsync(2_147_483_647); });
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('[data-invite-state="SCHEDULED"]')).toBeTruthy();
+  await act(async () => { await vi.advanceTimersByTimeAsync(untilStart - 2_147_483_647); });
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(document.querySelector('[data-invite-state="LIVE"]')).toBeTruthy();
+});
