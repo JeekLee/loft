@@ -8,14 +8,14 @@ type SnapshotInit = Extract<NonNullable<NonNullable<ServerBody>["body"]>, { case
 /**
  * Answers the client's Ping like the server does. Without it the client's Pong watchdog (M3 final review M1) treats
  * a routed socket as dead after two ping intervals (~10 s) and reconnects. Returns true when `data` was a Ping.
- * The Pong carries the real wall clock; specs on a fake clock route `/ws` themselves (TD-041).
+ * Pong uses the real clock by default; fakeWorld callers can inject serverNow to match a fake client clock.
  */
-export function answerPing(ws: WebSocketRoute, data: string | Buffer): boolean {
+export function answerPing(ws: WebSocketRoute, data: string | Buffer, serverNow: () => number = Date.now): boolean {
   if (typeof data === "string") return false;
   const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
   if (message.body.case !== "ping") return false;
   const pong = create(ServerMessageSchema, {
-    body: { case: "pong", value: { clientSentAtMs: message.body.value.clientSentAtMs, serverNowMs: BigInt(Date.now()) } },
+    body: { case: "pong", value: { clientSentAtMs: message.body.value.clientSentAtMs, serverNowMs: BigInt(serverNow()) } },
   });
   ws.send(Buffer.from(toBinary(ServerMessageSchema, pong)));
   return true;
@@ -23,6 +23,8 @@ export function answerPing(ws: WebSocketRoute, data: string | Buffer): boolean {
 
 export type FakeSocket = { send(body: ServerBody): void; close(code?: number, reason?: string): void };
 export type FakeWorldOptions = {
+  /** Inject the server clock for deterministic clock-offset scenarios; default is the real clock. */
+  serverNow?: () => number;
   /**
    * The snapshot from the spec's CURRENT state (seq, presences, away flags …). Called for every `joinWorld` and every
    * `requestSnapshot`, so a reconnect or resync never rolls the client back to the fixture's initial data.
@@ -91,7 +93,7 @@ export async function fakeWorld(page: Page, options: FakeWorldOptions): Promise<
     log(`#${n} open`);
     ws.onClose(() => { open = false; });
     ws.onMessage(data => {
-      if (typeof data === "string" || answerPing(ws, data)) return;
+      if (typeof data === "string" || answerPing(ws, data, options.serverNow)) return;
       const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
       sent.push(message);
       log(`#${n} → ${message.body.case}${detail(message)}`);

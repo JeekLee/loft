@@ -1,3 +1,4 @@
+import { messageKind } from "../api/message-api";
 import type { MessagesChanged } from "@loft/protocol";
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { ConversationPage, ConversationSummary, ConversationThread, ConversationWithUser, MessageItem } from "../api/message-api";
@@ -230,7 +231,7 @@ export function applyMessagesChanged(client: QueryClient, change: MessagesChange
 const iso = (ms: bigint) => new Date(Number(ms)).toISOString();
 const itemFromPush = (item: MessagesChanged["added"][number]): MessageItem => ({
   id: item.id, conversationId: item.conversationId, senderId: item.senderId, body: item.body,
-  createdAt: iso(item.createdAtMs), kind: item.kind === "GATHERING_INVITE" ? "GATHERING_INVITE" : "TEXT", gatheringId: item.gatheringId ?? null,
+  createdAt: iso(item.createdAtMs), kind: messageKind(item.kind), gatheringId: item.gatheringId ?? null,
 });
 export function applyMessagePush(client: QueryClient, push: MessagesChanged): void {
   const summary = push.conversation;
@@ -240,7 +241,7 @@ export function applyMessagePush(client: QueryClient, push: MessagesChanged): vo
     conversation: {
       id: summary.id,
       counterpart: { userId: summary.counterpart.userId, displayName: summary.counterpart.displayName ?? null, tag: summary.counterpart.tag ?? null, friend: summary.counterpart.friend, deleted: summary.counterpart.deleted },
-      lastMessage: summary.lastMessage ? { id: summary.lastMessage.id, senderIsMe: summary.lastMessage.senderIsMe, preview: summary.lastMessage.preview, createdAt: iso(summary.lastMessage.createdAtMs), kind: summary.lastMessage.kind === "GATHERING_INVITE" ? "GATHERING_INVITE" : "TEXT" } : null,
+      lastMessage: summary.lastMessage ? { id: summary.lastMessage.id, senderIsMe: summary.lastMessage.senderIsMe, preview: summary.lastMessage.preview, createdAt: iso(summary.lastMessage.createdAtMs), kind: messageKind(summary.lastMessage.kind) } : null,
       unreadCount: summary.unreadCount,
       canSend: summary.canSend,
       refusal: summary.refusal ?? null,
