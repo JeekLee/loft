@@ -30,11 +30,12 @@ export type Person = { page: Page; id: string; name: string; tag: string; handle
  * A new account made through the API in its own browser context (dev login, nickname, default avatar), then the world
  * at `/` with its map and own avatar drawn. Phone contexts are touch devices like the friends-visit phone scenario.
  */
-export async function person(browser: Browser, baseURL: string | undefined, name: string, label: string, size: Size = DESKTOP, { socket = false } = {}): Promise<Person> {
+export async function person(browser: Browser, baseURL: string | undefined, name: string, label: string, size: Size = DESKTOP, { socket = false, beforeWorld }: { socket?: boolean; beforeWorld?: (page: Page) => void } = {}): Promise<Person> {
   const email = uniqueEmail(label);
   const page = await signedIn(browser, baseURL, email, size);
   await pageApi(page, "PUT", "/api/me/nickname", { name });
   await pageApi(page, "PUT", "/api/me/avatar", avatarManifest.default);
+  beforeWorld?.(page);
   return enterWorld(page, email, name, socket);
 }
 
