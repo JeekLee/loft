@@ -52,3 +52,11 @@ M19와 같이 방문자 신고 버튼은 없다. 관리자의 분양 작업실 �
 ## 이젤
 
 M23 이젤은 활성 분양 작업실의 소개·주인·문 사진 버전·활성 공지를 로그인한 누구에게나 문 앞에서 제공한다. ADR-0027의 공지 열람 범위(방 청중·주인·공개 작업실 관리자)는 이젤 API에 한해 문 앞의 모든 회원으로 넓어진다. 기존 방 안 API의 청중 검사는 유지하며 새 테이블은 없다. 활성 공지의 모양과 정렬은 방문자 조회를 그대로 재사용한다. `nextChangeAt`은 같은 조회의 다음 경계(예정 공지 시작 또는 활성 공지 만료 중 먼저 오는 시각, 없으면 null)를 재사용한다(R23a). 이젤 REST·문 앞 스프라이트·상호작용·소개 이동은 studio-events 플래그로 함께 켜지고, 꺼지면 기존 문 소개 말풍선과 신고 동작을 유지한다.
+
+### Easel announcement invalidation (final review F-web-I1)
+
+`StudioAnnouncementsChanged { studio_id = 1 }` (ServerMessage 242) is a world-wide direct REST invalidation hint (`seq = 0`, no scope), delivered through the existing socket FIFO queues after an announcement transaction commits. It reuses the studio application's committed change event, including create/edit and owner/admin take-down. It is enabled only by `studio-events`; the existing room revision and suppression of announcement-only corridor slot updates remain unchanged. No actor state or snapshot fields are added, so no floor/room sequence can gain a gap. The web invalidates only the matching `studio-easel` query; socket opens invalidate all easel queries to recover missed hints. Existing `serverNow`/`nextChangeAt` refresh handles scheduled starts and expiry without a mutation. Occupancy, lock, and plate changes do not refetch easel metadata.
+
+### End-early minute boundary (R31)
+
+An early end uses the current minute boundary, clamped to the scheduled start. This frees the form's current minute immediately, including the first minute of an event. An empty half-open interval overlaps nothing in both domain validation and PostgreSQL's V30 exclusion constraint; the existing inclusive early-end CHECK permits it, so no migration is needed.

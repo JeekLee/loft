@@ -47,6 +47,7 @@ message ServerMessage {
   oneof body {
     // M23 gatherings (240–249).
     GatheringsChanged gatherings_changed = 241;
+    StudioAnnouncementsChanged studio_announcements_changed = 242;
     Pong pong = 10;
     Error error = 11;
     Snapshot snapshot = 12;

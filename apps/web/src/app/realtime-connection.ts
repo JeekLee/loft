@@ -1,3 +1,4 @@
+import { bindEaselSession } from "./easel-binding";
 import { bindGatheringsSession } from "@/entities/gathering";
 import { ClientMessageSchema, create } from "@loft/protocol";
 import { useQueryClient } from "@tanstack/react-query";
@@ -60,6 +61,7 @@ export function useRealtimeConnection(
     if (!active || createClient === null) return;
     const client = createClient();
     const unbind = bindConnectionStore(client);
+    const unbindEasel = features.studioEvents ? bindEaselSession(queryClient, client) : () => {};
     const unbindGatherings = features.studioEvents ? bindGatheringsSession(queryClient, client) : () => {};
     const unbindFriends = bindFriendsSession(queryClient, client);
     const unbindNotifications = bindNotificationsSession(queryClient, client);
@@ -156,6 +158,7 @@ export function useRealtimeConnection(
       offRejected();
       unbindFriends();
       unbindGatherings();
+      unbindEasel();
       unbindNotifications();
       unbindMessages();
       unbind();

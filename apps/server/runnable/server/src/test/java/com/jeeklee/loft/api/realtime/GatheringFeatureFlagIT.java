@@ -88,11 +88,21 @@ class GatheringFeatureFlagIT {
                             false,
                             UUID.randomUUID()));
             pusher.flush();
+            var today = LocalDate.now(clock.withZone(ZoneId.of("Asia/Seoul")));
+            assertThat(http.send(
+                                    "POST",
+                                    "/api/me/studio/announcements",
+                                    user.cookie(),
+                                    "{\"title\":\"공지\",\"body\":\"\",\"startDate\":\"" + today
+                                            + "\",\"endDate\":null,\"pinned\":false}",
+                                    true)
+                            .statusCode())
+                    .isEqualTo(201);
             tab.send(ClientMessage.newBuilder()
                     .setVisitGatheringStudio(VisitGatheringStudio.newBuilder().setGatheringId("missing"))
                     .build());
             assertThat(tab.next(ServerMessage::hasError).getError().getCode()).isEqualTo("COM-400");
-            tab.assertNothing(ServerMessage::hasGatheringsChanged, 100);
+            tab.assertNothing(m -> m.hasGatheringsChanged() || m.hasStudioAnnouncementsChanged(), 100);
         } finally {
             tab.close();
         }

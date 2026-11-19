@@ -32,7 +32,14 @@ function OpenEasel({ studioId, slot, now: readNow }: { studioId: string; slot: n
   useEffect(() => world.onStudioEntered((_visit, requested) => { if (requested) closeEasel(); }), [world]);
   useEffect(() => world.store.subscribe((next, prev) => {
     if (next.floor?.floorId !== prev.floor?.floorId) closeEasel();
-    else if (next.slots[slot] !== prev.slots[slot]) void client.invalidateQueries({ queryKey: easelKey(studioId) });
+    else {
+      const current = next.slots[slot], previous = prev.slots[slot];
+      // Occupancy, lock and plate changes do not alter easel REST content.
+      if (current?.studioId !== previous?.studioId || current?.name !== previous?.name ||
+        current?.intro !== previous?.intro || current?.photoVersion !== previous?.photoVersion) {
+        void client.invalidateQueries({ queryKey: easelKey(studioId) });
+      }
+    }
   }), [world, slot, studioId, client]);
   useEffect(() => {
     const data = query.data;
