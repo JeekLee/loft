@@ -146,7 +146,7 @@ for (const width of [1920, 412]) {
       const reads = () => server.state.calls.filter(call => call.startsWith('GET /api/gatherings/invite-')).map(call => call.split('/').at(-1)!);
       const visible = () => page.locator('[data-message-thread]').evaluate(el => {
         const root = el.getBoundingClientRect();
-        return [...el.querySelectorAll<HTMLElement>('[data-invite-id]')].filter(card => { const box = card.getBoundingClientRect(); return box.bottom > root.top - 220 && box.top < root.bottom + 220; }).map(card => ({ id: card.dataset.inviteId!, loading: card.dataset.inviteState === 'LOADING' }));
+        return Array.from(el.querySelectorAll<HTMLElement>('[data-invite-id]')).filter(card => { const box = card.getBoundingClientRect(); return box.bottom > root.top - 220 && box.top < root.bottom + 220; }).map(card => ({ id: card.dataset.inviteId!, loading: card.dataset.inviteState === 'LOADING' }));
       });
       await expect.poll(async () => (await visible()).filter(card => card.loading).length).toBe(0);
       const initial = reads(); expect(initial.length).toBeGreaterThan(0);
