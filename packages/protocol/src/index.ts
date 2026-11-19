@@ -18,3 +18,5 @@ export * from "../gen/ts/loft/v1/notification_pb";
 export * from "../gen/ts/loft/v1/message_pb";
 
 export * from "../gen/ts/loft/v1/neon_pb";
+
+export * from "../gen/ts/loft/v1/gathering_pb";

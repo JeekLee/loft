@@ -45,6 +45,8 @@ dependencies {
     // Messages (M22): REST and, for the realtime adapter (api.realtime.WorldMessagePusher), the push port.
     implementation(project(":message:message-api"))
     implementation(project(":message:message-app"))
+    implementation(project(":gathering:gathering-api"))
+    implementation(project(":gathering:gathering-app"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":protocol"))
 

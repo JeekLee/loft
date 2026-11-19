@@ -1,0 +1,553 @@
+package com.jeeklee.loft.api.realtime;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.*;
+import com.jeeklee.loft.gathering.application.repository.GatheringRepository;
+import com.jeeklee.loft.gathering.application.service.*;
+import com.jeeklee.loft.gathering.domain.model.*;
+import com.jeeklee.loft.identity.application.service.AccountService;
+import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.message.MessageItSupport;
+import com.jeeklee.loft.protocol.v1.*;
+import com.jeeklee.loft.shared.exception.AbstractException;
+import com.jeeklee.loft.studio.application.service.*;
+import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.support.*;
+import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.port.StudioDirectory;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
+import java.net.http.HttpResponse;
+import java.sql.Timestamp;
+import java.time.*;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.*;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@IntegrationTest
+@ActiveProfiles("e2e")
+@TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
+class GatheringApiIT {
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    GatheringService service;
+
+    @Autowired
+    GatheringRepository repository;
+
+    @Autowired
+    GatheringRetention retention;
+
+    @Autowired
+    GatheringIds ids;
+
+    @Autowired
+    GatheringChanges changes;
+
+    @Autowired
+    WorldGatheringPusher pusher;
+
+    @Autowired
+    org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor scheduled;
+
+    @Autowired
+    StudioApplicationService applications;
+
+    @Autowired
+    StudioAllocationService allocation;
+
+    @Autowired
+    AccountService accounts;
+
+    @Autowired
+    WorldRuntime world;
+
+    @Autowired
+    StudioDirectory directory;
+
+    @Autowired
+    PlatformTransactionManager manager;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @org.springframework.test.context.bean.override.convention.TestBean(methodName = "gatheringClock")
+    Clock clock;
+
+    static final java.util.concurrent.atomic.AtomicLong CLOCK_STEP = new java.util.concurrent.atomic.AtomicLong();
+
+    final ObjectMapper json = new ObjectMapper();
+    LoftHttp http;
+    MessageItSupport.Login admin, owner, other;
+    String studio;
+    final List<StudioTestClient> clients = new ArrayList<>();
+
+    static Clock gatheringClock() {
+        return new GatheringClock();
+    }
+
+    static final class GatheringClock extends Clock {
+        private volatile Instant value = Instant.parse("2026-11-19T12:00:15Z");
+
+        void set(Instant next) {
+            value = next;
+        }
+
+        @Override
+        public Instant instant() {
+            return value;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return Clock.fixed(instant(), zone);
+        }
+    }
+
+    @BeforeEach
+    void setup() {
+        ((GatheringClock) clock)
+                .set(Instant.parse("2026-11-19T12:00:15Z").plusSeconds(CLOCK_STEP.incrementAndGet() * 3600));
+        pusher.flush();
+        http = new LoftHttp(port);
+        var api = new MessageItSupport(http);
+        admin = api.login("owner@example.com", "사장님");
+        owner = api.login("g-owner@example.com", "이벤트주인");
+        other = api.login("g-other@example.com", "다른사람");
+        var approved = allocation.approve(
+                applications.submit(new MemberId(owner.id().toString()), "이벤트방", ""),
+                new MemberId(admin.id().toString()));
+        studio = approved.studioId().value();
+        reload();
+    }
+
+    @AfterEach
+    void close() throws Exception {
+        for (var c : clients) {
+            c.close();
+            world.tell(new WorldCommand.Leave(
+                    new ParticipantId(c.selfId == null ? owner.id().toString() : c.selfId)));
+        }
+    }
+
+    void reload() {
+        var d = directory.load();
+        world.tell(new WorldCommand.LoadDirectory(d.studios(), d.floors()));
+    }
+
+    GatheringCommand command(int day, String start, String end) {
+        return new GatheringCommand(
+                "공연",
+                GatheringKind.PERFORMANCE,
+                "함께 들어요",
+                LocalDate.now(clock.withZone(GatheringSchedule.KST)).plusDays(day),
+                start,
+                end,
+                true,
+                UUID.randomUUID());
+    }
+
+    String payload(int day, String start, String end) throws Exception {
+        var c = command(day, start, end);
+        return json.writeValueAsString(Map.of(
+                "title",
+                c.title(),
+                "kind",
+                c.kind().name(),
+                "description",
+                c.description(),
+                "date",
+                c.date().toString(),
+                "start",
+                start,
+                "end",
+                end,
+                "notifyFriends",
+                true,
+                "clientId",
+                c.clientId().toString()));
+    }
+
+    JsonNode tree(HttpResponse<String> r) throws Exception {
+        return json.readTree(r.body());
+    }
+
+    void code(HttpResponse<String> r, int status, String code) throws Exception {
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(status);
+        assertThat(tree(r).path("code").asText()).isEqualTo(code);
+    }
+
+    StudioGathering future() {
+        return service.create(owner.id(), studio, false, command(1, "21:00", "22:00"));
+    }
+
+    StudioGathering live() {
+        var now = clock.instant().truncatedTo(ChronoUnit.MINUTES).atZone(GatheringSchedule.KST);
+        return service.create(
+                owner.id(),
+                studio,
+                false,
+                new GatheringCommand(
+                        "공연",
+                        GatheringKind.JAM,
+                        "",
+                        now.toLocalDate(),
+                        now.toLocalTime().toString().substring(0, 5),
+                        now.plusHours(1).toLocalTime().toString().substring(0, 5),
+                        false,
+                        UUID.randomUUID()));
+    }
+
+    StudioTestClient socket(MessageItSupport.Login user, boolean join) throws Exception {
+        var c = StudioTestClient.connect(port, user.cookie());
+        if (join) c.join();
+        clients.add(c);
+        return c;
+    }
+
+    @Test
+    void ownerRestCrudIdempotencyAndShapes() throws Exception {
+        String base = "/api/me/studio/gatherings";
+        String body = payload(1, "21:00", "22:00");
+        var created = http.send("POST", base, owner.cookie(), body, true);
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        var g = tree(created).path("gathering");
+        String id = g.path("id").asText();
+        assertThat(g.path("venue").path("studioId").asText()).isEqualTo(studio);
+        assertThat(g.path("notifyFriends").asBoolean()).isTrue();
+        assertThat(tree(created).path("invitedCount").asInt()).isZero();
+        assertThat(tree(http.send("POST", base, owner.cookie(), body, true))
+                        .path("gathering")
+                        .path("id")
+                        .asText())
+                .isEqualTo(id);
+        var list = tree(http.get(base, owner.cookie()));
+        assertThat(list.path("scheduledCount").asInt()).isEqualTo(1);
+        assertThat(list.path("maxScheduled").asInt()).isEqualTo(5);
+        assertThat(list.path("serverNow").isTextual()).isTrue();
+        assertThat(list.path("nextChangeAt").asText())
+                .isEqualTo(g.path("startsAt").asText());
+        var edit = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(body);
+        edit.put("version", 0).put("title", "고친 공연");
+        assertThat(http.send("PUT", base + "/" + id, owner.cookie(), edit.toString(), true)
+                        .statusCode())
+                .isEqualTo(200);
+        code(http.send("POST", base + "/" + id + "/cancel", owner.cookie(), "{\"version\":0}", true), 409, "GTH-008");
+        assertThat(http.send("POST", base + "/" + id + "/cancel", owner.cookie(), "{\"version\":1}", true)
+                        .statusCode())
+                .isEqualTo(200);
+        assertThat(tree(http.get(base + "/past", owner.cookie())).path("items")).hasSize(1);
+        assertThat(tree(http.get("/api/gatherings/" + id, other.cookie()))
+                        .path("state")
+                        .asText())
+                .isEqualTo("CANCELLED");
+        assertThat(tree(http.get("/api/gatherings/" + id, other.cookie())).has("invitedCount"))
+                .isFalse();
+    }
+
+    @Test
+    void publicAndAdminRoutesModerationTombstoneAndCounts() throws Exception {
+        var own = future();
+        String adminBase = "/api/admin/gatherings";
+        var venueList = tree(http.get(adminBase + "/venues", admin.cookie()));
+        assertThat(venueList.path("items")).hasSize(3);
+        assertThat(venueList.path("serverNow").asText())
+                .isEqualTo(clock.instant().toString());
+        assertThat(venueList.path("nextChangeAt").isNull()).isTrue();
+        for (String key : List.of("hall", "public-1", "public-2")) {
+            var response =
+                    http.send("POST", adminBase + "?venue=" + key, admin.cookie(), payload(1, "21:00", "22:00"), true);
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+            String id = tree(response).path("gathering").path("id").asText();
+            assertThat(tree(response).path("gathering").has("notifyFriends")).isFalse();
+            assertThat(http.get(adminBase + "?venue=" + key, admin.cookie()).statusCode())
+                    .isEqualTo(200);
+            assertThat(http.get(adminBase + "/past?venue=" + key, admin.cookie())
+                            .statusCode())
+                    .isEqualTo(200);
+            var form = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(payload(1, "21:00", "23:00"));
+            form.put("version", 0);
+            assertThat(http.send("PUT", adminBase + "/" + id, admin.cookie(), form.toString(), true)
+                            .statusCode())
+                    .isEqualTo(200);
+            assertThat(http.send("POST", adminBase + "/" + id + "/cancel", admin.cookie(), "{\"version\":1}", true)
+                            .statusCode())
+                    .isEqualTo(200);
+        }
+        assertThat(tree(http.get("/api/gatherings", other.cookie())).path("items"))
+                .hasSize(1);
+        assertThat(tree(http.get("/api/studios/" + studio + "/gatherings", other.cookie()))
+                        .path("items"))
+                .hasSize(1);
+        assertThat(tree(http.get(adminBase + "/counts", admin.cookie()))
+                        .path(studio)
+                        .asInt())
+                .isEqualTo(1);
+        assertThat(tree(http.get("/api/admin/studios/" + studio + "/gatherings", admin.cookie()))
+                        .path("items"))
+                .hasSize(1);
+        assertThat(http.send("POST", adminBase + "/" + own.id() + "/takedown", admin.cookie(), "{\"version\":0}", true)
+                        .statusCode())
+                .isEqualTo(200);
+        assertThat(tree(http.get("/api/gatherings/" + own.id(), other.cookie())))
+                .isEqualTo(json.readTree("{\"id\":\"" + own.id() + "\",\"state\":\"CANCELLED\",\"takenDown\":true}"));
+    }
+
+    @Test
+    void allAdminPathsRequireCurrentDatabaseRole() throws Exception {
+        var g = future();
+        for (String path : List.of(
+                "/api/admin/gatherings/venues",
+                "/api/admin/gatherings?venue=hall",
+                "/api/admin/gatherings/past?venue=hall",
+                "/api/admin/gatherings/counts",
+                "/api/admin/studios/" + studio + "/gatherings")) code(http.get(path, other.cookie()), 403, "COM-403");
+        code(
+                http.send(
+                        "POST", "/api/admin/gatherings?venue=hall", other.cookie(), payload(1, "21:00", "22:00"), true),
+                403,
+                "COM-403");
+        for (String op : List.of("cancel", "end", "takedown"))
+            code(
+                    http.send(
+                            "POST",
+                            "/api/admin/gatherings/" + g.id() + "/" + op,
+                            other.cookie(),
+                            "{\"version\":0}",
+                            true),
+                    403,
+                    "COM-403");
+        jdbc.update("update loft.users set role='USER' where id=?", admin.id().toString());
+        code(http.get("/api/admin/gatherings/venues", admin.cookie()), 403, "COM-403");
+    }
+
+    @Test
+    void restRefusesTextScheduleCapOverlapWrongStateAndForeignOwner() throws Exception {
+        String base = "/api/me/studio/gatherings";
+        code(http.send("POST", base, other.cookie(), payload(1, "21:00", "22:00"), true), 403, "GTH-012");
+        code(http.send("POST", base, owner.cookie(), payload(-1, "21:00", "22:00"), true), 400, "GTH-002");
+        code(http.send("POST", base, owner.cookie(), payload(31, "21:00", "22:00"), true), 400, "GTH-003");
+        code(http.send("POST", base, owner.cookie(), payload(1, "21:00", "21:29"), true), 400, "GTH-004");
+        code(http.send("POST", base, owner.cookie(), payload(1, "09:00", "21:01"), true), 400, "GTH-005");
+        var bad = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(payload(1, "21:00", "22:00"));
+        bad.put("title", "");
+        code(http.send("POST", base, owner.cookie(), bad.toString(), true), 400, "GTH-001");
+        var g = future();
+        code(http.send("POST", base, owner.cookie(), payload(1, "21:30", "22:30"), true), 409, "GTH-007");
+        code(http.send("POST", base + "/" + g.id() + "/end", owner.cookie(), "{\"version\":0}", true), 409, "GTH-011");
+        for (int d = 2; d <= 5; d++) service.create(owner.id(), studio, false, command(d, "21:00", "22:00"));
+        code(http.send("POST", base, owner.cookie(), payload(6, "21:00", "22:00"), true), 409, "GTH-006");
+        code(http.get("/api/gatherings/missing", owner.cookie()), 404, "GTH-009");
+        var another = allocation.approve(
+                applications.submit(new MemberId(other.id().toString()), "다른방", ""),
+                new MemberId(admin.id().toString()));
+        assertThat(another.studioId().value()).isNotEqualTo(studio);
+        code(
+                http.send("POST", base + "/" + g.id() + "/cancel", other.cookie(), "{\"version\":0}", true),
+                403,
+                "GTH-010");
+    }
+
+    @Test
+    void concurrentOverlapHasOneWinnerAndDatabaseBackstopWorksWithoutServiceChecks() throws Exception {
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var ready = new CountDownLatch(2);
+            var go = new CountDownLatch(1);
+            List<Future<Boolean>> attempts = new ArrayList<>();
+            for (int i = 0; i < 2; i++)
+                attempts.add(pool.submit(() -> {
+                    ready.countDown();
+                    assertThat(go.await(10, TimeUnit.SECONDS)).isTrue();
+                    try {
+                        future();
+                        return true;
+                    } catch (AbstractException e) {
+                        assertThat(e.errorCode().code()).isEqualTo("GTH-007");
+                        return false;
+                    }
+                }));
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+            int winners = 0;
+            for (var f : attempts) if (f.get(10, TimeUnit.SECONDS)) winners++;
+            assertThat(winners).isEqualTo(1);
+        }
+        var c = command(1, "21:30", "22:30");
+        var bypass = StudioGathering.create(
+                ids.gathering(ids.next()),
+                new StudioVenue(studio),
+                owner.id(),
+                owner.id(),
+                c.kind(),
+                c.title(),
+                c.description(),
+                GatheringSchedule.form(c.date(), c.start(), c.end()),
+                false,
+                c.clientId(),
+                clock.instant());
+        assertThatThrownBy(() -> new TransactionTemplate(manager).execute(s -> repository.save(bypass)))
+                .isInstanceOfSatisfying(
+                        AbstractException.class,
+                        e -> assertThat(e.errorCode().code()).isEqualTo("GTH-007"));
+        assertThat(jdbc.queryForObject("select count(*) from loft.gathering", Integer.class))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void liveEditEndEarlyAndNextCreateFreeVenue() throws Exception {
+        var g = live();
+        var at = g.schedule().startsAt().atZone(GatheringSchedule.KST);
+        var form = json.createObjectNode()
+                .put("title", "수정")
+                .put("kind", "LISTENING")
+                .put("description", "")
+                .put("date", at.toLocalDate().toString())
+                .put("start", at.toLocalTime().toString().substring(0, 5))
+                .put("end", at.plusHours(2).toLocalTime().toString().substring(0, 5))
+                .put("version", 0);
+        assertThat(http.send("PUT", "/api/me/studio/gatherings/" + g.id(), owner.cookie(), form.toString(), true)
+                        .statusCode())
+                .isEqualTo(200);
+        assertThat(http.send(
+                                "POST",
+                                "/api/me/studio/gatherings/" + g.id() + "/end",
+                                owner.cookie(),
+                                "{\"version\":1}",
+                                true)
+                        .statusCode())
+                .isEqualTo(200);
+        var start = at.plusMinutes(1);
+        service.create(
+                owner.id(),
+                studio,
+                false,
+                new GatheringCommand(
+                        "다음",
+                        GatheringKind.JAM,
+                        "",
+                        start.toLocalDate(),
+                        start.toLocalTime().toString().substring(0, 5),
+                        start.plusHours(1).toLocalTime().toString().substring(0, 5),
+                        false,
+                        UUID.randomUUID()));
+    }
+
+    @Test
+    void returnRevocationAndAccountDeletionCancel() throws Exception {
+        var g = future();
+        allocation.returnStudio(new MemberId(owner.id().toString()));
+        assertThat(repository.find(g.id().value()).orElseThrow().cancelReason()).isEqualTo(CancelReason.STUDIO_CLOSED);
+        var next = allocation.approve(
+                applications.submit(new MemberId(owner.id().toString()), "다시방", ""),
+                new MemberId(admin.id().toString()));
+        studio = next.studioId().value();
+        g = future();
+        accounts.delete(new UserId(owner.id().toString()));
+        assertThat(repository.find(g.id().value()).orElseThrow().cancelReason()).isEqualTo(CancelReason.OWNER_DELETED);
+    }
+
+    @Test
+    void revocationCancelsActiveGatherings() {
+        var gathering = future();
+        allocation.revoke(
+                new com.jeeklee.loft.studio.domain.model.StudioId(studio),
+                new MemberId(admin.id().toString()),
+                "회수");
+        assertThat(repository.find(gathering.id().value()).orElseThrow().cancelReason())
+                .isEqualTo(CancelReason.STUDIO_CLOSED);
+    }
+
+    @Test
+    void administratorCanEndALiveHallGathering() throws Exception {
+        var now = clock.instant().truncatedTo(ChronoUnit.MINUTES).atZone(GatheringSchedule.KST);
+        var gathering = service.create(
+                admin.id(),
+                "hall",
+                true,
+                new GatheringCommand(
+                        "홀 공연",
+                        GatheringKind.PERFORMANCE,
+                        "",
+                        now.toLocalDate(),
+                        now.toLocalTime().toString().substring(0, 5),
+                        now.plusHours(1).toLocalTime().toString().substring(0, 5),
+                        false,
+                        UUID.randomUUID()));
+        var ended = http.send(
+                "POST", "/api/admin/gatherings/" + gathering.id() + "/end", admin.cookie(), "{\"version\":0}", true);
+        assertThat(ended.statusCode()).as(ended.body()).isEqualTo(200);
+        assertThat(tree(ended).path("state").asText()).isEqualTo("ENDED");
+    }
+
+    @Test
+    void purgeUsesNinetyDayPredicateAndRegisteredDailyJob() {
+        assertThat(scheduled.getScheduledTasks())
+                .anyMatch(task -> task.getTask().getRunnable().toString().contains("GatheringCleanup.purge"));
+        var g = future();
+        var old = Timestamp.from(clock.instant().minus(Duration.ofDays(91)));
+        jdbc.update("update loft.gathering set cancelled_at=?,cancel_reason='OWNER' where id=?", old, g.id().value());
+        assertThat(retention.purge()).isEqualTo(1);
+        assertThat(repository.find(g.id().value())).isEmpty();
+    }
+
+    @Test
+    void commitPushesToUnjoinedTabsRollbackDoesNot() throws Exception {
+        var tab = socket(other, false);
+        var g = future();
+        ((GatheringClock) clock).set(clock.instant().plusSeconds(1));
+        pusher.flush();
+        var pushed = tab.next(ServerMessage::hasGatheringsChanged);
+        assertThat(pushed.getSeq()).isZero();
+        assertThat(pushed.getGatheringsChanged().getRevision()).isPositive();
+        new TransactionTemplate(manager).executeWithoutResult(s -> {
+            repository.lock(studio);
+            repository.save(
+                    repository.find(g.id().value()).orElseThrow().cancel(CancelReason.OWNER, 0, clock.instant()));
+            changes.changed();
+            s.setRollbackOnly();
+        });
+        assertThat(repository.find(g.id().value()).orElseThrow().cancelledAt()).isNull();
+        ((GatheringClock) clock).set(clock.instant().plusSeconds(1));
+        pusher.flush();
+        tab.assertNothing(ServerMessage::hasGatheringsChanged, 100);
+    }
+
+    @Test
+    void visitHappyLockedRefusalAndUnknownGathering() throws Exception {
+        var g = live();
+        var guest = socket(other, true);
+        guest.send(ClientMessage.newBuilder()
+                .setVisitGatheringStudio(VisitGatheringStudio.newBuilder().setGatheringId(g.id().value()))
+                .build());
+        var entered = guest.next(m -> m.hasStudioEntered() || m.hasError());
+        assertThat(entered.hasStudioEntered()).as(entered.toString()).isTrue();
+        guest.send(ClientMessage.newBuilder()
+                .setLeaveStudio(LeaveStudio.getDefaultInstance())
+                .build());
+        guest.next(ServerMessage::hasStudioExited);
+        allocation.lock(new MemberId(owner.id().toString()), "secret");
+        reload();
+        guest.send(ClientMessage.newBuilder()
+                .setVisitGatheringStudio(VisitGatheringStudio.newBuilder().setGatheringId(g.id().value()))
+                .build());
+        assertThat(guest.next(ServerMessage::hasError).getError().getCode()).isEqualTo("STU-002");
+        guest.send(ClientMessage.newBuilder()
+                .setVisitGatheringStudio(VisitGatheringStudio.newBuilder().setGatheringId("missing"))
+                .build());
+        assertThat(guest.next(ServerMessage::hasError).getError().getCode()).isEqualTo("GTH-016");
+    }
+}

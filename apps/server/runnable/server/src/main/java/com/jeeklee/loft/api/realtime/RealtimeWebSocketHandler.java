@@ -154,7 +154,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
                     TALKBACK_HOLD,
                     SET_AWAY,
                     SET_TALKBACK_ENABLED -> world.handle(session, clientMessage);
-            case ENTER_STUDIO, LEAVE_STUDIO, KICK_FROM_STUDIO, VISIT_OWN_STUDIO -> world.handle(session, clientMessage);
+            case ENTER_STUDIO, LEAVE_STUDIO, KICK_FROM_STUDIO, VISIT_OWN_STUDIO, VISIT_GATHERING_STUDIO ->
+                world.handle(session, clientMessage);
             // M5 P6: the sender's channel state, or the EMPTY state (nowhere with music; Ruling R19).
             case REQUEST_PLAYBACK -> playback.accept(session);
             case PERFORM_MARGIN_REPORT -> margins.accept(session, clientMessage.getPerformMarginReport());

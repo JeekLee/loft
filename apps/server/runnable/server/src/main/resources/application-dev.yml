@@ -19,6 +19,8 @@ loft:
     # M22 messages (ruling R4).
     messages: true
     studio-neon: true
+
+    studio-events: true
     voice: true
   voice:
     livekit:

@@ -1,0 +1,230 @@
+package com.jeeklee.loft.gathering.api;
+
+import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import io.swagger.v3.oas.annotations.*;
+import io.swagger.v3.oas.annotations.media.*;
+import io.swagger.v3.oas.annotations.responses.*;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+@Tag(name = "Gatherings")
+@SecurityRequirement(name = "session")
+@RequestMapping(produces = "application/json")
+@ApiResponse(
+        responseCode = "400",
+        description = "GTH-001…005,013…015 text or schedule refused",
+        content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+@ApiResponse(
+        responseCode = "401",
+        description = "COM-401 login required",
+        content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+@ApiResponse(
+        responseCode = "403",
+        description = "COM-403 admin or CSRF; GTH-010,012 ownership or venue",
+        content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+@ApiResponse(
+        responseCode = "404",
+        description = "GTH-009 not found; COM-404 flag off",
+        content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+@ApiResponse(
+        responseCode = "409",
+        description = "GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state",
+        content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+public interface GatheringsApi {
+    @GetMapping("/api/gatherings")
+    @Operation(summary = "publicList")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Gatherings",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Page.class)))
+    @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
+    GatheringResponses.Page publicList();
+
+    @GetMapping("/api/studios/{studioId}/gatherings")
+    @Operation(summary = "studioList")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Gatherings",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Page.class)))
+    @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
+    GatheringResponses.Page studioList(@PathVariable String studioId);
+
+    @GetMapping("/api/gatherings/{id}")
+    @Operation(summary = "one")
+    @ApiResponse(
+            responseCode = "200",
+            content =
+                    @Content(
+                            schema =
+                                    @Schema(
+                                            oneOf = {GatheringResponses.Item.class, GatheringResponses.TakenDown.class
+                                            })))
+    @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
+    Object one(@PathVariable String id);
+
+    @GetMapping("/api/me/studio/gatherings")
+    @Operation(summary = "mine")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Gatherings",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Page.class)))
+    @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
+    GatheringResponses.Page mine();
+
+    @GetMapping("/api/me/studio/gatherings/past")
+    @Operation(summary = "myPast")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Gatherings",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Page.class)))
+    @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
+    GatheringResponses.Page myPast();
+
+    @PostMapping("/api/me/studio/gatherings")
+    @Operation(
+            summary = "createMine",
+            requestBody =
+                    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                            required = true,
+                            content = @Content(schema = @Schema(ref = "#/components/schemas/CreateGatheringRequest"))))
+    @ApiResponse(
+            responseCode = "201",
+            description = "Created or idempotently returned",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Created.class)))
+    @ResponseStatus(HttpStatus.CREATED)
+    @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
+    GatheringResponses.Created createMine(@RequestBody GatheringRequests.Form body);
+
+    @PutMapping("/api/me/studio/gatherings/{id}")
+    @Operation(
+            summary = "editMine",
+            requestBody =
+                    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                            required = true,
+                            content = @Content(schema = @Schema(ref = "#/components/schemas/EditGatheringRequest"))))
+    @ApiResponse(
+            responseCode = "200",
+            description = "Updated gathering",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Item.class)))
+    @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
+    GatheringResponses.Item editMine(@PathVariable String id, @RequestBody GatheringRequests.Form body);
+
+    @PostMapping("/api/me/studio/gatherings/{id}/cancel")
+    @Operation(summary = "cancelMine")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Updated gathering",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Item.class)))
+    @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
+    GatheringResponses.Item cancelMine(@PathVariable String id, @RequestBody GatheringRequests.Version body);
+
+    @PostMapping("/api/me/studio/gatherings/{id}/end")
+    @Operation(summary = "endMine")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Updated gathering",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Item.class)))
+    @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
+    GatheringResponses.Item endMine(@PathVariable String id, @RequestBody GatheringRequests.Version body);
+
+    @GetMapping("/api/admin/gatherings/venues")
+    @Operation(summary = "venues")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Fixed admin venues",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Venues.class)))
+    @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
+    GatheringResponses.Venues venues();
+
+    @GetMapping("/api/admin/gatherings")
+    @Operation(summary = "adminList")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Gatherings",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Page.class)))
+    @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
+    GatheringResponses.Page adminList(@RequestParam String venue);
+
+    @GetMapping("/api/admin/gatherings/past")
+    @Operation(summary = "adminPast")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Gatherings",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Page.class)))
+    @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
+    GatheringResponses.Page adminPast(@RequestParam String venue);
+
+    @PostMapping("/api/admin/gatherings")
+    @Operation(
+            summary = "createAdmin",
+            requestBody =
+                    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                            required = true,
+                            content = @Content(schema = @Schema(ref = "#/components/schemas/CreateGatheringRequest"))))
+    @ApiResponse(
+            responseCode = "201",
+            description = "Created or idempotently returned",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Created.class)))
+    @ResponseStatus(HttpStatus.CREATED)
+    @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
+    GatheringResponses.Created createAdmin(@RequestParam String venue, @RequestBody GatheringRequests.Form body);
+
+    @PutMapping("/api/admin/gatherings/{id}")
+    @Operation(
+            summary = "editAdmin",
+            requestBody =
+                    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                            required = true,
+                            content = @Content(schema = @Schema(ref = "#/components/schemas/EditGatheringRequest"))))
+    @ApiResponse(
+            responseCode = "200",
+            description = "Updated gathering",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Item.class)))
+    @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
+    GatheringResponses.Item editAdmin(@PathVariable String id, @RequestBody GatheringRequests.Form body);
+
+    @PostMapping("/api/admin/gatherings/{id}/cancel")
+    @Operation(summary = "cancelAdmin")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Updated gathering",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Item.class)))
+    @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
+    GatheringResponses.Item cancelAdmin(@PathVariable String id, @RequestBody GatheringRequests.Version body);
+
+    @PostMapping("/api/admin/gatherings/{id}/end")
+    @Operation(summary = "endAdmin")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Updated gathering",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Item.class)))
+    @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
+    GatheringResponses.Item endAdmin(@PathVariable String id, @RequestBody GatheringRequests.Version body);
+
+    @GetMapping("/api/admin/studios/{studioId}/gatherings")
+    @Operation(summary = "moderation")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Gatherings",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Page.class)))
+    @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
+    GatheringResponses.Page moderation(@PathVariable String studioId);
+
+    @PostMapping("/api/admin/gatherings/{id}/takedown")
+    @Operation(summary = "takedown")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Updated gathering",
+            content = @Content(schema = @Schema(implementation = GatheringResponses.Item.class)))
+    @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
+    GatheringResponses.Item takedown(@PathVariable String id, @RequestBody GatheringRequests.Version body);
+
+    @GetMapping("/api/admin/gatherings/counts")
+    @Operation(summary = "counts")
+    @ApiResponse(responseCode = "200", description = "Active gathering counts by studio")
+    @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
+    Map<String, Long> counts();
+}

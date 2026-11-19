@@ -1,0 +1,88 @@
+package com.jeeklee.loft.api.realtime;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.jeeklee.loft.gathering.application.service.*;
+import com.jeeklee.loft.gathering.domain.model.*;
+import com.jeeklee.loft.message.MessageItSupport;
+import com.jeeklee.loft.protocol.v1.*;
+import com.jeeklee.loft.support.*;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.*;
+
+@IntegrationTest
+@ActiveProfiles("e2e")
+@TestPropertySource(
+        properties = {"loft.features.studio-events=false", "loft.identity.admin-bootstrap.email=owner@example.com"})
+class GatheringFeatureFlagIT {
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    GatheringService service;
+
+    @Autowired
+    WorldGatheringPusher pusher;
+
+    @Autowired
+    Clock clock;
+
+    @Test
+    void everyRouteIsAbsentNoPushAndVisitIsUnknownCommand() throws Exception {
+        var http = new LoftHttp(port);
+        var user = new MessageItSupport(http).login("owner@example.com", "사장님");
+        for (String path : List.of(
+                "/api/gatherings",
+                "/api/gatherings/id",
+                "/api/studios/public-1/gatherings",
+                "/api/me/studio/gatherings",
+                "/api/me/studio/gatherings/past",
+                "/api/admin/gatherings/venues",
+                "/api/admin/gatherings?venue=hall",
+                "/api/admin/gatherings/past?venue=hall",
+                "/api/admin/gatherings/counts",
+                "/api/admin/studios/public-1/gatherings"))
+            assertThat(http.get(path, user.cookie()).statusCode()).as(path).isEqualTo(404);
+        for (String base : List.of("/api/me/studio/gatherings", "/api/admin/gatherings")) {
+            assertThat(http.send("POST", base, user.cookie(), "{}", true).statusCode())
+                    .isEqualTo(404);
+            assertThat(http.send("PUT", base + "/id", user.cookie(), "{}", true).statusCode())
+                    .isEqualTo(404);
+            for (String op : List.of("cancel", "end"))
+                assertThat(http.send("POST", base + "/id/" + op, user.cookie(), "{}", true)
+                                .statusCode())
+                        .isEqualTo(404);
+        }
+        assertThat(http.send("POST", "/api/admin/gatherings/id/takedown", user.cookie(), "{}", true)
+                        .statusCode())
+                .isEqualTo(404);
+        var tab = StudioTestClient.connect(port, user.cookie());
+        try {
+            service.create(
+                    user.id(),
+                    "hall",
+                    true,
+                    new GatheringCommand(
+                            "홀",
+                            GatheringKind.JAM,
+                            "",
+                            LocalDate.now(clock.withZone(GatheringSchedule.KST)).plusDays(1),
+                            "21:00",
+                            "22:00",
+                            false,
+                            UUID.randomUUID()));
+            pusher.flush();
+            tab.send(ClientMessage.newBuilder()
+                    .setVisitGatheringStudio(VisitGatheringStudio.newBuilder().setGatheringId("missing"))
+                    .build());
+            assertThat(tab.next(ServerMessage::hasError).getError().getCode()).isEqualTo("COM-400");
+            tab.assertNothing(ServerMessage::hasGatheringsChanged, 100);
+        } finally {
+            tab.close();
+        }
+    }
+}

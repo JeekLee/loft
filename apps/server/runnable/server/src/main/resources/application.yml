@@ -116,6 +116,8 @@ loft:
     # LAUNCH commit; dev and e2e turn it on through their profiles.
     messages: ${LOFT_FEATURES_MESSAGES:false}
     studio-neon: ${LOFT_FEATURES_STUDIO_NEON:false}
+
+    studio-events: ${LOFT_FEATURES_STUDIO_EVENTS:false}
   playback:
     soundcloud:
       oembed-url: https://soundcloud.com/oembed

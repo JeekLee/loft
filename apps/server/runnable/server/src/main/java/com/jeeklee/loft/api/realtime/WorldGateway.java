@@ -1,10 +1,12 @@
 package com.jeeklee.loft.api.realtime;
 
+import com.jeeklee.loft.gathering.application.service.GatheringService;
 import com.jeeklee.loft.identity.application.event.AvatarChangedEvent;
 import com.jeeklee.loft.identity.application.event.NicknameChangedEvent;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.domain.model.UserId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
+import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.social.application.port.FriendVisits;
 import com.jeeklee.loft.world.application.command.EntryGrant;
 import com.jeeklee.loft.world.application.command.WorldCommand;
@@ -77,6 +79,17 @@ public class WorldGateway implements DisposableBean {
     private final StudioEntryRequests studioEntries;
     private final FriendVisits friendVisits;
     private final OwnStudios ownStudios;
+    private @Nullable GatheringService gatherings;
+    private boolean gatheringsEnabled;
+
+    @Autowired
+    void gatheringVisits(
+            com.jeeklee.loft.gathering.application.service.GatheringService gatherings,
+            com.jeeklee.loft.api.config.FeatureProperties features) {
+        this.gatherings = gatherings;
+        this.gatheringsEnabled = features.studioEvents();
+    }
+
     /**
      * The connection each user joined with (or is joining with). A join the actor refuses for capacity is removed
      * again ({@link #joinRefused}), so a refused tab is never "the user's tab" for a later 4409.
@@ -263,6 +276,10 @@ public class WorldGateway implements DisposableBean {
             join(socket, user, connection);
             return;
         }
+        if (kind == ClientMessage.BodyCase.VISIT_GATHERING_STUDIO && !gatheringsEnabled) {
+            outbound.direct(connection, ServerMessages.error(CommonErrorCode.INVALID_REQUEST));
+            return;
+        }
         if ((kind == ClientMessage.BodyCase.TALKBACK_HOLD || kind == ClientMessage.BodyCase.SET_TALKBACK_ENABLED)
                 && !connection.equals(current.get(user))) return;
         if (!connection.equals(current.get(user))) {
@@ -282,6 +299,22 @@ public class WorldGateway implements DisposableBean {
                     connection,
                     message.getEnterStudio(),
                     command -> send(socket, command),
+                    () -> outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED)));
+            return;
+        }
+        if (kind == ClientMessage.BodyCase.VISIT_GATHERING_STUDIO) {
+            var gatheringService = gatherings;
+            if (!gatheringsEnabled || gatheringService == null) {
+                outbound.direct(connection, ServerMessages.error(CommonErrorCode.INVALID_REQUEST));
+                return;
+            }
+            studioEntries.visitGathering(
+                    user,
+                    connection,
+                    message.getVisitGatheringStudio().getGatheringId(),
+                    gatheringService,
+                    command -> send(socket, command),
+                    error -> outbound.direct(connection, ServerMessages.error(error)),
                     () -> outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED)));
             return;
         }

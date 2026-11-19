@@ -3,6 +3,7 @@ syntax = "proto3";
 package loft.v1;
 
 import "loft/v1/common.proto";
+import "loft/v1/gathering.proto";
 import "loft/v1/message.proto";
 import "loft/v1/neon.proto";
 import "loft/v1/notification.proto";
@@ -44,6 +45,8 @@ message ServerMessage {
   uint64 seq = 1;
   Scope scope = 2;
   oneof body {
+    // M23 gatherings (240–249).
+    GatheringsChanged gatherings_changed = 241;
     Pong pong = 10;
     Error error = 11;
     Snapshot snapshot = 12;

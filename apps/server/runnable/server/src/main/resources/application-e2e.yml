@@ -22,6 +22,8 @@ loft:
     # M22 messages (ruling R4).
     messages: true
     studio-neon: true
+
+    studio-events: true
     # M3 voice and safety endpoints (ruling R17).
     voice: true
   voice:

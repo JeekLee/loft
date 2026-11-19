@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package loft.v1;
 
+import "loft/v1/gathering.proto";
 import "loft/v1/perform.proto";
 import "loft/v1/playback.proto";
 import "loft/v1/social.proto";
@@ -15,6 +16,8 @@ option java_package = "com.jeeklee.loft.protocol.v1";
 // The server answers bad input with a direct `Error` (seq 0); it never closes the socket for it.
 message ClientMessage {
   oneof body {
+    // M23 gatherings (240–249).
+    VisitGatheringStudio visit_gathering_studio = 240;
     Ping ping = 1;
     JoinWorld join_world = 2;
     Move move = 3;
