@@ -1,5 +1,8 @@
 import { t } from '@/shared/lib/i18n';
 import type { Gathering } from './types';
+export const gatheringKindKeys = { PERFORMANCE: 'gathering.kinds.PERFORMANCE', LISTENING: 'gathering.kinds.LISTENING', JAM: 'gathering.kinds.JAM', MEETUP: 'gathering.kinds.MEETUP' } as const;
+export const gatheringStateKeys = { SCHEDULED: 'gathering.states.SCHEDULED', LIVE: 'gathering.states.LIVE', ENDED: 'gathering.states.ENDED', CANCELLED: 'gathering.states.CANCELLED' } as const;
+const weekdayKeys = ['gathering.weekdays.0', 'gathering.weekdays.1', 'gathering.weekdays.2', 'gathering.weekdays.3', 'gathering.weekdays.4', 'gathering.weekdays.5', 'gathering.weekdays.6'] as const;
 export const systemNow = () => new Date().getTime();
 export const kstParts = (instant: string | number) => new Date((typeof instant === 'string' ? Date.parse(instant) : instant) + 9 * 3_600_000).toISOString();
 export function deriveGatheringState(item: Pick<Gathering, 'state' | 'startsAt' | 'endsAt'>, now: number, offset = 0): Gathering['state'] {
@@ -9,7 +12,7 @@ export function deriveGatheringState(item: Pick<Gathering, 'state' | 'startsAt' 
 }
 export function formatGatheringTime(item: Pick<Gathering, 'startsAt' | 'endsAt'>, now: number): string {
   const start = kstParts(item.startsAt), end = kstParts(item.endsAt);
-  const date = start.slice(0, 10) === kstParts(now).slice(0, 10) ? t('gathering.today') : t('gathering.dateFormat', { month: Number(start.slice(5, 7)), day: Number(start.slice(8, 10)), weekday: t(`gathering.weekdays.${([0, 1, 2, 3, 4, 5, 6] as const)[new Date(start).getUTCDay()] ?? 0}`) });
+  const date = start.slice(0, 10) === kstParts(now).slice(0, 10) ? t('gathering.today') : t('gathering.dateFormat', { month: Number(start.slice(5, 7)), day: Number(start.slice(8, 10)), weekday: t(weekdayKeys[new Date(start).getUTCDay()] ?? weekdayKeys[0]) });
   return t('gathering.timeFormat', { date, start: start.slice(11, 16), end: end.slice(11, 16) === '00:00' ? '24:00' : end.slice(11, 16) });
 }
 export function formatGatheringVenue(item: Pick<Gathering, 'venue' | 'ownerIsFriend'>): string {

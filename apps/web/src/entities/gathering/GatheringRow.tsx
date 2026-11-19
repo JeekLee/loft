@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from '@/shared/lib/i18n';
 import { tokens } from '@/shared/ui/tokens';
-import { deriveGatheringState, formatGatheringTime, formatGatheringVenue } from './model';
+import { gatheringKindKeys, gatheringStateKeys, deriveGatheringState, formatGatheringTime, formatGatheringVenue } from './model';
 import type { Gathering } from './types';
 import './gathering.css';
 export function GatheringRow({ item, now, offset = 0, venue = false, children, detail, compact = false, focused = false }: { item: Gathering; now: number; offset?: number; venue?: boolean; children?: ReactNode; detail?: ReactNode; compact?: boolean; focused?: boolean }) {
@@ -12,8 +12,8 @@ export function GatheringRow({ item, now, offset = 0, venue = false, children, d
     <p className="gathering-time"><span className="block font-semibold text-text">{start}</span><span className="block">{`~ ${end}`}</span></p>
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-2">
-        {state !== 'SCHEDULED' ? <span className={`gathering-chip ${state === 'LIVE' ? 'gathering-live' : ''}`}>{t(`gathering.states.${state}`)}</span> : null}
-        <span className="gathering-chip text-primary">{t(`gathering.kinds.${item.kind}`)}</span>
+        {state !== 'SCHEDULED' ? <span className={`gathering-chip ${state === 'LIVE' ? 'gathering-live' : ''}`}>{t(gatheringStateKeys[state])}</span> : null}
+        <span className="gathering-chip text-primary">{t(gatheringKindKeys[item.kind])}</span>
       </div>
       <h3 className="mt-1 break-words text-base font-semibold">{item.title}</h3>
       {item.description ? <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-muted">{item.description}</p> : null}

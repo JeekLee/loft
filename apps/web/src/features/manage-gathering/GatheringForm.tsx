@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useId, useRef, useState, type FormEvent, type CSSProperties } from 'react';
-import { kstParts, systemNow, type Gathering, type GatheringFormValue, type gatheringManagementApi } from '@/entities/gathering';
+import { gatheringKindKeys, kstParts, systemNow, type Gathering, type GatheringFormValue, type gatheringManagementApi } from '@/entities/gathering';
 import { features } from '@/shared/config/features';
 import { useTranslation } from '@/shared/lib/i18n';
 import { buttonClass } from '@/shared/ui/button';
@@ -8,7 +8,7 @@ import { Modal } from '@/shared/ui/modal';
 import { tokens } from '@/shared/ui/tokens';
 import './form.css';
 import { gatheringErrorKey, gatheringTextLength, normalizeGathering, validateGathering } from './model';
-const scheduleFields = ['date', 'start', 'end'] as const;
+const scheduleFields = [{ id: 'date', key: 'gathering.date' }, { id: 'start', key: 'gathering.start' }, { id: 'end', key: 'gathering.end' }] as const;
 const kinds = ['PERFORMANCE', 'LISTENING', 'JAM', 'MEETUP'] as const;
 export function GatheringForm({ item, items = [], friendCount, admin = false, api, now = systemNow, onClose, onSaved, onStale }: {
   item: Gathering | null; items?: Gathering[]; friendCount: number; admin?: boolean; api: ReturnType<typeof gatheringManagementApi>; now?: () => number;
@@ -38,7 +38,7 @@ export function GatheringForm({ item, items = [], friendCount, admin = false, ap
       </div>
       <fieldset className="gathering-segment flex flex-wrap gap-2">
         <legend className="mb-2 text-sm text-text-muted">{t('gathering.kind')}</legend>
-        {kinds.map(kind => <label key={kind} className={`flex min-h-11 cursor-pointer focus-within:outline focus-within:outline-primary items-center gap-2 rounded-lg border px-3 text-sm ${value.kind === kind ? 'border-primary bg-surface-raised text-text' : 'border-border text-text-muted'}`}><input type="radio" name={`${id}-kind`} value={kind} checked={value.kind === kind} disabled={save.isPending} onChange={() => setValue({ ...value, kind })} className="sr-only" />{t(`gathering.kinds.${kind}`)}</label>)}
+        {kinds.map(kind => <label key={kind} className={`flex min-h-11 cursor-pointer focus-within:outline focus-within:outline-primary items-center gap-2 rounded-lg border px-3 text-sm ${value.kind === kind ? 'border-primary bg-surface-raised text-text' : 'border-border text-text-muted'}`}><input type="radio" name={`${id}-kind`} value={kind} checked={value.kind === kind} disabled={save.isPending} onChange={() => setValue({ ...value, kind })} className="sr-only" />{t(gatheringKindKeys[kind])}</label>)}
       </fieldset>
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-description`} className="text-sm text-text-muted">{t('gathering.description')}</label>
@@ -48,7 +48,7 @@ export function GatheringForm({ item, items = [], friendCount, admin = false, ap
       <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="mb-2 text-sm text-text-muted">{t('gathering.when')}</legend>
         <div className="gathering-schedule grid min-w-0 gap-2">
-          {scheduleFields.map(field => <label key={field} className="flex min-w-0 flex-col gap-1 text-xs text-text-muted">{t(`gathering.${field}`)}<input type={field === 'date' ? 'date' : 'time'} aria-required="true" value={value[field]} readOnly={item?.state === 'LIVE' && field !== 'end'} disabled={save.isPending} onChange={event => setValue({ ...value, [field]: event.target.value })} className={inputClass} /></label>)}
+          {scheduleFields.map(({ id: field, key }) => <label key={field} className="flex min-w-0 flex-col gap-1 text-xs text-text-muted">{t(key)}<input type={field === 'date' ? 'date' : 'time'} aria-required="true" value={value[field]} readOnly={item?.state === 'LIVE' && field !== 'end'} disabled={save.isPending} onChange={event => setValue({ ...value, [field]: event.target.value })} className={inputClass} /></label>)}
         </div>
         <p className="text-xs leading-relaxed text-text-muted">{t('gathering.scheduleHint')}</p>
       </fieldset>
