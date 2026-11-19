@@ -133,3 +133,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 액터는 작업실별 표시를 보관하고 문이 있는 층에 `StudioNeonChanged`(ServerMessage 240)를 순번 있는 방송(seq ≥ 1)으로 보낸다. 공개 작업실 두 곳은 홀 층(1층), 분양 작업실은 그 작업실 층을 사용한다. 층 스냅샷 `Snapshot.neons`(7)는 해당 층의 켜진 표시만 담으며 방 스냅샷에는 비운다. 디렉터리에서 작업실이 사라지면 켜진 표시의 OFF를 방송하고 상태를 삭제한다. 부팅 시에는 모두 OFF다.
 
 `neon.proto`: `NeonSign` = OFF(0), LISTEN(1), LIVE(2); 3은 향후 JAM용 주석만 둔다. `StudioNeon { studio_id=1; sign=2; }`, `StudioNeonChanged { neon=1; }`. `loft.features.studio-neon`/`LOFT_FEATURES_STUDIO_NEON` 기본 false이며 dev/e2e/IT에서는 true다. 꺼져 있으면 발행기는 동작하지 않고 방송은 없으며 스냅샷 네온도 비어 있다. 운영 compose 기본값은 출시 전까지 false로 둔다.
+
+## M23 easel notice hints
+
+`StudioAnnouncementsChanged` (ServerMessage 242, `gathering.proto`) is a studio-specific REST invalidation hint sent world-wide with seq 0 and no scope after commit, through `WorldOutbound.toAll`. It carries no actor state, does not advance floor/room seq, and adds no snapshot data. Only `studio-events` enables this new hint. Existing in-room announcement revisions remain unchanged. The app easel binding refreshes that studio's query on a hint and all easel queries on socket open; scheduled notice boundaries still use `serverNow`/`nextChangeAt`.

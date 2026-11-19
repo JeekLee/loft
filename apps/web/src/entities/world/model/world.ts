@@ -453,6 +453,7 @@ export function createWorld(options: WorldOptions): World {
 
   const handlers: Handlers = {
     // M23 G supplies the wire contract; WG adds gathering query invalidation.
+    studioAnnouncementsChanged: () => {}, // app easel binding owns REST invalidation (seq 0).
     gatheringsChanged: () => {}, // entities/gathering session binding owns REST invalidation (seq 0).
     studioRedesigned: (redesigned, message) => {
       const previous = getState();

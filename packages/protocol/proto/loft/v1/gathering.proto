@@ -14,3 +14,9 @@ message GatheringsChanged {
 message VisitGatheringStudio {
   string gathering_id = 1;
 }
+
+// M23 easel REST invalidation hint, world-wide direct delivery (seq 0).
+// Carries no snapshot state and does not advance any floor or room sequence.
+message StudioAnnouncementsChanged {
+  string studio_id = 1;
+}

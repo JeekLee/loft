@@ -107,6 +107,29 @@ for (const width of [1920, 412]) {
     expect(state.world.cases()).not.toContain('visitGatheringStudio');
     expect(state.unexpected).toEqual([]);
   });
+  test(`${width}px open notices update on edit and takedown hints without occupancy refetches`, async ({ page }) => {
+    const state = await setup(page, width);
+    const dialog = await open(page, width);
+    await dialog.getByRole('tab', { name: '공지', exact: true }).click();
+    await expect(dialog.getByText('문 앞에서도 보는 공지')).toBeVisible();
+    const reads = state.reads();
+    state.data.announcements[0] = { ...state.data.announcements[0]!, title: '무기한 공지 수정', body: '바뀐 내용' };
+    state.world.send({ body: { case: 'studioAnnouncementsChanged', value: { studioId: 'room' } } });
+    await expect(dialog.getByText('무기한 공지 수정')).toBeVisible();
+    await expect(dialog.getByText('바뀐 내용')).toBeVisible();
+    expect(state.reads()).toBe(reads + 1);
+    const beforeSlot = state.reads();
+    state.world.send({ seq: 2n, scope: { worldId: 'loft', floorId: '2' }, body: { case: 'studioSlotUpdated', value: { slot: { slot: 1, studioId: 'room', name: state.data.name, state: StudioSlotState.OCCUPIED, online: 2, intro: state.data.intro!, photoVersion: 1n } } } });
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__: { worldState(): { seq: number } } }).__LOFT_E2E__.worldState().seq)).toBe(2);
+    expect(state.reads()).toBe(beforeSlot);
+    // The changed slot has been applied; a hint for another studio must not refresh this easel.
+    state.world.send({ body: { case: 'studioAnnouncementsChanged', value: { studioId: 'other-room' } } });
+    state.data.announcements = [];
+    state.world.send({ body: { case: 'studioAnnouncementsChanged', value: { studioId: 'room' } } });
+    await expect(dialog.getByText('공지가 없어요')).toBeVisible();
+    expect(state.reads()).toBe(beforeSlot + 1);
+    expect(state.unexpected).toEqual([]);
+  });
   test(`${width}px no intro retains photo report and locked entry uses the existing refusal`, async ({ page }) => {
     const state = await setup(page, width, { intro: false, locked: true });
     const dialog = await open(page, width);

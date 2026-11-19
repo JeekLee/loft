@@ -8,6 +8,15 @@ import {
 } from "../src";
 
 describe("gatherings", () => {
+  it("round-trips the studio announcement hint in field 242", () => {
+    const message = create(ServerMessageSchema, {
+      body: { case: "studioAnnouncementsChanged", value: { studioId: "s" } },
+    });
+    const bytes = toBinary(ServerMessageSchema, message);
+    expect(Array.from(bytes)).toEqual([0x92, 0x0f, 0x03, 0x0a, 0x01, 0x73]);
+    expect(fromBinary(ServerMessageSchema, bytes)).toEqual(message);
+    expect(message.seq).toBe(0n);
+  });
   it("round-trips the direct revision hint in field 241", () => {
     const message = create(ServerMessageSchema, {
       body: { case: "gatheringsChanged", value: { revision: 42n } },
