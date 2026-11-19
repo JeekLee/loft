@@ -165,11 +165,15 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       hideSoundCloudFrame(frame);
       iframe = frame; container.append(frame);
     }
-    readiness.start();
-    if (widget && namespace) bind(namespace, frame, mine, true);
+    if (widget && namespace) { readiness.start(); bind(namespace, frame, mine, true); }
     else {
-      frame.src = soundCloudWidgetUrl(pending.src);
-      (options.loadApi ?? loadSoundCloudApi)().then(api => bind(api, frame, mine, false),
+      (options.loadApi ?? loadSoundCloudApi)().then(api => {
+        if (mine !== generation || !pending) return;
+        // Start navigation only after the SDK can observe READY (including its late-binding cache).
+        readiness.start();
+        frame.src = soundCloudWidgetUrl(pending.src);
+        bind(api, frame, mine, false);
+      },
         () => { if (mine === generation) fail("transient"); });
     }
   };
