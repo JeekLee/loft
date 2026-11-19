@@ -29,6 +29,8 @@ export const color = {
   /** PERFORM badge and emphasis. */
   accent: "#ff5c8a",
   warm: "#ffb454",
+  /** M23 emissive studio door signs (mockup --neon), brighter than warm badges. */
+  neon: "#ffb02e",
   /** Connected, speaking. */
   live: "#5ee3a1",
   danger: "#ff6b6b",

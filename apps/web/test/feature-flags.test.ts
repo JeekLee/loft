@@ -22,6 +22,13 @@ describe("feature flags per mode", () => {
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_VOICE=true$/mu);
   });
 
+  it("studio neon is on in dev/vitest and off in the production image until LAUNCH", () => {
+    expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_NEON=true$/mu);
+    expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_NEON=true$/mu);
+    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIO_NEON=false$/mu);
+    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIO_NEON=\$\{VITE_FEATURE_STUDIO_NEON\}$/mu);
+  });
+
   it("dev, e2e and vitest turn messages on (M22 R4)", () => {
     expect(read(".env.development")).toMatch(/^VITE_FEATURE_MESSAGES=true$/mu);
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_MESSAGES=true$/mu);

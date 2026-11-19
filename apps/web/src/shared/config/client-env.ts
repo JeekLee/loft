@@ -35,6 +35,8 @@ export interface ClientFeatures {
    * on in dev, e2e and vitest, and turned on in production at LAUNCH.
    */
   readonly messages: boolean;
+  /** M23 studio door signs, independent of gatherings. */
+  readonly studioNeon: boolean;
 }
 
 export interface RawClientEnv {
@@ -42,6 +44,7 @@ export interface RawClientEnv {
   readonly VITE_FEATURE_VOICE?: string;
   readonly VITE_FEATURE_PERFORM?: string;
   readonly VITE_FEATURE_MESSAGES?: string;
+  readonly VITE_FEATURE_STUDIO_NEON?: string;
 }
 
 export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
@@ -49,6 +52,7 @@ export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
     voice: raw.VITE_FEATURE_VOICE === "true",
     perform: raw.VITE_FEATURE_PERFORM === "true",
     messages: raw.VITE_FEATURE_MESSAGES === "true",
+    studioNeon: raw.VITE_FEATURE_STUDIO_NEON === "true",
   };
 }
 

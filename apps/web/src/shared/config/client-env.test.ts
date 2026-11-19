@@ -109,3 +109,9 @@ describe("clientEnv.isProduction", () => {
     expect(resolveFeatures({ VITE_FEATURE_PERFORM: "true" }).perform).toBe(true);
   });
 });
+
+it("studioNeon is independently opt-in", () => {
+  expect(resolveFeatures({}).studioNeon).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_NEON: "1" }).studioNeon).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_NEON: "true" }).studioNeon).toBe(true);
+});

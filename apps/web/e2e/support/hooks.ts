@@ -22,6 +22,7 @@ export type MapView = {
   mapId: string | null; camera: Camera | null; avatars: Avatar[];
   prompt: { text: string; x: number; y: number; bounds: Bounds } | null;
   slots: DoorSlot[];
+  neons: { studioId: string; text: string; alpha: number; x: number; y: number; bounds: Bounds; color: string }[];
   doorIntro: { studioId: string; text: string; fullText: string; photoVersion: number; bounds: Bounds } | null;
 };
 export type WorldState = { status: string; selfUserId: string | null; seq: number; mapId: string | null };
