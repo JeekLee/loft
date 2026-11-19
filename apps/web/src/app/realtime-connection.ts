@@ -1,3 +1,4 @@
+import { bindGatheringsSession } from "@/entities/gathering";
 import { ClientMessageSchema, create } from "@loft/protocol";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -59,6 +60,7 @@ export function useRealtimeConnection(
     if (!active || createClient === null) return;
     const client = createClient();
     const unbind = bindConnectionStore(client);
+    const unbindGatherings = features.studioEvents ? bindGatheringsSession(queryClient, client) : () => {};
     const unbindFriends = bindFriendsSession(queryClient, client);
     const unbindNotifications = bindNotificationsSession(queryClient, client);
     // M22 R4: no message cache work at all with the flag off.
@@ -153,6 +155,7 @@ export function useRealtimeConnection(
       client.disconnect();
       offRejected();
       unbindFriends();
+      unbindGatherings();
       unbindNotifications();
       unbindMessages();
       unbind();

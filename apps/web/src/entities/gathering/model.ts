@@ -1,0 +1,25 @@
+import { t } from '@/shared/lib/i18n';
+import type { Gathering } from './types';
+export const systemNow = () => new Date().getTime();
+export const kstParts = (instant: string | number) => new Date((typeof instant === 'string' ? Date.parse(instant) : instant) + 9 * 3_600_000).toISOString();
+export function deriveGatheringState(item: Pick<Gathering, 'state' | 'startsAt' | 'endsAt'>, now: number, offset = 0): Gathering['state'] {
+  if (item.state === 'CANCELLED') return 'CANCELLED';
+  const serverNow = now + offset;
+  return serverNow < Date.parse(item.startsAt) ? 'SCHEDULED' : serverNow < Date.parse(item.endsAt) ? 'LIVE' : 'ENDED';
+}
+export function formatGatheringTime(item: Pick<Gathering, 'startsAt' | 'endsAt'>, now: number): string {
+  const start = kstParts(item.startsAt), end = kstParts(item.endsAt);
+  const date = start.slice(0, 10) === kstParts(now).slice(0, 10) ? t('gathering.today') : t('gathering.dateFormat', { month: Number(start.slice(5, 7)), day: Number(start.slice(8, 10)), weekday: t(`gathering.weekdays.${([0, 1, 2, 3, 4, 5, 6] as const)[new Date(start).getUTCDay()] ?? 0}`) });
+  return t('gathering.timeFormat', { date, start: start.slice(11, 16), end: end.slice(11, 16) === '00:00' ? '24:00' : end.slice(11, 16) });
+}
+export function formatGatheringVenue(item: Pick<Gathering, 'venue' | 'ownerIsFriend'>): string {
+  const v = item.venue;
+  const venue = v.kind === 'HALL' ? t('gathering.hall') : v.studioKind === 'PUBLIC' ? t('gathering.publicStudio', { slot: v.slot ?? (v.studioId === 'public-2' ? 2 : 1) }) : t('gathering.studioVenue', { floor: v.floor, slot: v.slot, name: v.name });
+  return item.ownerIsFriend ? t('gathering.friendVenue', { venue }) : venue;
+}
+export function scheduleGatheringRefresh(clock: { serverNow: string; nextChangeAt: string | null }, refresh: () => void): () => void {
+  if (!clock.nextChangeAt) return () => {};
+  const delay = Math.max(0, Date.parse(clock.nextChangeAt) - Date.parse(clock.serverNow));
+  const timer = setTimeout(refresh, Math.min(delay, 2_147_483_647));
+  return () => clearTimeout(timer);
+}

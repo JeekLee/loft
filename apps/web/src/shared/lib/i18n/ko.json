@@ -568,7 +568,8 @@
       "hall": "1층 플레이리스트",
       "notices": "공지",
       "studioPlaylists": "공개 작업실 음악",
-      "studioAnnouncements": "공개 작업실 공지"
+      "studioAnnouncements": "공개 작업실 공지",
+      "gatherings": "이벤트"
     },
     "applications": {
       "empty": "검토할 신청이 없어요.",
@@ -939,7 +940,8 @@
       "studio": "작업실",
       "music": "음악",
       "people": "사람",
-      "announcements": "공지"
+      "announcements": "공지",
+      "inform": "알리기"
     },
     "tabs": {
       "announcements": "공지",
@@ -949,7 +951,8 @@
       "kick": "내보내기",
       "queue": "큐 권한",
       "playlist": "기본 재생목록",
-      "design": "디자인"
+      "design": "디자인",
+      "gatherings": "이벤트"
     },
     "saving": "저장하고 있어요…",
     "saved": "저장했어요.",
@@ -1440,6 +1443,106 @@
       "MSG-009": "대화를 찾을 수 없어요",
       "MSG-010": "쪽지 요청이 올바르지 않아요",
       "failed": "쪽지를 보내지 못했어요. 다시 시도해 주세요"
+    }
+  },
+  "gathering": {
+    "tab": "이벤트",
+    "new": "새",
+    "today": "오늘",
+    "dateFormat": "{{month}}/{{day}} ({{weekday}})",
+    "timeFormat": "{{date}} {{start}}~ {{end}}",
+    "weekdays": {
+      "0": "일",
+      "1": "월",
+      "2": "화",
+      "3": "수",
+      "4": "목",
+      "5": "금",
+      "6": "토"
+    },
+    "hall": "1층 홀",
+    "publicStudio": "공개 작업실 {{slot}}",
+    "studioVenue": "{{floor}}층 {{slot}}번 · {{name}}",
+    "friendVenue": "{{venue}} · 친구",
+    "kinds": {
+      "PERFORMANCE": "공연",
+      "LISTENING": "음감회",
+      "JAM": "합주",
+      "MEETUP": "그 밖의 모임"
+    },
+    "states": {
+      "SCHEDULED": "예정",
+      "LIVE": "진행 중",
+      "ENDED": "끝남",
+      "CANCELLED": "취소됨"
+    },
+    "caption": "진행 중인 이벤트부터, 시작이 가까운 순서로 보여요. 앞으로 30일 안의 이벤트만 있어요.",
+    "visit": "작업실로 가기 ›",
+    "here": "여기서 열려요",
+    "empty": "이벤트가 없어요",
+    "noEvents": "이벤트 없음",
+    "create": "+ 이벤트 만들기",
+    "createTitle": "이벤트 만들기",
+    "editTitle": "이벤트 고치기",
+    "count": "예정 {{count}}개 · 최대 5개",
+    "adminCount": "예정 {{count}}개 · 진행 중 {{live}}개 · 최대 5개",
+    "venueCounts": "진행 중 {{live}}개 · 예정 {{scheduled}}개",
+    "edit": "고치기",
+    "cancelAction": "취소하기",
+    "endAction": "일찍 끝내기",
+    "takedown": "내리기",
+    "cancel": "취소",
+    "save": "저장",
+    "submit": "만들기",
+    "saving": "저장 중…",
+    "notified": "친구 {{count}}명에게 쪽지로 알렸어요",
+    "notNotified": "쪽지로 알리지 않았어요",
+    "past": "지난 이벤트 {{count}}개 보기 ›",
+    "hidePast": "지난 이벤트 접기",
+    "title": "제목",
+    "kind": "종류",
+    "description": "내용",
+    "when": "언제",
+    "date": "날짜",
+    "start": "시작",
+    "end": "끝",
+    "counter": "{{count}} / {{max}}",
+    "scheduleHint": "앞으로 30일 안에 시작해야 해요. 길이는 30분에서 12시간까지예요.",
+    "notify": "친구들에게 쪽지로 알리기",
+    "notifyHint": "친구 {{count}}명에게 지금 한 번 보내요. 쪽지를 받지 않는 친구는 빠져요. 나중에 고쳐도 다시 보내지 않아요.",
+    "noFriends": "친구가 아직 없어요",
+    "confirmTitle": {
+      "cancel": "이벤트를 취소할까요?",
+      "end": "이벤트를 일찍 끝낼까요?",
+      "takedown": "이벤트를 내릴까요?"
+    },
+    "confirmBody": {
+      "cancel": "“{{title}}”은 지난 이벤트에 취소됨으로 남아요.",
+      "end": "“{{title}}”을 지금 끝내요.",
+      "takedown": "“{{title}}”을 내리고 초대 쪽지의 내용을 지워요."
+    },
+    "saved": "이벤트를 저장했어요",
+    "done": "이벤트를 바꿨어요",
+    "link": "이벤트 {{count}}개",
+    "moderationTitle": "{{name}} 이벤트",
+    "errors": {
+      "GTH-001": "제목은 1–40자, 내용은 300자까지 써 주세요",
+      "GTH-002": "시작 시간이 지났어요",
+      "GTH-003": "앞으로 30일 안에 시작해야 해요",
+      "GTH-004": "이벤트는 30분 이상이어야 해요",
+      "GTH-005": "이벤트는 12시간 이하여야 해요",
+      "GTH-006": "예정 이벤트는 장소마다 최대 5개예요",
+      "GTH-007": "같은 장소의 다른 이벤트와 시간이 겹쳐요",
+      "GTH-008": "다른 창에서 바뀌었어요. 새로 읽고 다시 해 주세요",
+      "GTH-009": "이벤트를 찾을 수 없어요",
+      "GTH-010": "이 이벤트를 관리할 수 없어요",
+      "GTH-011": "지금은 이 이벤트를 바꿀 수 없어요",
+      "GTH-012": "이벤트를 만들 수 있는 장소가 아니에요",
+      "GTH-013": "이벤트 요청이 올바르지 않아요",
+      "GTH-014": "진행 중인 이벤트의 시작은 바꿀 수 없어요",
+      "GTH-015": "끝나는 시간은 지금보다 뒤여야 해요",
+      "GTH-016": "지금 찾아갈 수 있는 작업실 이벤트가 아니에요",
+      "other": "이벤트를 불러오거나 저장하지 못했어요. 다시 해 주세요."
     }
   }
 }

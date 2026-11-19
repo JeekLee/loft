@@ -20,12 +20,13 @@ for (const width of [1920, 412, 360]) {
       const nav = page.locator('.game-window-grouped-nav');
       if (width === 1920) {
         const heading = nav.getByRole('tab', {name: '공지', exact: true});
-        await expect(heading).toHaveClass(/game-window-category-label/);
+        await expect(nav.getByText('알리기', { exact: true })).toBeVisible();
+        await expect(heading).not.toHaveClass(/game-window-category-label/);
         await expect(heading).toHaveAttribute('aria-selected', 'true');
       } else {
         await expect(nav.getByRole('group', {name: '작업실 관리'})).toBeVisible();
-        await expect(nav.getByRole('tablist')).toHaveCount(0);
-        await expect(nav.getByRole('button', {name: '공지', exact: true})).toHaveAttribute('aria-pressed', 'true');
+        await expect(nav.getByRole('tablist')).toHaveCount(1);
+        await expect(nav.getByRole('button', {name: '알리기', exact: true})).toHaveAttribute('aria-pressed', 'true');
       }
       const rowTitle = page.locator('[data-announcement-row] h3').first();
       expect(await rowTitle.evaluate(el => getComputedStyle(el).wordBreak)).toBe('keep-all');
@@ -89,12 +90,12 @@ for (const width of [1920, 1280]) {
     await page.setViewportSize({ width, height: 1080 });
     await gotoFixture(page, '/e2e/fixtures/studio-announcement-management.html?view=admin');
     const navigation = page.getByRole('tablist');
-    await expect(navigation.getByRole('tab')).toHaveCount(8);
+    await expect(navigation.getByRole('tab')).toHaveCount(9);
     const assertSingleRow = async () => {
       const boxes = await navigation.getByRole('tab').evaluateAll(tabs => tabs.map(tab => {
         const { top, bottom } = tab.getBoundingClientRect(); return { top, bottom };
       }));
-      expect(boxes).toHaveLength(8);
+      expect(boxes).toHaveLength(9);
       expect(new Set(boxes.map(box => box.top)).size).toBe(1);
       return navigation.boundingBox();
     };

@@ -1,0 +1,6 @@
+.gathering-form :is(button, input:not([type='checkbox']):not([type='radio'])), .gathering-segment label { min-height: var(--gathering-control); }
+.gathering-schedule { grid-template-columns: 1.4fr 1fr 1fr; }
+@media (max-width: 639px) {
+  .gathering-schedule { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .gathering-schedule label:first-child { grid-column: 1 / -1; }
+}

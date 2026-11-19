@@ -115,3 +115,9 @@ it("studioNeon is independently opt-in", () => {
   expect(resolveFeatures({ VITE_FEATURE_STUDIO_NEON: "1" }).studioNeon).toBe(false);
   expect(resolveFeatures({ VITE_FEATURE_STUDIO_NEON: "true" }).studioNeon).toBe(true);
 });
+
+it("studioEvents is independently opt-in", () => {
+  expect(resolveFeatures({}).studioEvents).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_EVENTS: "1" }).studioEvents).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_EVENTS: "true" }).studioEvents).toBe(true);
+});
