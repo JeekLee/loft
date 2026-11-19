@@ -232,6 +232,9 @@ graph LR
   notification --> social
   notification --> playback
   notification --> message
+  gathering --> identity
+  gathering --> studio
+  gathering --> social
   gathering --> message
   message --> identity
   message --> social

@@ -143,4 +143,10 @@ description: Use when writing or reviewing code under apps/web
 
 작업실·재생·작업실 관리·친구·가방 라이브러리·기본 재생목록·작업실 디자인·작업실 공지는 항상 제공한다. 해당 웹 환경 플래그와 꺼짐 전용 업로드 그리드·단건 가방 추가 경로는 제거했다. 현재 가방은 `LibrarySongs`, 큐 추가는 `BagMultiSelect`를 쓴다. `voice`·`perform` 및 브라우저 능력·SoundCloud 대체 경로와 `/settings?tab=studio` 재지정은 유지한다.
 
-작업실 관리 OFF 전용 문 아트와 UI는 제거했다(TD-037). 웹 플래그는 LiveKit 설정 의존 `voice`와 음성·브라우저 능력 의존 `perform`만 남는다.
+작업실 관리 OFF 전용 문 아트와 UI는 제거했다(TD-037). 이후 추가된 `messages`·`studio-events`·`studio-neon` 웹 플래그와 LiveKit 설정 의존 `voice`·음성 및 브라우저 능력 의존 `perform`을 유지한다.
+
+## M23 이벤트·이젤
+
+- `entities/gathering`은 생성 OpenAPI 타입·API·쿼리 키·KST 표시·상태 계산·공유 `scheduleGatheringRefresh`를 소유한다. 목록은 HTTP `serverNow` 오프셋, 초대 단건 카드는 `entities/connection` 시계 오프셋을 사용한다. `nextChangeAt`/시작·끝 경계를 같은 스케줄러로 갱신하고 큰 지연은 setTimeout 한도 내 여러 구간으로 나누며 unmount 때 취소한다. `GatheringsChanged`와 재연결은 쿼리를 갱신한다.
+- `features/manage-gathering`은 주인·관리자 편집기, 컴퓨터 **알리기**는 **공지·이벤트**다. 초대 카드는 보이는 동안만 단건 조회·타이머를 켠다. 계약은 `docs/adr/0032-studio-gatherings.md`와 ADR-0030 M23 절.
+- `widgets/easel-board`는 2층 이상 문 앞 소개·큰 문 사진·사진 신고·이벤트/공지 창(폰 바텀 시트)이다. 이젤 `serverNow`/`nextChangeAt`은 상대 지연·이미 지난 경계 반복 방지로 처리한다. 공지 힌트 242는 양쪽 id 필드를 중복 제거하고 해당 이젤만 갱신하며 재연결은 전체를 갱신한다. events가 켜지면 기존 문 소개 말풍선을 대체한다. 공개 작업실에는 이젤이 없고 공지는 방 안에서만, 이벤트는 홀 게시판 이벤트 탭에서 본다(R33).
