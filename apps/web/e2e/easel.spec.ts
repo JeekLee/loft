@@ -114,7 +114,7 @@ for (const width of [1920, 412]) {
     await expect(dialog.getByText('문 앞에서도 보는 공지')).toBeVisible();
     const reads = state.reads();
     state.data.announcements[0] = { ...state.data.announcements[0]!, title: '무기한 공지 수정', body: '바뀐 내용' };
-    state.world.send({ body: { case: 'studioAnnouncementsChanged', value: { studioId: 'room' } } });
+    state.world.send({ body: { case: 'studioAnnouncementsChanged', value: { studioIds: ['room', 'another-room'] } } });
     await expect(dialog.getByText('무기한 공지 수정')).toBeVisible();
     await expect(dialog.getByText('바뀐 내용')).toBeVisible();
     expect(state.reads()).toBe(reads + 1);
@@ -123,9 +123,9 @@ for (const width of [1920, 412]) {
     await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__: { worldState(): { seq: number } } }).__LOFT_E2E__.worldState().seq)).toBe(2);
     expect(state.reads()).toBe(beforeSlot);
     // The changed slot has been applied; a hint for another studio must not refresh this easel.
-    state.world.send({ body: { case: 'studioAnnouncementsChanged', value: { studioId: 'other-room' } } });
+    state.world.send({ body: { case: 'studioAnnouncementsChanged', value: { studioIds: ['other-room'] } } });
     state.data.announcements = [];
-    state.world.send({ body: { case: 'studioAnnouncementsChanged', value: { studioId: 'room' } } });
+    state.world.send({ body: { case: 'studioAnnouncementsChanged', value: { studioIds: ['room', 'another-room'] } } });
     await expect(dialog.getByText('공지가 없어요')).toBeVisible();
     expect(state.reads()).toBe(beforeSlot + 1);
     expect(state.unexpected).toEqual([]);

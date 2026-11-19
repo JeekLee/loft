@@ -18,5 +18,8 @@ message VisitGatheringStudio {
 // M23 easel REST invalidation hint, world-wide direct delivery (seq 0).
 // Carries no snapshot state and does not advance any floor or room sequence.
 message StudioAnnouncementsChanged {
+  // Legacy single-studio hints remain readable; new senders populate studio_ids only.
   string studio_id = 1;
+  // Deduplicated committed changes, at most one world-wide batch per second.
+  repeated string studio_ids = 2;
 }

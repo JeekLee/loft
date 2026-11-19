@@ -41,3 +41,19 @@ it('cancels a read started before a takedown so its late response cannot restore
   expect(client.getQueryData(['studio-easel', 's'])).toEqual({ notices: [] });
   stop(); unsubscribe(); client.clear();
 });
+
+
+it('invalidates both active easels in one batch and deduplicates ids', async () => {
+  const { QueryObserver } = await import('@tanstack/react-query');
+  const client = new QueryClient();
+  const loads = { a: vi.fn(async () => ({})), b: vi.fn(async () => ({})), other: vi.fn(async () => ({})) };
+  const unsubscribes = Object.entries(loads).map(([id, load]) => new QueryObserver(client, {
+    queryKey: ['studio-easel', id], queryFn: load, initialData: {}, staleTime: Infinity,
+  }).subscribe(() => {}));
+  let receive: Parameters<SocketClient['onMessage']>[0] = () => {};
+  const stop = bindEaselSession(client, { onMessage: fn => { receive = fn; return () => {}; }, onStatus: () => () => {} });
+  receive(create(ServerMessageSchema, { body: { case: 'studioAnnouncementsChanged', value: { studioIds: ['a', 'b', 'a'] } } }));
+  await vi.waitFor(() => { expect(loads.a).toHaveBeenCalledOnce(); expect(loads.b).toHaveBeenCalledOnce(); });
+  expect(loads.other).not.toHaveBeenCalled();
+  stop(); unsubscribes.forEach(unsubscribe => unsubscribe()); client.clear();
+});
