@@ -108,6 +108,23 @@ class StudioGatheringTest {
     }
 
     @Test
+    void earlyEndFreesTheCurrentMinuteIncludingAnEmptyRange() {
+        var ended = gathering().endEarly(0, START.plusSeconds(103));
+        assertThat(ended.schedule().effectiveEnd()).isEqualTo(START.plusSeconds(60));
+        assertThat(ended.schedule()
+                        .overlaps(new GatheringSchedule(START.plusSeconds(60), START.plusSeconds(3660), null)))
+                .isFalse();
+        var empty = gathering().endEarly(0, START.plusSeconds(43));
+        assertThat(empty.schedule().effectiveEnd()).isEqualTo(START);
+        assertThat(empty.state(START.plusSeconds(43))).isEqualTo(GatheringState.ENDED);
+        var covering = new GatheringSchedule(START.minusSeconds(60), START.plusSeconds(3600), null);
+        assertThat(empty.schedule().overlaps(covering)).isFalse();
+        assertThat(covering.overlaps(empty.schedule())).isFalse();
+        var oddStart = new GatheringSchedule(START.plusSeconds(20), START.plusSeconds(3620), null);
+        assertThat(oddStart.endEarly(START.plusSeconds(43)).effectiveEnd()).isEqualTo(oddStart.startsAt());
+    }
+
+    @Test
     void cancellationAndEndCheckStateAndVersion() {
         var g = gathering();
         error(() -> g.endEarly(0, START.minusSeconds(1)), GatheringErrorCode.WRONG_STATE);

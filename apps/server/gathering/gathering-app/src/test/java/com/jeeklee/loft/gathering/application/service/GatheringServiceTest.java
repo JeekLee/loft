@@ -111,10 +111,18 @@ class GatheringServiceTest {
         var g = create("21:00", "22:00");
         error(() -> create("21:59", "22:59"), GatheringErrorCode.OVERLAP);
         create("22:00", "23:00");
-        clock.now = NOW.plusSeconds(60);
+        clock.now = NOW.plusSeconds(103);
         service.end(OWNER, g.id().value(), false, 0);
         assertThat(create("21:01", "21:31").state(clock.instant())).isEqualTo(GatheringState.LIVE);
         verify(changes, times(4)).changed();
+    }
+
+    @Test
+    void endingInTheStartMinuteAllowsTheSameMinuteAgain() {
+        var g = create("21:00", "22:00");
+        clock.now = NOW.plusSeconds(43);
+        service.end(OWNER, g.id().value(), false, 0);
+        assertThat(create("21:00", "21:30").state(clock.instant())).isEqualTo(GatheringState.LIVE);
     }
 
     @Test
