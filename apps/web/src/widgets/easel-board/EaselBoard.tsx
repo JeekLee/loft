@@ -9,6 +9,7 @@ import { features } from '@/shared/config/features';
 import { useTranslation } from '@/shared/lib/i18n';
 import { buttonClass } from '@/shared/ui/button';
 import { GameWindow } from '@/shared/ui/window';
+import { DoorPhoto } from '@/shared/ui/door-photo';
 import { easelKey, readEasel } from './api';
 import './easel.css';
 
@@ -58,10 +59,16 @@ function OpenEasel({ studioId, slot, now: readNow }: { studioId: string; slot: n
     className="easel-window" onClose={closeEasel} tabs={tabs}
     activeTab={tab} onTabChange={setTab} footer={<p className="text-xs text-text-muted">{t('easel.footer')}</p>}>
     {query.isError ? <p role="alert" className="text-danger">{t('easel.error')}</p> : !data ? <p role="status">{t('easel.loading')}</p> : <div className="flex min-w-0 flex-col gap-4">
-      {data.intro ? <section className="border-b border-border pb-3">
-        <p className="break-words text-base text-text">{data.intro}</p>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-text-muted">{t('easel.owner', { name: data.owner.displayName, tag: data.owner.tag })}</p>{report}</div>
-      </section> : report ? <div className="flex justify-end">{report}</div> : null}
+      {data.intro || data.photoVersion > 0 ? <section className="flex items-start gap-4 border-b border-border pb-3">
+        {data.photoVersion > 0 ? <DoorPhoto studioId={studioId} version={data.photoVersion} alt={t('report.photoPreview')} large /> : null}
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+          {data.intro ? <>
+            <p className="break-words text-base text-text">{data.intro}</p>
+            <p className="text-xs text-text-muted">{t('easel.owner', { name: data.owner.displayName, tag: data.owner.tag })}</p>
+          </> : null}
+          {report}
+        </div>
+      </section> : null}
       {tab === 'announcements' ? <section className="flex flex-col gap-3">{data.announcements.map(item => <AnnouncementCard key={item.id} item={item} />)}{!data.announcements.length ? <p className="text-sm text-text-muted">{t('easel.noAnnouncements')}</p> : null}</section> : events.isError ? <p role="alert" className="text-danger">{t('gathering.errors.other')}</p> : !events.data ? <p role="status">{t('easel.loading')}</p> : <section>
         <ul>{items.map(item => <GatheringRow key={item.id} item={item} now={now} offset={offset}>
           {deriveGatheringState(item, now, offset) === 'LIVE' ? <button type="button" className={`${buttonClass('primary')} min-h-11`} onClick={() => world.useDoor(`studio:${slot}`)}>{t('easel.enter')}</button> : null}
