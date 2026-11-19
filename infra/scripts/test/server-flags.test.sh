@@ -64,7 +64,7 @@ repo_root="$here/../../.."
 expected=$'MESSAGES\nPERFORM\nSTUDIO_EVENTS\nSTUDIO_NEON\nVOICE'
 actual="$(sed -n 's/^ARG VITE_FEATURE_\([A-Z_]*\)=.*/\1/p' "$repo_root/apps/web/Dockerfile" | sort)"
 [ "$actual" = "$expected" ] || { echo "FAIL unexpected Docker feature args: $actual" >&2; exit 1; }
-expected=$'MESSAGES\nPERFORM\nSTUDIO_NEON\nVOICE'
+expected=$'MESSAGES\nPERFORM\nSTUDIO_EVENTS\nSTUDIO_NEON\nVOICE'
 actual="$(sed -n 's/^      LOFT_FEATURES_\([A-Z_]*\):.*/\1/p' "$repo_root/infra/compose.prod.yml" | sort)"
 [ "$actual" = "$expected" ] || { echo "FAIL unexpected compose feature env: $actual" >&2; exit 1; }
 
@@ -72,7 +72,7 @@ actual="$(sed -n 's/^      LOFT_FEATURES_\([A-Z_]*\):.*/\1/p' "$repo_root/infra/
 check "the fake reproduces N1 for the old argv" 64 "unclosed action" -- \
   ssh "${ssh_opts[@]}" fake-vm docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$FAKE_CONTAINER"
 
-export FAKE_ENV_JSON='["LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_MESSAGES=true","LOFT_STORAGE_KIND=oci","LOFT_DB_PASSWORD=x y"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_EVENTS=false","LOFT_FEATURES_STUDIO_NEON=false","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_MESSAGES=true","LOFT_STORAGE_KIND=oci","LOFT_DB_PASSWORD=x y"]'
 check "reads the env through ssh as KEY=VALUE lines" 0 "^LOFT_FEATURES_VOICE=true$" -- read_server_env fake-vm "$FAKE_CONTAINER"
 check "values with spaces survive" 0 "^LOFT_DB_PASSWORD=x y$" -- read_server_env fake-vm "$FAKE_CONTAINER"
 check "all on: prints shipped flags" 0 "server LOFT_FEATURES_VOICE=true" -- server_flags_report fake-vm "$FAKE_CONTAINER"
@@ -176,16 +176,36 @@ compose=fake_compose
 fake_compose() { echo "$FAKE_CONTAINER"; }
 docker() { [ "$1 $2 $3" = "inspect --format {{json .Config.Env}}" ] && printf '%s\n' "$FAKE_ENV_JSON"; }
 check "status prints the messages flag" 0 "^server flags: .*LOFT_FEATURES_MESSAGES=true" -- eval "$status_flags"
-check "status prints all shipped flags, no other env" 0 "^server flags: LOFT_FEATURES_MESSAGES=true LOFT_FEATURES_PERFORM=true LOFT_FEATURES_VOICE=true$" -- eval "$status_flags"
+check "status prints all shipped flags, no other env" 0 "^server flags: LOFT_FEATURES_MESSAGES=true LOFT_FEATURES_PERFORM=true LOFT_FEATURES_STUDIO_EVENTS=false LOFT_FEATURES_STUDIO_NEON=false LOFT_FEATURES_VOICE=true$" -- eval "$status_flags"
 fake_compose() { :; }
 check "status without a server says unknown" 0 "^server flags: unknown$" -- eval "$status_flags"
 unset -f docker fake_compose
 
-# M23 neon is plumbed but remains dark until LAUNCH; it must not join shipped flag enforcement yet.
+# M23 switches are plumbed but remains dark until LAUNCH; it must not join shipped flag enforcement yet.
 read_server_env() { printf '%s\n' "$server_env"; }
 server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_MESSAGES=true\nLOFT_FEATURES_STUDIO_NEON=false'
 check "neon remains dark before launch" 0 "LOFT_FEATURES_STUDIO_NEON=false" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 grep -qx '      LOFT_FEATURES_STUDIO_NEON: ${LOFT_FEATURES_STUDIO_NEON:-false}' "$here/../../../infra/compose.prod.yml"
+
+server_env="$server_env"$'\nLOFT_FEATURES_STUDIO_EVENTS=false'
+check "events remain off before launch" 0 "LOFT_FEATURES_STUDIO_EVENTS=false" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+for flag in STUDIO_EVENTS STUDIO_NEON; do
+  grep -Fxq "      LOFT_FEATURES_$flag: \${LOFT_FEATURES_$flag:-false}" "$repo_root/infra/compose.prod.yml"
+done
+server_env="$all_on"$'\nLOFT_FEATURES_STUDIO_EVENTS=true'
+check "explicit events true is reported" 0 "LOFT_FEATURES_STUDIO_EVENTS=true" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+rm "$work/bin/docker"
+hash -r
+compose_flags() {
+  env -u LOFT_FEATURES_STUDIO_EVENTS -u LOFT_FEATURES_STUDIO_NEON \
+    LOFT_DB_USER=test LOFT_DB_PASSWORD=test LOFT_WS_ALLOWED_ORIGINS=https://test.invalid \
+    LOFT_GOOGLE_CLIENT_ID=test LOFT_GOOGLE_CLIENT_SECRET=test "$@" \
+    docker compose -f "$repo_root/infra/compose.prod.yml" config --format json
+}
+compose_flags env > "$work/default-compose.json"
+python3 -c 'import json,sys; flags=json.load(open(sys.argv[1]))["services"]["server"]["environment"]; assert all(flags["LOFT_FEATURES_"+name] == "false" for name in ("STUDIO_EVENTS", "STUDIO_NEON"))' "$work/default-compose.json"
+compose_flags env LOFT_FEATURES_STUDIO_EVENTS=true > "$work/compose.json"
+python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["services"]["server"]["environment"]["LOFT_FEATURES_STUDIO_EVENTS"] == "true"' "$work/compose.json"
 
 if [ "$failures" -gt 0 ]; then
   echo "server-flags: $failures check(s) failed" >&2
