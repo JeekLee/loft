@@ -127,6 +127,6 @@ class GatheringInvitationsTest {
         assertThat(m.kind()).isEqualTo(MessageKind.GATHERING_INVITE);
         assertThat(f.events).hasSize(2);
         assertThat(f.events.getLast()).isInstanceOf(com.jeeklee.loft.message.application.event.MessagesRedacted.class);
-        verify(f.changes).read(m.conversationId());
+        verify(f.changes).redacted(m.conversationId(), m.id());
     }
 }

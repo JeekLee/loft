@@ -39,26 +39,36 @@ public class MessageChanges {
 
     /** A new message: both participants, with the message. */
     public void sent(ConversationId conversation, MessageId message) {
-        pending().computeIfAbsent(conversation, k -> new LinkedHashSet<>()).add(message);
+        pending().computeIfAbsent(conversation, k -> new Pending()).added.add(message);
     }
 
     /** A read cursor moved: both participants (the reader's badge, the other side's "읽음"). */
     public void read(ConversationId conversation) {
-        pending().computeIfAbsent(conversation, k -> new LinkedHashSet<>());
+        pending().computeIfAbsent(conversation, k -> new Pending());
     }
 
     /** The counterpart deleted their account: the one left gets the tombstone. */
     public void tombstone(ConversationId conversation) {
-        pending().computeIfAbsent(conversation, k -> new LinkedHashSet<>());
+        pending().computeIfAbsent(conversation, k -> new Pending());
+    }
+
+    /** A terminal body update, with the affected message, to both participants after commit. */
+    public void redacted(ConversationId conversation, MessageId message) {
+        pending().computeIfAbsent(conversation, k -> new Pending()).redacted.add(message);
+    }
+
+    private static final class Pending {
+        final Set<MessageId> added = new LinkedHashSet<>();
+        final Set<MessageId> redacted = new LinkedHashSet<>();
     }
 
     @SuppressWarnings("unchecked")
-    private Map<ConversationId, Set<MessageId>> pending() {
+    private Map<ConversationId, Pending> pending() {
         if (!TransactionSynchronizationManager.isActualTransactionActive())
             throw new IllegalStateException("message changes require a transaction");
-        var existing = (Map<ConversationId, Set<MessageId>>) TransactionSynchronizationManager.getResource(key);
+        var existing = (Map<ConversationId, Pending>) TransactionSynchronizationManager.getResource(key);
         if (existing != null) return existing;
-        Map<ConversationId, Set<MessageId>> pending = new LinkedHashMap<>();
+        Map<ConversationId, Pending> pending = new LinkedHashMap<>();
         TransactionSynchronizationManager.bindResource(key, pending);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
@@ -84,7 +94,7 @@ public class MessageChanges {
         return pending;
     }
 
-    private void deliver(ConversationId id, Set<MessageId> added) {
+    private void deliver(ConversationId id, Pending pending) {
         var lock = deliveryLocks.get(Math.floorMod(id.hashCode(), deliveryLocks.size()));
         lock.lock();
         try {
@@ -93,10 +103,15 @@ public class MessageChanges {
                 if (conversation.isEmpty()) return;
                 var c = conversation.get();
                 var cutoff = views.cutoff();
-                List<MessageItem> items = added.stream()
+                List<MessageItem> items = pending.added.stream()
                         .map(dao::message)
                         .flatMap(Optional::stream)
                         .map(MessageItem::of)
+                        .toList();
+                List<MessagesChange.Redaction> redacted = pending.redacted.stream()
+                        .map(dao::message)
+                        .flatMap(Optional::stream)
+                        .map(m -> new MessagesChange.Redaction(MessageItem.of(m), m.preview()))
                         .toList();
                 for (UserId user : List.of(c.pair().low(), c.pair().high())) {
                     if (dao.participant(id, user).isEmpty()) continue;
@@ -112,7 +127,8 @@ public class MessageChanges {
                                         views.summary(user, c),
                                         items,
                                         readUpTo,
-                                        dao.unreadConversations(user, cutoff)));
+                                        dao.unreadConversations(user, cutoff),
+                                        redacted));
                     } catch (RuntimeException e) {
                         LOG.log(System.Logger.Level.WARNING, "Message push failed; the next REST fetch restores it", e);
                     }

@@ -13,6 +13,8 @@ export const messageSettingsQueryKey = ["me", "message-settings"] as const;
 export type MessagesChange = {
   conversation: ConversationSummary;
   added: MessageItem[];
+  /** Terminal body replacements, including messages older than the latest message. */
+  redacted?: { message: MessageItem; preview: string }[];
   /** Absent: the receipt did not move (it never moves back anyway). */
   counterpartReadUpTo?: string | null;
   /** Absent: keep the badge (a REST answer without the count). */
@@ -98,6 +100,65 @@ function patchThread(previous: ThreadData, change: MessagesChange): ThreadData {
   };
 }
 
+type Redaction = { message: MessageItem; preview: string };
+const redactions = new WeakMap<QueryClient, Map<string, Redaction>>();
+function mapSame<T>(items: T[], map: (item: T) => T): T[] {
+  const mapped = items.map(map);
+  return mapped.some((item, index) => item !== items[index]) ? mapped : items;
+}
+function redactItem(item: MessageItem, state: Map<string, Redaction>): MessageItem {
+  const known = state.get(item.id);
+  return known && (item.body !== "" || item.kind !== known.message.kind || item.gatheringId !== known.message.gatheringId)
+    ? { ...item, body: "", kind: known.message.kind, gatheringId: known.message.gatheringId } : item;
+}
+function redactSummary(summary: ConversationSummary, state: Map<string, Redaction>): ConversationSummary {
+  const last = summary.lastMessage;
+  if (!last) return summary;
+  const known = state.get(last.id);
+  return known && last.preview !== known.preview ? { ...summary, lastMessage: { ...last, preview: known.preview } } : summary;
+}
+function redactData(key: readonly unknown[], data: unknown, state: Map<string, Redaction>): unknown {
+  if (!data || key[0] !== "me" || key[1] !== "conversations") return data;
+  if (key.length === 2) {
+    const list = data as ConversationsData;
+    const pages = mapSame(list.pages, page => {
+      const items = mapSame(page.items, item => redactSummary(item, state));
+      return items === page.items ? page : { ...page, items };
+    });
+    return pages === list.pages ? list : { ...list, pages };
+  }
+  if (key[3] === "messages") {
+    const thread = data as ThreadData;
+    const pages = mapSame(thread.pages, page => {
+      const items = mapSame(page.items, item => redactItem(item, state));
+      const conversation = redactSummary(page.conversation, state);
+      return items === page.items && conversation === page.conversation ? page : { ...page, items, conversation };
+    });
+    return pages === thread.pages ? thread : { ...thread, pages };
+  }
+  if (key[2] === "with") {
+    const withUser = data as ConversationWithUser;
+    const conversation = withUser.conversation && redactSummary(withUser.conversation, state);
+    return conversation === withUser.conversation ? withUser : { ...withUser, conversation };
+  }
+  return data;
+}
+/** A takedown cannot be undone: retain only neutral metadata per QueryClient, also across stale REST successes. */
+function redactionState(client: QueryClient): Map<string, Redaction> {
+  let state = redactions.get(client);
+  if (state) return state;
+  const known = state = new Map<string, Redaction>();
+  redactions.set(client, known);
+  client.getQueryCache().subscribe(event => {
+    if (event.type !== "updated" || event.action.type !== "success" || !known.size) return;
+    const previous = event.query.state.data;
+    const next = redactData(event.query.queryKey, previous, known);
+    // Reference equality stops the nested manual update; no fetch, timer or retry is needed.
+    if (next !== previous) client.setQueryData(event.query.queryKey, next);
+  });
+  return state;
+}
+
 type PendingChanges = Map<string, MessagesChange[]>;
 const pending = new WeakMap<QueryClient, PendingChanges>();
 /**
@@ -152,12 +213,25 @@ export const messagesPushVersion = (client: QueryClient): number => pushVersions
  * `startedAt`: the `messagesPushVersion` when the REST call that produced this change started (omit for a push).
  */
 export function applyMessagesChanged(client: QueryClient, change: MessagesChange, startedAt?: number): void {
-  const accepted = startedAt === undefined || startedAt === messagesPushVersion(client) ? change : { ...change, unreadConversations: undefined };
+  const state = redactionState(client);
+  for (const redaction of change.redacted ?? []) state.set(redaction.message.id, redaction);
+  if (change.redacted?.length) {
+    for (const query of client.getQueryCache().findAll({ queryKey: conversationsQueryKey })) {
+      const previous = query.state.data, next = redactData(query.queryKey, previous, state);
+      if (next !== previous) client.setQueryData(query.queryKey, next);
+    }
+  }
+  const normalized = { ...change, conversation: redactSummary(change.conversation, state), added: change.added.map(item => redactItem(item, state)) };
+  const accepted = startedAt === undefined || startedAt === messagesPushVersion(client) ? normalized : { ...normalized, unreadConversations: undefined };
   remember(client, accepted);
   patch(client, accepted);
 }
 
 const iso = (ms: bigint) => new Date(Number(ms)).toISOString();
+const itemFromPush = (item: MessagesChanged["added"][number]): MessageItem => ({
+  id: item.id, conversationId: item.conversationId, senderId: item.senderId, body: item.body,
+  createdAt: iso(item.createdAtMs), kind: item.kind === "GATHERING_INVITE" ? "GATHERING_INVITE" : "TEXT", gatheringId: item.gatheringId ?? null,
+});
 export function applyMessagePush(client: QueryClient, push: MessagesChanged): void {
   const summary = push.conversation;
   if (!summary?.counterpart) return;
@@ -171,7 +245,8 @@ export function applyMessagePush(client: QueryClient, push: MessagesChanged): vo
       canSend: summary.canSend,
       refusal: summary.refusal ?? null,
     },
-    added: push.added.map(item => ({ id: item.id, conversationId: item.conversationId, senderId: item.senderId, body: item.body, createdAt: iso(item.createdAtMs), kind: item.kind === "GATHERING_INVITE" ? "GATHERING_INVITE" : "TEXT", gatheringId: item.gatheringId ?? null })),
+    added: push.added.map(itemFromPush),
+    redacted: push.redacted.flatMap(redaction => redaction.message ? [{ message: itemFromPush(redaction.message), preview: redaction.preview }] : []),
     counterpartReadUpTo: push.counterpartReadUpTo ?? null,
     unreadConversations: push.unreadConversations,
   });

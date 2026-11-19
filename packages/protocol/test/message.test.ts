@@ -44,3 +44,13 @@ it("adds invitation kind on MessageItem 6 and summary 5, and gathering id on 7",
   expect(text).toContain("3a0167");
   expect(text).toContain("2a10474154484552494e475f494e56495445");
 });
+
+it("carries terminal invitation redactions on MessagesChanged tag 5", () => {
+  const message = create(ServerMessageSchema, { body: { case: "messagesChanged", value: {
+    redacted: [{ message: { id: "m", conversationId: "c", body: "", kind: "GATHERING_INVITE", gatheringId: "g" }, preview: "이벤트 초대" }],
+  } } });
+  const bytes = toBinary(ServerMessageSchema, message);
+  expect(fromBinary(ServerMessageSchema, bytes)).toEqual(message);
+  // Envelope 230, then 0x2a = MessagesChanged field 5 (the nested fields are message 1 / preview 2).
+  expect(bytes[3]).toBe(0x2a);
+});
