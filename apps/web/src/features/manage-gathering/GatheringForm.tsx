@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useId, useRef, useState, type FormEvent, type CSSProperties } from 'react';
-import { gatheringKindKeys, kstParts, systemNow, type Gathering, type GatheringFormValue, type gatheringManagementApi } from '@/entities/gathering';
+import { deriveGatheringState, gatheringKindKeys, kstParts, systemNow, type Gathering, type GatheringFormValue, type gatheringManagementApi } from '@/entities/gathering';
 import { features } from '@/shared/config/features';
 import { useTranslation } from '@/shared/lib/i18n';
 import { buttonClass } from '@/shared/ui/button';
@@ -21,11 +21,15 @@ export function GatheringForm({ item, items = [], friendCount, admin = false, ap
   const [value, setValue] = useState<GatheringFormValue>(() => ({ title: item?.title ?? '', kind: item?.kind ?? 'PERFORMANCE', description: item?.description ?? '', date: kstParts(item?.startsAt ?? now()).slice(0, 10), start: item ? kstParts(item.startsAt).slice(11, 16) : '', end: item ? kstParts(item.scheduledEndsAt).slice(11, 16) : '', notifyFriends: false }));
   const [touched, setTouched] = useState(false);
   const save = useMutation({ mutationFn: async () => { if (item) await api.edit(item.id, { ...normalizeGathering(value), version: item.version }); else await api.create({ ...normalizeGathering(value), notifyFriends: !admin && features.messages && friendCount > 0 && value.notifyFriends, clientId }); }, onSuccess: onSaved, onError: onStale });
-  const validation = validateGathering(value, now(), item, items);
+  const currentNow = now();
+  const currentItem = item ? { ...item, state: deriveGatheringState(item, currentNow) } : null;
+  const validation = validateGathering(value, currentNow, currentItem, items);
   const close = () => { if (!save.isPending) onClose(); };
   const submit = (event: FormEvent) => {
     event.preventDefault(); setTouched(true);
-    const error = validateGathering(value, now(), item, items);
+    const at = now();
+    const current = item ? { ...item, state: deriveGatheringState(item, at) } : null;
+    const error = validateGathering(value, at, current, items);
     if (!error && !save.isPending) save.mutate();
   };
   const inputClass = 'min-h-11 w-full min-w-0 rounded-lg border border-border bg-bg px-3 py-2 text-base text-text focus-visible:outline-primary disabled:opacity-50';
@@ -48,7 +52,7 @@ export function GatheringForm({ item, items = [], friendCount, admin = false, ap
       <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="mb-2 text-sm text-text-muted">{t('gathering.when')}</legend>
         <div className="gathering-schedule grid min-w-0 gap-2">
-          {scheduleFields.map(({ id: field, key }) => <label key={field} className="flex min-w-0 flex-col gap-1 text-xs text-text-muted">{t(key)}<input type={field === 'date' ? 'date' : 'time'} aria-required="true" value={value[field]} readOnly={item?.state === 'LIVE' && field !== 'end'} disabled={save.isPending} onChange={event => setValue({ ...value, [field]: event.target.value })} className={inputClass} /></label>)}
+          {scheduleFields.map(({ id: field, key }) => <label key={field} className="flex min-w-0 flex-col gap-1 text-xs text-text-muted">{t(key)}<input type={field === 'date' ? 'date' : 'time'} aria-required="true" value={value[field]} readOnly={currentItem?.state === 'LIVE' && field !== 'end'} disabled={save.isPending} onChange={event => setValue({ ...value, [field]: event.target.value })} className={inputClass} /></label>)}
         </div>
         <p className="text-xs leading-relaxed text-text-muted">{t('gathering.scheduleHint')}</p>
       </fieldset>
