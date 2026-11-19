@@ -422,6 +422,15 @@ class GatheringApiIT {
         assertThat(http.send("PUT", "/api/me/studio/gatherings/" + g.id(), owner.cookie(), form.toString(), true)
                         .statusCode())
                 .isEqualTo(200);
+        code(
+                http.send(
+                        "POST",
+                        "/api/me/studio/gatherings/" + g.id() + "/cancel",
+                        owner.cookie(),
+                        "{\"version\":1}",
+                        true),
+                409,
+                "GTH-011");
         assertThat(http.send(
                                 "POST",
                                 "/api/me/studio/gatherings/" + g.id() + "/end",
@@ -487,6 +496,15 @@ class GatheringApiIT {
                         now.plusHours(1).toLocalTime().toString().substring(0, 5),
                         false,
                         UUID.randomUUID()));
+        code(
+                http.send(
+                        "POST",
+                        "/api/admin/gatherings/" + gathering.id() + "/cancel",
+                        admin.cookie(),
+                        "{\"version\":0}",
+                        true),
+                409,
+                "GTH-011");
         var ended = http.send(
                 "POST", "/api/admin/gatherings/" + gathering.id() + "/end", admin.cookie(), "{\"version\":0}", true);
         assertThat(ended.statusCode()).as(ended.body()).isEqualTo(200);
