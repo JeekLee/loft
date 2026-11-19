@@ -63,3 +63,24 @@ it('uses server offset and refetches on start then end boundaries with a fake cl
   await act(async () => { await vi.advanceTimersByTimeAsync(10_000); }); expect(load).toHaveBeenCalledTimes(2); expect(document.querySelector('[data-invite-state="LIVE"]')).toBeTruthy();
   await act(async () => { await vi.advanceTimersByTimeAsync(3_600_000); }); expect(load).toHaveBeenCalledTimes(3); expect(screen.getByText('끝났어요')).toBeTruthy();
 });
+
+it.each([-300_000, 300_000])('bounds reads with server offset %i when stale responses retain SCHEDULED across both boundaries', async offset => {
+  vi.useFakeTimers(); vi.spyOn(Date, 'now').mockRestore();
+  const serverBeforeStart = Date.parse(item.startsAt) - 10_000;
+  vi.setSystemTime(serverBeforeStart - offset);
+  useConnectionStore.setState({ clockOffsetMs: offset });
+  // Every read deliberately returns the exact same SCHEDULED payload: the adjusted clock, rather than
+  // a new server state value or object reference, must advance the card and retire each due boundary.
+  const { load } = setup();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('[data-invite-state="SCHEDULED"]')).toBeTruthy();
+  await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(document.querySelector('[data-invite-state="LIVE"]')).toBeTruthy();
+  await act(async () => { await vi.advanceTimersByTimeAsync(3_600_000); });
+  expect(load).toHaveBeenCalledTimes(3);
+  expect(screen.getByText('끝났어요')).toBeTruthy();
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(load).toHaveBeenCalledTimes(3);
+});
