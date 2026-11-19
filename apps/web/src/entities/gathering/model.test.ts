@@ -24,3 +24,16 @@ describe('gathering clocks and copy', () => {
     stop(); vi.useRealTimers();
   });
 });
+
+it('can cancel a long boundary wait after the first timer chunk without a refresh', () => {
+  vi.useFakeTimers();
+  try {
+    const refresh = vi.fn();
+    const start = Date.parse('2026-11-19T12:00:00Z');
+    const stop = scheduleGatheringRefresh({ serverNow: new Date(start).toISOString(), nextChangeAt: new Date(start + 30 * 86_400_000).toISOString() }, refresh);
+    vi.advanceTimersByTime(2_147_483_647);
+    expect(refresh).not.toHaveBeenCalled();
+    stop(); vi.advanceTimersByTime(30 * 86_400_000);
+    expect(refresh).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});
