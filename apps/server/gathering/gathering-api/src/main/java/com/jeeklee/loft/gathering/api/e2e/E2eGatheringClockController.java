@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Instant;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 /** The admin route retains normal session/CSRF/current-admin authorization and also requires loopback. */
 @RestController
 @Profile("e2e")
+@ConditionalOnProperty(name = "loft.features.studio-events", havingValue = "true")
 public final class E2eGatheringClockController {
     private final E2eGatheringClock clock;
     private final GatheringPusher pusher;

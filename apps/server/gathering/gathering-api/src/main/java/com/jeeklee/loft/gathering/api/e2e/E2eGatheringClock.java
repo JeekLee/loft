@@ -5,14 +5,22 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Fallback;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /** Isolated gathering time control; playback, world and message policy retain the primary system Clock. */
 @Component("gatheringClock")
+@Fallback
 @Profile("e2e")
 public final class E2eGatheringClock extends Clock {
     private final AtomicLong offset = new AtomicLong();
+    private final ObjectProvider<Clock> clocks;
+
+    public E2eGatheringClock(ObjectProvider<Clock> clocks) {
+        this.clocks = clocks;
+    }
 
     public void advance(long millis) {
         if (millis < 0) throw new IllegalArgumentException("forward-only advance required");
@@ -30,11 +38,11 @@ public final class E2eGatheringClock extends Clock {
 
     @Override
     public Clock withZone(ZoneId zone) {
-        return Clock.offset(Clock.system(zone), java.time.Duration.ofMillis(offset.get()));
+        return Clock.offset(clocks.getObject().withZone(zone), java.time.Duration.ofMillis(offset.get()));
     }
 
     @Override
     public Instant instant() {
-        return Instant.now().plusMillis(offset.get());
+        return clocks.getObject().instant().plusMillis(offset.get());
     }
 }

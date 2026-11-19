@@ -1,31 +1,46 @@
 package com.jeeklee.loft.api.config;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Fallback;
 import org.springframework.context.annotation.Profile;
 
 /**
- * The primary backend clock. Production gatheringClock is an alias; e2e alone supplies an isolated gathering
- * clock. Bean-definition overriding is off, so a test pins time
- * with {@code @MockitoBean}/{@code @TestBean} on {@code Clock}, not by declaring another
- * {@code clock} bean.
+ * The ordinary backend clock. The qualified gathering bean delegates to the selected clock on use so
+ * existing test replacements and primary test fixtures remain effective; e2e alone supplies an isolated mutable gathering clock.
  */
 @Configuration(proxyBeanMethods = false)
 public class ClockConfig {
 
-    @Bean({"clock", "gatheringClock"})
-    @Primary
-    @Profile("!e2e")
+    @Bean
     Clock clock() {
         return Clock.systemUTC();
     }
 
-    @Bean("clock")
-    @Primary
-    @Profile("e2e")
-    Clock e2eSystemClock() {
-        return Clock.systemUTC();
+    @Bean("gatheringClock")
+    @Fallback
+    @Profile("!e2e")
+    Clock gatheringClock(ObjectProvider<Clock> clocks) {
+        // Resolve on use: Spring test bean replacement can occur after this factory is instantiated.
+        return new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return clocks.getObject().getZone();
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return clocks.getObject().withZone(zone);
+            }
+
+            @Override
+            public Instant instant() {
+                return clocks.getObject().instant();
+            }
+        };
     }
 }
