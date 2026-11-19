@@ -40,3 +40,19 @@ it("closes the bitmap even if its actual dimensions exceed the header", async ()
   ).rejects.toThrow("dimensions");
   expect(close).toHaveBeenCalledOnce();
 });
+it("renders a 96×96 opaque PNG canvas without palette quantisation", async () => {
+  const { renderPhoto, photoPng } = await import("./browser-photo");
+  const putImageData = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ putImageData } as unknown as CanvasRenderingContext2D);
+  vi.stubGlobal("ImageData", class {
+    constructor(public data: Uint8ClampedArray, public width: number, public height: number) {}
+  });
+  const canvas = renderPhoto({ data: { data: new Uint8ClampedArray([13, 71, 123, 255]), width: 1, height: 1 } as ImageData, url: "blob:local", dispose: vi.fn() }, 1, 0, 0);
+  expect([canvas.width, canvas.height]).toEqual([96, 96]);
+  const pixels = putImageData.mock.calls[0]![0] as ImageData;
+  expect([...pixels.data.slice(0, 4)]).toEqual([13, 71, 123, 255]);
+  const toBlob = vi.spyOn(canvas, "toBlob").mockImplementation((callback, type) => callback(new Blob(["png"], { type })));
+  expect((await photoPng(canvas)).type).toBe("image/png");
+  expect(toBlob).toHaveBeenCalledWith(expect.any(Function), "image/png");
+  vi.restoreAllMocks();
+});

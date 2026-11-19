@@ -1,45 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { cropSquare, imageDimensions, nearestColor, pixelate, validatePhoto, type RGB } from "./photo";
-const palette: RGB[] = [
-  [0, 0, 0],
-  [255, 255, 255],
-  [255, 0, 0],
-];
+import { cropSquare, imageDimensions, resizePhoto, validatePhoto } from "./photo";
 describe("private door photo processing", () => {
-  it("area-averages fractional overlaps, then quantizes without dithering", () => {
-    // Each output sample covers 1.5 source pixels. Alternating columns average to 85/170.
-    const data = new Uint8ClampedArray(30 * 30 * 4);
-    for (let y = 0; y < 30; y++)
-      for (let x = 0; x < 30; x++)
-        data.set([x % 2 ? 255 : 0, x % 2 ? 255 : 0, x % 2 ? 255 : 0, 255], (y * 30 + x) * 4);
-    const p: RGB[] = [
-      [85, 85, 85],
-      [170, 170, 170],
-    ];
-    const out = pixelate({ data, width: 30, height: 30 }, { x: 0, y: 0, size: 30 }, p);
-    expect(out).toHaveLength(1600);
+  it("area-averages fractional overlaps without reducing colours", () => {
+    const data = new Uint8ClampedArray(144 * 144 * 4);
+    for (let y = 0; y < 144; y++)
+      for (let x = 0; x < 144; x++) data.set([x % 2 ? 255 : 0, 71, 123, 255], (y * 144 + x) * 4);
+    const out = resizePhoto({ data, width: 144, height: 144 }, { x: 0, y: 0, size: 144 });
+    expect(out).toHaveLength(96 * 96 * 4);
     expect([...out.slice(0, 16)]).toEqual([
-      85, 85, 85, 255, 85, 85, 85, 255, 170, 170, 170, 255, 170, 170, 170, 255,
+      85, 71, 123, 255, 85, 71, 123, 255, 170, 71, 123, 255, 170, 71, 123, 255,
     ]);
-    expect(pixelate({ data, width: 30, height: 30 }, { x: 0, y: 0, size: 30 }, p)).toEqual(out);
   });
-  it("uses OKLab distance rather than RGB distance (red is perceptually nearer)", () => {
-    expect(nearestColor([150, 80, 80], palette)).toEqual([255, 0, 0]);
-    expect(nearestColor([255, 255, 255], palette)).toEqual([255, 255, 255]);
-  });
-  it("outputs opaque palette members, including transparent source pixels", () => {
-    const out = pixelate(
-      { data: new Uint8ClampedArray([255, 0, 0, 0]), width: 1, height: 1 },
-      { x: 0, y: 0, size: 1 },
-      palette,
-    );
-    for (let i = 0; i < out.length; i += 4) {
-      expect(palette).toContainEqual([...out.slice(i, i + 3)]);
-      expect(out[i + 3]).toBe(255);
-    }
-    expect(() =>
-      pixelate({ data: new Uint8ClampedArray(4), width: 1, height: 1 }, { x: -1, y: 0, size: 1 }, palette),
-    ).toThrow();
+  it("composites transparent pixels over black and rejects invalid crops", () => {
+    const source = { data: new Uint8ClampedArray([255, 71, 123, 0]), width: 1, height: 1 };
+    const out = resizePhoto(source, { x: 0, y: 0, size: 1 });
+    expect([...out.slice(0, 4)]).toEqual([0, 0, 0, 255]);
+    expect(() => resizePhoto(source, { x: -1, y: 0, size: 1 })).toThrow();
   });
   it("clamps crop, zoom and normalized pan within the source", () => {
     expect(cropSquare(720, 540, 1, 0, 0)).toEqual({ x: 90, y: 0, size: 540 });

@@ -25,7 +25,7 @@
 | 쪽지 받기 | `ReceiveSetting` (`EVERYONE`/`FRIENDS`/`NOBODY`, 모두/친구만/받지 않기) | 누가 나에게 새 쪽지를 보낼 수 있는지. 행 없음 = 모두 |
 | 보내기 규칙 | `MessagePolicy` | 서버가 보낼 때마다 거는 검사(MSG-001…008 순서) |
 | 탈퇴한 사용자 대화 | tombstone (`counterpart_deleted`, `Counterpart.deleted`) | 상대가 탈퇴한 뒤 남는 빈 대화. 쪽지는 지워진다 |
-| 문 사진 | `DoorPhoto`, `DoorPhotoStore`, `StudioDoorService` | 원본을 보내지 않는 20×20 팔레트 PNG, 객체 키·버전 |
+| 문 사진 | `DoorPhoto`, `DoorPhotoStore`, `StudioDoorService` | 원본을 보내지 않는 96×96 PNG, 객체 키·버전. 기존 20×20 사진은 그대로 제공 |
 | 명판 색 | `DoorPlateColor` | 8색 enum, null은 칸 번호 기본색 |
 | 한 줄 소개 | `DoorIntro`, `doorIntro` | 공개 문/게시판용 0–80 코드 포인트, NFC·한 줄 |
 | 작업실 소개 | `StudioIntro` | 신청 심사용 0–200 코드 포인트, 여러 줄. `DoorIntro`와 별개 |
@@ -142,8 +142,8 @@
   | `STU-013` | 409 | 상태가 맞지 않다(대기 중이 아닌 신청 승인·반려, 분양 중이 아닌 작업실·공개 작업실 회수) | 승인, 반려, 회수 |
   | `STU-014` | 400 | 사유가 앞뒤 공백 제거 후 1–200 코드 포인트가 아니다 | 반려, 회수 |
   | `STU-015` | 400 | 한 줄 소개가 정규화 후 80 코드 포인트 초과 | `PUT /api/me/studio/door-intro` |
-  | `STU-016` | 400 | 20×20 불투명 팔레트 PNG가 아님 | `PUT /api/me/studio/door-photo` |
-  | `STU-017` | 400 | 처리된 PNG 본문이 16 KiB 초과 | 같음(본문을 한도 + 1바이트까지만 읽음) |
+  | `STU-016` | 400 | 96×96 불투명 RGB/RGBA PNG가 아님 | `PUT /api/me/studio/door-photo` |
+  | `STU-017` | 400 | 처리된 PNG 본문이 64 KiB 초과 | 같음(본문을 한도 + 1바이트까지만 읽음) |
   | `STU-018` | 404 | 현재 문 사진 없음·버전 불일치 | `GET /api/studios/{id}/door-photo?v=` |
   | `STU-020` | 409 | 단골 50명 한도 | 단골 추가 |
   | `STU-021` | 400 | 주인이 자신을 단골로 추가 | 단골 추가 |

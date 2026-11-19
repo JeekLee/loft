@@ -42,7 +42,9 @@ class LocalObjectStoreTest {
         String key = "door-photos/0190a000-0000-7000-8000-000000000001/7.png";
         store.put(key, file("PNG bytes"), "image/png");
         assertThat(store.read(key)).isEqualTo("PNG bytes".getBytes(StandardCharsets.UTF_8));
-        store.put(key, file("x".repeat(16385)), "image/png");
+        store.put(key, file("x".repeat(65536)), "image/png");
+        assertThat(store.read(key)).hasSize(65536);
+        store.put(key, file("x".repeat(65537)), "image/png");
         assertThatThrownBy(() -> store.read(key)).hasMessageContaining("large");
         store.delete(key);
         assertThatThrownBy(() -> store.read(key)).hasMessageContaining("read");

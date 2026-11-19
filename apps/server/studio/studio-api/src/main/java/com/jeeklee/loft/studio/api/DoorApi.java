@@ -35,8 +35,8 @@ public interface DoorApi {
     @Operation(
             operationId = "putDoorPhoto",
             summary = "Upload the processed door PNG",
-            description = "Raw image/png body; at most 16 KB, exactly " + DoorPhoto.SIZE + "×" + DoorPhoto.SIZE
-                    + " opaque art-palette pixels. Returns STU-016/017 (400) for invalid images. Six uploads per hour.")
+            description = "Raw image/png body; at most 64 KB, exactly " + DoorPhoto.SIZE + "×" + DoorPhoto.SIZE
+                    + " opaque RGB/RGBA pixels. Returns STU-016/017 (400) for invalid images. Six uploads per hour.")
     @RateLimited(key = "studio-door-photo-upload", permits = 6, windowSeconds = 3600)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             required = true,

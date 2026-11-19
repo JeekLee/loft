@@ -1298,7 +1298,7 @@ export interface paths {
         get?: never;
         /**
          * Upload the processed door PNG
-         * @description Raw image/png body; at most 16 KB, exactly 20×20 opaque art-palette pixels. Returns STU-016/017 (400) for invalid images. Six uploads per hour.
+         * @description Raw image/png body; at most 64 KB, exactly 96×96 opaque RGB/RGBA pixels. Returns STU-016/017 (400) for invalid images. Six uploads per hour.
          */
         put: operations["putDoorPhoto"];
         post?: never;

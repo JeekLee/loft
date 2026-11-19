@@ -1,4 +1,4 @@
-import { cropSquare, imageDimensions, pixelate, validatePhoto, type RGB } from "./photo";
+import { cropSquare, imageDimensions, resizePhoto, validatePhoto } from "./photo";
 export type LocalPhoto = { data: ImageData; url: string; dispose: () => void };
 /** Only local Blob URLs; never persisted, transmitted, logged, or put in a query/mutation cache. */
 export async function readLocalPhoto(file: File): Promise<LocalPhoto> {
@@ -42,12 +42,11 @@ export function renderPhoto(
   zoom: number,
   x: number,
   y: number,
-  palette: readonly RGB[],
 ): HTMLCanvasElement {
-  const out = pixelate(photo.data, cropSquare(photo.data.width, photo.data.height, zoom, x, y), palette);
+  const out = resizePhoto(photo.data, cropSquare(photo.data.width, photo.data.height, zoom, x, y));
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 20;
-  canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(out), 20, 20), 0, 0);
+  canvas.width = canvas.height = 96;
+  canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(out), 96, 96), 0, 0);
   return canvas;
 }
 export async function photoPng(canvas: HTMLCanvasElement): Promise<Blob> {

@@ -152,8 +152,8 @@ function fixture() {
           const bytes = route.request().postDataBuffer()!;
           uploads.push(bytes);
           expect(route.request().headers()["content-type"]).toBe("image/png");
-          expect(bytes.readUInt32BE(16)).toBe(20);
-          expect(bytes.readUInt32BE(20)).toBe(20);
+          expect(bytes.readUInt32BE(16)).toBe(96);
+          expect(bytes.readUInt32BE(20)).toBe(96);
           if (uploadDelay) await new Promise((resolve) => setTimeout(resolve, uploadDelay));
           photo = bytes;
           studio.doorPhotoVersion++;
@@ -300,13 +300,26 @@ for (const size of [1920, 412]) {
     await file.setInputFiles({ name: "local.png", mimeType: "image/png", buffer: await originalPhoto(page) });
     await expect(page.getByRole("group", { name: k.photo.position })).toBeVisible();
     await capture(page, info, "owner-photo-crop", size);
-    await page.getByLabel(k.photo.zoom, { exact: true }).fill("2");
-    await page.getByRole("group", { name: k.photo.position }).focus();
+    expect(f.uploads).toHaveLength(0);
+    await page.getByRole("button", { name: k.photo.zoomIn, exact: true }).click();
+    const crop = page.getByRole("group", { name: k.photo.position });
+    await crop.focus();
+    await page.keyboard.press("+");
+    await page.keyboard.press("-");
     await page.keyboard.press("ArrowRight");
-    await page.getByRole("button", { name: k.photo.preview, exact: true }).scrollIntoViewIfNeeded();
-    await capture(page, info, "owner-photo-crop-bottom", size);
-    await page.getByRole("button", { name: k.photo.preview, exact: true }).click();
-    await capture(page, info, "owner-photo-preview", size);
+    const bounds = (await crop.boundingBox())!;
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width / 2 - 25, bounds.y + bounds.height / 2, { steps: 4 });
+    await page.mouse.up();
+    expect(f.uploads).toHaveLength(0);
+    await page.getByRole("button", { name: ko.computer.cancel, exact: true }).click();
+    expect(f.uploads).toHaveLength(0);
+    await expect(page.getByText(k.photo.empty, { exact: true })).toBeVisible();
+    await file.setInputFiles({ name: "local.png", mimeType: "image/png", buffer: await originalPhoto(page) });
+    await capture(page, info, "owner-photo-adjusting", size);
+    await page.getByRole("button", { name: k.photo.upload, exact: true }).scrollIntoViewIfNeeded();
+    await capture(page, info, "owner-photo-adjusting-actions", size);
     f.setError({ path: "door-photo", code: "COM-429", status: 429 });
     await page.getByRole("button", { name: k.photo.upload, exact: true }).click();
     await expect(page.getByRole("alert")).toHaveText(k.photo.error.rate);
@@ -316,8 +329,10 @@ for (const size of [1920, 412]) {
     await page.getByRole("button", { name: k.photo.upload, exact: true }).click();
     await expect(page.getByRole("button", { name: k.photo.uploading })).toBeVisible();
     await capture(page, info, "owner-photo-uploading", size);
-    await expect(page.getByAltText(k.photo.currentAlt)).toBeVisible();
+    await expect(page.getByAltText(k.photo.currentAlt)).toHaveJSProperty("naturalWidth", 96);
+    await expect(page.getByAltText(k.photo.currentAlt)).toHaveCSS("image-rendering", "auto");
     expect(f.uploads).toHaveLength(1);
+    await expect(page.getByText(k.photo.saved, { exact: true })).toBeVisible();
     await capture(page, info, "owner-photo-existing", size);
     await page.getByRole("button", { name: k.photo.delete, exact: true }).click();
     await expect(page.getByRole("button", { name: ko.computer.cancel })).toBeFocused();
@@ -341,6 +356,15 @@ for (const size of [1920, 412]) {
       .getByRole("button", { name: k.photo.delete, exact: true })
       .click();
     await expect(page.getByText(k.photo.empty, { exact: true })).toBeVisible();
+  });
+  test(`owner current photo card ${size}`, async ({ page }, info) => {
+    await page.setViewportSize({ width: size, height: size === 412 ? 915 : 1080 });
+    const f = fixture();
+    f.seedPhoto(await originalPhoto(page, 20));
+    await f.start(page);
+    await selectComputerTab(page, "door");
+    await expect(page.getByAltText(k.photo.currentAlt)).toHaveJSProperty("naturalWidth", 20);
+    await capture(page, info, "owner-photo-current", size);
   });
   test(`owner regulars add remove picker errors cap ${size}`, async ({ page }, info) => {
     await page.setViewportSize({ width: size, height: size === 412 ? 915 : 1080 });

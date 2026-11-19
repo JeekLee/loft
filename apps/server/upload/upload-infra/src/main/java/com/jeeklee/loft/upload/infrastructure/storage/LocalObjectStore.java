@@ -72,8 +72,8 @@ public class LocalObjectStore implements ObjectStore, SignedLocalObjects {
     @Override
     public byte[] read(String key) {
         try (var input = Files.newInputStream(resolve(key))) {
-            byte[] bytes = input.readNBytes(16385);
-            if (bytes.length > 16384) throw new ObjectStoreException("Image too large");
+            byte[] bytes = input.readNBytes(ObjectStore.MAX_IMAGE_BYTES + 1);
+            if (bytes.length > ObjectStore.MAX_IMAGE_BYTES) throw new ObjectStoreException("Image too large");
             return bytes;
         } catch (IOException e) {
             throw new ObjectStoreException("Could not read image", e);

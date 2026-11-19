@@ -1,4 +1,5 @@
 import { EASEL_IMAGE, easelPlacements } from "../model/easels";
+import { isLegacyDoorPhoto } from "@/shared/lib/door-photo";
 import { type Insets } from "@/shared/lib/geometry";
 import { Facing, StudioSlotState } from "@loft/protocol";
 import Phaser from "phaser";
@@ -106,7 +107,7 @@ export type MapView = {
   doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
   /** M4: each slotted studio door as drawn: sprite name and the name plate text (empty when none). */
   doorIntro: { studioId: string; text: string; fullText: string; photoVersion: number; bounds: ScreenBounds } | null;
-  slots: { slot: number; sprite: string; nameplate: string; photoKey: string | null; photoRect: ScreenBounds | null; depths: { image: number; plate: number | null; photo: number | null; fill: number | null } }[];
+  slots: { slot: number; sprite: string; nameplate: string; photoKey: string | null; photoFilter: "nearest" | "linear" | null; photoRect: ScreenBounds | null; depths: { image: number; plate: number | null; photo: number | null; fill: number | null } }[];
 };
 
 type ScreenBounds = { x: number; y: number; width: number; height: number };
@@ -939,7 +940,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       await image.decode();
       if (signal.aborted || !this.sys.isActive()) return false;
       const texture = this.textures.addImage(key, image);
-      texture?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      texture?.setFilter(isLegacyDoorPhoto(image)
+        ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
       return !!texture;
     } catch { return false; }
     finally { if (objectUrl) URL.revokeObjectURL(objectUrl); }
@@ -1146,6 +1148,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         nameplate: d.plate?.text ?? "",
         depths: { image: d.image.depth, plate: d.plate?.depth ?? null, photo: d.photo?.depth ?? null, fill: d.plateFill?.depth ?? null },
         photoKey: d.photo?.texture.key ?? null,
+        photoFilter: d.photo ? (d.photo.texture.source[0]?.scaleMode === Phaser.Textures.FilterMode.NEAREST ? "nearest" : "linear") : null,
         photoRect: d.photo ? { x: d.photo.x, y: d.photo.y, width: d.photo.displayWidth, height: d.photo.displayHeight } : null,
       })),
     };

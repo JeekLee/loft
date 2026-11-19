@@ -192,6 +192,72 @@ class DoorApiIT {
         }
     }
 
+    @Autowired
+    org.springframework.transaction.PlatformTransactionManager transactions;
+
+    @Test
+    void storedLegacyPhotoIsServedByteForByteAndCannotBeUploadedAgain() throws Exception {
+        var http = new LoftHttp(port);
+        String session = http.devLogin("legacy@example.com", "사진주인");
+        var owner = new MemberId(users.findByGoogleSubject("dev:legacy@example.com")
+                .orElseThrow()
+                .id()
+                .value());
+        var id =
+                allocation.approve(applications.submit(owner, "옛사진", ""), owner).studioId();
+        var image = new BufferedImage(20, 20, BufferedImage.TYPE_INT_RGB);
+        image.setRGB(0, 0, 0x123456);
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", output);
+        byte[] legacy = output.toByteArray();
+        String key = "door-photos/" + id.value() + "/1.png";
+        new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(status -> {
+            images.put(key, legacy, "image/png");
+            studios.save(studios.findById(id).orElseThrow().replaceDoorPhoto(key));
+            images.confirm(key);
+        });
+        var request = HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + port + "/api/studios/" + id.value() + "/door-photo?v=1"))
+                .header("Cookie", session)
+                .GET()
+                .build();
+        var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).isEqualTo(legacy);
+        assertThat(upload(session, legacy).statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void detailedFullColourPhotoAboveTheOldStorageLimitRoundTrips() throws Exception {
+        var http = new LoftHttp(port);
+        String session = http.devLogin("detailed@example.com", "사진주인");
+        var owner = new MemberId(users.findByGoogleSubject("dev:detailed@example.com")
+                .orElseThrow()
+                .id()
+                .value());
+        var id =
+                allocation.approve(applications.submit(owner, "새사진", ""), owner).studioId();
+        var image = new BufferedImage(96, 96, BufferedImage.TYPE_INT_RGB);
+        var random = new java.util.Random(613);
+        for (int y = 0; y < 96; y++) for (int x = 0; x < 96; x++) image.setRGB(x, y, random.nextInt(0x1000000));
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", output);
+        assertThat(output.size()).isGreaterThan(16384);
+        var uploaded = upload(session, output.toByteArray());
+        assertThat(uploaded.statusCode()).isEqualTo(200);
+        long version = json.readTree(uploaded.body()).path("version").asLong();
+        var request = HttpRequest.newBuilder(URI.create(
+                        "http://localhost:" + port + "/api/studios/" + id.value() + "/door-photo?v=" + version))
+                .header("Cookie", session)
+                .GET()
+                .build();
+        var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(response.statusCode()).isEqualTo(200);
+        var decoded = ImageIO.read(new java.io.ByteArrayInputStream(response.body()));
+        assertThat(decoded.getWidth()).isEqualTo(96);
+        assertThat(decoded.getRGB(25, 42)).isEqualTo(image.getRGB(25, 42));
+    }
+
     @Test
     void writesHavePerEndpointRateLimits() {
         for (var method : DoorApi.class.getMethods()) {

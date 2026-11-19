@@ -1,7 +1,8 @@
+import { isLegacyDoorPhoto } from "@/shared/lib/door-photo";
 import { type CSSProperties } from "react";
 import { useTranslation } from "@/shared/lib/i18n";
 import { doorPreview } from "@/shared/ui/tokens";
-/** Integer art zoom: the same 20×20 processed photo shown on the corridor door. */
+/** Integer art zoom: the processed photo shown on the corridor door. */
 export function DoorPreview({
   name,
   photo,
@@ -32,7 +33,7 @@ export function DoorPreview({
         <strong className={`plate-${color.toLowerCase()}`}>
           <span className="truncate">{name}</span>
         </strong>
-        {photo && <img src={photo} alt="" />}
+        {photo && <img src={photo} alt="" onLoad={(e) => { e.currentTarget.style.imageRendering = isLegacyDoorPhoto(e.currentTarget) ? "pixelated" : "auto"; }} />}
       </div>
       {caption && <p>{caption}</p>}
     </div>

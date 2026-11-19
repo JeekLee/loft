@@ -114,7 +114,6 @@
   @apply border border-border;
   width: var(--door-photoEnlarged);
   height: var(--door-photoEnlarged);
-  image-rendering: pixelated;
 }
 .management-crop {
   @apply relative w-full overflow-hidden border border-text-muted bg-bg;
@@ -122,8 +121,9 @@
   aspect-ratio: 1;
   margin-inline: auto;
   touch-action: none;
-  cursor: move;
+  cursor: grab;
 }
+.management-crop:active { cursor: grabbing; }
 .management-crop::after {
   content: "";
   @apply pointer-events-none absolute inset-0 border border-text;
@@ -144,7 +144,7 @@
   top: var(--door-photoTop);
   width: var(--door-photoSize);
   height: var(--door-photoSize);
-  image-rendering: pixelated;
+  image-rendering: auto;
 }
 .management-door-preview strong {
   @apply flex items-center justify-center overflow-hidden whitespace-nowrap text-bg text-xs;
@@ -163,11 +163,16 @@
 .game-window:has(.studio-computer) .game-window-tabs button {
   @apply whitespace-nowrap text-sm;
 }
-.management-preview-grid {
-  @apply flex flex-wrap items-end gap-5 border border-border bg-bg p-5;
+.management-photo-edit {
+  @apply grid w-full items-center gap-5;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
-.management-preview-grid .management-door {
-  @apply w-auto flex-col gap-3 border-0 p-0;
+.management-photo-edit .management-door { @apply min-w-0 flex-col gap-3 p-3; }
+.management-photo-zoom { @apply justify-center; }
+.management-photo-zoom button { min-width: 44px; min-height: 44px; }
+@media (max-width: 480px) {
+  .management-photo-edit { grid-template-columns: minmax(0, 1fr); }
+  .management-photo-edit .management-door { @apply flex-row; }
 }
 
 .management-section select {

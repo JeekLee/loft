@@ -1,5 +1,4 @@
-/** Pure, deterministic area integration and OKLab quantization. No browser, storage or network access. */
-export type RGB = readonly [number, number, number];
+/** Pure, deterministic area integration with full colour. No browser, storage or network access. */
 export type Crop = { x: number; y: number; size: number };
 export type Dimensions = { width: number; height: number };
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -63,40 +62,9 @@ export function imageDimensions(b: Uint8Array): Dimensions | null {
   }
   return null;
 }
-export function oklab(rgb: RGB): RGB {
-  const [r, g, b] = rgb.map((v) => {
-    const n = v / 255;
-    return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ];
-}
-function nearest(lab: RGB, palette: readonly RGB[], labs: readonly RGB[]): RGB {
-  if (!palette.length) throw new Error("Empty palette");
-  let index = 0,
-    distance = Infinity;
-  labs.forEach((c, i) => {
-    const d = (lab[0] - c[0]) ** 2 + (lab[1] - c[1]) ** 2 + (lab[2] - c[2]) ** 2;
-    if (d < distance) {
-      index = i;
-      distance = d;
-    }
-  });
-  return palette[index]!;
-}
-export function nearestColor(rgb: RGB, palette: readonly RGB[]): RGB {
-  return nearest(oklab(rgb), palette, palette.map(oklab));
-}
-export function pixelate(
+export function resizePhoto(
   source: Dimensions & { data: Uint8ClampedArray },
   crop: Crop,
-  palette: readonly RGB[],
 ): Uint8ClampedArray {
   if (
     ![crop.x, crop.y, crop.size, source.width, source.height].every(Number.isFinite) ||
@@ -108,11 +76,10 @@ export function pixelate(
     source.data.length !== source.width * source.height * 4
   )
     throw new Error("Invalid crop");
-  const out = new Uint8ClampedArray(20 * 20 * 4),
-    labs = palette.map(oklab),
-    step = crop.size / 20;
-  for (let y = 0; y < 20; y++)
-    for (let x = 0; x < 20; x++) {
+  const out = new Uint8ClampedArray(96 * 96 * 4),
+    step = crop.size / 96;
+  for (let y = 0; y < 96; y++)
+    for (let x = 0; x < 96; x++) {
       const left = crop.x + x * step,
         top = crop.y + y * step,
         right = left + step,
@@ -129,13 +96,13 @@ export function pixelate(
           if (weight === 0) continue;
           const i = (Math.min(source.height - 1, sy) * source.width + Math.min(source.width - 1, sx)) * 4,
             alpha = source.data[i + 3]! / 255;
-          // Transparent input is composited over black before palette matching; output is always opaque.
+          // Transparent input is composited over black before resizing; output is always opaque.
           r += source.data[i]! * alpha * weight;
           g += source.data[i + 1]! * alpha * weight;
           b += source.data[i + 2]! * alpha * weight;
           area += weight;
         }
-      out.set([...nearest(oklab([r / area, g / area, b / area]), palette, labs), 255], (y * 20 + x) * 4);
+      out.set([r / area, g / area, b / area, 255], (y * 96 + x) * 4);
     }
   return out;
 }

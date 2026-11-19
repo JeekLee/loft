@@ -11,11 +11,12 @@ import java.time.Duration;
  * <p>Every method may throw {@link ObjectStoreException} when the store cannot be reached or refuses the call.
  */
 public interface ObjectStore {
+    int MAX_IMAGE_BYTES = 64 * 1024;
 
     /** Stores {@code file} under {@code key}, replacing what was there. */
     void put(String key, Path file, String contentType);
 
-    /** Reads a small object. Implementations bound this to 16 KB plus one byte. */
+    /** Reads a small object. Implementations bound this to 64 KB plus one byte. */
     default byte[] read(String key) {
         throw new ObjectStoreException("Byte reads unavailable");
     }
