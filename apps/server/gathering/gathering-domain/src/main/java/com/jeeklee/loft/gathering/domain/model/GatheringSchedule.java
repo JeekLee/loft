@@ -50,10 +50,12 @@ public record GatheringSchedule(
     }
 
     public boolean overlaps(GatheringSchedule other) {
+        if (!startsAt.isBefore(effectiveEnd()) || !other.startsAt.isBefore(other.effectiveEnd())) return false;
         return startsAt.isBefore(other.effectiveEnd()) && other.startsAt.isBefore(effectiveEnd());
     }
 
     public GatheringSchedule endEarly(Instant now) {
-        return new GatheringSchedule(startsAt, endsAt, now);
+        var minute = now.truncatedTo(ChronoUnit.MINUTES);
+        return new GatheringSchedule(startsAt, endsAt, minute.isBefore(startsAt) ? startsAt : minute);
     }
 }

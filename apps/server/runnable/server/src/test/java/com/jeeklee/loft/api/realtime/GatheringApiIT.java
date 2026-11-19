@@ -819,6 +819,42 @@ class GatheringApiIT {
                 .isEqualTo(1);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 60})
+    void endEarlyMidMinuteAllowsReplacementInTheCurrentMinute(int elapsed) throws Exception {
+        var minute = clock.instant().truncatedTo(ChronoUnit.MINUTES);
+        ((GatheringClock) clock).set(minute);
+        var start = minute.atZone(GatheringSchedule.KST);
+        var first = http.send(
+                "POST",
+                "/api/me/studio/gatherings",
+                owner.cookie(),
+                payload(
+                        0,
+                        start.toLocalTime().toString(),
+                        start.plusHours(1).toLocalTime().toString()),
+                true);
+        assertThat(first.statusCode()).as(first.body()).isEqualTo(201);
+        var id = tree(first).path("gathering").path("id").asText();
+        ((GatheringClock) clock).set(minute.plusSeconds(elapsed + 43));
+        var ended =
+                http.send("POST", "/api/me/studio/gatherings/" + id + "/end", owner.cookie(), "{\"version\":0}", true);
+        assertThat(ended.statusCode()).as(ended.body()).isEqualTo(200);
+        assertThat(tree(ended).path("state").asText()).isEqualTo("ENDED");
+        assertThat(repository.find(id).orElseThrow().schedule().effectiveEnd()).isEqualTo(minute.plusSeconds(elapsed));
+        var next = clock.instant().atZone(GatheringSchedule.KST).truncatedTo(ChronoUnit.MINUTES);
+        var created = http.send(
+                "POST",
+                "/api/me/studio/gatherings",
+                owner.cookie(),
+                payload(
+                        0,
+                        next.toLocalTime().toString(),
+                        next.plusHours(1).toLocalTime().toString()),
+                true);
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+    }
+
     @Test
     void liveEditEndEarlyAndNextCreateFreeVenue() throws Exception {
         var g = live();
