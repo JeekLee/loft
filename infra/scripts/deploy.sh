@@ -242,7 +242,7 @@ echo "running:\$running"
 # The running server's shipped flags (configured by compose defaults; deploy.sh refuses any of them off).
 id="\$($compose ps -q server 2>/dev/null | head -n 1)"
 flags="\$( [ -z "\$id" ] || docker inspect --format '{{json .Config.Env}}' "\$id" 2>/dev/null \
-  | grep -o '"LOFT_FEATURES_[A-Z]*=[^"]*"' | tr -d '"' | sort | paste -sd ' ' -)"
+  | grep -o '"LOFT_FEATURES_[A-Z_]*=[^"]*"' | tr -d '"' | sort | paste -sd ' ' -)"
 echo "server flags: \${flags:-unknown}"
 tags=""
 for t in \$(tail -n $keep_tags $remote_dir/state/deployed-tags 2>/dev/null); do

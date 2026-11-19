@@ -169,6 +169,8 @@ public sealed interface WorldCommand {
 
     record BeginStage(String studioId, String itemId, ParticipantId performer) implements WorldCommand {}
 
+    record SetStudioSign(String studioId, com.jeeklee.loft.world.domain.model.NeonSign sign) implements WorldCommand {}
+
     record EndStage(String studioId, String itemId) implements WorldCommand {}
 
     record TalkbackHold(ParticipantId userId, ConnectionId connection, boolean holding) implements WorldCommand {}

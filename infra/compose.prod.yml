@@ -65,6 +65,8 @@ services:
       # M22 LAUNCH (쪽지, ADR-0030): paired with the web image's VITE_FEATURE_MESSAGES; bare application.yml stays false.
       # Off = every message route 404s and the inbox hides MESSAGE_RECEIVED items (kill switch); deploy.sh refuses false.
       LOFT_FEATURES_MESSAGES: ${LOFT_FEATURES_MESSAGES:-true}
+      # M23 NS: dark until LAUNCH pairs this switch with the web neon build flag.
+      LOFT_FEATURES_STUDIO_NEON: ${LOFT_FEATURES_STUDIO_NEON:-false}
       # Uploads live in the private OCI bucket (M5 P3). The server authenticates as the VM's instance principal (policy
       # loft-prod-app-uploads, infra/oci/identity.sh), so there are no keys; none of these values are secret. The OCI
       # client is built on first use, so this file still starts on a host without an instance principal (pre-merge

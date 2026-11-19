@@ -467,3 +467,11 @@ describe("away snapshots", () => {
     expect(world.store.getState().positions.a).toMatchObject({ x: 40, y: 80 });
   });
 });
+
+it("consumes a neon floor sequence while waiting for the WN renderer", () => {
+  const { world, state } = joined(5);
+  world.receive(create(ServerMessageSchema, { seq: 6n, scope: { worldId: state().worldId!, floorId: "1" },
+    body: { case: "studioNeonChanged", value: { neon: { studioId: "public-1", sign: 1 } } } }));
+  expect(state().seq).toBe(6n);
+  expect(state().status).toBe("joined");
+});

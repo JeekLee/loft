@@ -115,6 +115,7 @@ loft:
     # M22 messages (ruling R4): every message endpoint (404 while off) and every MessagesChanged push. Dark until the
     # LAUNCH commit; dev and e2e turn it on through their profiles.
     messages: ${LOFT_FEATURES_MESSAGES:false}
+    studio-neon: ${LOFT_FEATURES_STUDIO_NEON:false}
   playback:
     soundcloud:
       oembed-url: https://soundcloud.com/oembed

@@ -483,6 +483,8 @@ export function createWorld(options: WorldOptions): World {
     notificationsChanged: () => {},
     // Message updates (M22) are consumed by the messages entity (W1), not world state.
     messagesChanged: () => {},
+    // M23 NS: consume the floor sequence; rendering is added by WN.
+    studioNeonChanged: () => {},
     // Direct, full playback state (M5): the playback feature consumes it (P7), the world store does not.
     playbackState: () => {},
     // Direct stage state (M6): consumed by the perform feature, not the world store.

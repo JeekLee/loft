@@ -63,6 +63,7 @@ repo_root="$here/../../.."
 expected=$'MESSAGES\nPERFORM\nVOICE'
 actual="$(sed -n 's/^ARG VITE_FEATURE_\([A-Z_]*\)=.*/\1/p' "$repo_root/apps/web/Dockerfile" | sort)"
 [ "$actual" = "$expected" ] || { echo "FAIL unexpected Docker feature args: $actual" >&2; exit 1; }
+expected=$'MESSAGES\nPERFORM\nSTUDIO_NEON\nVOICE'
 actual="$(sed -n 's/^      LOFT_FEATURES_\([A-Z_]*\):.*/\1/p' "$repo_root/infra/compose.prod.yml" | sort)"
 [ "$actual" = "$expected" ] || { echo "FAIL unexpected compose feature env: $actual" >&2; exit 1; }
 
@@ -178,6 +179,12 @@ check "status prints all shipped flags, no other env" 0 "^server flags: LOFT_FEA
 fake_compose() { :; }
 check "status without a server says unknown" 0 "^server flags: unknown$" -- eval "$status_flags"
 unset -f docker fake_compose
+
+# M23 neon is plumbed but remains dark until LAUNCH; it must not join shipped flag enforcement yet.
+read_server_env() { printf '%s\n' "$server_env"; }
+server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_MESSAGES=true\nLOFT_FEATURES_STUDIO_NEON=false'
+check "neon remains dark before launch" 0 "LOFT_FEATURES_STUDIO_NEON=false" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+grep -qx '      LOFT_FEATURES_STUDIO_NEON: ${LOFT_FEATURES_STUDIO_NEON:-false}' "$here/../../../infra/compose.prod.yml"
 
 if [ "$failures" -gt 0 ]; then
   echo "server-flags: $failures check(s) failed" >&2

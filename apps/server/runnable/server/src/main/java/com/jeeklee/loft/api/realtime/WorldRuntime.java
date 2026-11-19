@@ -54,7 +54,10 @@ import org.springframework.web.socket.WebSocketSession;
 @Slf4j
 @Component
 @EnableConfigurationProperties({WorldProperties.class, FeatureProperties.class})
-public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.application.port.PerformStage {
+public class WorldRuntime
+        implements SmartLifecycle,
+                com.jeeklee.loft.world.application.port.PerformStage,
+                com.jeeklee.loft.world.application.port.StudioSigns {
 
     /** The actor's queue: unbounded for the actor's own tick and check, bounded for client commands by {@link #offer}. */
     private final LinkedBlockingQueue<Runnable> queue = new LinkedBlockingQueue<>();
@@ -93,7 +96,8 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
                 new MicrometerWorldMetrics(meters),
                 features.voice(),
                 features.perform(),
-                bans);
+                bans,
+                features.studioNeon());
     }
 
     /** The same wiring without metrics (tests). */
@@ -172,6 +176,20 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
             boolean voice,
             boolean perform,
             com.jeeklee.loft.world.application.port.StudioBans bans) {
+        this(maps, properties, sender, closeSlow, clock, metrics, voice, perform, bans, false);
+    }
+
+    WorldRuntime(
+            WorldMaps maps,
+            WorldProperties properties,
+            WorldOutbound.Sender sender,
+            Consumer<WebSocketSession> closeSlow,
+            Clock clock,
+            WorldMetrics metrics,
+            boolean voice,
+            boolean perform,
+            com.jeeklee.loft.world.application.port.StudioBans bans,
+            boolean studioNeon) {
         this.mailboxCapacity = properties.mailboxCapacity();
         WorldSettings defaults = WorldSettings.defaults();
         WorldSettings settings = new WorldSettings(
@@ -228,7 +246,23 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
         // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
         // migration seeds floor 2, so it always exists).
         this.actor = new WorldActor(
-                settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics, occupancy, perform, bans);
+                settings,
+                maps,
+                outbound,
+                outbound,
+                this::schedule,
+                clock,
+                mailbox,
+                metrics,
+                occupancy,
+                perform,
+                bans,
+                studioNeon);
+    }
+
+    @Override
+    public void set(String studioId, com.jeeklee.loft.world.domain.model.NeonSign sign) {
+        tell(new WorldCommand.SetStudioSign(studioId, sign));
     }
 
     @Override

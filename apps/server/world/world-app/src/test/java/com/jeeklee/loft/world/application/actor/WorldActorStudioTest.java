@@ -151,6 +151,7 @@ class WorldActorStudioTest extends WorldActorTestBase {
             case FloorEvent.SitState e -> e.userId().equals(user(user));
             case FloorEvent.SlotUpdated e -> false;
             case FloorEvent.StudioUpdated e -> false;
+            case FloorEvent.StudioNeonChanged e -> false;
         };
     }
 

@@ -115,6 +115,7 @@ final class ClientMirror {
             case FloorEvent.EmoteShown e -> {}
             case FloorEvent.SlotUpdated e -> {}
             case FloorEvent.StudioUpdated e -> {}
+            case FloorEvent.StudioNeonChanged e -> {}
         }
     }
 }

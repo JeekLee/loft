@@ -162,6 +162,9 @@ public final class WorldMessages {
                 message.setSitState(SitState.newBuilder()
                         .setUserId(e.userId().value())
                         .setSeatId(Objects.requireNonNullElse(e.seatId(), "")));
+            case FloorEvent.StudioNeonChanged e ->
+                message.setStudioNeonChanged(com.jeeklee.loft.protocol.v1.StudioNeonChanged.newBuilder()
+                        .setNeon(neon(e.neon())));
             case FloorEvent.SlotUpdated e ->
                 message.setStudioSlotUpdated(StudioSlotUpdated.newBuilder().setSlot(slot(e.slot())));
             case FloorEvent.StudioUpdated e ->
@@ -269,6 +272,18 @@ public final class WorldMessages {
                 .build();
     }
 
+    private static com.jeeklee.loft.protocol.v1.StudioNeon neon(com.jeeklee.loft.world.domain.model.StudioNeon neon) {
+        return com.jeeklee.loft.protocol.v1.StudioNeon.newBuilder()
+                .setStudioId(neon.studioId())
+                .setSign(
+                        switch (neon.sign()) {
+                            case OFF -> com.jeeklee.loft.protocol.v1.NeonSign.NEON_SIGN_OFF;
+                            case LISTEN -> com.jeeklee.loft.protocol.v1.NeonSign.NEON_SIGN_LISTEN;
+                            case LIVE -> com.jeeklee.loft.protocol.v1.NeonSign.NEON_SIGN_LIVE;
+                        })
+                .build();
+    }
+
     private static Snapshot snapshot(FloorSnapshot snapshot) {
         Snapshot.Builder out = Snapshot.newBuilder()
                 .setSeq(snapshot.seq())
@@ -276,6 +291,7 @@ public final class WorldMessages {
                 .setFloor(floorInfo(snapshot.floor()));
         snapshot.presences().forEach(p -> out.addPresences(presence(p)));
         snapshot.slots().forEach(s -> out.addSlots(slot(s)));
+        snapshot.neons().forEach(n -> out.addNeons(neon(n)));
         StudioInfo studio = snapshot.studio();
         if (studio != null) {
             out.setStudio(studioInfo(studio));
