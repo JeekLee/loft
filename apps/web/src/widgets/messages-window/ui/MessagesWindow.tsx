@@ -250,8 +250,12 @@ function Bubbles({ conversationId, counterpart, name, phone, now }: { conversati
   return <div ref={scroller} data-message-thread className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4"
     onScroll={event => {
       const el = event.currentTarget;
-      anchor.current = { ...anchor.current, height: el.scrollHeight, bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 8 };
-      rememberReading();
+      // A shrink can clamp scrollTop before ResizeObserver runs. Keep the pre-resize reading
+      // anchor in that case, rather than treating the browser's clamp as a user scroll.
+      if (el.scrollHeight === anchor.current.height) {
+        anchor.current = { ...anchor.current, bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 8 };
+        rememberReading();
+      }
       if (el.scrollTop < parseFloat(tokens.spacing[12]) && query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
     }}>
     {query.isError ? <p role="alert" className="text-sm text-danger">{t("message.loadFailed")}</p> : null}

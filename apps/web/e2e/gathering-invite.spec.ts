@@ -128,6 +128,7 @@ for (const width of [1920, 412]) {
         if (history) await last.evaluate(el => el.scrollIntoView({ block: 'center' }));
         await expect(last).toBeVisible();
         const card = page.locator('[data-invite-state="LOADING"]'); await expect(card.getByRole('status')).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
         const before = await last.boundingBox();
         await capture(page, `loading-${outcome}-${history ? "history" : "bottom"}-${width}`);
         if (!history && outcome === 'scheduled') await capture(page, `loading-${width}`);
@@ -137,6 +138,21 @@ for (const width of [1920, 412]) {
         await expect(last).toBeVisible(); await capture(page, `resolved-${outcome}-${history ? "history" : "bottom"}-${width}`);
         if (outcome !== 'scheduled') expect((await page.locator('[data-invite-state]').boundingBox())!.height).toBeLessThan(180);
       } finally { release(); }
+      expect(server.state.unexpected).toEqual([]);
+    });
+    test('history reads remain anchored when a card shrinks near the bottom', async ({ page }) => {
+      const { server, world } = await setup(page); const invite = server.state.messages[0]!;
+      server.state.messages.unshift(...Array.from({ length: 20 }, (_, n) => ({ ...invite, id: `a${String(n).padStart(3, '0')}`, kind: 'TEXT' as const, gatheringId: null, body: `지난 쪽지 ${n}` })));
+      server.state.messages.push(...Array.from({ length: 3 }, (_, n) => ({ ...invite, id: `n${String(n).padStart(3, '0')}`, kind: 'TEXT' as const, gatheringId: null, body: `기준 쪽지 ${n}` })));
+      await page.getByRole('button', { name: /^쪽지함 ·/ }).click(); await page.getByRole('button', { name: /새벽/ }).click();
+      await expect(page.locator('[data-invite-state="SCHEDULED"]')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await page.locator('[data-message-thread]').evaluate(el => { el.scrollTop = el.scrollHeight - el.clientHeight - 40; });
+      const target = page.locator('[data-message-id="n000"]'); await expect(target).toBeVisible(); const before = await target.boundingBox();
+      Object.assign(server.state.gathering, { state: 'CANCELLED', cancelReason: 'TAKEDOWN' });
+      world.send({ body: { case: 'gatheringsChanged', value: { revision: 1n } } });
+      await expect(page.locator('[data-invite-state="TAKEDOWN"]')).toBeVisible();
+      await expect.poll(async () => Math.abs((await target.boundingBox())!.y - before!.y)).toBeLessThanOrEqual(1);
       expect(server.state.unexpected).toEqual([]);
     });
     test('history reads only visible invitations and push refetches only the viewport', async ({ page }) => {
