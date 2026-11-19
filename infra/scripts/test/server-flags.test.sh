@@ -60,7 +60,7 @@ check() { # check NAME EXPECTED_STATUS EXPECTED_OUTPUT_REGEX -- command...
 
 # Launched features must not regain infrastructure switches: only configuration/capability gates remain.
 repo_root="$here/../../.."
-# M23 web build flags remain off before LAUNCH; web feature-flags.test.ts checks their false defaults.
+# M23 launches both defaults; neon remains an independent kill switch.
 expected=$'MESSAGES\nPERFORM\nSTUDIO_EVENTS\nSTUDIO_NEON\nVOICE'
 actual="$(sed -n 's/^ARG VITE_FEATURE_\([A-Z_]*\)=.*/\1/p' "$repo_root/apps/web/Dockerfile" | sort)"
 [ "$actual" = "$expected" ] || { echo "FAIL unexpected Docker feature args: $actual" >&2; exit 1; }
@@ -72,7 +72,7 @@ actual="$(sed -n 's/^      LOFT_FEATURES_\([A-Z_]*\):.*/\1/p' "$repo_root/infra/
 check "the fake reproduces N1 for the old argv" 64 "unclosed action" -- \
   ssh "${ssh_opts[@]}" fake-vm docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$FAKE_CONTAINER"
 
-export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_EVENTS=false","LOFT_FEATURES_STUDIO_NEON=false","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_MESSAGES=true","LOFT_STORAGE_KIND=oci","LOFT_DB_PASSWORD=x y"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_EVENTS=true","LOFT_FEATURES_STUDIO_NEON=false","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_MESSAGES=true","LOFT_STORAGE_KIND=oci","LOFT_DB_PASSWORD=x y"]'
 check "reads the env through ssh as KEY=VALUE lines" 0 "^LOFT_FEATURES_VOICE=true$" -- read_server_env fake-vm "$FAKE_CONTAINER"
 check "values with spaces survive" 0 "^LOFT_DB_PASSWORD=x y$" -- read_server_env fake-vm "$FAKE_CONTAINER"
 check "all on: prints shipped flags" 0 "server LOFT_FEATURES_VOICE=true" -- server_flags_report fake-vm "$FAKE_CONTAINER"
@@ -85,9 +85,9 @@ check "unknown container warns" 1 "WARNING" -- server_flags_report fake-vm ffff0
 
 # Retain strict ssh/template coverage above, but avoid a Python/ssh process per flag permutation.
 read_server_env() { printf '%s\n' "$server_env"; }
-all_on=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_MESSAGES=true'
+all_on=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_MESSAGES=true\nLOFT_FEATURES_STUDIO_EVENTS=true\nLOFT_FEATURES_STUDIO_NEON=true'
 for mode in deploy rollback; do
-  for flag in VOICE PERFORM MESSAGES; do
+  for flag in VOICE PERFORM MESSAGES STUDIO_EVENTS; do
     for value in false yes ''; do
       server_env="$all_on"$'\nLOFT_FEATURES_'"$flag=$value"
       check "$mode rejects $flag=${value:-empty}" 2 "${flag,,} off" -- server_flags_report fake-vm 0123 "$mode"
@@ -98,10 +98,10 @@ for mode in deploy rollback; do
   server_env=$'LOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_MESSAGES=true'
   check "$mode refuses absent voice" 2 "voice off" -- server_flags_report fake-vm 0123 "$mode"
 done
-server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_MESSAGES=true'
+server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_MESSAGES=true\nLOFT_FEATURES_STUDIO_EVENTS=true'
 check "deploy requires perform" 2 "perform off" -- server_flags_report fake-vm 0123
 check "pre-M6 rollback permits absent perform" 0 "rollback.*PERFORM absent" -- server_flags_report fake-vm 0123 rollback
-server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true'
+server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_STUDIO_EVENTS=true'
 check "deploy requires messages (M22 LAUNCH)" 2 "messages off" -- server_flags_report fake-vm 0123
 check "pre-M22 rollback permits absent messages" 0 "rollback.*MESSAGES absent in pre-M22" -- server_flags_report fake-vm 0123 rollback
 server_env='LOFT_FEATURES_VOICE=true'
@@ -123,7 +123,7 @@ preflight="$(sed -n '/^for key in LOFT_FEATURES_VOICE /,/^done$/p' "$here/../dep
 env_value() { [ "$1" != "LOFT_FEATURES_$PREFLIGHT_FLAG" ] || printf '%s' "$PREFLIGHT_VALUE"; }
 die() { echo "$*" >&2; exit 2; }
 env_file=/dev/null
-for PREFLIGHT_FLAG in PERFORM MESSAGES; do
+for PREFLIGHT_FLAG in PERFORM MESSAGES STUDIO_EVENTS; do
   for PREFLIGHT_VALUE in false yes; do
     check "deploy preflight refuses ${PREFLIGHT_FLAG,,} $PREFLIGHT_VALUE" 2 "LOFT_FEATURES_$PREFLIGHT_FLAG" -- eval "$preflight"
   done
@@ -150,13 +150,13 @@ eval "$fetch_bundle"
 unset -f curl
 
 # Run the public bundle checks from smoke.sh against synthetic emitted entries.
-bundle_checks="$(sed -n '/^  for flag in PERFORM MESSAGES; do$/,/^  done$/p' "$here/../smoke.sh")"
+bundle_checks="$(sed -n '/^  for flag in PERFORM MESSAGES STUDIO_EVENTS; do$/,/^  done$/p' "$here/../smoke.sh")"
 [ -n "$bundle_checks" ] || { echo "missing public bundle checks" >&2; exit 1; }
 pass() { echo "$*"; }
 fail() { echo "$*" >&2; exit 2; }
 mode=deploy
 asset=/assets/index-test.js
-entry='VITE_FEATURE_PERFORM:"true",VITE_FEATURE_MESSAGES:"true"'
+entry='VITE_FEATURE_PERFORM:"true",VITE_FEATURE_MESSAGES:"true",VITE_FEATURE_STUDIO_EVENTS:"true"'
 check "public bundle has perform on" 0 "VITE_FEATURE_PERFORM=true" -- eval "$bundle_checks"
 check "public bundle has messages on" 0 "VITE_FEATURE_MESSAGES=true" -- eval "$bundle_checks"
 entry='VITE_FEATURE_PERFORM:"false",VITE_FEATURE_MESSAGES:"true"'
@@ -176,24 +176,23 @@ compose=fake_compose
 fake_compose() { echo "$FAKE_CONTAINER"; }
 docker() { [ "$1 $2 $3" = "inspect --format {{json .Config.Env}}" ] && printf '%s\n' "$FAKE_ENV_JSON"; }
 check "status prints the messages flag" 0 "^server flags: .*LOFT_FEATURES_MESSAGES=true" -- eval "$status_flags"
-check "status prints all shipped flags, no other env" 0 "^server flags: LOFT_FEATURES_MESSAGES=true LOFT_FEATURES_PERFORM=true LOFT_FEATURES_STUDIO_EVENTS=false LOFT_FEATURES_STUDIO_NEON=false LOFT_FEATURES_VOICE=true$" -- eval "$status_flags"
+check "status prints all shipped flags, no other env" 0 "^server flags: LOFT_FEATURES_MESSAGES=true LOFT_FEATURES_PERFORM=true LOFT_FEATURES_STUDIO_EVENTS=true LOFT_FEATURES_STUDIO_NEON=false LOFT_FEATURES_VOICE=true$" -- eval "$status_flags"
 fake_compose() { :; }
 check "status without a server says unknown" 0 "^server flags: unknown$" -- eval "$status_flags"
 unset -f docker fake_compose
 
-# M23 switches are plumbed but remains dark until LAUNCH; it must not join shipped flag enforcement yet.
+# Events enforce launch; neon remains independently switchable in deploy and rollback.
 read_server_env() { printf '%s\n' "$server_env"; }
-server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_MESSAGES=true\nLOFT_FEATURES_STUDIO_NEON=false'
-check "neon remains dark before launch" 0 "LOFT_FEATURES_STUDIO_NEON=false" -- server_flags_report fake-vm "$FAKE_CONTAINER"
-grep -qx '      LOFT_FEATURES_STUDIO_NEON: ${LOFT_FEATURES_STUDIO_NEON:-false}' "$here/../../../infra/compose.prod.yml"
-
-server_env="$server_env"$'\nLOFT_FEATURES_STUDIO_EVENTS=false'
-check "events remain off before launch" 0 "LOFT_FEATURES_STUDIO_EVENTS=false" -- server_flags_report fake-vm "$FAKE_CONTAINER"
-for flag in STUDIO_EVENTS STUDIO_NEON; do
-  grep -Fxq "      LOFT_FEATURES_$flag: \${LOFT_FEATURES_$flag:-false}" "$repo_root/infra/compose.prod.yml"
+for mode in deploy rollback; do
+  server_env="$all_on"$'\nLOFT_FEATURES_STUDIO_NEON=false'
+  check "$mode accepts and reports neon off" 0 "LOFT_FEATURES_STUDIO_NEON=false" -- server_flags_report fake-vm "$FAKE_CONTAINER" "$mode"
 done
-server_env="$all_on"$'\nLOFT_FEATURES_STUDIO_EVENTS=true'
-check "explicit events true is reported" 0 "LOFT_FEATURES_STUDIO_EVENTS=true" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+PREFLIGHT_FLAG=STUDIO_NEON
+PREFLIGHT_VALUE=false
+check "deploy preflight permits neon off" 0 "^$" -- eval "$preflight"
+for flag in STUDIO_EVENTS STUDIO_NEON; do
+  grep -Fxq "      LOFT_FEATURES_$flag: \${LOFT_FEATURES_$flag:-true}" "$repo_root/infra/compose.prod.yml"
+done
 rm "$work/bin/docker"
 hash -r
 compose_flags() {
@@ -203,9 +202,9 @@ compose_flags() {
     docker compose -f "$repo_root/infra/compose.prod.yml" config --format json
 }
 compose_flags env > "$work/default-compose.json"
-python3 -c 'import json,sys; flags=json.load(open(sys.argv[1]))["services"]["server"]["environment"]; assert all(flags["LOFT_FEATURES_"+name] == "false" for name in ("STUDIO_EVENTS", "STUDIO_NEON"))' "$work/default-compose.json"
-compose_flags env LOFT_FEATURES_STUDIO_EVENTS=true > "$work/compose.json"
-python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["services"]["server"]["environment"]["LOFT_FEATURES_STUDIO_EVENTS"] == "true"' "$work/compose.json"
+python3 -c 'import json,sys; flags=json.load(open(sys.argv[1]))["services"]["server"]["environment"]; assert all(flags["LOFT_FEATURES_"+name] == "true" for name in ("STUDIO_EVENTS", "STUDIO_NEON"))' "$work/default-compose.json"
+compose_flags env LOFT_FEATURES_STUDIO_NEON=false > "$work/compose.json"
+python3 -c 'import json,sys; services=json.load(open(sys.argv[1]))["services"]; assert services["server"]["environment"]["LOFT_FEATURES_STUDIO_NEON"] == "false"; assert services["server"]["environment"]["LOFT_FEATURES_STUDIO_EVENTS"] == "true"' "$work/compose.json"
 
 if [ "$failures" -gt 0 ]; then
   echo "server-flags: $failures check(s) failed" >&2

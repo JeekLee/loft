@@ -5,7 +5,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/../lib/server-flags.sh"
-bundle_checks="$(sed -n '/^  for flag in PERFORM MESSAGES; do$/,/^  done$/p' "$here/../smoke.sh")"
+bundle_checks="$(sed -n '/^  for flag in PERFORM MESSAGES STUDIO_EVENTS; do$/,/^  done$/p' "$here/../smoke.sh")"
 [ -n "$bundle_checks" ] || { echo "FAIL smoke.sh must check the messages bundle flag" >&2; exit 1; }
 pass() { echo "$*"; }
 fail() { echo "$*" >&2; exit 2; }
@@ -32,7 +32,7 @@ for mode in deploy rollback; do
     entry="VITE_FEATURE_PERFORM:\"true\",VITE_FEATURE_MESSAGES:$value"
     check "$mode refuses present bundle messages=$value" 2 "MESSAGES off" eval "$bundle_checks"
   done
-  entry='VITE_FEATURE_PERFORM:"true",VITE_FEATURE_MESSAGES:"true"'
+  entry='VITE_FEATURE_PERFORM:"true",VITE_FEATURE_MESSAGES:"true",VITE_FEATURE_STUDIO_EVENTS:"true"'
   check "$mode accepts messages ON bundle" 0 "VITE_FEATURE_MESSAGES=true" eval "$bundle_checks"
 
   # Faithful pre-M22 docker inspect env surface: voice and perform, no LOFT_FEATURES_MESSAGES entry.
@@ -43,10 +43,10 @@ for mode in deploy rollback; do
     check "normal deploy requires server messages" 2 "messages off" server_flags_report fake-vm 0123 "$mode"
   fi
   for value in false yes ""; do
-    server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_MESSAGES='"$value"
+    server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_STUDIO_EVENTS=true\nLOFT_FEATURES_MESSAGES='"$value"
     check "$mode refuses present server messages=${value:-empty}" 2 "messages off" server_flags_report fake-vm 0123 "$mode"
   done
-  server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_MESSAGES=true'
+  server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_MESSAGES=true\nLOFT_FEATURES_STUDIO_EVENTS=true'
   check "$mode accepts messages ON server" 0 "LOFT_FEATURES_MESSAGES=true" server_flags_report fake-vm 0123 "$mode"
 done
 
@@ -55,5 +55,5 @@ repo_root="$here/../../.."
 grep -qx 'ARG VITE_FEATURE_MESSAGES=true' "$repo_root/apps/web/Dockerfile"
 grep -qx 'ENV VITE_FEATURE_MESSAGES=${VITE_FEATURE_MESSAGES}' "$repo_root/apps/web/Dockerfile"
 grep -qx '      LOFT_FEATURES_MESSAGES: ${LOFT_FEATURES_MESSAGES:-true}' "$repo_root/infra/compose.prod.yml"
-grep -Fq 'for key in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM LOFT_FEATURES_MESSAGES; do' "$here/../deploy.sh"
+grep -Fq 'for key in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM LOFT_FEATURES_MESSAGES LOFT_FEATURES_STUDIO_EVENTS; do' "$here/../deploy.sh"
 echo 'messages-rollback: all checks passed'

@@ -18,16 +18,16 @@ RUN --mount=type=cache,target=/pnpm/store \
 COPY packages/protocol packages/protocol
 COPY apps/web apps/web
 # M8 ships one UI shell without a rollout flag.
-# Voice, perform and messages (M22 LAUNCH) remain configuration/capability gates. Set them here: .dockerignore excludes .env.*,
+# Voice/perform/messages/events and the independent neon switch default on. Set them here: .dockerignore excludes .env.*,
 # so apps/web/.env.production cannot configure this image. compose.prod.yml matches these defaults;
-# deploy.sh rejects off/invalid server overrides before shipping.
+# deploy.sh requires the launched gates on; neon alone may be switched off with the server env (infra/README.md).
 ARG VITE_FEATURE_VOICE=true
 ENV VITE_FEATURE_VOICE=${VITE_FEATURE_VOICE}
 ARG VITE_FEATURE_PERFORM=true
 ENV VITE_FEATURE_PERFORM=${VITE_FEATURE_PERFORM}
-ARG VITE_FEATURE_STUDIO_EVENTS=false
+ARG VITE_FEATURE_STUDIO_EVENTS=true
 ENV VITE_FEATURE_STUDIO_EVENTS=${VITE_FEATURE_STUDIO_EVENTS}
-ARG VITE_FEATURE_STUDIO_NEON=false
+ARG VITE_FEATURE_STUDIO_NEON=true
 ENV VITE_FEATURE_STUDIO_NEON=${VITE_FEATURE_STUDIO_NEON}
 ARG VITE_FEATURE_MESSAGES=true
 ENV VITE_FEATURE_MESSAGES=${VITE_FEATURE_MESSAGES}

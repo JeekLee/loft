@@ -141,13 +141,21 @@ for path in /assets/art/maps/hall-1f.json /assets/art/avatar/avatar-manifest.jso
   grep -qi '^etag:' <<<"$art_headers" && pass "$path has an ETag (revalidation)" || fail "$path has no ETag"
 done
 
-# --- Studio security boundary and retained voice/perform/messages gates ---
+# --- Studio security boundary and retained feature gates ---
 # Anonymous studio requests must return the JSON security response, never a page or 5xx.
 studio_body="$(curl -s --max-time 10 -w '\n%{http_code}' "$base/api/me/studio")"
 studio="$(tail -n 1 <<<"$studio_body")"
 if [ "$studio" = 401 ] && grep -q '"code":"COM-401"' <<<"$studio_body"; then pass "GET /api/me/studio anonymous -> 401 COM-401"
 else fail "GET /api/me/studio anonymous -> $studio (want 401 COM-401)"; fi
-# Voice/perform/messages are build-time gates (Dockerfile ARG/ENV; .dockerignore excludes .env.production).
+# M23 events route: anonymous callers hit the security boundary (the emitted flag and server env prove launch).
+# Skip only on rollback, whose target may predate this route.
+if [ "$mode" != rollback ]; then
+  gathering_body="$(curl -s --max-time 10 -w '\n%{http_code}' "$base/api/gatherings")"
+  gathering_status="$(tail -n 1 <<<"$gathering_body")"
+  if [ "$gathering_status" = 401 ] && grep -q '"code":"COM-401"' <<<"$gathering_body"; then pass "GET /api/gatherings anonymous -> 401 COM-401"
+  else fail "GET /api/gatherings anonymous -> $gathering_status (want 401 COM-401)"; fi
+fi
+# Voice/perform/messages/events/neon are build-time gates (Dockerfile ARG/ENV; .dockerignore excludes .env.production).
 # The voice token path also occurs in off builds, so check the emitted flag value too.
 if [ -n "$asset" ]; then
   # Fetch entry and modulepreloaded shared chunks: Vite can move the inlined flags into a shared chunk.
@@ -160,14 +168,22 @@ if [ -n "$asset" ]; then
   else fail "$asset lacks the admin studio screens"; fi
   if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_VOICE=true"
   else fail "$asset is built with voice off (want VITE_FEATURE_VOICE=true)"; fi
-  for flag in PERFORM MESSAGES; do
+  for flag in PERFORM MESSAGES STUDIO_EVENTS; do
     if grep -Eq "VITE_FEATURE_$flag:"'[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_$flag=true"
     elif [ "$flag" = PERFORM ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_PERFORM:' <<<"$entry"; then
       pass "rollback: VITE_FEATURE_PERFORM absent in pre-M6 bundle; skipping only perform flag check"
     elif [ "$flag" = MESSAGES ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_MESSAGES:' <<<"$entry"; then
       pass "rollback: VITE_FEATURE_MESSAGES absent in pre-M22 bundle; skipping only messages flag check"
+    elif [ "$flag" = STUDIO_EVENTS ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_STUDIO_EVENTS:' <<<"$entry"; then
+      pass "rollback: VITE_FEATURE_STUDIO_EVENTS absent in pre-M23 bundle; skipping only studio_events flag check"
     else fail "$asset is built with $flag off (want VITE_FEATURE_$flag=true)"; fi
   done
+  # Neon may be true or false; old rollback bundles may omit its flag entirely.
+  if grep -Eq 'VITE_FEATURE_STUDIO_NEON:[`"'"'"'](true|false)[`"'"'"']' <<<"$entry"; then
+    pass "$asset has an independently configured VITE_FEATURE_STUDIO_NEON"
+  elif [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_STUDIO_NEON:' <<<"$entry"; then
+    pass "rollback: VITE_FEATURE_STUDIO_NEON absent in pre-M23 bundle; skipping neon flag check"
+  else fail "$asset lacks a valid VITE_FEATURE_STUDIO_NEON value"; fi
   if grep -q '/api/voice/token' <<<"$entry"; then pass "$asset has the voice client (/api/voice/token)"
   else fail "$asset lacks the voice client (/api/voice/token)"; fi
 fi
