@@ -201,6 +201,17 @@ function Bubbles({ conversationId, counterpart, name, phone, now }: { conversati
   const { t } = useTranslation();
   const query = useThread(conversationId);
   const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const reading = useRef<{ id: string; top: number } | null>(null);
+  const rememberReading = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const viewport = el.getBoundingClientRect();
+    const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-message-id]'));
+    // Preserve the last fully visible message: it stays put when an earlier card grows or shrinks.
+    const row = rows.findLast(row => { const box = row.getBoundingClientRect(); return box.top >= viewport.top && box.bottom <= viewport.bottom; }) ?? rows.find(row => row.getBoundingClientRect().bottom > viewport.top);
+    reading.current = row ? { id: row.dataset.messageId!, top: row.getBoundingClientRect().top } : null;
+  };
   const messages = threadMessages(query.data).slice().reverse();
   const readUpTo = query.data?.pages[0]?.counterpartReadUpTo ?? null;
   const anchor = useRef<{ first: string | null; last: string | null; height: number; bottom: boolean }>({ first: null, last: null, height: 0, bottom: true });
@@ -216,17 +227,36 @@ function Bubbles({ conversationId, counterpart, name, phone, now }: { conversati
     // M1: a new message follows the bottom only if I was there (or it is mine); reading history is never interrupted.
     else if (previous.last === null || previous.bottom || (previous.last !== last && newestOwn)) el.scrollTop = el.scrollHeight;
     anchor.current = { first, last, height: el.scrollHeight, bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 8 };
+    rememberReading();
   }, [first, last, newestOwn]);
+  useEffect(() => {
+    const el = scroller.current, list = content.current;
+    if (!el || !list || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (anchor.current.bottom) el.scrollTop = el.scrollHeight;
+      else if (reading.current) {
+        const saved = reading.current;
+        const row = Array.from(list.querySelectorAll<HTMLElement>('[data-message-id]')).find(row => row.dataset.messageId === saved.id);
+        if (row) el.scrollTop += row.getBoundingClientRect().top - saved.top;
+      }
+      anchor.current = { ...anchor.current, height: el.scrollHeight, bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 8 };
+      rememberReading();
+    });
+    observer.observe(list);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const menuOrdinals = new Map<string, number>();
   return <div ref={scroller} data-message-thread className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4"
     onScroll={event => {
       const el = event.currentTarget;
       anchor.current = { ...anchor.current, height: el.scrollHeight, bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 8 };
+      rememberReading();
       if (el.scrollTop < parseFloat(tokens.spacing[12]) && query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
     }}>
     {query.isError ? <p role="alert" className="text-sm text-danger">{t("message.loadFailed")}</p> : null}
     {query.isFetchingNextPage ? <p className="text-center text-xs text-text-muted">{t("message.loadingOlder")}</p> : null}
-    <div className="mt-auto" />
+    <div ref={content} className="mt-auto flex shrink-0 flex-col gap-3">
     {messages.map(message => {
       const own = message.senderId !== counterpart.userId;
       const time = messageTime(message.createdAt, now);
@@ -235,6 +265,7 @@ function Bubbles({ conversationId, counterpart, name, phone, now }: { conversati
       if (!own) menuOrdinals.set(time, ordinal);
       return <Bubble key={message.id} message={message} own={own} read={message.id === readMark} time={time} ordinal={ordinal} name={name} phone={phone} />;
     })}
+    </div>
   </div>;
 }
 

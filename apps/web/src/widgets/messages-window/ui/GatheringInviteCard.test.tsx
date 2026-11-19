@@ -99,3 +99,17 @@ it('waits through the JavaScript timer cap for a start thirty days away', async 
   expect(load).toHaveBeenCalledTimes(2);
   expect(document.querySelector('[data-invite-state="LIVE"]')).toBeTruthy();
 });
+
+it('only fetches and schedules boundaries while intersecting the thread viewport', async () => {
+  let notify!: IntersectionObserverCallback;
+  const observe = vi.fn(), disconnect = vi.fn();
+  vi.stubGlobal('IntersectionObserver', class { constructor(callback: IntersectionObserverCallback) { notify = callback; } observe = observe; disconnect = disconnect; });
+  try {
+    vi.useFakeTimers(); vi.spyOn(Date, 'now').mockRestore(); vi.setSystemTime(Date.parse(item.startsAt) - 10_000);
+    const { load } = setup(); await act(async () => { await vi.advanceTimersByTimeAsync(1); }); expect(load).not.toHaveBeenCalled();
+    const intersect = async (visible: boolean) => act(async () => { notify((visible ? [{ isIntersecting: true }] : [{ isIntersecting: true }, { isIntersecting: false }]) as IntersectionObserverEntry[], {} as IntersectionObserver); await vi.advanceTimersByTimeAsync(1); });
+    await intersect(true); expect(load).toHaveBeenCalledTimes(1);
+    await intersect(false); await act(async () => { await refreshGatherings(client); await vi.advanceTimersByTimeAsync(20_000); }); expect(load).toHaveBeenCalledTimes(1);
+    await intersect(true); expect(load).toHaveBeenCalledTimes(2); expect(document.querySelector('[data-invite-state="LIVE"]')).toBeTruthy();
+  } finally { vi.unstubAllGlobals(); }
+});
