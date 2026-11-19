@@ -9,6 +9,7 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { showToast } from "@/shared/ui/toast";
 
 import { isMicShortcut, type MicButtonKind, micButtonView } from "../model/mic-button";
+import { micTipPosition } from "../model/mic-tip-placement";
 import { hasBluetoothInput, micTipMemory } from "../model/mic-tip";
 import "./mic-tip.css";
 import { MicIcon } from "./MicIcon";
@@ -56,12 +57,20 @@ function MicToggle({ voice }: { voice: NonNullable<ReturnType<typeof useVoice>> 
     const place = () => {
       const box = anchor.current?.getBoundingClientRect();
       if (!box) return;
-      const width = Math.min(320, window.innerWidth - 32);
-      setTipPosition({ left: Math.max(16, Math.min(box.left, window.innerWidth - 16 - width)), bottom: window.innerHeight - box.top + 12 });
+      const shell = anchor.current?.closest("[data-phone][data-sheet-state='collapsed']");
+      const sheet = shell?.querySelector("[data-shell-panel]")?.getBoundingClientRect();
+      setTipPosition(micTipPosition(window.innerWidth, window.innerHeight, box, sheet));
     };
     place();
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    const shell = anchor.current?.closest(".game-shell");
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    if (anchor.current) observer?.observe(anchor.current);
+    const sheet = shell?.querySelector("[data-shell-panel]");
+    if (sheet) observer?.observe(sheet);
+    const layout = new MutationObserver(place);
+    if (shell) layout.observe(shell, { attributes: true, attributeFilter: ["data-phone", "data-sheet-state"] });
+    return () => { window.removeEventListener("resize", place); observer?.disconnect(); layout.disconnect(); };
   }, [tipVisible, phone]);
   useEffect(() => {
     if (mic !== "on") { setTipVisible(false); return; }

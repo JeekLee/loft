@@ -12,10 +12,13 @@ for (const viewport of [{ width: 412, height: 915 }, { width: 915, height: 412 }
     await expect(tip).toBeVisible();
     const box = (await tip.boundingBox())!;
     const micBox = (await mic.boundingBox())!;
+    const sheetBox = (await page.locator("[data-sheet-state='collapsed'] [data-shell-panel]").boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
     expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.y + box.height).toBeLessThanOrEqual(micBox.y);
+    // Clear the entire sheet bar (including its hit area), as well as the mic.
+    expect(box.y + box.height + 12).toBeLessThanOrEqual(sheetBox.y);
+    expect(box.y + box.height + 12).toBeLessThanOrEqual(micBox.y);
     const states = () => page.evaluate(() => (globalThis as unknown as { __micRelease: { states(): { id: string; readyState: string }[] } }).__micRelease.states());
     expect((await states())[0]!.readyState).toBe("live");
     const dismiss = page.getByRole("button", { name: ko.voice.mic.dismissTip });
