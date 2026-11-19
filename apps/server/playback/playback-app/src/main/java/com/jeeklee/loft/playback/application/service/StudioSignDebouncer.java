@@ -23,6 +23,7 @@ public final class StudioSignDebouncer {
     }
 
     public void observe(String studio, StudioSign sign) {
+        if (sign == StudioSign.OFF && !studios.containsKey(studio)) return;
         State state = studios.computeIfAbsent(studio, id -> new State());
         if (state.current == sign) return;
         state.current = sign;
@@ -33,14 +34,21 @@ public final class StudioSignDebouncer {
     }
 
     private void settle(String studio, State state, StudioSign sign, long generation, Instant stableAt) {
-        if (state.generation != generation || state.published == sign) return;
+        if (studios.get(studio) != state || state.generation != generation) return;
+        if (state.published == sign && sign != StudioSign.OFF) return;
         // PlaybackScheduler may fire early after a wall-clock adjustment; stability is measured by the Clock.
         if (clock.instant().isBefore(stableAt)) {
             scheduler.schedule(stableAt, () -> settle(studio, state, sign, generation, stableAt));
             return;
         }
-        output.accept(studio, sign);
-        state.published = sign;
+        if (state.published != sign) {
+            output.accept(studio, sign);
+            state.published = sign;
+        }
+        if (sign == StudioSign.OFF) {
+            state.generation++;
+            studios.remove(studio, state);
+        }
     }
 
     private static final class State {
