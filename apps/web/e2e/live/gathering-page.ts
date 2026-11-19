@@ -1,3 +1,4 @@
+import { ClientMessageSchema, ServerMessageSchema, fromBinary } from '@loft/protocol';
 import { randomUUID } from 'node:crypto';
 import { ApiSession, approveByName } from './live-client';
 import { expect, type Page, type Locator } from '@playwright/test';
@@ -86,6 +87,7 @@ export async function fillGathering(page: Page, data: Form, edit = false) {
 export async function createGatheringUi(page: Page, data: Form) {
   await ownerEvents(page).getByRole('button', { name: ko.gathering.create, exact: true }).click();
   const form = await fillGathering(page, data);
+  if (!data.notifyFriends) await expect(form.getByRole('checkbox', { name: /친구들에게 쪽지로 알리기/u })).not.toBeChecked();
   const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/me/studio/gatherings' && r.request().method() === 'POST');
   await form.getByRole('button', { name: ko.gathering.submit, exact: true }).click();
   const saved = await response;
@@ -111,4 +113,22 @@ export async function gatheringAction(page: Page, id: string, action: 'cancel' |
   const dialog = page.getByRole('dialog', { name: ko.gathering.confirmTitle[action], exact: true });
   await dialog.getByRole('button', { name, exact: true }).click();
   await expect(dialog).toHaveCount(0);
+}
+
+/** Names and public target IDs only; passwords and other message bodies never enter this journal. */
+export function recordGatheringTraffic(page: Page, traffic: { direction: 'sent' | 'received'; kind: string; target?: string }[] = []) {
+  page.on('websocket', socket => {
+    if (new URL(socket.url()).pathname !== '/ws') return;
+    socket.on('framesent', ({ payload }) => {
+      if (typeof payload === 'string') return;
+      const { body } = fromBinary(ClientMessageSchema, new Uint8Array(payload));
+      traffic.push({ direction: 'sent', kind: body.case ?? 'unknown', target: body.case === 'visitGatheringStudio' ? body.value.gatheringId : undefined });
+    });
+    socket.on('framereceived', ({ payload }) => {
+      if (typeof payload === 'string') return;
+      const { body } = fromBinary(ServerMessageSchema, new Uint8Array(payload));
+      traffic.push({ direction: 'received', kind: body.case ?? 'unknown', target: body.case === 'studioEntered' ? body.value.studio?.studioId : undefined });
+    });
+  });
+  return traffic;
 }

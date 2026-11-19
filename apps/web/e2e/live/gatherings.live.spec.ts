@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { ApiSession } from './live-client';
 import { befriend, person, ko, holdSocket, releaseSocket } from './messages-page';
 import { closeOpened } from './playback-page';
-import { allocateGathering, advanceGatherings, boardEvents, computerEvents, createGatheringUi, createGatheringApi, editGatheringUi, enterGatheringStudio, fillGathering, gatheringAction, gatheringNow, ownerEvents, resetGatherings, prepareGatherings, row } from './gathering-page';
+import { allocateGathering, advanceGatherings, boardEvents, computerEvents, createGatheringUi, createGatheringApi, editGatheringUi, enterGatheringStudio, fillGathering, gatheringAction, gatheringNow, ownerEvents, resetGatherings, prepareGatherings, row, recordGatheringTraffic } from './gathering-page';
 import { openEasel } from './easel-page';
 import { devLogin } from './dev-login';
 import { E2E_ADMIN_EMAIL } from './admin-email';
@@ -42,7 +42,7 @@ test.afterEach(async () => {
   try { await revokeAllNamed(admin, prefix); } finally { await resetGatherings(admin); }
 });
 
-test('owner computer creates and friend board and door easel receive the event without reload', async ({ browser, baseURL }) => {
+test('owner computer creates and an open friend hall board receives the event without reload', async ({ browser, baseURL }) => {
   const run = randomUUID().slice(0, 5), admin = await ApiSession.admin();
   const a = await person(browser, baseURL, `주인${run}`, 'm23-owner');
   const b = await person(browser, baseURL, `친구${run}`, 'm23-friend');
@@ -53,13 +53,12 @@ test('owner computer creates and friend board and door easel receive the event w
   const board = await boardEvents(b.page);
   const data = gatheringForm('복도에서 만나요', await gatheringNow(a.page) + 120_000);
   const beforeCreate = b.wire.length;
-  const { gathering: event } = await createGatheringUi(a.page, data);
+  const { gathering: event, invitedCount } = await createGatheringUi(a.page, data);
+  expect(event.notifyFriends).toBe(false);
+  expect(invitedCount).toBe(0);
+  await expect(row(ownerEvents(a.page), event.id)).toContainText(ko.gathering.notNotified);
   await expect(row(board, event.id)).toContainText(`${room.floor}층 ${room.slot}번 · ${name} · 친구`);
   expect(b.wire.slice(beforeCreate).some(f => f.body.case === 'gatheringsChanged')).toBe(true);
-  await board.getByRole('button', { name: ko.common.close, exact: true }).click();
-  const easel = await openEasel(b.page, room, name);
-  await expect(row(easel, event.id)).toContainText(event.title);
-  await easel.getByRole('button', { name: ko.common.close, exact: true }).click();
   expect(b.navigations()).toBe(0);
 });
 
@@ -166,7 +165,7 @@ test('stale editor refetches after a competing edit from another session tab via
   await second.close();
 });
 
-test('LIVE edit pushes, gathering visit enters directly, and early end removes the open board row', async ({ browser, baseURL }) => {
+test('LIVE edit and early end push to a continuously open hall board', async ({ browser, baseURL }) => {
   const run = randomUUID().slice(0, 5), admin = await ApiSession.admin();
   const a = await person(browser, baseURL, `진행${run}`, 'live-owner');
   const b = await person(browser, baseURL, `관람${run}`, 'live-friend');
@@ -181,15 +180,50 @@ test('LIVE edit pushes, gathering visit enters directly, and early end removes t
   later.end = gatheringForm('', Date.parse(event.startsAt) + 60 * 60_000).end;
   await editGatheringUi(a.page, event, later);
   await expect(row(updatedBoard, event.id)).toContainText(later.title);
-  await row(updatedBoard, event.id).getByRole('button', { name: ko.gathering.visit, exact: true }).click();
-  await expect.poll(() => b.wire.some(f => f.body.case === 'studioEntered' && f.body.value.studio?.studioId === room.studioId)).toBe(true);
-  await expect(updatedBoard).toHaveCount(0);
-  const { clickDoor, rideTo } = await import('./world-page');
-  await clickDoor(b.page, { target: 'exit' });
-  await rideTo(b.page, 1);
-  const finalBoard = await boardEvents(b.page);
+  const finalBoard = updatedBoard;
   await expect(row(finalBoard, event.id)).toContainText(later.title);
   await gatheringAction(a.page, event.id, 'end');
   await expect(row(finalBoard, event.id)).toHaveCount(0);
+  expect(b.navigations()).toBe(0);
+});
+
+test('owner computer create pushes the same event to an already open friend door easel', async ({ browser, baseURL }) => {
+  const run = randomUUID().slice(0, 5), admin = await ApiSession.admin();
+  const a = await person(browser, baseURL, `게시${run}`, 'easel-create-owner');
+  const b = await person(browser, baseURL, `친구${run}`, 'easel-create-reader');
+  await befriend(a, b);
+  const name = `${prefix}${run}`, room = await allocateGathering(a.page, admin, name);
+  await enterGatheringStudio(a.page, room); await computerEvents(a.page);
+  const easel = await openEasel(b.page, room, name);
+  await expect(easel.getByText(ko.gathering.empty, { exact: true })).toBeVisible();
+  const from = b.wire.length;
+  const { gathering: event } = await createGatheringUi(a.page, gatheringForm('이젤에 실시간으로 올라와요', await gatheringNow(a.page) + 120_000));
+  await expect(row(easel, event.id)).toContainText(event.title);
+  expect(b.wire.slice(from).some(f => f.body.case === 'gatheringsChanged')).toBe(true);
+  expect(b.navigations()).toBe(0);
+});
+
+test('LIVE studio row visits the real gathering studio directly from the hall', async ({ browser, baseURL }) => {
+  const { owner, room } = await gatheringOwner(prefix);
+  const traffic: ReturnType<typeof recordGatheringTraffic> = [];
+  const b = await person(browser, baseURL, '이벤트방문', 'gathering-visit', undefined, { beforeWorld: page => { recordGatheringTraffic(page, traffic); } });
+  const me = await owner.ok<{ id: string }>('GET', '/api/me');
+  await owner.ok('POST', '/api/friends/requests', { userId: b.id });
+  await pageApi(b.page, 'POST', `/api/friends/requests/${me.id}/accept`);
+  const { serverNow } = await owner.ok<{ serverNow: string }>('GET', '/api/me/studio/gatherings');
+  const { gathering: event } = await owner.ok<{ gathering: { id: string; state: string } }>('POST', '/api/me/studio/gatherings', gatheringForm('바로 방문하는 모임', Date.parse(serverNow)));
+  expect(event.state).toBe('LIVE');
+  const board = await boardEvents(b.page);
+  await expect(row(board, event.id)).toHaveAttribute('data-state', 'LIVE');
+  const from = traffic.length;
+  await row(board, event.id).getByRole('button', { name: ko.gathering.visit, exact: true }).click();
+  const destination = () => traffic.findIndex((message, index) => index >= from && message.direction === 'received' && message.kind === 'studioEntered' && message.target === room.studioId);
+  await expect.poll(destination).toBeGreaterThanOrEqual(from);
+  const transition = traffic.slice(from, destination() + 1);
+  expect(transition.filter(message => message.direction === 'sent' && message.kind === 'visitGatheringStudio')).toEqual([{ direction: 'sent', kind: 'visitGatheringStudio', target: event.id }]);
+  expect(transition.filter(message => message.direction === 'sent' && ['move', 'enterStudio', 'leaveStudio', 'useElevator'].includes(message.kind))).toEqual([]);
+  await expect.poll(() => b.wire.filter(message => message.body.case === 'studioEntered' && message.body.value.studio?.studioId === room.studioId).length).toBe(1);
+  await expect(board).toHaveCount(0);
+  await expect.poll(async () => (await import('./world-page').then(({ mapView }) => mapView(b.page)))?.mapId).toBe('studio');
   expect(b.navigations()).toBe(0);
 });
