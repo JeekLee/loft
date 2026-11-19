@@ -4,7 +4,7 @@ import { ApiSession, revokeAllNamed } from './live-client';
 import { befriend, conversations, ko, messagesWindow, notifications, openConversation, openMessages, person, thread } from './messages-page';
 import { closeOpened } from './playback-page';
 import { pageApi } from './world-page';
-import { allocateGathering, computerEvents, createGatheringUi, enterGatheringStudio, gatheringForm, gatheringNow, ownerEvents, PREFIX, resetGatherings, row } from './gathering-page';
+import { allocateGathering, computerEvents, createGatheringUi, enterGatheringStudio, gatheringForm, gatheringNow, gatheringOwner, ownerEvents, PREFIX, resetGatherings, row } from './gathering-page';
 
 test.beforeEach(async () => { await resetGatherings(await ApiSession.admin()); });
 test.afterEach(async () => {
@@ -13,7 +13,7 @@ test.afterEach(async () => {
   try { await revokeAllNamed(admin, PREFIX); } finally { await resetGatherings(admin); }
 });
 
-test('real invitation fanout, push, current card, reply, daily cap and relationship changes', async ({ browser, baseURL }) => {
+test('real invitation fanout, push, current card, reply and daily cap', async ({ browser, baseURL }) => {
   const run = randomUUID().slice(0, 4), admin = await ApiSession.admin();
   const a = await person(browser, baseURL, `초대${run}`, 'invite-owner');
   const b = await person(browser, baseURL, `수신${run}`, 'invite-friend');
@@ -55,18 +55,71 @@ test('real invitation fanout, push, current card, reply, daily cap and relations
   expect(second.invitedCount).toBe(0);
   await expect(row(ownerEvents(a.page), second.gathering.id)).toContainText('친구 0명에게 쪽지로 알렸어요');
   const firstConversation = (await conversations(b.page)).items[0]!;
-  // Removing friendship and blocking must preserve existing invitation history/current cancellation state.
-  await pageApi(a.page, 'DELETE', `/api/friends/${b.id}`);
-  await expect(card).toContainText('취소됐어요');
-  await pageApi(b.page, 'PUT', `/api/me/blocks/${a.id}`);
-  await expect(card).toContainText('취소됐어요');
-  expect((await conversations(b.page)).items[0]!.id).toBe(firstConversation.id);
-  const third = await (await pageApi(a.page, 'POST', '/api/me/studio/gatherings', { ...gatheringForm('차단 뒤의 이벤트', await gatheringNow(a.page) + 10_800_000), notifyFriends: true })).json();
-  expect(third.invitedCount).toBe(0);
   const history = await b.page.request.get(`/api/me/conversations/${firstConversation.id}/messages`);
   expect(history.status()).toBe(200);
   expect((await history.json()).items.filter((message: { kind: string }) => message.kind === 'GATHERING_INVITE')).toEqual([expect.objectContaining({ gatheringId: event.id })]);
   expect(b.navigations()).toBe(0);
+});
+
+test('an open invited card reads fresh state after unfriend and after block', async ({ browser, baseURL }) => {
+  const { owner } = await gatheringOwner(PREFIX);
+  const me = await owner.ok<{ id: string; nickname: { name: string } }>('GET', '/api/me');
+  const b = await person(browser, baseURL, '관계뒤열람', 'invite-history');
+  await owner.ok('POST', '/api/friends/requests', { userId: b.id });
+  await pageApi(b.page, 'POST', `/api/friends/requests/${me.id}/accept`);
+  const { serverNow } = await owner.ok<{ serverNow: string }>('GET', '/api/me/studio/gatherings');
+  const data = { ...gatheringForm('관계 변경 전 초대', Date.parse(serverNow) + 3_600_000), notifyFriends: true };
+  const { gathering: event, invitedCount } = await owner.ok<{ gathering: { id: string; version: number }; invitedCount: number }>('POST', '/api/me/studio/gatherings', data);
+  expect(invitedCount).toBe(1);
+  await openMessages(b.page, 1);
+  const card = (await openConversation(b.page, me.nickname.name)).getByRole('article');
+  await expect(card).toContainText(data.title);
+  const conversation = (await conversations(b.page)).items[0]!;
+  await owner.ok('DELETE', `/api/friends/${b.id}`);
+  const edited = await owner.ok<{ version: number }>('PUT', `/api/me/studio/gatherings/${event.id}`, { ...data, title: '친구 해제 뒤 새 제목', version: event.version });
+  await expect(card).toContainText('친구 해제 뒤 새 제목');
+  await expect(card).not.toContainText(data.title);
+  await pageApi(b.page, 'PUT', `/api/me/blocks/${me.id}`);
+  const blockedEdit = await owner.ok<{ version: number }>('PUT', `/api/me/studio/gatherings/${event.id}`, { ...data, title: '차단 뒤 다시 바뀐 제목', version: edited.version });
+  await expect(card).toContainText('차단 뒤 다시 바뀐 제목');
+  await expect(card).not.toContainText('친구 해제 뒤 새 제목');
+  await owner.ok('POST', `/api/me/studio/gatherings/${event.id}/cancel`, { version: blockedEdit.version });
+  await expect(card).toContainText('취소됐어요');
+  await expect(card).toHaveCount(1);
+  expect((await conversations(b.page)).items[0]!.id).toBe(conversation.id);
+  const history = await b.page.request.get(`/api/me/conversations/${conversation.id}/messages`);
+  expect(history.status()).toBe(200);
+  expect((await history.json()).items.filter((message: { kind: string }) => message.kind === 'GATHERING_INVITE')).toEqual([expect.objectContaining({ gatheringId: event.id })]);
+  expect(b.navigations()).toBe(0);
+});
+
+test('blocking an eligible never-invited friend excludes only them while a control friend receives one invite', async () => {
+  const { owner } = await gatheringOwner(PREFIX);
+  const me = await owner.ok<{ id: string }>('GET', '/api/me');
+  const blocked = await ApiSession.onboarded('차단수신자', 'invite-blocked');
+  const control = await ApiSession.onboarded('대조수신자', 'invite-control');
+  const blockedMe = await blocked.ok<{ id: string }>('GET', '/api/me');
+  const controlMe = await control.ok<{ id: string }>('GET', '/api/me');
+  for (const [recipient, id] of [[blocked, blockedMe.id], [control, controlMe.id]] as const) {
+    await recipient.ok('PUT', '/api/me/message-settings', { receive: 'EVERYONE' });
+    await owner.ok('POST', '/api/friends/requests', { userId: id });
+    await recipient.ok('POST', `/api/friends/requests/${me.id}/accept`);
+    expect((await recipient.ok<{ items: unknown[] }>('GET', '/api/me/conversations')).items).toEqual([]);
+  }
+  const friends = () => owner.ok<{ friends: { user: { id: string } }[] }>('GET', '/api/friends');
+  expect((await friends()).friends.map(friend => friend.user.id)).toEqual(expect.arrayContaining([blockedMe.id, controlMe.id]));
+  // Blocking itself removes friendship in this product (SocialService.blocked); there is no explicit unfriend.
+  await blocked.ok('PUT', `/api/me/blocks/${me.id}`);
+  expect(await blocked.ok('GET', '/api/me/blocks')).toEqual([expect.objectContaining({ userId: me.id })]);
+  expect((await friends()).friends.map(friend => friend.user.id)).toEqual([controlMe.id]);
+  const { serverNow } = await owner.ok<{ serverNow: string }>('GET', '/api/me/studio/gatherings');
+  const { gathering: event, invitedCount } = await owner.ok<{ gathering: { id: string }; invitedCount: number }>('POST', '/api/me/studio/gatherings', { ...gatheringForm('차단 정책 대조 초대', Date.parse(serverNow) + 3_600_000), notifyFriends: true });
+  expect(invitedCount).toBe(1);
+  expect((await blocked.ok<{ items: unknown[] }>('GET', '/api/me/conversations')).items).toEqual([]);
+  const list = await control.ok<{ items: { id: string }[] }>('GET', '/api/me/conversations');
+  expect(list.items).toHaveLength(1);
+  const history = await control.ok<{ items: { kind: string; gatheringId?: string }[] }>('GET', `/api/me/conversations/${list.items[0]!.id}/messages`);
+  expect(history.items.filter(message => message.kind === 'GATHERING_INVITE')).toEqual([expect.objectContaining({ gatheringId: event.id })]);
 });
 
 test('admin takedown redacts an open thread, conversation preview and inbox preview without reload', async ({ browser, baseURL }) => {

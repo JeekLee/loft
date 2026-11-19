@@ -180,8 +180,14 @@ test('LIVE edit and early end push to a continuously open hall board', async ({ 
   later.end = gatheringForm('', Date.parse(event.startsAt) + 60 * 60_000).end;
   await editGatheringUi(a.page, event, later);
   await expect(row(updatedBoard, event.id)).toContainText(later.title);
+  const expectedEnd = new Date(Date.parse(event.startsAt) + 2 * 60 * 60_000).toISOString();
+  expect(expectedEnd).not.toBe(new Date(event.endsAt).toISOString());
+  const refetch = await a.page.request.get('/api/me/studio/gatherings');
+  expect(refetch.status()).toBe(200);
+  const persisted = await refetch.json();
+  expect(new Date(persisted.items.find((item: { id: string }) => item.id === event.id).endsAt).toISOString()).toBe(expectedEnd);
+  await expect(row(updatedBoard, event.id)).toContainText(`~ ${later.end === '00:00' ? '24:00' : later.end}`);
   const finalBoard = updatedBoard;
-  await expect(row(finalBoard, event.id)).toContainText(later.title);
   await gatheringAction(a.page, event.id, 'end');
   await expect(row(finalBoard, event.id)).toHaveCount(0);
   expect(b.navigations()).toBe(0);
