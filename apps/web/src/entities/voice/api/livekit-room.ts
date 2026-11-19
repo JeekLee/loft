@@ -76,6 +76,8 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
     // Audio only; no video layers to adapt, and our own Web Audio graph does the mixing.
     adaptiveStream: false,
     dynacast: false,
+    // SDK-owned voice capture ends on mute and is reacquired on unmute (LiveKit 2.23).
+    publishDefaults: { stopMicTrackOnMute: true },
     // R41: the SDK borrows the app context; it must neither create nor close another one.
     // Tracks are never attached here, so only our custom voice graph produces output.
     webAudioMix: { audioContext },
@@ -275,6 +277,10 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
     },
     async setMicrophoneEnabled(enabled, deviceId) {
       try {
+        const microphone = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack;
+        // Existing publications ignore setMicrophoneEnabled's capture options. Updating a muted
+        // track only stores the constraint; unmute then reacquires once, including default fallback.
+        if (enabled && microphone?.isMuted) await microphone.setDeviceId({ exact: deviceId ?? "default" });
         await room.localParticipant.setMicrophoneEnabled(enabled, deviceId === null ? undefined : { deviceId: { exact: deviceId } });
         return "ok";
       } catch (error) {

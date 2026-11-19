@@ -11,6 +11,7 @@ import { worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { clearToasts, toastStore } from "@/shared/ui/toast";
 
+import { micTipMemory } from "../model/mic-tip";
 import { MicButton } from "./MicButton";
 import { StartAudioPill } from "./StartAudioPill";
 
@@ -152,4 +153,63 @@ it("replaces the mic controls with a notice when voice APIs are absent", () => {
   expect(screen.getByText(t("browserSupport.voiceUnavailable"))).toBeTruthy();
   expect(screen.queryByRole("button", { name: t("voice.mic.label") })).toBeNull();
   expect(voice.enableMic).not.toHaveBeenCalled();
+});
+
+describe("Bluetooth mic tip", () => {
+  const phone = () => vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: !query.includes("orientation"), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }));
+  it("does not show while off, after denial, or for a desktop USB input", async () => {
+    const { voice, button } = setup();
+    expect(screen.queryByText(t("voice.mic.bluetoothTip"))).toBeNull();
+    await act(async () => fireEvent.click(button()));
+    expect(screen.queryByText(t("voice.mic.bluetoothTip"))).toBeNull();
+    phone();
+    await act(async () => voice.store.setState({ mic: "denied" }));
+    expect(screen.queryByText(t("voice.mic.bluetoothTip"))).toBeNull();
+  });
+  it("shows for the selected Bluetooth input on desktop without blocking mic-on", async () => {
+    vi.spyOn(micTipMemory, "claim").mockReturnValue(true);
+    const enumerateDevices = vi.fn(async () => [{ kind: "audioinput", deviceId: "headset", label: "BT Headset" }]);
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { enumerateDevices, getUserMedia: vi.fn() } });
+    const { button } = setup({ selectedInputId: "headset" });
+    await act(async () => fireEvent.click(button()));
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(t("voice.mic.bluetoothTip"))).toBeTruthy();
+  });
+  it("enumeration failure does not fail desktop mic-on", async () => {
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia: vi.fn(), enumerateDevices: async () => { throw new Error("blocked"); } } });
+    const { button } = setup();
+    await act(async () => fireEvent.click(button()));
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByText(t("voice.mic.bluetoothTip"))).toBeNull();
+  });
+  it("does not show again on a second mic-on even without dismissal", async () => {
+    phone();
+    vi.spyOn(micTipMemory, "claim").mockReturnValueOnce(true).mockReturnValue(false);
+    const { button } = setup();
+    await act(async () => fireEvent.click(button()));
+    expect(screen.getByText(t("voice.mic.bluetoothTip"))).toBeTruthy();
+    await act(async () => fireEvent.click(button()));
+    await act(async () => fireEvent.click(button()));
+    expect(screen.queryByText(t("voice.mic.bluetoothTip"))).toBeNull();
+  });
+  it("shows on the first phone mic-on, dismisses by keyboard click, and stays dismissed", async () => {
+    phone();
+    const { button } = setup();
+    await act(async () => fireEvent.click(button()));
+    const tip = screen.getByText(t("voice.mic.bluetoothTip"));
+    expect(tip.closest('[role="status"]')).toBeTruthy();
+    const dismiss = screen.getByRole("button", { name: t("voice.mic.dismissTip") });
+    dismiss.focus();
+    expect(document.activeElement).toBe(dismiss);
+    await act(async () => fireEvent.click(dismiss));
+    expect(screen.queryByText(t("voice.mic.bluetoothTip"))).toBeNull();
+    await act(async () => fireEvent.click(button()));
+    await act(async () => fireEvent.click(button()));
+    expect(screen.queryByText(t("voice.mic.bluetoothTip"))).toBeNull();
+    cleanup();
+    setup({ mic: "on" });
+    expect(screen.queryByText(t("voice.mic.bluetoothTip"))).toBeNull();
+  });
 });
