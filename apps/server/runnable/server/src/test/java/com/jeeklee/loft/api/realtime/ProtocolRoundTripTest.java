@@ -11,6 +11,21 @@ import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 
 class ProtocolRoundTripTest {
+    @Test
+    void gatheringMessagesRoundTrip() throws Exception {
+        var hint = ServerMessage.newBuilder()
+                .setGatheringsChanged(com.jeeklee.loft.protocol.v1.GatheringsChanged.newBuilder()
+                        .setRevision(42))
+                .build();
+        assertThat(ServerMessage.parseFrom(hint.toByteArray())).isEqualTo(hint);
+        assertThat(ServerMessage.GATHERINGS_CHANGED_FIELD_NUMBER).isEqualTo(241);
+        var visit = ClientMessage.newBuilder()
+                .setVisitGatheringStudio(com.jeeklee.loft.protocol.v1.VisitGatheringStudio.newBuilder()
+                        .setGatheringId("g-1"))
+                .build();
+        assertThat(ClientMessage.parseFrom(visit.toByteArray())).isEqualTo(visit);
+        assertThat(ClientMessage.VISIT_GATHERING_STUDIO_FIELD_NUMBER).isEqualTo(240);
+    }
 
     @Test
     void serverMessagePongSurvivesBinaryRoundTrip() throws Exception {

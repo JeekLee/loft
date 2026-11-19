@@ -341,3 +341,28 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 | `StudioNeon` | 작업실 id와 네온 표시. 층 스냅샷에는 켜진 표시만 포함. |
 | `StudioNeonChanged` | 문이 있는 층에 보내는 순번 있는 네온 변경 방송. |
 | `StudioSignFeed` / `StudioSigns` | playback 상태를 2초 trailing debounce 뒤 world 액터 명령으로 전달하는 기존 playback → world 간선의 포트. |
+
+## Gathering (M23)
+
+사용자 표기는 **이벤트**, BC는 `gathering`, 애그리거트는 `StudioGathering`이다. `GatheringId`는 canonical UUIDv7 문자열이다. `Venue` = `StudioVenue(studioId)` | `HallVenue`. `GatheringKind` = PERFORMANCE(공연), LISTENING(음감회), JAM(합주), MEETUP(그 밖의 모임). `GatheringTitle`(1–40 code points), `GatheringDescription`(0–300, LF), `GatheringSchedule`(UTC startsAt/endsAt/endedEarlyAt), `GatheringState`(SCHEDULED 예정, LIVE 진행 중, ENDED 끝남, CANCELLED 취소됨). `CancelReason` = OWNER, ADMIN, TAKEDOWN, STUDIO_CLOSED, OWNER_DELETED.
+
+| 코드 | 한국어 문구 |
+|---|---|
+| GTH-001 | 제목은 1–40자, 내용은 300자까지 써 주세요 |
+| GTH-002 | 시작 시간이 지났어요 |
+| GTH-003 | 앞으로 30일 안에 시작해야 해요 |
+| GTH-004 | 이벤트는 30분 이상이어야 해요 |
+| GTH-005 | 이벤트는 12시간 이하여야 해요 |
+| GTH-006 | 예정 이벤트는 장소마다 최대 5개예요 |
+| GTH-007 | 같은 장소의 다른 이벤트와 시간이 겹쳐요 |
+| GTH-008 | 다른 창에서 바뀌었어요. 새로 읽고 다시 해 주세요 |
+| GTH-009 | 이벤트를 찾을 수 없어요 |
+| GTH-010 | 이 이벤트를 관리할 수 없어요 |
+| GTH-011 | 지금은 이 이벤트를 바꿀 수 없어요 |
+| GTH-012 | 이벤트를 만들 수 있는 장소가 아니에요 |
+| GTH-013 | 이벤트 요청이 올바르지 않아요 |
+| GTH-014 | 진행 중인 이벤트의 시작은 바꿀 수 없어요 |
+| GTH-015 | 끝나는 시간은 지금보다 뒤여야 해요 |
+| GTH-016 | 지금 찾아갈 수 있는 작업실 이벤트가 아니에요 |
+
+GTH-016은 알 수 없음·진행 중 아님·홀 이벤트 방문 거절이다. 잠금·입장 금지·정원은 기존 STU 방문 오류와 한국어 문구를 재사용한다.

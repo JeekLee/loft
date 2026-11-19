@@ -451,6 +451,8 @@ export function createWorld(options: WorldOptions): World {
   };
 
   const handlers: Handlers = {
+    // M23 G supplies the wire contract; WG adds gathering query invalidation.
+    gatheringsChanged: () => {},
     studioRedesigned: (redesigned, message) => {
       const previous = getState();
       const snapshot = redesigned.snapshot;

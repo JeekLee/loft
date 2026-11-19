@@ -4,6 +4,143 @@
  */
 
 export interface paths {
+    "/api/admin/gatherings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** adminList */
+        get: operations["adminList"];
+        put?: never;
+        /** createAdmin */
+        post: operations["createAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/gatherings/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** counts */
+        get: operations["counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/gatherings/past": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** adminPast */
+        get: operations["adminPast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/gatherings/venues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** venues */
+        get: operations["venues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/gatherings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** editAdmin */
+        put: operations["editAdmin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/gatherings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** cancelAdmin */
+        post: operations["cancelAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/gatherings/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** endAdmin */
+        post: operations["endAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/gatherings/{id}/takedown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** takedown */
+        post: operations["takedown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/hall-playlist": {
         parameters: {
             query?: never;
@@ -363,6 +500,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/studios/{studioId}/gatherings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** moderation */
+        get: operations["moderation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/friends": {
         parameters: {
             query?: never;
@@ -460,6 +614,40 @@ export interface paths {
         post?: never;
         /** Remove a friendship for both users */
         delete: operations["unfriend"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/gatherings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** publicList */
+        get: operations["publicList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/gatherings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** one */
+        get: operations["one"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1138,6 +1326,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/studio/gatherings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** mine */
+        get: operations["mine"];
+        put?: never;
+        /** createMine */
+        post: operations["createMine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/studio/gatherings/past": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** myPast */
+        get: operations["myPast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/studio/gatherings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** editMine */
+        put: operations["editMine"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/studio/gatherings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** cancelMine */
+        post: operations["cancelMine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/studio/gatherings/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** endMine */
+        post: operations["endMine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/studio/lock": {
         parameters: {
             query?: never;
@@ -1396,6 +1670,23 @@ export interface paths {
          * @description Inside the room, owner anywhere, or admin for PUBLIC. Includes next scheduled start/active end as UTC nextChangeAt, without scheduled content.
          */
         get: operations["studioAnnouncements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/gatherings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** studioList */
+        get: operations["studioList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1711,6 +2002,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminGatheringVenues: {
+            items: components["schemas"]["VenueCount"][];
+            nextChangeAt: string | null;
+            /** Format: date-time */
+            serverNow: string;
+        };
         AdminNotice: {
             author: components["schemas"]["NoticeAuthor"] | null;
             body: string;
@@ -1967,6 +2264,27 @@ export interface components {
             /** Format: uuid */
             userId: string;
         };
+        CreateGatheringRequest: {
+            /**
+             * Format: uuid
+             * @description Required for create; retries return the stored gathering
+             */
+            clientId: string;
+            /** Format: date */
+            date: string;
+            description: string;
+            end: string;
+            /** @enum {unknown} */
+            kind: "PERFORMANCE" | "LISTENING" | "JAM" | "MEETUP";
+            notifyFriends?: boolean;
+            start: string;
+            title: string;
+            /**
+             * Format: int32
+             * @description Required for edit; ignored for create
+             */
+            version?: number;
+        };
         DelayRequest: {
             /**
              * Format: int32
@@ -1981,6 +2299,27 @@ export interface components {
         };
         DesignResponse: {
             design: string;
+        };
+        EditGatheringRequest: {
+            /**
+             * Format: uuid
+             * @description Required for create; retries return the stored gathering
+             */
+            clientId?: string;
+            /** Format: date */
+            date: string;
+            description: string;
+            end: string;
+            /** @enum {unknown} */
+            kind: "PERFORMANCE" | "LISTENING" | "JAM" | "MEETUP";
+            notifyFriends?: boolean;
+            start: string;
+            title: string;
+            /**
+             * Format: int32
+             * @description Required for edit; ignored for create
+             */
+            version: number;
         };
         Enqueue: {
             perform?: boolean;
@@ -2090,6 +2429,80 @@ export interface components {
             friends: components["schemas"]["Friend"][];
             received: components["schemas"]["FriendPendingRequest"][];
             sent: components["schemas"]["FriendPendingRequest"][];
+        };
+        GatheringCreated: {
+            gathering: components["schemas"]["GatheringItem"];
+            /** Format: int32 */
+            invitedCount: number;
+        };
+        GatheringForm: {
+            /**
+             * Format: uuid
+             * @description Required for create; retries return the stored gathering
+             */
+            clientId?: string;
+            /** Format: date */
+            date: string;
+            description: string;
+            end: string;
+            /** @enum {unknown} */
+            kind: "PERFORMANCE" | "LISTENING" | "JAM" | "MEETUP";
+            notifyFriends?: boolean;
+            start: string;
+            title: string;
+            /**
+             * Format: int32
+             * @description Required for edit; ignored for create
+             */
+            version?: number;
+        };
+        GatheringItem: {
+            cancelReason: ("OWNER" | "ADMIN" | "TAKEDOWN" | "STUDIO_CLOSED" | "OWNER_DELETED") | null;
+            description: string;
+            /** Format: date-time */
+            endsAt: string;
+            id: string;
+            /** Format: int32 */
+            invitedCount?: number;
+            /** @enum {string} */
+            kind: "PERFORMANCE" | "LISTENING" | "JAM" | "MEETUP";
+            notifyFriends?: boolean;
+            ownerIsFriend: boolean;
+            /** Format: date-time */
+            scheduledEndsAt: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            state: "SCHEDULED" | "LIVE" | "ENDED" | "CANCELLED";
+            title: string;
+            venue: components["schemas"]["VenueItem"];
+            /** Format: int32 */
+            version: number;
+        };
+        GatheringPage: {
+            /** Format: int32 */
+            friendCount?: number;
+            items: components["schemas"]["GatheringItem"][];
+            /** Format: int32 */
+            maxScheduled?: number;
+            nextChangeAt: string | null;
+            /** Format: int32 */
+            pastCount?: number;
+            /** Format: int32 */
+            scheduledCount?: number;
+            /** Format: date-time */
+            serverNow: string;
+        };
+        GatheringTakenDown: {
+            id: string;
+            /** @enum {unknown} */
+            state: "CANCELLED";
+            /** @enum {unknown} */
+            takenDown: true;
+        };
+        GatheringVersion: {
+            /** Format: int32 */
+            version: number;
         };
         HallAddRequest: {
             /**
@@ -2755,6 +3168,22 @@ export interface components {
             /** Format: uuid */
             uploadId: string;
         };
+        VenueCount: {
+            /** Format: int64 */
+            liveCount: number;
+            /** Format: int64 */
+            scheduledCount: number;
+            venue: string;
+        };
+        VenueItem: {
+            floor: number | null;
+            /** @enum {unknown} */
+            kind: "STUDIO" | "HALL";
+            name: string | null;
+            slot: number | null;
+            studioId: string | null;
+            studioKind: ("ALLOCATED" | "PUBLIC") | null;
+        };
         Viewer: {
             /** @description null until the avatar step of onboarding */
             avatar: components["schemas"]["ViewerAvatar"] | null;
@@ -2830,6 +3259,726 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adminList: {
+        parameters: {
+            query: {
+                venue: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gatherings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringPage"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 120 calls in 60 s (budget 'gathering-read', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createAdmin: {
+        parameters: {
+            query: {
+                venue: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGatheringRequest"];
+            };
+        };
+        responses: {
+            /** @description Created or idempotently returned */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringCreated"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'gathering-write', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    counts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active gathering counts by studio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 120 calls in 60 s (budget 'gathering-read', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminPast: {
+        parameters: {
+            query: {
+                venue: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gatherings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringPage"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 120 calls in 60 s (budget 'gathering-read', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    venues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fixed admin venues */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGatheringVenues"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 120 calls in 60 s (budget 'gathering-read', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    editAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditGatheringRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated gathering */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringItem"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'gathering-write', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancelAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatheringVersion"];
+            };
+        };
+        responses: {
+            /** @description Updated gathering */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringItem"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'gathering-write', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    endAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatheringVersion"];
+            };
+        };
+        responses: {
+            /** @description Updated gathering */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringItem"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'gathering-write', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    takedown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatheringVersion"];
+            };
+        };
+        responses: {
+            /** @description Updated gathering */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringItem"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'gathering-write', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getHallPlaylist: {
         parameters: {
             query?: never;
@@ -4209,6 +5358,84 @@ export interface operations {
             };
         };
     };
+    moderation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gatherings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringPage"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 120 calls in 60 s (budget 'gathering-read', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getFriends: {
         parameters: {
             query?: never;
@@ -4604,6 +5831,160 @@ export interface operations {
             /** @description SOC-008 request creation limit */
             429: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    publicList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gatherings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringPage"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 120 calls in 60 s (budget 'gathering-read', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    one: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringItem"] | components["schemas"]["GatheringTakenDown"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 120 calls in 60 s (budget 'gathering-read', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7248,6 +8629,484 @@ export interface operations {
             };
         };
     };
+    mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gatherings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringPage"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 120 calls in 60 s (budget 'gathering-read', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createMine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGatheringRequest"];
+            };
+        };
+        responses: {
+            /** @description Created or idempotently returned */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringCreated"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'gathering-write', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    myPast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gatherings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringPage"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 120 calls in 60 s (budget 'gathering-read', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    editMine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditGatheringRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated gathering */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringItem"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'gathering-write', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancelMine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatheringVersion"];
+            };
+        };
+        responses: {
+            /** @description Updated gathering */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringItem"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'gathering-write', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    endMine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatheringVersion"];
+            };
+        };
+        responses: {
+            /** @description Updated gathering */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringItem"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'gathering-write', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     lockMyStudio: {
         parameters: {
             query?: never;
@@ -8231,6 +10090,84 @@ export interface operations {
             /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
             409: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    studioList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gatherings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatheringPage"];
+                };
+            };
+            /** @description GTH-001…005,013…015 text or schedule refused */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403 admin or CSRF; GTH-010,012 ownership or venue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-009 not found; COM-404 flag off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GTH-006 cap; GTH-007 overlap; GTH-008 stale; GTH-011 wrong state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 120 calls in 60 s (budget 'gathering-read', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
                     [name: string]: unknown;
                 };
                 content: {

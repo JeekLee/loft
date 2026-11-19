@@ -507,6 +507,7 @@ public final class WorldMessages {
                     ENTER_STUDIO,
                     VISIT_FRIEND_STUDIO,
                     VISIT_OWN_STUDIO,
+                    VISIT_GATHERING_STUDIO,
                     REQUEST_PLAYBACK,
                     PERFORM_MARGIN_REPORT,
                     BODY_NOT_SET ->

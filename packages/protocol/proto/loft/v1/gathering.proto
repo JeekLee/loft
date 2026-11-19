@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package loft.v1;
+
+option java_multiple_files = true;
+option java_package = "com.jeeklee.loft.protocol.v1";
+
+// M23 events: REST remains the source of truth. Direct world-wide hint, seq 0.
+message GatheringsChanged {
+  uint64 revision = 1;
+}
+
+// Only a LIVE gathering in a STUDIO can be visited; ordinary entry checks still apply.
+message VisitGatheringStudio {
+  string gathering_id = 1;
+}

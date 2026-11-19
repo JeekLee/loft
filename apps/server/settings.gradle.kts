@@ -52,5 +52,9 @@ include(
     "message:message-app",
     "message:message-api",
     "message:message-infra",
+    "gathering:gathering-domain",
+    "gathering:gathering-app",
+    "gathering:gathering-infra",
+    "gathering:gathering-api",
     "runnable:server",
 )

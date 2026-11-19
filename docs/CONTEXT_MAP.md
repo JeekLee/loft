@@ -8,7 +8,7 @@
 
 ## BC 목록
 
-BC 는 정확히 13개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
+BC 는 정확히 14개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
 
 | BC | 담당 |
 |---|---|
@@ -25,6 +25,8 @@ BC 는 정확히 13개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `notification` | 사용자 알림함·읽음·30일 보관 |
 | `bulletin` | 1층 게시판 공지, 사용자별 공지 확인 시각 |
 | `message` | 쪽지: 두 사람 사이 대화·쪽지·읽음 위치·쪽지 받기 설정·보내기 규칙·90일 보관 |
+
+| `gathering` | 작업실·홀 이벤트, 일정·모더레이션·90일 보관 |
 
 ## 허용 의존 방향
 
@@ -45,6 +47,7 @@ BC 는 정확히 13개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `social` | `identity`, `studio`, `moderation` |
 | `notification` | `identity`, `studio`, `social`, `playback`, `message` |
 | `message` | `identity`, `social`, `moderation` |
+| `gathering` | `identity`, `studio`, `social`, `message` |
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
@@ -69,6 +72,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `social-infra` | `shared-kernel`, `social-app`, `social-domain`, `setting:database`, `identity-app`, `studio-app`, `moderation-app` |
 | `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
 | `message-infra` | `shared-kernel`, `message-app`, `message-domain`, `setting:database`, `identity-app`, `social-app`, `moderation-app` |
+| `gathering-infra` | `shared-kernel`, `setting:database`, `gathering-app`, `gathering-domain`, `identity-app`, `studio-app`, `social-app` (message-app 예약: INV) |
 
 ## identity (M1 에서 구현)
 
@@ -287,3 +291,7 @@ M20b WB: 웹 작업실·재생·작업실 관리 화면과 문 꾸밈은 항상 
 - **신고(R26)** `POST /api/me/messages/{id}/report` → `MessageReportService` 가 받은 사람(보내지 않은 참가자)인지, 90일 안인지 보고(아니면 모두 404 `MSG-011`) 스냅샷을 만들어 `MessageReports` 포트(message-infra `ModerationMessageReports`)로 moderation 에 접수한다. 쪽지 행은 읽기만 한다(잠금 없음). 신고는 차단·삭제·읽음을 하지 않는다. 속도 제한은 `POST /api/reports` 와 같은 `report` 예산(5/10분), 중복 제거 없음.
 - **실시간** 커밋 뒤 `MessagesChanged`(230, seq 0)를 두 참가자의 모든 연결에 각자 관점의 요약으로 보낸다. `loft.features.messages` 가 꺼져 있으면 REST 는 404, push 는 버린다.
 
+
+## gathering
+
+ADR-0032. 모듈 `:gathering:gathering-{domain,app,infra,api}`. gathering-infra → identity-app, studio-app, social-app. message-app 간선은 INV의 초대 구현을 위해 예약되며 G에서는 사용하지 않는다.

@@ -156,6 +156,31 @@ final class StudioEntryRequests {
                 busy);
     }
 
+    /** Gathering resolution and the ordinary admission check run on the same bounded executor as visits. */
+    void visitGathering(
+            ParticipantId user,
+            ConnectionId connection,
+            String id,
+            com.jeeklee.loft.gathering.application.service.GatheringService gatherings,
+            Consumer<WorldCommand> send,
+            Consumer<ErrorCode> refused,
+            Runnable busy) {
+        submit(
+                connection,
+                () -> {},
+                () -> {
+                    var target = gatherings.studioToVisit(id);
+                    if (target.isEmpty()) {
+                        refused.accept(com.jeeklee.loft.gathering.domain.exception.GatheringErrorCode.NOT_VISITABLE);
+                        return null;
+                    }
+                    String studio = target.orElseThrow();
+                    return new WorldCommand.VisitStudio(user, connection, studio, passwords.check(studio, user, ""));
+                },
+                send,
+                busy);
+    }
+
     @FunctionalInterface
     private interface Check {
         @Nullable

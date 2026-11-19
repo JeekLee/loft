@@ -268,6 +268,11 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         return queued;
     }
 
+    /** Direct hint to every connection, including tabs which have not joined the world. */
+    public void toAll(ServerMessage message) {
+        for (Outlet outlet : outlets.values()) outlet.offer(message, Kind.DIRECT);
+    }
+
     private enum Mode {
         /** Everything is delivered. */
         NORMAL,
