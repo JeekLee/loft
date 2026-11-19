@@ -1,3 +1,4 @@
+import { isLegacyDoorPhoto } from "@/shared/lib/door-photo";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMyStudio, updateMyStudio, studioInfoQueryKey } from "@/entities/studio";
@@ -531,7 +532,8 @@ export function StudioDoorInfo(
         <DoorPreview name={studio.name} color={color} photo={photo} caption="" />
         <div>
           {photo ? (
-            <img className="management-photo" src={photo} alt={t("management.photo.currentAlt")} />
+            <img className="management-photo" src={photo} alt={t("management.photo.currentAlt")}
+              onLoad={(e) => { e.currentTarget.style.imageRendering = isLegacyDoorPhoto(e.currentTarget) ? "pixelated" : "auto"; }} />
           ) : (
             <p>{t("management.photo.empty")}</p>
           )}

@@ -204,8 +204,8 @@ class StudioRealtimeIT {
         var updated = owner.next(m -> m.hasStudioSlotUpdated()
                 && m.getStudioSlotUpdated().getSlot().getIntro().equals("가 🙂"));
         assertThat(updated.getStudioSlotUpdated().getSlot().getPlateColor()).isEqualTo("SKY");
-        var image = new java.awt.image.BufferedImage(20, 20, java.awt.image.BufferedImage.TYPE_INT_RGB);
-        for (int y = 0; y < 20; y++) for (int x = 0; x < 20; x++) image.setRGB(x, y, 0x6e96e6);
+        var image = new java.awt.image.BufferedImage(96, 96, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 96; y++) for (int x = 0; x < 96; x++) image.setRGB(x, y, 0x6e96e6);
         var bytes = new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(image, "png", bytes);
         long version = doors.put(member(owner), bytes.toByteArray());

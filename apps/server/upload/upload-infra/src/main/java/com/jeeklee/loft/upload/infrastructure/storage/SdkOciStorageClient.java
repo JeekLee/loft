@@ -1,5 +1,6 @@
 package com.jeeklee.loft.upload.infrastructure.storage;
 
+import com.jeeklee.loft.upload.application.port.ObjectStore;
 import com.oracle.bmc.Region;
 import com.oracle.bmc.auth.InstancePrincipalsAuthenticationDetailsProvider;
 import com.oracle.bmc.model.BmcException;
@@ -165,8 +166,8 @@ class SdkOciStorageClient implements OciStorageClient, DisposableBean {
                         .objectName(key)
                         .build());
         try (InputStream input = response.getInputStream()) {
-            byte[] bytes = input.readNBytes(16385);
-            if (bytes.length > 16384) throw new IllegalStateException("Image too large");
+            byte[] bytes = input.readNBytes(ObjectStore.MAX_IMAGE_BYTES + 1);
+            if (bytes.length > ObjectStore.MAX_IMAGE_BYTES) throw new IllegalStateException("Image too large");
             return bytes;
         } catch (IOException e) {
             throw new UncheckedIOException(e);

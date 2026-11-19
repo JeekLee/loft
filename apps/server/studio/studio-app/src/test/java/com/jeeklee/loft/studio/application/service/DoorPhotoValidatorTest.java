@@ -9,7 +9,7 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 class DoorPhotoValidatorTest {
-    private final DoorPhotoValidator validator = new DoorPhotoValidator(rgb -> rgb == 0x6e96e6);
+    private final DoorPhotoValidator validator = new DoorPhotoValidator();
 
     static byte[] png(int size, int argb) throws Exception {
         var image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
@@ -20,10 +20,10 @@ class DoorPhotoValidatorTest {
     }
 
     @Test
-    void acceptsIndexedAndAdam7Pngs() throws Exception {
+    void rejectsIndexedPngs() throws Exception {
         byte[] red = {(byte) 0x6e}, green = {(byte) 0x96}, blue = {(byte) 0xe6};
         var indexed = new BufferedImage(
-                20, 20, BufferedImage.TYPE_BYTE_INDEXED, new java.awt.image.IndexColorModel(8, 1, red, green, blue));
+                96, 96, BufferedImage.TYPE_BYTE_INDEXED, new java.awt.image.IndexColorModel(8, 1, red, green, blue));
         var writer = ImageIO.getImageWritersByFormatName("png").next();
         var bytes = new ByteArrayOutputStream();
         try (var output = ImageIO.createImageOutputStream(bytes)) {
@@ -34,19 +34,38 @@ class DoorPhotoValidatorTest {
         } finally {
             writer.dispose();
         }
-        assertThat(validator.validate(bytes.toByteArray())).isNotEmpty();
+        assertThatThrownBy(() -> validator.validate(bytes.toByteArray())).hasMessageContaining("PNG");
     }
 
     @Test
-    void acceptsAndReencodesPaletteImage() throws Exception {
-        byte[] clean = validator.validate(png(20, 0xff6e96e6));
+    void acceptsRgbAdam7Pngs() throws Exception {
+        var image = new BufferedImage(96, 96, BufferedImage.TYPE_INT_RGB);
+        image.setRGB(0, 0, 0x123456);
+        var writer = ImageIO.getImageWritersByFormatName("png").next();
+        var bytes = new ByteArrayOutputStream();
+        try (var output = ImageIO.createImageOutputStream(bytes)) {
+            writer.setOutput(output);
+            var parameters = writer.getDefaultWriteParam();
+            parameters.setProgressiveMode(javax.imageio.ImageWriteParam.MODE_DEFAULT);
+            writer.write(null, new javax.imageio.IIOImage(image, null, null), parameters);
+        } finally {
+            writer.dispose();
+        }
+        byte[] clean = validator.validate(bytes.toByteArray());
+        assertThat(ImageIO.read(new java.io.ByteArrayInputStream(clean)).getRGB(0, 0) & 0xffffff)
+                .isEqualTo(0x123456);
+    }
+
+    @Test
+    void acceptsAndReencodesFullColourImage() throws Exception {
+        byte[] clean = validator.validate(png(96, 0xff6e96e6));
         assertThat(ImageIO.read(new java.io.ByteArrayInputStream(clean)).getWidth())
-                .isEqualTo(20);
+                .isEqualTo(96);
     }
 
     @Test
     void stripsAncillaryChunksAndRefusesTruncatedAndLyingHeaders() throws Exception {
-        byte[] original = png(20, 0xff6e96e6);
+        byte[] original = png(96, 0xff6e96e6);
         byte[] text = "tEXtprivate-note\0must-disappear".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         var crc = new java.util.zip.CRC32();
         crc.update(text);
@@ -63,8 +82,8 @@ class DoorPhotoValidatorTest {
                 .doesNotContain("private-note", "tEXt");
         assertThatThrownBy(() -> validator.validate(java.util.Arrays.copyOf(original, 40)))
                 .hasMessageContaining("PNG");
-        byte[] lie = png(21, 0xff6e96e6);
-        ByteBuffer.wrap(lie).putInt(16, 20).putInt(20, 20);
+        byte[] lie = png(97, 0xff6e96e6);
+        ByteBuffer.wrap(lie).putInt(16, 96).putInt(20, 96);
         // Repair CRC so only the mismatch between IHDR and the compressed scanlines reveals the lie.
         var headerCrc = new java.util.zip.CRC32();
         headerCrc.update(lie, 12, 17);
@@ -74,12 +93,13 @@ class DoorPhotoValidatorTest {
 
     @Test
     void refusesInvalidImagesBeforeDecode() throws Exception {
-        assertThatThrownBy(() -> validator.validate(new byte[16385])).hasMessageContaining("16 KB");
+        assertThatThrownBy(() -> validator.validate(new byte[65537])).hasMessageContaining("64 KB");
         assertThatThrownBy(() -> validator.validate(new byte[40])).hasMessageContaining("PNG");
-        assertThatThrownBy(() -> validator.validate(png(21, 0xff6e96e6))).hasMessageContaining("PNG");
-        assertThatThrownBy(() -> validator.validate(png(20, 0xfe6e96e6))).hasMessageContaining("PNG");
+        assertThatThrownBy(() -> validator.validate(png(97, 0xff6e96e6))).hasMessageContaining("PNG");
+        assertThatThrownBy(() -> validator.validate(png(96, 0xfe6e96e6))).hasMessageContaining("PNG");
+        assertThat(validator.validate(png(96, 0xff010203))).isNotEmpty();
         assertThatThrownBy(() -> validator.validate(png(20, 0xff010203))).hasMessageContaining("PNG");
-        byte[] huge = png(20, 0xff6e96e6);
+        byte[] huge = png(96, 0xff6e96e6);
         ByteBuffer.wrap(huge).putInt(16, Integer.MAX_VALUE);
         assertThatThrownBy(() -> validator.validate(huge)).hasMessageContaining("PNG");
     }

@@ -43,7 +43,7 @@ public class ImageObjects {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void put(String key, byte[] bytes, String contentType) {
-        if (bytes.length > 16384) throw new IllegalArgumentException("Small images only");
+        if (bytes.length > ObjectStore.MAX_IMAGE_BYTES) throw new IllegalArgumentException("Small images only");
         // This commits before any external write. A process crash or failed rollback enqueue leaves a durable intent.
         independent.executeWithoutResult(status -> journal.record(key, clock.instant()));
         // Hold this row through the caller's transaction so reconciliation skips even an unusually long put.

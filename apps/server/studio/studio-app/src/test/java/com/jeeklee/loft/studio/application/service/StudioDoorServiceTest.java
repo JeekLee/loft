@@ -24,15 +24,15 @@ class StudioDoorServiceTest {
     private final List<String> calls = new ArrayList<>();
     private final FakeStudios studios = new FakeStudios();
     private final FakePhotos photos = new FakePhotos();
-    private final StudioDoorService doors = new StudioDoorService(
-            studios, photos, new DoorPhotoValidator(rgb -> rgb == 0x6e96e6), event -> {}, new Transactions());
+    private final StudioDoorService doors =
+            new StudioDoorService(studios, photos, new DoorPhotoValidator(), event -> {}, new Transactions());
 
     @Test
     void aFailedOldObjectEnqueueCannotCommitTheReplacement() throws Exception {
         studios.current = original.replaceDoorPhoto("old");
         Studio before = studios.current;
         photos.queueFail = true;
-        assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(20, 0xff6e96e6)))
+        assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(96, 0xff6e96e6)))
                 .hasMessageContaining("queue");
         assertThat(studios.current).isEqualTo(before);
     }
@@ -70,7 +70,7 @@ class StudioDoorServiceTest {
     @Test
     void ownerOnlyAndEndedStudioRejected() throws Exception {
         studios.available = false;
-        assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(20, 0xff6e96e6)))
+        assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(96, 0xff6e96e6)))
                 .hasMessageContaining("own");
         studios.available = true;
         studios.current = original.returnStudio(Instant.EPOCH);
@@ -81,14 +81,14 @@ class StudioDoorServiceTest {
     @Test
     void replacementEnqueuesOldRemovalBeforeSavingTheNewReference() throws Exception {
         studios.current = original.replaceDoorPhoto("old");
-        assertThat(doors.put(owner, DoorPhotoValidatorTest.png(20, 0xff6e96e6))).isEqualTo(2);
+        assertThat(doors.put(owner, DoorPhotoValidatorTest.png(96, 0xff6e96e6))).isEqualTo(2);
         assertThat(calls).containsExactly("put:2.png", "delete:old", "save", "confirm:2.png");
     }
 
     @Test
     void failedStorageDoesNotSaveAndQueuesPartialObject() throws Exception {
         photos.fail = true;
-        assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(20, 0xff6e96e6)))
+        assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(96, 0xff6e96e6)))
                 .hasMessageContaining("storage");
         assertThat(studios.current).isEqualTo(original);
         assertThat(calls).containsExactly("put:1.png", "discard:1.png");
@@ -98,10 +98,18 @@ class StudioDoorServiceTest {
     void failedDatabaseQueuesNewObjectAndKeepsOld() throws Exception {
         studios.current = original.replaceDoorPhoto("old");
         studios.fail = true;
-        assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(20, 0xff6e96e6)))
+        assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(96, 0xff6e96e6)))
                 .hasMessageContaining("database");
         assertThat(calls).containsExactly("put:2.png", "delete:old", "save", "discard:2.png");
         assertThat(studios.current.doorPhoto().key()).isEqualTo("old");
+    }
+
+    @Test
+    void servesStoredLegacyPhotosUnchanged() throws Exception {
+        studios.current = original.replaceDoorPhoto("legacy");
+        photos.stored = DoorPhotoValidatorTest.png(20, 0xff010203);
+        assertThat(doors.read(original.id(), 1)).isEqualTo(photos.stored);
+        assertThat(calls).isEmpty();
     }
 
     class FakeStudios implements StudioRepository {
@@ -131,6 +139,7 @@ class StudioDoorServiceTest {
     }
 
     class FakePhotos implements DoorPhotoStore {
+        byte[] stored = new byte[0];
         boolean fail;
         boolean queueFail;
         boolean block;
@@ -152,7 +161,7 @@ class StudioDoorServiceTest {
                     throw new IllegalStateException(e);
                 }
             }
-            return new byte[0];
+            return stored;
         }
 
         public void confirm(String key) {

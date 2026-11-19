@@ -29,6 +29,8 @@ it("shows current report photo, replacement flag, confirms and refreshes after r
   await screen.findByText("신고 뒤 바뀜");
   const img = screen.getByRole("img");
   expect(img.getAttribute("src")).toContain("?v=7");
+  Object.defineProperties(img, { naturalWidth: { value: 20 }, naturalHeight: { value: 20 } });
+  fireEvent.load(img);
   expect(img.style.imageRendering).toBe("pixelated");
   fireEvent.click(screen.getByRole("button", { name: "사진 내리기" }));
   expect(screen.getByRole("dialog").textContent).toContain("지금 보이는 사진을 내려요");

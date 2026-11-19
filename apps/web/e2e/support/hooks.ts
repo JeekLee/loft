@@ -11,7 +11,7 @@ export type Avatar = {
   labelBounds: Bounds; bubbleBounds: Bounds | null; emoteBounds: Bounds | null;
 };
 export type DoorSlot = {
-  slot: number; sprite: string; nameplate: string; photoKey: string | null; photoRect: Bounds | null;
+  slot: number; sprite: string; nameplate: string; photoKey: string | null; photoFilter: "nearest" | "linear" | null; photoRect: Bounds | null;
   depths: { image: number; plate: number | null; photo: number | null; fill: number | null };
 };
 /**

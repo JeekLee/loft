@@ -12,8 +12,3 @@ dependencies {
     implementation(project(":upload:upload-app"))
     implementation(libs.jackson.databind)
 }
-
-val repoRoot = rootProject.layout.projectDirectory.dir("../..")
-tasks.processResources {
-    from(repoRoot.file("apps/web/public/assets/art/palette.json")) { into("loft/art") }
-}

@@ -20,7 +20,7 @@ const consumers = files.filter(file => !file.endsWith("/ko.json") && !file.endsW
 const dynamic = [
   "nickname.issue.", "settingsWindow.phone.", "settingsWindow.", "connection.status.",
   "studio.design.name.", "studio.design.confirm.", "voice.mic.state.", "report.reasons.",
-  "management.groups.", "management.tabs.", "management.error.", "management.photo.", "studioPlaylist.",
+  "management.groups.", "management.tabs.", "management.error.", "management.photo.", "management.photo.error.", "studioPlaylist.",
   "notification.state.", "notification.kind.", "admin.tabs.", "library.", "message.error.", "message.settings.",
 ];
 const plateKeys = new Set(Object.keys(doorPlate).map(color => `management.plate.${color.toUpperCase()}`));
@@ -52,6 +52,8 @@ it("requires complete quoted keys or template-prefix tokens", () => {
   expect(referenced("example")).toBe(false);
   expect(referenced("management.photo.left")).toBe(true);
   expect(inventory('"management.photo.left"')("management.photo.right")).toBe(false);
+  expect(inventory('t(`management.photo.error.${error}`)')("management.photo.error.type")).toBe(true);
+  expect(inventory('t(`management.photo.error.${error}`)')("management.photo.left")).toBe(false);
   expect(inventory('"prefix management.photo.${direction}"')("management.photo.right")).toBe(false);
   expect(inventory('`management.plate.${color}`')("management.plate.VIOLET")).toBe(true);
   expect(inventory('`management.plate.${color}`')("management.plate.UNUSED")).toBe(false);

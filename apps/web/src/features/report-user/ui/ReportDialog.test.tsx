@@ -92,7 +92,10 @@ it("reports a photo through the same validated form without an owner or client v
   const { mock, onClose } = setup({ doorPhotos: { room: { ownerId: "sol", photoVersion: 7 } } }, { kind: "DOOR_PHOTO", studioId: "room", photoVersion: 7, name: "새벽작업실", floor: 2, slot: 1 });
   expect(screen.getByRole("dialog", { name: "문 사진 신고" })).toBeTruthy();
   expect(screen.getByRole("img").getAttribute("src")).toBe("/api/studios/room/door-photo?v=7");
-  expect(screen.getByRole("img").style.imageRendering).toBe("pixelated");
+  const photo = screen.getByRole("img");
+  Object.defineProperties(photo, { naturalWidth: { value: 20 }, naturalHeight: { value: 20 } });
+  fireEvent.load(photo);
+  expect(photo.style.imageRendering).toBe("pixelated");
   fireEvent.click(reason("OTHER"));
   await act(async () => fireEvent.click(submit()));
   expect(screen.getByRole("alert").textContent).toBe(t("report.needDetail"));

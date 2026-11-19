@@ -1,7 +1,6 @@
 package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
-import com.jeeklee.loft.studio.application.port.DoorPalette;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.DoorPhoto;
 import java.awt.image.BufferedImage;
@@ -17,11 +16,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class DoorPhotoValidator {
     private static final byte[] SIGNATURE = {(byte) 137, 80, 78, 71, 13, 10, 26, 10};
-    private final DoorPalette palette;
-
-    public DoorPhotoValidator(DoorPalette palette) {
-        this.palette = palette;
-    }
 
     public byte[] validate(byte[] bytes) {
         if (bytes.length > DoorPhoto.MAX_BYTES) throw ExceptionCreator.create(StudioErrorCode.DOOR_PHOTO_TOO_LARGE);
@@ -41,7 +35,7 @@ public class DoorPhotoValidator {
             for (int y = 0; y < DoorPhoto.SIZE; y++)
                 for (int x = 0; x < DoorPhoto.SIZE; x++) {
                     int argb = decoded.getRGB(x, y);
-                    if ((argb >>> 24) != 255 || !palette.contains(argb & 0xffffff)) throw invalid();
+                    if ((argb >>> 24) != 255) throw invalid();
                     clean.setRGB(x, y, argb);
                 }
             var output = new ByteArrayOutputStream();
@@ -69,7 +63,11 @@ public class DoorPhotoValidator {
             case 2, 4, 6 -> depth == 8 || depth == 16;
             default -> false;
         };
-        if (!legalDepth || bytes[26] != 0 || bytes[27] != 0 || (bytes[28] != 0 && bytes[28] != 1)) throw invalid();
+        if ((color != 2 && color != 6)
+                || !legalDepth
+                || bytes[26] != 0
+                || bytes[27] != 0
+                || (bytes[28] != 0 && bytes[28] != 1)) throw invalid();
         int expected = 0;
         if (bytes[28] == 0) expected = DoorPhoto.SIZE * (1 + (DoorPhoto.SIZE * channels * depth + 7) / 8);
         else {
