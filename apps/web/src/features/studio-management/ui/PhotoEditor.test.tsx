@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { t } from "@/shared/lib/i18n";
 import { PhotoEditor } from "./PhotoEditor";
@@ -9,11 +9,13 @@ const mocks = vi.hoisted(() => ({
   upload: vi.fn(async () => ({ version: 2 })),
   remove: vi.fn(async () => undefined),
   dispose: vi.fn(),
+  finalRender: vi.fn(() => ({ toDataURL: () => "data:image/png;base64,final" })),
   render: vi.fn<(...args: unknown[]) => { toDataURL(): string }>(() => ({ toDataURL: () => "data:image/png;base64,crop" })),
 }));
 vi.mock("../lib/browser-photo", () => ({
   readLocalPhoto: async () => ({ data: { width: 240, height: 120 }, url: "blob:local", dispose: mocks.dispose }),
-  renderPhoto: mocks.render,
+  renderPhoto: mocks.finalRender,
+  renderInteractivePhoto: mocks.render,
   photoPng: async () => new Blob(["processed"], { type: "image/png" }),
 }));
 vi.mock("@/shared/api/studio", () => ({ studioApi: { uploadDoorPhoto: mocks.upload, deleteDoorPhoto: mocks.remove } }));
@@ -59,4 +61,27 @@ it("cancel and leaving dispose the local photo without uploading", async () => {
   await pick(); cleanup();
   expect(mocks.upload).not.toHaveBeenCalled();
   expect(mocks.dispose).toHaveBeenCalledTimes(2);
+});
+
+it("defers full-source work until interaction settles and cancels it when leaving", async () => {
+  setup();
+  const crop = await pick();
+  vi.useFakeTimers();
+  try {
+    for (let n = 0; n < 10; n++) {
+      fireEvent.keyDown(crop, { key: "ArrowRight" });
+      vi.advanceTimersByTime(100);
+    }
+    expect(mocks.finalRender).not.toHaveBeenCalled();
+    expect(mocks.render.mock.calls.length).toBeGreaterThan(1);
+    act(() => vi.advanceTimersByTime(150));
+    expect(mocks.finalRender).toHaveBeenCalledOnce();
+    // A new move cancels the previous pending export, including on unmount.
+    fireEvent.keyDown(crop, { key: "ArrowLeft" });
+    cleanup();
+    vi.advanceTimersByTime(1000);
+    expect(mocks.finalRender).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

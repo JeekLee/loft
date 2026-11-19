@@ -499,3 +499,55 @@ for (const size of [1920, 412]) {
     await capture(page, info, "studio-info-bottom", size);
   });
 }
+
+test("large photo interaction work is bounded independently of original size", async ({ page }, info) => {
+  test.setTimeout(120000);
+  const f = fixture();
+  await f.start(page);
+  await selectComputerTab(page, "door");
+  const timings = await page.evaluate(async () => {
+    // Import the production paths: compare the former hot loop with the new per-move draw.
+    const modulePath = "/src/features/studio-management/lib/browser-photo.ts";
+    const { readLocalPhoto, renderPhoto, renderInteractivePhoto } = await import(/* @vite-ignore */ modulePath);
+    const results = [];
+    for (const size of [4096, 8192]) {
+      const source = document.createElement("canvas");
+      source.width = source.height = size;
+      const ctx = source.getContext("2d")!;
+      ctx.fillStyle = "#6e96e6";
+      ctx.fillRect(0, 0, size, size);
+      const blob = await new Promise<Blob>((resolve) => source.toBlob((value) => resolve(value!), "image/png"));
+      source.width = source.height = 0;
+      const photo = await readLocalPhoto(new File([blob], "large.png", { type: "image/png" }));
+      const before = [], after = [];
+      for (let n = 0; n < 5; n++) {
+        let start = performance.now();
+        renderPhoto(photo, 1.1, n / 10, 0).toDataURL("image/png");
+        before.push(performance.now() - start);
+        start = performance.now();
+        renderInteractivePhoto(photo, 1.1, n / 10, 0).toDataURL("image/png");
+        after.push(performance.now() - start);
+      }
+      results.push({ size, working: [photo.working.width, photo.working.height], before, after });
+      photo.dispose();
+    }
+    return results;
+  });
+  for (const result of timings) {
+    expect(result.working).toEqual([1024, 1024]);
+    expect(Math.max(...result.after)).toBeLessThan(50);
+    expect(result.after.reduce((a, b) => a + b, 0)).toBeLessThan(result.before.reduce((a, b) => a + b, 0) / 5);
+  }
+  await info.attach("large-photo-timings", { body: JSON.stringify(timings, null, 2), contentType: "application/json" });
+  console.log("large-photo-timings", JSON.stringify(timings));
+  expect(f.uploads).toHaveLength(0);
+  // Exercise the actual editor too, ensuring it displays the bounded working image.
+  await page.getByLabel(k.photo.pick, { exact: true }).setInputFiles({ name: "large.png", mimeType: "image/png", buffer: await originalPhoto(page, 4096) });
+  const crop = page.getByRole("group", { name: k.photo.position });
+  await expect(crop.locator("img")).toHaveJSProperty("naturalWidth", 1024);
+  await crop.focus();
+  await page.keyboard.press("+");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#crop-position")).toHaveText(k.photo.positionValue.replace("{{x}}", "10").replace("{{y}}", "0"));
+  expect(f.uploads).toHaveLength(0);
+});

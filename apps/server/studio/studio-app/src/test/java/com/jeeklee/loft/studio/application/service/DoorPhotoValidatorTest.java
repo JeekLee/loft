@@ -91,6 +91,62 @@ class DoorPhotoValidatorTest {
         assertThatThrownBy(() -> validator.validate(lie)).hasMessageContaining("PNG");
     }
 
+    private static byte[] chunk(String type, byte[] payload) throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        byte[] name = type.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        bytes.write(ByteBuffer.allocate(4).putInt(payload.length).array());
+        bytes.write(name);
+        bytes.write(payload);
+        var crc = new java.util.zip.CRC32();
+        crc.update(name);
+        crc.update(payload);
+        bytes.write(ByteBuffer.allocate(4).putInt((int) crc.getValue()).array());
+        return bytes.toByteArray();
+    }
+
+    @Test
+    void refusesBadCrcChunkLengthsMissingEndAndUnknownCriticalChunk() throws Exception {
+        byte[] valid = png(96, 0xff010203);
+        byte[] badCrc = valid.clone();
+        badCrc[29] ^= 1;
+        assertThatThrownBy(() -> validator.validate(badCrc)).hasMessageContaining("PNG");
+        for (int length : new int[] {-1, Integer.MAX_VALUE, valid.length}) {
+            byte[] malformed = valid.clone();
+            ByteBuffer.wrap(malformed).putInt(33, length);
+            assertThatThrownBy(() -> validator.validate(malformed)).hasMessageContaining("PNG");
+        }
+        byte[] missingEnd = java.util.Arrays.copyOf(valid, valid.length - 12);
+        assertThatThrownBy(() -> validator.validate(missingEnd)).hasMessageContaining("PNG");
+        var unknown = new ByteArrayOutputStream();
+        unknown.write(valid, 0, 33);
+        unknown.write(chunk("ABCD", new byte[0])); // Valid CRC: rejection must be for the unknown critical type.
+        unknown.write(valid, 33, valid.length - 33);
+        assertThatThrownBy(() -> validator.validate(unknown.toByteArray())).hasMessageContaining("PNG");
+    }
+
+    @Test
+    void refusesHighlyExpandingIdatWithValidHeaderAndChunkCrcs() throws Exception {
+        byte[] valid = png(96, 0xff010203);
+        var compressed = new ByteArrayOutputStream();
+        try (var deflater = new java.util.zip.DeflaterOutputStream(compressed)) {
+            // An otherwise valid opaque RGBA image followed by 4 MiB of expansion.
+            // ImageIO accepts the image prefix; only bounded scanline validation rejects the surplus.
+            byte[] row = new byte[1 + 96 * 4];
+            for (int x = 0; x < 96; x++) row[1 + x * 4 + 3] = (byte) 255;
+            for (int y = 0; y < 96; y++) deflater.write(row);
+            deflater.write(new byte[4 * 1024 * 1024]);
+        }
+        var expanded = new ByteArrayOutputStream();
+        expanded.write(valid, 0, 33);
+        expanded.write(chunk("IDAT", compressed.toByteArray()));
+        expanded.write(chunk("IEND", new byte[0]));
+        byte[] fixture = expanded.toByteArray();
+        assertThat(fixture.length).isLessThan(65536);
+        assertThat(ImageIO.read(new java.io.ByteArrayInputStream(fixture)).getWidth())
+                .isEqualTo(96);
+        assertThatThrownBy(() -> validator.validate(fixture)).hasMessageContaining("PNG");
+    }
+
     @Test
     void refusesInvalidImagesBeforeDecode() throws Exception {
         assertThatThrownBy(() -> validator.validate(new byte[65537])).hasMessageContaining("64 KB");
