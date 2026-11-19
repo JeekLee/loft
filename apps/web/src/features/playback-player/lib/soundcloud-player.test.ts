@@ -353,3 +353,36 @@ it("publishes current-sound metadata only for the current loaded iframe generati
   expect(metadata).toHaveBeenCalledWith(f.sound);
   player.stop(); f.emit("READY"); expect(metadata).toHaveBeenCalledTimes(1); player.dispose();
 });
+
+it("waits for api.js before initial navigation so fast READY is observable", async () => {
+  vi.useFakeTimers();
+  const f = fake();
+  let resolve!: (api: SCNamespace) => void;
+  const player = createSoundCloudPlayer({ loadApi: () => new Promise(done => { resolve = done; }) });
+  const container = document.createElement("div");
+  player.mount(container); player.load("123", 0); player.play();
+  const frame = container.querySelector("iframe")!;
+  expect(frame.hasAttribute("src")).toBe(false);
+  await vi.advanceTimersByTimeAsync(3000);
+  resolve(f.api); await vi.advanceTimersByTimeAsync(0);
+  expect(new URL(frame.src).searchParams.get("url")).toBe("https://api.soundcloud.com/tracks/123");
+  f.emit("READY");
+  expect(f.widget.play).toHaveBeenCalledOnce();
+  player.dispose();
+});
+
+it("starts the room player's existing 15 s READY budget after api.js loads", async () => {
+  vi.useFakeTimers();
+  const f = fake();
+  let resolve!: (api: SCNamespace) => void;
+  const player = createSoundCloudPlayer({ loadApi: () => new Promise(done => { resolve = done; }) });
+  const events = vi.fn(); player.onEvent(events);
+  player.mount(document.createElement("div")); player.load("123", 0);
+  await vi.advanceTimersByTimeAsync(19000);
+  expect(events).not.toHaveBeenCalled();
+  resolve(f.api); await vi.advanceTimersByTimeAsync(14900);
+  expect(events).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(events).toHaveBeenCalledWith("transient");
+  player.dispose();
+});

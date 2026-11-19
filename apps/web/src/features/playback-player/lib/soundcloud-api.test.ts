@@ -25,7 +25,7 @@ describe("SoundCloud script loader", () => {
     const first = loadSoundCloudApi();
     const failure = expect(first).rejects.toThrow("SoundCloud API unavailable");
     const script = document.querySelector("script")!;
-    if (cause === "timeout") await vi.advanceTimersByTimeAsync(10000);
+    if (cause === "timeout") await vi.advanceTimersByTimeAsync(20000);
     else script.dispatchEvent(new Event(cause === "error" ? "error" : "load"));
     await failure;
     expect(script.isConnected).toBe(false);
@@ -69,7 +69,7 @@ it.each(["error", "timeout", "missing-SC"])("real loader/session recovers %s on 
   const first = loadSoundCloudApi();
   expect(loadSoundCloudApi()).toBe(first);
   const failed = expect(first).rejects.toThrow("SoundCloud API unavailable");
-  if (cause === "timeout") await vi.advanceTimersByTimeAsync(10000);
+  if (cause === "timeout") await vi.advanceTimersByTimeAsync(20000);
   else script.dispatchEvent(new Event(cause === "error" ? "error" : "load"));
   await failed; await vi.advanceTimersByTimeAsync(0);
   expect(session.store.getState().player).toBe("unplayable");
@@ -91,4 +91,18 @@ it.each(["error", "timeout", "missing-SC"])("real loader/session recovers %s on 
   expect(session.debugView().positionMs()).toBe(Date.now() - started);
   expect(loadSoundCloudApi()).toBe(retry); expect(document.querySelectorAll("script")).toHaveLength(1);
   expect(Widget).toHaveBeenCalledTimes(1);
+});
+
+it("keeps api.js pending at 19.9 s and rejects at 20 s", async () => {
+  vi.useFakeTimers();
+  const { loadSoundCloudApi } = await import("./soundcloud-api");
+  const pending = loadSoundCloudApi();
+  const rejected = expect(pending).rejects.toThrow("SoundCloud API unavailable");
+  const settled = vi.fn(); void pending.then(settled, settled);
+  await vi.advanceTimersByTimeAsync(19900);
+  expect(settled).not.toHaveBeenCalled();
+  expect(document.querySelector("script")).not.toBeNull();
+  await vi.advanceTimersByTimeAsync(100);
+  await rejected;
+  expect(document.querySelector("script")).toBeNull();
 });

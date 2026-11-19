@@ -12,6 +12,7 @@ export type SCWidget = {
 };
 export type SCNamespace = { Widget: ((iframe: HTMLIFrameElement) => SCWidget) & { Events: Record<"READY" | "PLAY" | "PAUSE" | "SEEK" | "FINISH" | "ERROR" | "PLAY_PROGRESS", string> } };
 export const SOUNDCLOUD_API_SRC = "https://w.soundcloud.com/player/api.js";
+export const SOUNDCLOUD_API_TIMEOUT_MS = 20000;
 let promise: Promise<SCNamespace> | null = null;
 export function loadSoundCloudApi(): Promise<SCNamespace> {
   if (promise) return promise;
@@ -22,7 +23,7 @@ export function loadSoundCloudApi(): Promise<SCNamespace> {
     const script = document.createElement("script");
     script.src = SOUNDCLOUD_API_SRC;
     script.async = true;
-    const timer = setTimeout(() => fail(), 10000);
+    const timer = setTimeout(() => fail(), SOUNDCLOUD_API_TIMEOUT_MS);
     const fail = () => {
       clearTimeout(timer); script.onload = script.onerror = null;
       script.remove();

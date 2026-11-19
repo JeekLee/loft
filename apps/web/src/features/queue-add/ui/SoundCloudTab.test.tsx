@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/shared/api/http";
 import { t } from "@/shared/lib/i18n";
 import type { LoadSoundCloudPreviewApi, SoundCloudPreviewSound } from "../model/soundcloud-preview";
 import { SoundCloudTab } from "./SoundCloudTab";
 
-afterEach(cleanup);
-function setup({ resolve = async (input: string) => ({ url: input, title: "Track", artworkUrl: null }), duration = 120000, sound = {}, problem = null, error = false, offline = false, checkDetached = false }: { resolve?: (input: string) => Promise<{ url: string; title: string; artworkUrl: null }>; checkDetached?: boolean; error?: boolean; offline?: boolean; duration?: number; sound?: SoundCloudPreviewSound; problem?: "playback.error.generic" | null } = {}) {
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+function setup({ resolve = async (input: string) => ({ url: input, title: "Track", artworkUrl: null }), duration = 120000, sound = {}, problem = null, error = false, offline = false, checkDetached = false, ready = true }: { ready?: boolean; resolve?: (input: string) => Promise<{ url: string; title: string; artworkUrl: null }>; checkDetached?: boolean; error?: boolean; offline?: boolean; duration?: number; sound?: SoundCloudPreviewSound; problem?: "playback.error.generic" | null } = {}) {
   const add = vi.fn();
   const Widget = Object.assign((frame: HTMLIFrameElement) => ({
-    bind(event: string, cb: () => void) { if (event === (error ? "error" : "ready")) queueMicrotask(cb); }, unbind: () => { if (checkDetached && !frame.isConnected) throw new Error("detached postMessage"); }, pause: vi.fn(),
+    bind(event: string, cb: () => void) { if ((error || ready) && event === (error ? "error" : "ready")) queueMicrotask(cb); }, unbind: () => { if (checkDetached && !frame.isConnected) throw new Error("detached postMessage"); }, pause: vi.fn(),
     getDuration(cb: (n: number) => void) { cb(duration); }, getCurrentSound(cb: (s: SoundCloudPreviewSound) => void) { cb({ title: "Track", ...sound }); },
   }), { Events: { READY: "ready", ERROR: "error" } });
   const loadApi: LoadSoundCloudPreviewApi = async () => { if (offline) throw new Error("offline"); return { Widget }; };
@@ -132,4 +132,18 @@ it("uses a Loft card with widget metadata and attribution while the measuring en
   expect(frame.getAttribute("aria-hidden")).toBe("true"); expect(frame.tabIndex).toBe(-1);
   expect(frame.style.pointerEvents).toBe("none"); expect(frame.style.opacity).toBe("0");
   expect(frame.style.display).not.toBe("none");
+});
+
+it("shows measuring without an error through 19.9 s, then fails at 20 s", async () => {
+  vi.useFakeTimers();
+  setup({ ready: false });
+  // Resolve the server request and commit the preview before starting its clock.
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  await act(() => vi.advanceTimersByTimeAsync(19900));
+  expect(screen.getByRole("status").textContent).toBe(t("playback.add.measuring"));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("button")).toHaveProperty("disabled", true);
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByRole("alert").textContent).toBe(t("playback.soundcloud.previewFailed"));
 });

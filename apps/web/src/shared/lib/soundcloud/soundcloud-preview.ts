@@ -14,6 +14,8 @@ export type LoadSoundCloudPreviewApi = () => Promise<{
 export type SoundCloudPreview = { kind: "idle" | "measuring" | "failed" | "invalid" | "snippet" | "badDuration" }
   | { kind: "ready"; durationMs: number; sound: SoundCloudPreviewSound };
 
+export const SOUNDCLOUD_PREVIEW_TIMEOUT_MS = 20000;
+
 export function useSoundCloudPreview(url: string | null, element: HTMLElement | null, loadApi: LoadSoundCloudPreviewApi): SoundCloudPreview {
   const [result, setResult] = useState<{ url: string | null; state: SoundCloudPreview }>({ url: null, state: { kind: "idle" } });
   useLayoutEffect(() => {
@@ -25,16 +27,18 @@ export function useSoundCloudPreview(url: string | null, element: HTMLElement | 
     const frame = document.createElement("iframe");
     hideSoundCloudFrame(frame);
     frame.title = "SoundCloud"; frame.tabIndex = -1; frame.setAttribute("aria-hidden", "true");
-    frame.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&auto_play=false&visual=false&single_active=false`;
-    element.append(frame);
     const finish = (state: SoundCloudPreview) => {
       if (cancelled || done) return;
       done = true; clearTimeout(timer); setResult({ url, state });
     };
-    const timer = setTimeout(() => finish({ kind: "failed" }), 10000);
+    const timer = setTimeout(() => finish({ kind: "failed" }), SOUNDCLOUD_PREVIEW_TIMEOUT_MS);
     setResult({ url, state: { kind: "measuring" } });
     loadApi().then((api) => {
-      if (cancelled) return;
+      if (cancelled || done) return;
+      // api.js must already be listening when the iframe navigates: its late-READY
+      // cache only contains messages received after the SDK itself was loaded.
+      frame.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&auto_play=false&visual=false&single_active=false`;
+      element.append(frame);
       widget = api.Widget(frame); events = api.Widget.Events;
       const w = widget;
       w.bind(events.ERROR, () => finish({ kind: "invalid" }));
