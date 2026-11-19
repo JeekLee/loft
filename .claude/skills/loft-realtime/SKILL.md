@@ -132,8 +132,14 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 
 액터는 작업실별 표시를 보관하고 문이 있는 층에 `StudioNeonChanged`(ServerMessage 240)를 순번 있는 방송(seq ≥ 1)으로 보낸다. 공개 작업실 두 곳은 홀 층(1층), 분양 작업실은 그 작업실 층을 사용한다. 층 스냅샷 `Snapshot.neons`(7)는 해당 층의 켜진 표시만 담으며 방 스냅샷에는 비운다. 디렉터리에서 작업실이 사라지면 켜진 표시의 OFF를 방송하고 상태를 삭제한다. 부팅 시에는 모두 OFF다.
 
-`neon.proto`: `NeonSign` = OFF(0), LISTEN(1), LIVE(2); 3은 향후 JAM용 주석만 둔다. `StudioNeon { studio_id=1; sign=2; }`, `StudioNeonChanged { neon=1; }`. `loft.features.studio-neon`/`LOFT_FEATURES_STUDIO_NEON` 기본 false이며 dev/e2e/IT에서는 true다. 꺼져 있으면 발행기는 동작하지 않고 방송은 없으며 스냅샷 네온도 비어 있다. 운영 compose 기본값은 출시 전까지 false로 둔다.
+`neon.proto`: `NeonSign` = OFF(0), LISTEN(1), LIVE(2); 3은 향후 JAM용 주석만 둔다. `StudioNeon { studio_id=1; sign=2; }`, `StudioNeonChanged { neon=1; }`. `loft.features.studio-neon`/`LOFT_FEATURES_STUDIO_NEON` 기본 false이며 dev/e2e/IT에서는 true다. 꺼져 있으면 발행기는 동작하지 않고 방송은 없으며 스냅샷 네온도 비어 있다. M23 LAUNCH 이후 운영 compose 기본값은 true이며 서버 false는 독립 네온 kill switch다(운영 절차: `loft-infra`).
 
 ## M23 easel notice hints
 
 `StudioAnnouncementsChanged` (ServerMessage 242, `gathering.proto`) is a studio-specific REST invalidation hint sent world-wide with seq 0 and no scope after commit, through `WorldOutbound.toAll`. It carries no actor state, does not advance floor/room seq, and adds no snapshot data. Only `studio-events` enables this new hint. Existing in-room announcement revisions remain unchanged. R34: collect committed ids in a synchronized set and flush **at most one world-wide batch per second**, regardless of edits/studio count (injected Clock, manual flush for deterministic tests). `repeated studio_ids = 2` carries every dirty studio; field 1 `studio_id` remains readable for compatibility, but new senders populate only field 2. Snapshot/clear the dirty set and reserve the send time before enqueueing so changes during delivery survive for the next window. The app easel binding deduplicates both fields and refreshes each affected studio's query on a hint and all easel queries on socket open; scheduled notice boundaries still use `serverNow`/`nextChangeAt`.
+
+## M23 gathering hints and visit
+
+`GatheringsChanged { revision = 1 }`(ServerMessage **241**, `gathering.proto`)는 커밋 후 모든 연결에 보내는 범위 없는 **seq 0** REST 무효화 힌트다. R10: 변경을 전역 초당 최대 1회로 합치며 층·방 순번을 늘리거나 snapshot 상태를 추가하지 않는다. 웹은 힌트·socket open/reopen에서 gathering 쿼리를 다시 읽고, 시간 전이는 `serverNow`/`nextChangeAt`으로 처리한다. R34의 **242** 공지 힌트도 seq 0이며 여러 작업실 id를 한 배치에 담는다. **240** `StudioNeonChanged`만 위 네온 절의 층 순번 방송이다.
+
+`VisitGatheringStudio { gathering_id = 1 }`(ClientMessage **240**)는 LIVE/STUDIO를 확인한 뒤 기존 원격 작업실 방문 경로와 입장 검사를 쓴다. 홀·예정·알 수 없는 이벤트는 GTH-016이다. events가 꺼지면 gathering REST는 404, 힌트는 없고 방문 명령은 기존 unknown-command 경로다. 상세 계약은 `docs/adr/0032-studio-gatherings.md`.

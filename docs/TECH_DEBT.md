@@ -454,3 +454,12 @@
 - 내용: KI-066 을 피하려고 Firefox 는 출력 지연을 읽지 않는다. 루프백 보정을 재지 않은 Firefox 공연자는 목소리 시각을 출력 지연만큼 늦게 찍는다(PulseAudio 약 31 ms, 블루투스 100–300 ms). 청중은 모두 같은 만큼 늦어 서로 맞고, 위치 표시가 그만큼 앞선다.
 - 이유: 탭이 멈추는 것보다 일정한 지연이 낫다는 사용자 결정(2026-11-17, R39)이다.
 - 갚는 시점: Firefox 공연자가 실제로 생기거나 Firefox 가 교착을 고치면. 후보는 Firefox 에서 노래 전에 측정 보정을 요구하는 것이다.
+
+### TD-049: 헤르메틱 e2e 픽스처가 일부 API 를 스텁하지 않아 Vite 프록시 ECONNREFUSED 로그가 남는다
+
+- 상태: Open — [#609](https://github.com/JeekLee/loft/issues/609)
+- 영역: frontend
+- 위치: `apps/web/e2e/` 헤르메틱 픽스처(`hermetic-fixtures.ts`, `e2e/support`)
+- 내용: 전체 헤르메틱 실행마다 `/api/voice/token`(약 20회), `/api/me/blocks`(약 15회), `/api/studios/{id}/playlist`, `/api/playback/items/song/media` 요청이 라우트되지 않고 Vite 프록시로 빠져 `proxy error … ECONNREFUSED` 가 약 50줄 찍힌다. 테스트는 통과하지만 로그가 진짜 실패 신호를 가린다.
+- 이유: M22 이전부터 있었다(M22 FWS 게이트 로그 50줄, M23 NS 게이트 47줄). M23 단위들은 새로 더하지 않았고 범위 밖이다.
+- 갚는 시점: 헤르메틱 픽스처를 손볼 때 기본 스텁을 추가하고, 라우트되지 않은 `/api` 요청을 실패로 만드는 가드(WG 의 gathering 픽스처가 하는 "모든 요청이 스텁됐는지" 단언)를 공통으로 올린다.

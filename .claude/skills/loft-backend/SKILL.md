@@ -12,7 +12,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
 ## 스택 (§10.3)
 
-- 출시된 작업실·재생·가방 라이브러리·친구·작업실 재생목록·디자인·공지는 항상 제공한다(M20b). 서버 기능 스위치는 LiveKit 설정에 의존하는 `voice`와 `perform`만 남긴다.
+- 출시된 작업실·재생·가방 라이브러리·친구·작업실 재생목록·디자인·공지는 항상 제공한다(M20b). 현재 서버 기능 스위치는 `voice`·`perform`·`messages`·`studio-events`·`studio-neon`이다. M23 운영 events/neon은 출시 때 켜며 neon만 독립적으로 끌 수 있다.
 
 - Java 21 + Spring Boot 3, Spring MVC + 가상 스레드(`spring.threads.virtual.enabled=true`).
 - 실시간: Spring 일반 WebSocket(STOMP 없음), 메시지는 Protobuf. 세부는 `loft-realtime`.
@@ -147,3 +147,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 - `docs/KNOWN_ISSUES.md` — 코드만 봐서는 안 보이는 함정과 근거 파일
 - `docs/TECH_DEBT.md` — TD-002: CI 를 모든 마일스톤(M6) 이후까지 꺼 둠
 - `docs/adr/0011-per-bc-modules-connectors-pattern.md`(모듈 구조, ADR-0001 대체), `0002-single-instance-in-memory-authority.md`, `0003-no-outbox-in-v1.md`, `0009-identity-sessions-and-login.md`, `0010-world-actor-and-ticks.md`(월드 액터)
+
+## M23 gathering 시계 (R30)
+
+일정·정리·초대 제한은 주입한 `Clock`을 쓴다. live e2e의 가변 시계는 **gathering BC 전용**이며 전역 Clock을 바꾸지 않는다. `e2e` 프로필에서만 `POST /api/admin/e2e/gathering-clock` 루프백 제어 경로를 등록하고 앞으로만 이동·테스트별 초기화를 지원한다. prod에서는 시계 제어 bean과 MVC 경로가 모두 없어야 한다(`GatheringClockProfileTest`). 사용법은 `apps/web/e2e/live/README.md`를 따른다.
