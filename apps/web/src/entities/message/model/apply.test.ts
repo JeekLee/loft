@@ -21,6 +21,39 @@ function setup() {
 }
 
 describe("applyMessagesChanged (R21 push apply, one react-query cache)", () => {
+  it("takedown replaces an older loaded invitation, preserves TEXT and never restores its title from stale push or REST", () => {
+    const client = setup();
+    const invite: MessageItem = { ...message("m1", "b", "2026-11-16T01:00:00Z"), kind: "GATHERING_INVITE", gatheringId: "g", body: "숨길 제목" };
+    const text = message("m2", "b", "2026-11-16T02:00:00Z");
+    const newer = summary("b", { lastMessage: { id: text.id, kind: "TEXT", senderIsMe: false, preview: text.body, createdAt: text.createdAt } });
+    const original: ThreadData = { pages: [
+      { conversation: newer, items: [text], counterpartReadUpTo: null, nextBefore: "m1" },
+      { conversation: newer, items: [invite], counterpartReadUpTo: null, nextBefore: null },
+    ], pageParams: [null, "m1"] };
+    client.setQueryData(threadQueryKey("b"), original);
+    applyMessagePush(client, create(MessagesChangedSchema, {
+      conversation: { id: "b", counterpart: { userId: "user-b" }, lastMessage: { id: "m2", kind: "TEXT", preview: "m2" } },
+      redacted: [{ message: { id: "m1", conversationId: "b", kind: "GATHERING_INVITE", gatheringId: "g", body: "" }, preview: "이벤트 초대" }],
+    }));
+    expect(threadMessages(client.getQueryData(threadQueryKey("b")))).toMatchObject([{ id: "m2", body: "m2" }, { id: "m1", body: "", kind: "GATHERING_INVITE", gatheringId: "g" }]);
+    applyMessagesChanged(client, { conversation: newer, added: [invite] });
+    expect(threadMessages(client.getQueryData(threadQueryKey("b")))[1]!.body).toBe("");
+    applyMessagePush(client, create(MessagesChangedSchema, {
+      conversation: { id: "b", counterpart: { userId: "user-b" }, lastMessage: { id: "m1", kind: "GATHERING_INVITE", preview: "이벤트 초대: 숨길 제목" } },
+      added: [{ id: "m1", conversationId: "b", kind: "GATHERING_INVITE", gatheringId: "g", body: invite.body }],
+    }));
+    expect(threadMessages(client.getQueryData(threadQueryKey("b")))[1]!.body).toBe("");
+    expect(client.getQueryData<ThreadData>(threadQueryKey("b"))!.pages[0]!.conversation.lastMessage?.preview).toBe("m2");
+    // A REST success that started before redaction (even after the first push finished) cannot restore the title.
+    client.setQueryData(threadQueryKey("b"), original);
+    expect(threadMessages(client.getQueryData(threadQueryKey("b")))[1]!.body).toBe("");
+    const inviteLast = summary("b", { lastMessage: { id: "m1", kind: "GATHERING_INVITE", senderIsMe: false, preview: "이벤트 초대: 숨길 제목", createdAt: invite.createdAt } });
+    client.setQueryData<ThreadData>(threadQueryKey("b"), { pages: [{ ...original.pages[0]!, conversation: inviteLast, items: [invite], nextBefore: null }], pageParams: [null] });
+    client.setQueryData<ConversationsData>(conversationsQueryKey, { pages: [{ items: [inviteLast], unreadConversations: 0, nextBefore: null }], pageParams: [null] });
+    expect(conversationItems(client.getQueryData(conversationsQueryKey))[0]!.lastMessage?.preview).toBe("이벤트 초대");
+    expect(client.getQueryData<ThreadData>(threadQueryKey("b"))!.pages[0]!.conversation.lastMessage?.preview).toBe("이벤트 초대");
+  });
+
   it("a new message moves the conversation to the top, adds the bubble and sets the badge", () => {
     const client = setup();
     const updated = summary("b", { unreadCount: 2, lastMessage: { kind: "TEXT", id: "m3", senderIsMe: false, preview: "새 쪽지", createdAt: "2026-11-16T04:00:00.000Z" } });

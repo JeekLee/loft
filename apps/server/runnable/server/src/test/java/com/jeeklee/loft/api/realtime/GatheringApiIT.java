@@ -369,6 +369,129 @@ class GatheringApiIT {
     }
 
     @Test
+    void takedownPushesEveryRedactedInvitationToBothParticipantsEvenBehindNewerText() throws Exception {
+        var api = new MessageItSupport(http);
+        var second = api.login("redact-push-second@example.com", "둘째수신자");
+        befriend(owner.id(), other.id());
+        befriend(owner.id(), second.id());
+        var created = tree(
+                http.send("POST", "/api/me/studio/gatherings", owner.cookie(), payload(1, "21:00", "22:00"), true));
+        String id = created.path("gathering").path("id").asText();
+        api.sent(owner, other.id(), "대화 이어가기");
+        var ownerTab = socket(owner, false);
+        var otherTab = socket(other, false);
+        var secondTab = socket(second, false);
+        var response =
+                http.send("POST", "/api/admin/gatherings/" + id + "/takedown", admin.cookie(), "{\"version\":0}", true);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        var conversations = new HashSet<String>();
+        for (int n = 0; n < 2; n++) {
+            var push = ownerTab.next(ServerMessage::hasMessagesChanged).getMessagesChanged();
+            assertThat(push.getAddedList()).isEmpty();
+            assertThat(push.getRedactedList()).singleElement().satisfies(r -> {
+                assertThat(r.getMessage().getBody()).isEmpty();
+                assertThat(r.getMessage().getKind()).isEqualTo("GATHERING_INVITE");
+                assertThat(r.getMessage().getGatheringId()).isEqualTo(id);
+                assertThat(r.getPreview()).isEqualTo("이벤트 초대");
+                conversations.add(r.getMessage().getConversationId());
+            });
+        }
+        assertThat(conversations).hasSize(2);
+        for (var tab : List.of(otherTab, secondTab)) {
+            var push = tab.next(ServerMessage::hasMessagesChanged).getMessagesChanged();
+            assertThat(push.getRedactedList()).singleElement().satisfies(r -> {
+                assertThat(r.getMessage().getBody()).isEmpty();
+                assertThat(r.getMessage().getGatheringId()).isEqualTo(id);
+                assertThat(conversations).contains(r.getMessage().getConversationId());
+            });
+        }
+        assertThat(tree(api.conversations(other))
+                        .path("items")
+                        .get(0)
+                        .path("lastMessage")
+                        .path("preview")
+                        .asText())
+                .isEqualTo("대화 이어가기");
+    }
+
+    @Test
+    void partialFanoutFailureStillRedactsLateCommittedRecipientsAndReturnsZero() throws Exception {
+        var api = new MessageItSupport(http);
+        var late = api.login("partial-late@example.com", "늦은친구");
+        var failed = api.login("partial-failed@example.com", "마지막친구");
+        befriend(owner.id(), other.id());
+        befriend(owner.id(), late.id());
+        befriend(owner.id(), failed.id());
+        var entered = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var gatheringId = new java.util.concurrent.atomic.AtomicReference<String>();
+        org.mockito.Mockito.doAnswer(call -> {
+                    Collection<?> recipients = call.getArgument(3);
+                    if (recipients.size() != 3) return call.callRealMethod();
+                    String id = call.getArgument(1);
+                    String title = call.getArgument(2);
+                    gatheringId.set(id);
+                    assertThat(invitations.send(owner.id(), id, title, List.of(other.id())))
+                            .isOne();
+                    entered.countDown();
+                    assertThat(resume.await(10, TimeUnit.SECONDS)).isTrue();
+                    // This commit is after TAKEDOWN, so only the failure finalizer can neutralize it.
+                    assertThat(invitations.send(owner.id(), id, title, List.of(late.id())))
+                            .isOne();
+                    throw new IllegalStateException("third recipient delivery failed");
+                })
+                .when(invitations)
+                .send(
+                        org.mockito.ArgumentMatchers.eq(owner.id()),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyCollection());
+        String body = payload(1, "21:00", "22:00");
+        var pool = Executors.newSingleThreadExecutor();
+        var creating = pool.submit(() -> http.send("POST", "/api/me/studio/gatherings", owner.cookie(), body, true));
+        try {
+            assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+            var removed = http.send(
+                    "POST",
+                    "/api/admin/gatherings/" + gatheringId.get() + "/takedown",
+                    admin.cookie(),
+                    "{\"version\":0}",
+                    true);
+            assertThat(removed.statusCode()).as(removed.body()).isEqualTo(200);
+            resume.countDown();
+            var response = creating.get(10, TimeUnit.SECONDS);
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+            assertThat(tree(response).path("invitedCount").asInt()).isZero();
+            for (var friend : List.of(other, late)) {
+                var conversation = tree(api.conversations(friend)).path("items").get(0);
+                assertThat(conversation.path("lastMessage").path("preview").asText())
+                        .isEqualTo("이벤트 초대");
+                assertThat(tree(api.thread(friend, conversation.path("id").asText()))
+                                .path("items")
+                                .get(0)
+                                .path("body")
+                                .asText())
+                        .isEmpty();
+                assertThat(jdbc.queryForObject(
+                                "select payload->>'preview' from loft.notification where recipient_id=? and actor_id=? and kind='MESSAGE_RECEIVED'",
+                                String.class,
+                                friend.id(),
+                                owner.id()))
+                        .isEqualTo("이벤트 초대");
+            }
+            var stored = tree(http.get("/api/me/studio/gatherings/past", owner.cookie()))
+                    .path("items")
+                    .get(0);
+            assertThat(stored.path("cancelReason").asText()).isEqualTo("TAKEDOWN");
+            assertThat(stored.path("invitedCount").asInt()).isZero();
+            assertThat(tree(api.conversations(failed)).path("items")).isEmpty();
+        } finally {
+            resume.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void takedownDuringFanoutLeavesNoTitleInMessagesSummariesOrInboxAfterBothRequests() throws Exception {
         befriend(owner.id(), other.id());
         var entered = new CountDownLatch(1);

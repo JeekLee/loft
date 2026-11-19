@@ -49,8 +49,14 @@ message MessageItem {
   optional string gathering_id = 7;
 }
 
+// Terminal replacement of an invitation body; preview also neutralizes a stale summary for the same id.
+message MessageRedaction {
+  MessageItem message = 1;
+  string preview = 2;
+}
+
 // Direct (seq 0), after commit, to all of a participant's connections including unjoined tabs (ruling R11). Sent on a
-// new message (both sides, with it in added), a read (both sides) and the counterpart's account deletion (tombstone).
+// new message (in added), a read, account deletion (tombstone), or a terminal body update (in redacted).
 message MessagesChanged {
   ConversationSummary conversation = 1;
   repeated MessageItem added = 2;
@@ -58,4 +64,6 @@ message MessagesChanged {
   optional string counterpart_read_up_to = 3;
   // The receiver's conversations with unread messages (the envelope badge).
   uint32 unread_conversations = 4;
+  // Body updates, not new messages: replace matching cached ids, even behind a newer TEXT message.
+  repeated MessageRedaction redacted = 5;
 }

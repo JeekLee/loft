@@ -8,4 +8,15 @@ public record MessagesChange(
         ConversationSummary conversation,
         List<MessageItem> added,
         @Nullable String counterpartReadUpTo,
-        long unreadConversations) {}
+        long unreadConversations,
+        List<Redaction> redacted) {
+    public record Redaction(MessageItem message, String preview) {}
+
+    public MessagesChange(
+            ConversationSummary conversation,
+            List<MessageItem> added,
+            @Nullable String counterpartReadUpTo,
+            long unreadConversations) {
+        this(conversation, added, counterpartReadUpTo, unreadConversations, List.of());
+    }
+}

@@ -273,3 +273,5 @@ message BC에는 gathering id만 저장한다. 일정·현재 상태·장소는 
 
 M23 R28: TAKEDOWN도 inbox에 제목을 남기지 않는다. message-app은 같은 redact 트랜잭션에서 `MessagesRedacted(messageIds, recipientIds, preview)`를 발행하며 notification-infra의 기존 message 이벤트 어댑터가 BEFORE_COMMIT에 받는다. MESSAGE_RECEIVED의 현재 lastMessageId가 그 id 중 하나인 행만 "이벤트 초대"로 바꾸고 AFTER_COMMIT에 upsert한다. 읽은 행도 지우며 count/read state는 유지한다. 더 새 쪽지로 collapse된 preview는 건드리지 않는다. 새 알림 종류·스키마·BC 간선은 없다. 잠금은 대화 → 쪽지 → 알림 순서다.
 R28의 지우기 전용 리스너는 messages 플래그와 독립적이다. 플래그가 꺼져 있는 동안 내린 초대도, 나중에 플래그를 다시 켰을 때 옛 제목을 노출하지 않는다. 새 쪽지 알림 생성은 기존처럼 messages 플래그에 묶여 있다.
+
+**M23 INV fix 1 — 열린 대화 지우기.** `MessagesChanged.redacted`(새 tag 5)는 `MessageRedaction { message=1, preview=2 }` 목록이다. 내린 초대의 현재 MessageItem(빈 body, 기존 kind/gatheringId)과 중립 미리보기를 커밋 후 두 참가자에게 전달한다. 최신 TEXT 뒤에 있는 초대도 지워지며 새 쪽지나 읽음으로 세지 않는다. 클라이언트는 QueryClient별로 지워진 id와 중립 메타데이터만 보관한다. TAKEDOWN은 되돌릴 수 없으므로 같은 id의 지워진 본문이 언제나 이긴다. 늦은 push·send/read 응답과 REST 페이지 성공에도 이 규칙을 적용해 옛 본문/미리보기가 복원되지 않게 한다. 새 대화 버전이나 HTTP 스키마 변경은 필요하지 않고 R28 inbox 처리도 그대로다.

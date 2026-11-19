@@ -127,7 +127,7 @@ public class GatheringInvitations {
         if (redacted.isEmpty()) return;
         var recipients = new LinkedHashSet<UUID>();
         for (var message : redacted) {
-            changes.read(message.conversationId());
+            changes.redacted(message.conversationId(), message.id());
             dao.conversation(message.conversationId())
                     .ifPresent(c -> recipients.add(
                             c.pair().counterpartOf(message.senderId()).value()));
