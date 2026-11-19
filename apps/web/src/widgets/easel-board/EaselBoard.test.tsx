@@ -21,6 +21,7 @@ it('shows intro and photo reporting, and switches to the active announcement lis
   expect(await screen.findByText(data.intro!)).not.toBeNull();
   expect(screen.getByText('작업실 소개 · 주인 루나#1234')).not.toBeNull();
   expect(screen.getByRole('button', { name: '문 사진 신고' })).not.toBeNull();
+  expect(screen.getByRole('img', { name: '문 사진 미리보기' }).getAttribute('src')).toBe('/api/studios/s/door-photo?v=1');
   expect(screen.getByText('이벤트가 없어요')).not.toBeNull();
   fireEvent.click(screen.getByRole('tab', { name: '공지' }));
   expect(screen.getByText('공지가 없어요')).not.toBeNull();
@@ -30,6 +31,7 @@ it.each([0, 1])('omits an absent intro but retains reporting only with a photo (
   mount(); await screen.findByRole('heading', { name: '작업실' });
   expect(screen.queryByText(/작업실 소개 · 주인/)).toBeNull();
   expect(!!screen.queryByRole('button', { name: '문 사진 신고' })).toBe(photoVersion > 0);
+  expect(!!screen.queryByRole('img', { name: '문 사진 미리보기' })).toBe(photoVersion > 0);
 });
 it('refetches at nextChangeAt with a fake clock', async () => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
@@ -58,6 +60,7 @@ it('keeps the intro without a photo and has no report action', async () => {
   expect(await screen.findByText(data.intro!)).not.toBeNull();
   expect(screen.getByText('작업실 소개 · 주인 루나#1234')).not.toBeNull();
   expect(screen.queryByRole('button', { name: '문 사진 신고' })).toBeNull();
+  expect(screen.queryByRole('img', { name: '문 사진 미리보기' })).toBeNull();
 });
 it('has no window or easel read when studio events are off', () => {
   const enabled = features.studioEvents;

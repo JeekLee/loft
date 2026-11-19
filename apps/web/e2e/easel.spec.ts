@@ -7,13 +7,13 @@ import avatar from '../public/assets/art/avatar/avatar-manifest.json' with { typ
 import ko from '../src/shared/lib/i18n/ko.json' with { type: 'json' };
 
 test.use({ hasTouch: true });
-async function setup(page: Page, width: number, { intro = true, locked = false, off = false, atDoor = false } = {}) {
+async function setup(page: Page, width: number, { intro = true, locked = false, off = false, atDoor = false, photoVersion = 1 } = {}) {
   if (off) await studioEventsOff(page);
   await page.setViewportSize({ width, height: width === 412 ? 915 : 1080 });
   const unexpected: string[] = [];
   const photo = await readFile(new URL('./fixtures/door-photo.png', import.meta.url));
   const announcement = { id: 'notice', title: '문 앞에서도 보는 공지', body: '늦게 와도 괜찮아요.', startDate: '2026-11-19', endDate: null, pinned: true, state: 'ACTIVE', version: 0, endedAt: null };
-  const data = { studioId: 'room', name: '비밀 작업실', floor: 2, slot: 1, intro: intro ? '새벽까지 천천히, 같이 곡을 만들어요.' : null, owner: { userId: 'owner', displayName: '루나', tag: '1234' }, photoVersion: 1, announcements: [announcement], nextChangeAt: null };
+  const data = { studioId: 'room', name: '비밀 작업실', floor: 2, slot: 1, intro: intro ? '새벽까지 천천히, 같이 곡을 만들어요.' : null, owner: { userId: 'owner', displayName: '루나', tag: '1234' }, photoVersion, announcements: [announcement], nextChangeAt: null };
   let reads = 0;
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
@@ -30,7 +30,7 @@ async function setup(page: Page, width: number, { intro = true, locked = false, 
     } else if (path === '/api/studios/room/announcements') json = { revision: 0, items: [], nextChangeAt: null };
     else if (path === '/api/studios/room/playlist') json = { studioId: 'room', items: [], max: 50, nowPlayingItemId: null };
     else if (path === '/api/studios/room/playback') json = { channelId: 'studio:room', version: 1, nowPlaying: null, upcoming: [], listenerDelayMs: 800 };
-    else if (path === '/api/studios/room') json = { id: 'room', kind: 'ALLOCATED', name: '비밀 작업실', floorNumber: 2, slot: 1, owner: { name: '루나', tag: '1234' }, locked, viewerIsRegular: false, plateColor: null, doorIntro: data.intro ?? '', doorPhotoVersion: 1 };
+    else if (path === '/api/studios/room') json = { id: 'room', kind: 'ALLOCATED', name: '비밀 작업실', floorNumber: 2, slot: 1, owner: { name: '루나', tag: '1234' }, locked, viewerIsRegular: false, plateColor: null, doorIntro: data.intro ?? '', doorPhotoVersion: photoVersion };
     else return route.fallback();
     return route.fulfill({ json });
   });
@@ -38,7 +38,7 @@ async function setup(page: Page, width: number, { intro = true, locked = false, 
   page.on('response', response => { if (response.url().includes('/api/') && response.status() >= 500) unexpected.push(response.url()); });
   const room = { studioId: 'room', name: '비밀 작업실', ownerUserId: 'owner', locked, kind: StudioKind.ALLOCATED, floorId: '2', slot: 1 };
   const person = { userId: 'me', displayName: '하늘', tag: '0001', appearance: avatar.default, x: atDoor ? 160 : 144, y: off || atDoor ? 112 : 144 };
-  const corridor = { seq: 1n, selfUserId: 'me', floor: { floorId: '2', number: 2, mapId: 'floor-template' }, presences: [person], slots: [{ slot: 1, studioId: 'room', name: room.name, state: locked ? StudioSlotState.LOCKED : StudioSlotState.OCCUPIED, intro: data.intro ?? '', photoVersion: 1n }, { slot: 2, state: StudioSlotState.EMPTY }, { slot: 3, state: StudioSlotState.EMPTY }, { slot: 4, state: StudioSlotState.EMPTY }] };
+  const corridor = { seq: 1n, selfUserId: 'me', floor: { floorId: '2', number: 2, mapId: 'floor-template' }, presences: [person], slots: [{ slot: 1, studioId: 'room', name: room.name, state: locked ? StudioSlotState.LOCKED : StudioSlotState.OCCUPIED, intro: data.intro ?? '', photoVersion: BigInt(photoVersion) }, { slot: 2, state: StudioSlotState.EMPTY }, { slot: 3, state: StudioSlotState.EMPTY }, { slot: 4, state: StudioSlotState.EMPTY }] };
   let inside = false;
   const inRoom = () => ({ ...corridor, studio: room, floor: { ...corridor.floor, mapId: 'studio' }, presences: [{ ...person, x: 208, y: 112 }], slots: [] });
   const world = await fakeWorld(page, { snapshot: () => inside ? inRoom() : corridor,
@@ -85,6 +85,11 @@ for (const width of [1920, 412]) {
     const dialog = await open(page, width);
     await expect(dialog.getByText(state.data.intro!)).toBeVisible();
     await expect(dialog.getByRole('button', { name: '문 사진 신고' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: ko.easel.report })).toBeInViewport();
+    const photo = dialog.getByRole('img', { name: ko.report.photoPreview });
+    await expect(photo).toBeVisible();
+    await expect(photo).toHaveAttribute('src', '/api/studios/room/door-photo?v=1');
+    await expect.poll(() => photo.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await expect(dialog.getByText(ko.easel.footer)).toBeVisible();
     if (width === 412) {
       const bounds = await dialog.boundingBox();
@@ -107,6 +112,10 @@ for (const width of [1920, 412]) {
     const dialog = await open(page, width);
     await expect(dialog.getByText(/작업실 소개 · 주인/)).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: ko.easel.report })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: ko.easel.report })).toBeInViewport();
+    const photo = dialog.getByRole('img', { name: ko.report.photoPreview });
+    await expect(photo).toBeVisible();
+    await expect.poll(() => photo.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     if (process.env.LOFT_EASEL_EVIDENCE) await page.screenshot({ path: `${process.env.LOFT_EASEL_EVIDENCE}/④-no-intro-${width}.png` });
     await dialog.getByRole('button', { name: ko.easel.report }).click();
     const report = page.getByRole('dialog', { name: ko.report.photoTitle });
@@ -119,6 +128,15 @@ for (const width of [1920, 412]) {
     await password.getByLabel(ko.world.studio.password.label).fill('wrong');
     await password.getByRole('button', { name: ko.world.studio.password.submit, exact: true }).click();
     await expect(password.getByRole('alert')).toHaveText(ko.world.studio.error.wrongPassword);
+    expect(state.unexpected).toEqual([]);
+  });
+  test(`${width}px no photo omits the preview and report action`, async ({ page }) => {
+    const state = await setup(page, width, { photoVersion: 0 });
+    const dialog = await open(page, width);
+    await expect(dialog.getByText(state.data.intro!)).toBeVisible();
+    await expect(dialog.getByRole('img', { name: ko.report.photoPreview })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: ko.easel.report })).toHaveCount(0);
+    if (process.env.LOFT_EASEL_EVIDENCE) await page.screenshot({ path: `${process.env.LOFT_EASEL_EVIDENCE}/④-no-photo-${width}.png` });
     expect(state.unexpected).toEqual([]);
   });
   test(`${width}px flag off keeps the old bubble with no easels`, async ({ page }) => {
