@@ -292,6 +292,18 @@ _GROUPS: tuple[tuple[str, tuple[tuple[str, RGB], ...]], ...] = (
             ("DENIM", (70, 100, 160)),  # overalls
         ),
     ),
+    (
+        "exit-door",
+        (
+            ("EXIT_GLASS", (159, 195, 204)),
+            ("EXIT_GLASS_LIGHT", (185, 216, 222)),
+            ("EXIT_GLASS_EDGE", (134, 170, 179)),
+            ("EXIT_WINDOW", (93, 127, 138)),
+            ("EXIT_BRASS", (201, 162, 74)),
+            ("EXIT_BRASS_DARK", (138, 106, 46)),
+            ("EXIT_BRASS_LIGHT", (243, 220, 140)),
+        ),
+    ),
 )
 
 PALETTE: tuple[Swatch, ...] = tuple(

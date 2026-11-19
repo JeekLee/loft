@@ -93,7 +93,7 @@ class Room:
         self.obj("collision", 0, 0, TILE, height * TILE, name="left frame")
         self.obj("collision", (width - 1) * TILE, 0, TILE, height * TILE, name="right frame")
         self.obj("collision", 0, (height - 1) * TILE, width * TILE, TILE, name="bottom frame")
-        self.prop("fixtures", "glass-door", door * TILE, 2 * TILE)
+        self.prop("studio-designs", f"{design}-exit-door", door * TILE, 2 * TILE)
         self.obj("door", door * TILE, 2 * TILE, TILE, TILE, target="exit")
         self.obj("spawn", door * TILE, 3 * TILE, TILE, TILE)
 
@@ -247,7 +247,7 @@ def vinyl():
     r = Room(12, 10, 9, design="vinyl")
     r.prop("studio", "bar-back-shelf", 32, 64)
     for x in (128, 224):
-        r.prop("studio", "record-wall", x, 64)
+        r.prop("studio", "record-wall" if x == 128 else "framed-record-plate", x, 64)
     r.prop("studio", "bar-pendant", 128, 32)
     for x in (32, 64, 96, 128):
         r.prop("lpbar", "bar-counter", x, 160)
@@ -267,9 +267,6 @@ def vinyl():
         r.light(x, 48, "#ffffc46a", 110, 0.65)
     r.light(72, 72, "#ffffb454", 90, 0.4)
     r.light(272, 64, "#ffff6fa8", 88, 0.35)
-    # Wall decorations draw in object order. The shelf overlaps this column;
-    # finish the existing exit above it without changing any interaction geometry.
-    r.prop("studio", "vinyl-exit-door", 9 * TILE, 2 * TILE)
     return r
 
 

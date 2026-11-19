@@ -406,10 +406,10 @@
       "name": "props",
       "objects": [
         {
-          "gid": 1013,
+          "gid": 5021,
           "height": 64,
           "id": 5,
-          "name": "glass-door",
+          "name": "vinyl-exit-door",
           "rotation": 0,
           "type": "",
           "visible": true,
@@ -442,14 +442,14 @@
           "y": 64
         },
         {
-          "gid": 5003,
+          "gid": 5026,
           "height": 64,
           "id": 10,
-          "name": "record-wall",
+          "name": "framed-record-plate",
           "rotation": 0,
           "type": "",
           "visible": true,
-          "width": 96,
+          "width": 64,
           "x": 224,
           "y": 64
         },
@@ -656,18 +656,6 @@
           "width": 32,
           "x": 32,
           "y": 288
-        },
-        {
-          "gid": 5021,
-          "height": 64,
-          "id": 56,
-          "name": "vinyl-exit-door",
-          "rotation": 0,
-          "type": "",
-          "visible": true,
-          "width": 32,
-          "x": 288,
-          "y": 64
         }
       ],
       "opacity": 1,
@@ -1316,7 +1304,7 @@
     }
   ],
   "nextlayerid": 12,
-  "nextobjectid": 57,
+  "nextobjectid": 56,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.11.2",

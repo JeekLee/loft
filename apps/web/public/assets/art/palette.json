@@ -1310,5 +1310,61 @@
       100,
       160
     ]
+  },
+  {
+    "name": "EXIT_GLASS",
+    "rgb": [
+      159,
+      195,
+      204
+    ]
+  },
+  {
+    "name": "EXIT_GLASS_LIGHT",
+    "rgb": [
+      185,
+      216,
+      222
+    ]
+  },
+  {
+    "name": "EXIT_GLASS_EDGE",
+    "rgb": [
+      134,
+      170,
+      179
+    ]
+  },
+  {
+    "name": "EXIT_WINDOW",
+    "rgb": [
+      93,
+      127,
+      138
+    ]
+  },
+  {
+    "name": "EXIT_BRASS",
+    "rgb": [
+      201,
+      162,
+      74
+    ]
+  },
+  {
+    "name": "EXIT_BRASS_DARK",
+    "rgb": [
+      138,
+      106,
+      46
+    ]
+  },
+  {
+    "name": "EXIT_BRASS_LIGHT",
+    "rgb": [
+      243,
+      220,
+      140
+    ]
   }
 ]

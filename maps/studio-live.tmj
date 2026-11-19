@@ -622,10 +622,10 @@
       "name": "props",
       "objects": [
         {
-          "gid": 1013,
+          "gid": 5025,
           "height": 64,
           "id": 5,
-          "name": "glass-door",
+          "name": "live-exit-door",
           "rotation": 0,
           "type": "",
           "visible": true,
