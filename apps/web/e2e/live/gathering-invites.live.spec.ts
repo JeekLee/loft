@@ -1,0 +1,91 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test } from './support/diagnostics';
+import { ApiSession, revokeAllNamed } from './live-client';
+import { befriend, conversations, ko, messagesWindow, notifications, openConversation, openMessages, person, thread } from './messages-page';
+import { closeOpened } from './playback-page';
+import { pageApi } from './world-page';
+import { allocateGathering, computerEvents, createGatheringUi, enterGatheringStudio, gatheringForm, gatheringNow, ownerEvents, PREFIX, resetGatherings, row } from './gathering-page';
+
+test.beforeEach(async () => { await resetGatherings(await ApiSession.admin()); });
+test.afterEach(async () => {
+  await closeOpened();
+  const admin = await ApiSession.admin();
+  try { await revokeAllNamed(admin, PREFIX); } finally { await resetGatherings(admin); }
+});
+
+test('real invitation fanout, push, current card, reply, daily cap and relationship changes', async ({ browser, baseURL }) => {
+  const run = randomUUID().slice(0, 4), admin = await ApiSession.admin();
+  const a = await person(browser, baseURL, `초대${run}`, 'invite-owner');
+  const b = await person(browser, baseURL, `수신${run}`, 'invite-friend');
+  const c = await person(browser, baseURL, `거절${run}`, 'invite-nobody');
+  await befriend(a, b); await befriend(a, c);
+  await pageApi(c.page, 'PUT', '/api/me/message-settings', { receive: 'NOBODY' });
+  const room = await allocateGathering(a.page, admin, `${PREFIX}${run}`);
+  await enterGatheringStudio(a.page, room); await computerEvents(a.page);
+  await openMessages(b.page, 0);
+  const data = { ...gatheringForm('초대할 모임', await gatheringNow(a.page) + 3_600_000), notifyFriends: true };
+  const { gathering: event, invitedCount } = await createGatheringUi(a.page, data);
+  expect(invitedCount).toBe(1);
+  await expect(row(ownerEvents(a.page), event.id)).toContainText('친구 1명에게 쪽지로 알렸어요');
+  await expect(messagesWindow(b.page)).toContainText(`이벤트 초대: ${event.title}`);
+  expect(b.wire.some(f => f.body.case === 'messagesChanged')).toBe(true);
+  expect((await conversations(c.page)).items).toEqual([]);
+  const conversation = await openConversation(b.page, a.name);
+  const card = conversation.getByRole('article');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText(event.title);
+  await card.getByRole('button', { name: '이벤트 보기 ›', exact: true }).click();
+  const board = b.page.getByRole('dialog', { name: ko.board.title, exact: true });
+  await expect(row(board, event.id)).toHaveAttribute('data-focused', 'true');
+  await board.getByRole('button', { name: ko.common.close, exact: true }).click();
+  await openMessages(b.page, 0); await openConversation(b.page, a.name);
+  await thread(b.page, a.name).getByRole('textbox', { name: ko.message.placeholder, exact: true }).fill('참가할게요');
+  await thread(b.page, a.name).getByRole('button', { name: ko.message.send, exact: true }).click();
+  await expect(thread(b.page, a.name)).toContainText('참가할게요');
+  const edited = await (await pageApi(a.page, 'PUT', `/api/me/studio/gatherings/${event.id}`, { ...data, title: '고친 초대 모임', version: event.version })).json();
+  await expect(card).toContainText('고친 초대 모임');
+  await expect(card).toHaveCount(1);
+  await pageApi(a.page, 'POST', `/api/me/studio/gatherings/${event.id}/cancel`, { version: edited.version });
+  await expect(card).toContainText('취소됐어요');
+  await expect(card).toHaveCount(1);
+  const second = await createGatheringUi(a.page, { ...data, ...gatheringForm('하루 안의 두 번째', await gatheringNow(a.page) + 7_200_000), notifyFriends: true });
+  expect(second.invitedCount).toBe(0);
+  await expect(row(ownerEvents(a.page), second.gathering.id)).toContainText('친구 0명에게 쪽지로 알렸어요');
+  const firstConversation = (await conversations(b.page)).items[0]!;
+  // Removing friendship and blocking must preserve existing invitation history/current cancellation state.
+  await pageApi(a.page, 'DELETE', `/api/friends/${b.id}`);
+  await expect(card).toContainText('취소됐어요');
+  await pageApi(b.page, 'PUT', `/api/me/blocks/${a.id}`);
+  await expect(card).toContainText('취소됐어요');
+  expect((await conversations(b.page)).items[0]!.id).toBe(firstConversation.id);
+  const third = await (await pageApi(a.page, 'POST', '/api/me/studio/gatherings', { ...gatheringForm('차단 뒤의 이벤트', await gatheringNow(a.page) + 10_800_000), notifyFriends: true })).json();
+  expect(third.invitedCount).toBe(0);
+  const history = await b.page.request.get(`/api/me/conversations/${firstConversation.id}/messages`);
+  expect(history.status()).toBe(200);
+  expect((await history.json()).items.filter((message: { kind: string }) => message.kind === 'GATHERING_INVITE')).toEqual([expect.objectContaining({ gatheringId: event.id })]);
+  expect(b.navigations()).toBe(0);
+});
+
+test('admin takedown redacts an open thread, conversation preview and inbox preview without reload', async ({ browser, baseURL }) => {
+  const run = randomUUID().slice(0, 4), admin = await ApiSession.admin();
+  const a = await person(browser, baseURL, `내림${run}`, 'redact-owner');
+  const b = await person(browser, baseURL, `열람${run}`, 'redact-reader');
+  await befriend(a, b);
+  const room = await allocateGathering(a.page, admin, `${PREFIX}${run}`);
+  await enterGatheringStudio(a.page, room); await computerEvents(a.page);
+  const { gathering: event } = await createGatheringUi(a.page, { ...gatheringForm('숨겨야 하는 제목', await gatheringNow(a.page) + 3_600_000), notifyFriends: true });
+  await openMessages(b.page, 1);
+  const conversation = await openConversation(b.page, a.name);
+  await expect(conversation.getByRole('article')).toContainText(event.title);
+  await admin.ok('POST', `/api/admin/gatherings/${event.id}/takedown`, { version: event.version });
+  await expect(conversation.getByRole('article')).toContainText('취소됐어요');
+  await expect(messagesWindow(b.page)).not.toContainText(event.title);
+  const list = await conversations(b.page);
+  expect(JSON.stringify(list)).not.toContain(event.title);
+  expect(JSON.stringify(list)).toContain('이벤트 초대');
+  expect(JSON.stringify(await notifications(b.page))).not.toContain(event.title);
+  const response = await b.page.request.get(`/api/me/conversations/${list.items[0]!.id}/messages`);
+  expect(response.status()).toBe(200);
+  expect((await response.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'GATHERING_INVITE', body: '', gatheringId: event.id })]));
+  expect(b.navigations()).toBe(0);
+});
