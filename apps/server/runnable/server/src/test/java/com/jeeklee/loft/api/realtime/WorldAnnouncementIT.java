@@ -3,7 +3,6 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.studio.application.service.*;
 import com.jeeklee.loft.support.*;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
@@ -109,8 +108,10 @@ class WorldAnnouncementIT {
     }
 
     private void assertAnnouncementHint(StudioTestClient tab, String studio) throws Exception {
-        var hint = tab.next(ServerMessage::hasStudioAnnouncementsChanged);
+        var hint = tab.next(message -> message.hasStudioAnnouncementsChanged()
+                && message.getStudioAnnouncementsChanged().getStudioIdsList().contains(studio));
         assertThat(hint.getSeq()).isZero();
-        assertThat(hint.getStudioAnnouncementsChanged().getStudioId()).isEqualTo(studio);
+        assertThat(hint.hasScope()).isFalse();
+        assertThat(hint.getStudioAnnouncementsChanged().getStudioIdsList()).contains(studio);
     }
 }

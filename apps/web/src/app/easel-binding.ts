@@ -12,7 +12,11 @@ export function bindEaselSession(client: QueryClient, socket: Pick<SocketClient,
   };
   const offMessage = socket.onMessage(message => {
     if (message.body.case === 'studioAnnouncementsChanged') {
-      void refresh(easelKey(message.body.value.studioId)).catch(() => {});
+      const { studioId, studioIds } = message.body.value;
+      // Field 1 remains readable for older single-studio hints; field 2 batches current senders.
+      for (const id of new Set([...studioIds, studioId].filter(Boolean))) {
+        void refresh(easelKey(id)).catch(() => {});
+      }
     }
   });
   const offStatus = socket.onStatus(status => {
