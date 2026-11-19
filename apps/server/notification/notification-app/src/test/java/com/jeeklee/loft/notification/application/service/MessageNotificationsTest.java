@@ -51,6 +51,29 @@ class MessageNotificationsTest {
     }
 
     @Test
+    void takedownRedactsOnlyMatchingLatestPreviewsKeepsCountAndReadStateAndPushesOnce() {
+        send(LUNA, SOL, M1, "이벤트 초대: 공연");
+        send(LUNA, SOL, M2, "이벤트 초대: 음악");
+        send(LUNA, EVE, M3, "이벤트 초대: 공연");
+        repository.rows.replaceAll(n -> n.recipient().value().equals(EVE) ? n.markRead(clock.instant()) : n);
+        pushed.clear();
+        notifications.redactPreviews(List.of(M1, M3), List.of(SOL, EVE), "이벤트 초대");
+        assertThat(message(inbox(SOL).getFirst()).preview()).isEqualTo("이벤트 초대: 음악");
+        var item = inbox(EVE).getFirst();
+        assertThat(message(item).preview()).isEqualTo("이벤트 초대");
+        assertThat(message(item).count()).isOne();
+        assertThat(item.readAt()).isNotNull();
+        assertThat(pushed).containsOnlyKeys(EVE);
+        assertThat(pushed.get(EVE)).containsExactly(item.id().value());
+        pushed.clear();
+        notifications.redactPreviews(List.of(M1, M3), List.of(SOL, EVE), "이벤트 초대");
+        assertThat(pushed).isEmpty();
+        notifications.redactPreviews(List.of(M2), List.of(SOL), "이벤트 초대");
+        assertThat(message(inbox(SOL).getFirst()).count()).isEqualTo(2);
+        assertThat(message(inbox(SOL).getFirst()).preview()).isEqualTo("이벤트 초대");
+    }
+
+    @Test
     void theFirstMessageCreatesAnUnreadItemAtTheMessageTime() {
         Instant sentAt = clock.instant().minusMillis(5);
         notifications.received(SOL, LUNA, CONV, M1, "안녕", sentAt);

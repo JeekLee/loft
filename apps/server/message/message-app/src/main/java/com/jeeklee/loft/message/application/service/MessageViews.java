@@ -113,10 +113,7 @@ public class MessageViews {
             last = dao.message(lastId)
                     .filter(m -> m.createdAt().isAfter(cutoff))
                     .map(m -> new ConversationSummary.LastMessage(
-                            m.id().value(),
-                            m.senderId().equals(viewer),
-                            m.body().preview(),
-                            m.createdAt()))
+                            m.id().value(), m.senderId().equals(viewer), m.preview(), m.createdAt(), m.kind()))
                     .orElse(null);
         }
         // One refusal mapping for summaries and lookups, so the two can never drift apart (W1 re-review m1).

@@ -35,6 +35,8 @@ final class MessageEntityMapper {
                 MessageBody.stored(row.body()),
                 row.clientId(),
                 row.countsTowardQuota(),
-                row.createdAt());
+                row.createdAt(),
+                row.kind(),
+                row.gatheringId());
     }
 }

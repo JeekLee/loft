@@ -45,12 +45,12 @@ async function setup(page: Page, { items = [] as Item[], url = "/" } = {}) {
   });
   // Just enough of the 쪽지함 REST (R10) for one conversation with 모래.
   const summary = (unreadCount: number) => ({ id: CONVERSATION, counterpart: { ...SAND, friend: true, deleted: false }, unreadCount, canSend: true, refusal: null,
-    lastMessage: { id: lines[1]!.id, senderIsMe: false, preview: lines[1]!.body, createdAt: lines[1]!.createdAt } });
+    lastMessage: { kind: "TEXT", id: lines[1]!.id, senderIsMe: false, preview: lines[1]!.body, createdAt: lines[1]!.createdAt } });
   let unread = 2;
   await page.route(/\/api\/me\/conversations(\/|\?|$)/, async route => {
     const path = decodeURIComponent(new URL(route.request().url()).pathname.replace("/api/me/conversations", ""));
     if (path === "") return route.fulfill({ json: { items: [summary(unread)], unreadConversations: unread ? 1 : 0, nextBefore: null } });
-    if (path === `/${CONVERSATION}/messages`) return route.fulfill({ json: { conversation: summary(unread), items: lines.map(line => ({ ...line, conversationId: CONVERSATION, senderId: SAND.userId })).reverse(), counterpartReadUpTo: null, nextBefore: null } });
+    if (path === `/${CONVERSATION}/messages`) return route.fulfill({ json: { conversation: summary(unread), items: lines.map(line => ({ ...line, kind: "TEXT", gatheringId: null, conversationId: CONVERSATION, senderId: SAND.userId })).reverse(), counterpartReadUpTo: null, nextBefore: null } });
     if (path === `/${CONVERSATION}/read`) {
       requests.conversationReads.push({ id: CONVERSATION, upTo: (route.request().postDataJSON() as { upTo: string }).upTo });
       unread = 0;

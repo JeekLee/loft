@@ -1,6 +1,7 @@
 package com.jeeklee.loft.message.api;
 
 import com.jeeklee.loft.message.application.service.*;
+import com.jeeklee.loft.message.domain.model.MessageKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.*;
@@ -79,7 +80,10 @@ public final class MessageResponses {
             String preview,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            Instant createdAt) {}
+            Instant createdAt,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            MessageKind kind) {}
 
     @Schema(name = "ConversationSummary")
     public record Summary(
@@ -111,7 +115,8 @@ public final class MessageResponses {
                     CounterpartView.of(s.counterpart()),
                     last == null
                             ? null
-                            : new LastMessageView(last.id(), last.senderIsMe(), last.preview(), last.createdAt()),
+                            : new LastMessageView(
+                                    last.id(), last.senderIsMe(), last.preview(), last.createdAt(), last.kind()),
                     s.unreadCount(),
                     s.canSend(),
                     s.refusal());
@@ -133,9 +138,16 @@ public final class MessageResponses {
             String body,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            Instant createdAt) {
+            Instant createdAt,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            MessageKind kind,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            String gatheringId) {
         static Item of(MessageItem m) {
-            return new Item(m.id(), m.conversationId(), m.senderId(), m.body(), m.createdAt());
+            return new Item(
+                    m.id(), m.conversationId(), m.senderId(), m.body(), m.createdAt(), m.kind(), m.gatheringId());
         }
     }
 

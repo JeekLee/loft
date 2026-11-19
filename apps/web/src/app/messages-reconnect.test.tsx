@@ -17,9 +17,9 @@ vi.mock("@/shared/lib/media", async importOriginal => ({ ...await importOriginal
 const NOW = Date.parse("2026-11-16T10:00:00Z");
 const luna = { userId: "luna", displayName: "루나", tag: "2620", friend: false, deleted: false };
 const summary = (over: Partial<ConversationSummary> = {}): ConversationSummary => ({
-  id: "c1", counterpart: luna, lastMessage: { id: "m2", senderIsMe: false, preview: "곡 제목 알 수 있을까요?", createdAt: "2026-11-16T09:50:00Z" }, unreadCount: 1, canSend: true, refusal: null, ...over,
+  id: "c1", counterpart: luna, lastMessage: { kind: "TEXT", id: "m2", senderIsMe: false, preview: "곡 제목 알 수 있을까요?", createdAt: "2026-11-16T09:50:00Z" }, unreadCount: 1, canSend: true, refusal: null, ...over,
 });
-const item = (id: string, senderId: string, body = id, createdAt = "2026-11-16T09:40:00Z"): MessageItem => ({ id, conversationId: "c1", senderId, body, createdAt });
+const item = (id: string, senderId: string, body = id, createdAt = "2026-11-16T09:40:00Z"): MessageItem => ({ kind: "TEXT", gatheringId: null, id, conversationId: "c1", senderId, body, createdAt });
 
 function setup({ thread, list = [summary()], visible = true }: { thread?: Partial<ConversationThread>; list?: ConversationSummary[]; visible?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -27,7 +27,7 @@ function setup({ thread, list = [summary()], visible = true }: { thread?: Partia
   client.setQueryData(blocksQueryKey, []);
   vi.spyOn(messageApi, "list").mockResolvedValue({ items: list, unreadConversations: list.filter(c => c.unreadCount > 0).length, nextBefore: null });
   vi.spyOn(messageApi, "thread").mockResolvedValue({ conversation: summary(), items: [item("m2", "luna", "아까 홀에서 튼\n곡 제목 알 수 있을까요? https://example.com/" + "x".repeat(80), "2026-11-16T09:50:00Z"), item("m1", "me", "안녕")], counterpartReadUpTo: null, nextBefore: null, ...thread });
-  const read = vi.spyOn(messageApi, "read").mockImplementation(async (id, upTo) => ({ unreadConversations: 0, conversation: summary({ id, unreadCount: 0, lastMessage: { id: upTo, senderIsMe: false, preview: "x", createdAt: "2026-11-16T09:50:00Z" } }) }));
+  const read = vi.spyOn(messageApi, "read").mockImplementation(async (id, upTo) => ({ unreadConversations: 0, conversation: summary({ id, unreadCount: 0, lastMessage: { kind: "TEXT", id: upTo, senderIsMe: false, preview: "x", createdAt: "2026-11-16T09:50:00Z" } }) }));
   let state: DocumentVisibilityState = visible ? "visible" : "hidden";
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => state);
   const world = createWorld({ now: () => NOW });

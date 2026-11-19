@@ -166,12 +166,12 @@ export function applyMessagePush(client: QueryClient, push: MessagesChanged): vo
     conversation: {
       id: summary.id,
       counterpart: { userId: summary.counterpart.userId, displayName: summary.counterpart.displayName ?? null, tag: summary.counterpart.tag ?? null, friend: summary.counterpart.friend, deleted: summary.counterpart.deleted },
-      lastMessage: summary.lastMessage ? { id: summary.lastMessage.id, senderIsMe: summary.lastMessage.senderIsMe, preview: summary.lastMessage.preview, createdAt: iso(summary.lastMessage.createdAtMs) } : null,
+      lastMessage: summary.lastMessage ? { id: summary.lastMessage.id, senderIsMe: summary.lastMessage.senderIsMe, preview: summary.lastMessage.preview, createdAt: iso(summary.lastMessage.createdAtMs), kind: summary.lastMessage.kind === "GATHERING_INVITE" ? "GATHERING_INVITE" : "TEXT" } : null,
       unreadCount: summary.unreadCount,
       canSend: summary.canSend,
       refusal: summary.refusal ?? null,
     },
-    added: push.added.map(item => ({ id: item.id, conversationId: item.conversationId, senderId: item.senderId, body: item.body, createdAt: iso(item.createdAtMs) })),
+    added: push.added.map(item => ({ id: item.id, conversationId: item.conversationId, senderId: item.senderId, body: item.body, createdAt: iso(item.createdAtMs), kind: item.kind === "GATHERING_INVITE" ? "GATHERING_INVITE" : "TEXT", gatheringId: item.gatheringId ?? null })),
     counterpartReadUpTo: push.counterpartReadUpTo ?? null,
     unreadConversations: push.unreadConversations,
   });

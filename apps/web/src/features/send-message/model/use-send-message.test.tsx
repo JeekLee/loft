@@ -15,7 +15,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.mocked(applyMessagesChange
 
 const summary: ConversationSummary = {
   id: "c1", counterpart: { userId: "luna", displayName: "루나", tag: "2620", friend: false, deleted: false },
-  lastMessage: { id: "m2", senderIsMe: true, preview: "안녕", createdAt: "2026-11-16T10:00:00Z" }, unreadCount: 0, canSend: true, refusal: null,
+  lastMessage: { kind: "TEXT", id: "m2", senderIsMe: true, preview: "안녕", createdAt: "2026-11-16T10:00:00Z" }, unreadCount: 0, canSend: true, refusal: null,
 };
 
 /**
@@ -34,7 +34,7 @@ it("applies the send answer with the push version from when the send started", a
     conversation: { id: "c2", counterpart: { userId: "sol", displayName: "솔", tag: "1111", friend: false, deleted: false }, unreadCount: 1, canSend: true },
     added: [], unreadConversations: 1,
   })));
-  answer({ conversation: summary, message: { id: "m2", conversationId: "c1", senderId: "me", body: "안녕", createdAt: "2026-11-16T10:00:00Z" } });
+  answer({ conversation: summary, message: { kind: "TEXT", gatheringId: null, id: "m2", conversationId: "c1", senderId: "me", body: "안녕", createdAt: "2026-11-16T10:00:00Z" } });
   await sending;
   const fromSend = vi.mocked(applyMessagesChanged).mock.calls.find(([, change]) => change.added.some(item => item.id === "m2"));
   expect(messagesPushVersion(client)).toBe(1);

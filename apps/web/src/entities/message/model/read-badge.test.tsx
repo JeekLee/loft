@@ -12,13 +12,13 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const summary = (id: string, lastId: string, unreadCount: number): ConversationSummary => ({
   id, counterpart: { userId: `user-${id}`, displayName: `이름${id}`, tag: "1234", friend: false, deleted: false },
-  lastMessage: { id: lastId, senderIsMe: false, preview: lastId, createdAt: "2026-11-16T03:00:00.000Z" }, unreadCount, canSend: true, refusal: null,
+  lastMessage: { kind: "TEXT", id: lastId, senderIsMe: false, preview: lastId, createdAt: "2026-11-16T03:00:00.000Z" }, unreadCount, canSend: true, refusal: null,
 });
 
 it("FWW m1: the read answer of an open thread never takes the ✉ badge back past a push that came during the read", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData<ConversationsData>(conversationsQueryKey, { pages: [{ items: [summary("x", "02-x", 1), summary("y", "01-y", 0)], unreadConversations: 1, nextBefore: null }], pageParams: [null] });
-  client.setQueryData<ThreadData>(threadQueryKey("x"), { pages: [{ conversation: summary("x", "02-x", 1), items: [{ id: "02-x", conversationId: "x", senderId: "other", body: "x", createdAt: "2026-11-16T03:00:00.000Z" }], counterpartReadUpTo: null, nextBefore: null }], pageParams: [null] });
+  client.setQueryData<ThreadData>(threadQueryKey("x"), { pages: [{ conversation: summary("x", "02-x", 1), items: [{ kind: "TEXT", gatheringId: null, id: "02-x", conversationId: "x", senderId: "other", body: "x", createdAt: "2026-11-16T03:00:00.000Z" }], counterpartReadUpTo: null, nextBefore: null }], pageParams: [null] });
   let answer: (result: ConversationReadResult) => void = () => {};
   const read = vi.spyOn(messageApi, "read").mockReturnValue(new Promise(resolve => { answer = resolve; }));
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;

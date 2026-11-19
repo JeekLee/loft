@@ -56,6 +56,20 @@ class GatheringServiceTest {
     }
 
     @Test
+    void invitationCountFinalizationPreservesARacedTakedownAndRedactsLateDeliveries() {
+        var created = create("22:00", "23:00");
+        var removed = service.takeDown(ADMIN, created.id().value(), created.version());
+        clearInvocations(redactor);
+        var counts = new GatheringInvitationCounts(memory, redactor, clock);
+        var finished = counts.record(created, 2);
+        assertThat(finished.invitedCount()).isEqualTo(2);
+        assertThat(finished.cancelReason()).isEqualTo(CancelReason.TAKEDOWN);
+        assertThat(finished.version()).isEqualTo(removed.version());
+        assertThat(finished.cancelledAt()).isEqualTo(removed.cancelledAt());
+        verify(redactor).redact(created.id().value());
+    }
+
+    @Test
     void studioListUsesOnlyTheVenueScopedVisibleQuery() {
         var dao = mock(GatheringDao.class);
         when(dao.visibleForVenue(STUDIO, NOW)).thenReturn(List.of());

@@ -2215,6 +2215,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             id: string;
+            /** @enum {string} */
+            kind: "TEXT" | "GATHERING_INVITE";
             /** @description One line, at most 80 code points */
             preview: string;
             senderIsMe: boolean;
@@ -2617,7 +2619,10 @@ export interface components {
             conversationId: string;
             /** Format: date-time */
             createdAt: string;
+            gatheringId: string | null;
             id: string;
+            /** @enum {string} */
+            kind: "TEXT" | "GATHERING_INVITE";
             /** Format: uuid */
             senderId: string;
         };

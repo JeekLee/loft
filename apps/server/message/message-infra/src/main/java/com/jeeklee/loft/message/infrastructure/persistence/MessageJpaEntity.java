@@ -1,5 +1,6 @@
 package com.jeeklee.loft.message.infrastructure.persistence;
 
+import com.jeeklee.loft.message.domain.model.MessageKind;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
@@ -20,6 +21,22 @@ class MessageJpaEntity {
 
     @Column(nullable = false, length = 2000)
     private String body;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 24)
+    private MessageKind kind;
+
+    @Column(name = "gathering_id", length = 36)
+    private @Nullable String gatheringId;
+
+    MessageKind kind() {
+        return kind;
+    }
+
+    @Nullable
+    String gatheringId() {
+        return gatheringId;
+    }
 
     @Column(name = "client_id")
     private @Nullable UUID clientId;

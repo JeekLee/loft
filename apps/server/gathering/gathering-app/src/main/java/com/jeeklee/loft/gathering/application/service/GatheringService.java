@@ -76,6 +76,12 @@ public class GatheringService {
     }
 
     public StudioGathering create(UUID actor, String key, boolean admin, GatheringCommand command) {
+        return createResult(actor, key, admin, command).gathering();
+    }
+
+    public record Created(StudioGathering gathering, boolean fresh) {}
+
+    public Created createResult(UUID actor, String key, boolean admin, GatheringCommand command) {
         // The client lock also serialises a reused clientId across two venues.
         gatherings.lock("client:" + actor + ":" + command.clientId());
         if (!admin) gatherings.lock("owner:" + actor);
@@ -85,7 +91,7 @@ public class GatheringService {
         if (previous.isPresent()) {
             var old = previous.orElseThrow();
             if (!old.venue().key().equals(key)) throw ExceptionCreator.create(GatheringErrorCode.INVALID_REQUEST);
-            return old;
+            return new Created(old, false);
         }
         var now = clock.instant();
         var gathering = StudioGathering.create(
@@ -103,7 +109,7 @@ public class GatheringService {
         checkSchedule(gathering, now);
         var saved = gatherings.save(gathering);
         changes.changed();
-        return saved;
+        return new Created(saved, true);
     }
 
     private StudioGathering locked(UUID actor, String id, boolean admin) {

@@ -219,6 +219,264 @@ class GatheringApiIT {
         return c;
     }
 
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.jeeklee.loft.message.application.service.GatheringInvitations invitations;
+
+    @Autowired
+    CommittedEventRecorder committed;
+
+    void befriend(UUID a, UUID b) {
+        jdbc.update(
+                "insert into loft.social_friendships(user_low,user_high,created_at) values "
+                        + "(least(?::uuid,?::uuid),greatest(?::uuid,?::uuid),?)",
+                a,
+                b,
+                a,
+                b,
+                Timestamp.from(clock.instant()));
+    }
+
+    @Test
+    void ownerCreateDeliversInviteCardsToEligibleFriendsAndReplyRemainsOrdinaryText() throws Exception {
+        var api = new MessageItSupport(http);
+        var second = api.login("invite-second@example.com", "둘째친구");
+        var nobody = api.login("invite-nobody@example.com", "수신거절");
+        befriend(owner.id(), other.id());
+        befriend(owner.id(), second.id());
+        befriend(owner.id(), nobody.id());
+        api.receive(nobody, "NOBODY");
+        var old = api.sent(other, owner.id(), "안녕")
+                .path("conversation")
+                .path("id")
+                .asText();
+        var ownerTab = socket(owner, false);
+        var otherTab = socket(other, false);
+        var secondTab = socket(second, false);
+        String body = payload(1, "21:00", "22:00");
+        var response = http.send("POST", "/api/me/studio/gatherings", owner.cookie(), body, true);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+        var created = tree(response);
+        var id = created.path("gathering").path("id").asText();
+        assertThat(created.path("invitedCount").asInt()).isEqualTo(2);
+        assertThat(created.path("gathering").path("invitedCount").asInt()).isEqualTo(2);
+        assertThat(tree(http.get("/api/me/studio/gatherings", owner.cookie()))
+                        .path("friendCount")
+                        .asInt())
+                .isEqualTo(3);
+        for (var tab : List.of(ownerTab, otherTab, secondTab)) {
+            var push = tab.next(ServerMessage::hasMessagesChanged).getMessagesChanged();
+            assertThat(push.getAddedList()).singleElement().satisfies(m -> {
+                assertThat(m.getKind()).isEqualTo("GATHERING_INVITE");
+                assertThat(m.getGatheringId()).isEqualTo(id);
+                assertThat(m.getBody()).isEqualTo("공연");
+            });
+            assertThat(push.getConversation().getLastMessage().getKind()).isEqualTo("GATHERING_INVITE");
+            assertThat(push.getConversation().getLastMessage().getPreview()).isEqualTo("이벤트 초대: 공연");
+        }
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.message where kind='GATHERING_INVITE'", Integer.class))
+                .isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.message where kind='GATHERING_INVITE' and counts_toward_quota",
+                        Integer.class))
+                .isZero();
+        var thread = tree(api.thread(other, old));
+        assertThat(thread.path("items").get(0).path("kind").asText()).isEqualTo("GATHERING_INVITE");
+        assertThat(thread.path("items").get(0).path("gatheringId").asText()).isEqualTo(id);
+        assertThat(thread.path("conversation").path("unreadCount").asInt()).isOne();
+        assertThat(tree(api.conversations(nobody)).path("items")).isEmpty();
+        assertThat(jdbc.queryForObject(
+                        "select payload->>'preview' from loft.notification where recipient_id=? and actor_id=? and kind='MESSAGE_RECEIVED'",
+                        String.class,
+                        other.id(),
+                        owner.id()))
+                .isEqualTo("이벤트 초대: 공연");
+        var replay = tree(http.send("POST", "/api/me/studio/gatherings", owner.cookie(), body, true));
+        assertThat(replay.path("invitedCount").asInt()).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.message where kind='GATHERING_INVITE'", Integer.class))
+                .isEqualTo(2);
+        // Normal TEXT replies use the same existing conversation and the usual policy/budgets.
+        var reply = api.sent(other, owner.id(), "시간 맞춰 갈게요");
+        assertThat(reply.path("message").path("kind").asText()).isEqualTo("TEXT");
+        assertThat(reply.path("message").path("gatheringId").isNull()).isTrue();
+        assertThat(reply.path("conversation").path("id").asText()).isEqualTo(old);
+        var edit = tree(http.send(
+                "PUT",
+                "/api/me/studio/gatherings/" + id,
+                owner.cookie(),
+                body.substring(0, body.length() - 1) + ",\"version\":0}",
+                true));
+        assertThat(edit.path("version").asInt()).isOne();
+        var cancel = http.send(
+                "POST", "/api/me/studio/gatherings/" + id + "/cancel", owner.cookie(), "{\"version\":1}", true);
+        assertThat(cancel.statusCode()).as(cancel.body()).isEqualTo(200);
+        assertThat(tree(http.get("/api/gatherings/" + id, other.cookie()))
+                        .path("state")
+                        .asText())
+                .isEqualTo("CANCELLED");
+        assertThat(tree(api.thread(other, old)).path("items")).hasSize(3);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.message where kind='GATHERING_INVITE'", Integer.class))
+                .isEqualTo(2);
+        assertThat(committed.events().stream()
+                        .filter(e -> e instanceof com.jeeklee.loft.message.application.event.MessageSent s
+                                && s.preview().equals("이벤트 초대: 공연")))
+                .hasSize(2);
+    }
+
+    @Test
+    void takedownRedactsButOwnerDeletionUsesTheExistingTombstoneRule() throws Exception {
+        var api = new MessageItSupport(http);
+        befriend(owner.id(), other.id());
+        var created = tree(
+                http.send("POST", "/api/me/studio/gatherings", owner.cookie(), payload(1, "21:00", "22:00"), true));
+        String id = created.path("gathering").path("id").asText();
+        var conversation =
+                tree(api.conversations(other)).path("items").get(0).path("id").asText();
+        var tab = socket(other, false);
+        var response =
+                http.send("POST", "/api/admin/gatherings/" + id + "/takedown", admin.cookie(), "{\"version\":0}", true);
+        assertThat(jdbc.queryForObject(
+                        "select payload->>'preview' from loft.notification where recipient_id=? and actor_id=? and kind='MESSAGE_RECEIVED'",
+                        String.class,
+                        other.id(),
+                        owner.id()))
+                .isEqualTo("이벤트 초대");
+        var inbox = tab.next(ServerMessage::hasNotificationsChanged).getNotificationsChanged();
+        assertThat(inbox.getUpsertedList()).singleElement().satisfies(n -> {
+            assertThat(n.getMessage().getPreview()).isEqualTo("이벤트 초대");
+            assertThat(n.getMessage().getCount()).isOne();
+        });
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        var thread = tree(api.thread(other, conversation));
+        assertThat(thread.path("items").get(0).path("body").asText()).isEmpty();
+        assertThat(thread.path("items").get(0).path("gatheringId").asText()).isEqualTo(id);
+        assertThat(thread.path("conversation")
+                        .path("lastMessage")
+                        .path("preview")
+                        .asText())
+                .isEqualTo("이벤트 초대");
+        assertThat(tree(http.get("/api/gatherings/" + id, other.cookie())).has("title"))
+                .isFalse();
+        assertThat(http.send("DELETE", "/api/me", owner.cookie(), null, true).statusCode())
+                .isEqualTo(204);
+        var tomb = tree(api.thread(other, conversation));
+        assertThat(tomb.path("items")).isEmpty();
+        assertThat(tomb.path("conversation").path("counterpart").path("deleted").asBoolean())
+                .isTrue();
+        assertThat(tomb.path("conversation").path("lastMessage").isNull()).isTrue();
+    }
+
+    @Test
+    void takedownDuringFanoutLeavesNoTitleInMessagesSummariesOrInboxAfterBothRequests() throws Exception {
+        befriend(owner.id(), other.id());
+        var entered = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var gatheringId = new java.util.concurrent.atomic.AtomicReference<String>();
+        org.mockito.Mockito.doAnswer(call -> {
+                    gatheringId.set(call.getArgument(1));
+                    entered.countDown();
+                    assertThat(resume.await(10, TimeUnit.SECONDS)).isTrue();
+                    return call.callRealMethod();
+                })
+                .when(invitations)
+                .send(
+                        org.mockito.ArgumentMatchers.eq(owner.id()),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyCollection());
+        var pool = Executors.newSingleThreadExecutor();
+        String body = payload(1, "21:00", "22:00");
+        var creating = pool.submit(() -> http.send("POST", "/api/me/studio/gatherings", owner.cookie(), body, true));
+        try {
+            assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+            var takenDown = http.send(
+                    "POST",
+                    "/api/admin/gatherings/" + gatheringId.get() + "/takedown",
+                    admin.cookie(),
+                    "{\"version\":0}",
+                    true);
+            assertThat(takenDown.statusCode()).as(takenDown.body()).isEqualTo(200);
+            resume.countDown();
+            var response = creating.get(10, TimeUnit.SECONDS);
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+            assertThat(tree(response).path("invitedCount").asInt()).isOne();
+            assertThat(tree(response).path("gathering").path("state").asText()).isEqualTo("CANCELLED");
+            var api = new MessageItSupport(http);
+            var conversation = tree(api.conversations(other)).path("items").get(0);
+            assertThat(conversation.path("lastMessage").path("preview").asText())
+                    .isEqualTo("이벤트 초대");
+            assertThat(tree(api.thread(other, conversation.path("id").asText()))
+                            .path("items")
+                            .get(0)
+                            .path("body")
+                            .asText())
+                    .isEmpty();
+            assertThat(jdbc.queryForObject(
+                            "select payload->>'preview' from loft.notification where recipient_id=? and actor_id=? and kind='MESSAGE_RECEIVED'",
+                            String.class,
+                            other.id(),
+                            owner.id()))
+                    .isEqualTo("이벤트 초대");
+            assertThat(jdbc.queryForObject(
+                            "select invited_count from loft.gathering where id=?", Integer.class, gatheringId.get()))
+                    .isOne();
+        } finally {
+            resume.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void concurrentInvitationsShareTheM22PairLocksAndTheRollingCapSurvivesRealPersistence() throws Exception {
+        befriend(owner.id(), other.id());
+        var pool = Executors.newFixedThreadPool(2);
+        var ready = new CountDownLatch(2);
+        var go = new CountDownLatch(1);
+        try {
+            Callable<Integer> send = () -> {
+                ready.countDown();
+                assertThat(go.await(5, TimeUnit.SECONDS)).isTrue();
+                return invitations.send(owner.id(), "cap-gathering", "공연", List.of(other.id()));
+            };
+            var a = pool.submit(send);
+            var b = pool.submit(send);
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+            assertThat(a.get(10, TimeUnit.SECONDS) + b.get(10, TimeUnit.SECONDS))
+                    .isOne();
+        } finally {
+            go.countDown();
+            pool.shutdownNow();
+        }
+        assertThat(invitations.send(owner.id(), "another-gathering", "공연", List.of(other.id())))
+                .isZero();
+        ((GatheringClock) clock).set(clock.instant().plus(Duration.ofHours(24)).minusMillis(1));
+        assertThat(invitations.send(owner.id(), "another-gathering", "공연", List.of(other.id())))
+                .isZero();
+        ((GatheringClock) clock).set(clock.instant().plusMillis(1));
+        assertThat(invitations.send(owner.id(), "cap-gathering", "공연", List.of(other.id())))
+                .isZero();
+        assertThat(invitations.send(owner.id(), "another-gathering", "공연", List.of(other.id())))
+                .isOne();
+        CLOCK_STEP.addAndGet(25); // Next test's injected clock must remain beyond IDs minted here.
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.message where kind='GATHERING_INVITE'", Integer.class))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void adminCreateNeverFansOutEvenWhenNotifyFriendsWasSubmitted() throws Exception {
+        befriend(admin.id(), other.id());
+        var response = http.send(
+                "POST", "/api/admin/gatherings?venue=hall", admin.cookie(), payload(1, "21:00", "22:00"), true);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+        assertThat(tree(response).path("invitedCount").asInt()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from loft.message", Integer.class))
+                .isZero();
+    }
+
     @Test
     void studioVisibleListExcludesOtherVenuesCancelledEndedAndBeyondHorizon() throws Exception {
         var running = live();

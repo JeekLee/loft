@@ -1,5 +1,6 @@
 package com.jeeklee.loft.message.application.service;
 
+import com.jeeklee.loft.message.domain.model.MessageKind;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
@@ -14,5 +15,5 @@ public record ConversationSummary(
         int unreadCount,
         boolean canSend,
         @Nullable String refusal) {
-    public record LastMessage(String id, boolean senderIsMe, String preview, Instant createdAt) {}
+    public record LastMessage(String id, boolean senderIsMe, String preview, Instant createdAt, MessageKind kind) {}
 }

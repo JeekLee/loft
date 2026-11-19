@@ -35,6 +35,9 @@ public interface ConversationRepository {
      */
     Participant markRead(ConversationId id, UserId reader, MessageId upTo, Instant cutoff);
 
+    /** Redacts invitation bodies, locking conversation rows before message rows. Returns changed conversations. */
+    List<Message> redactInvitations(String gatheringId);
+
     record Tombstone(ConversationId conversationId, UserId counterpart) {}
 
     /**

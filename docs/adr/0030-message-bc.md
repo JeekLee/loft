@@ -260,3 +260,16 @@ inbox and the admin reports list. Rolling the code back is therefore: stop the s
 kind 6/7 notification rows, move the MESSAGE reports to `loft.m22_rollback_message_reports`), then `deploy.sh
 --rollback <sha>`. The pre-deploy backup (ADR-0029) is restored only when the database itself is damaged, because it
 drops everything written since the deploy. Procedure and SQL: `docs/runbooks/db-backup-restore.md` "M22 코드 롤백".
+
+## M23 초대 쪽지
+
+`MessageKind`는 TEXT와 GATHERING_INVITE다. TEXT에는 gatheringId가 없고 초대에는 반드시 있다(DB iff CHECK). 초대 본문은 보낼 때 제목 1–40자이며 TAKEDOWN 때만 빈 문자열로 지운다. `Message.preview()`가 "이벤트 초대: 제목"을 만들고 지운 초대는 "이벤트 초대"로 만든다. REST MessageItem은 kind/gatheringId, lastMessage는 kind를 추가하며 proto는 MessageItem 6/7, ConversationLastMessage.kind 5를 추가한다. 기존 클라이언트는 본문을 평문으로 읽을 수 있다.
+
+`GatheringInvitations.send`는 수신자마다 REQUIRES_NEW의 짧은 트랜잭션을 쓴다. 여러 쌍의 사용자 잠금을 한 트랜잭션에 모으면 전역 순서가 깨질 수 있으므로 배치를 쓰지 않는다. M22 `lockUsers`가 PostgreSQL에서 정렬한 distinct hashtext 키 순서로 두 사람의 advisory 잠금을 잡는다. 이후 대화 행 → 쪽지 → 참가자 순서와 append, MessageSent(BEFORE_COMMIT inbox collapse), MessageChanges(after commit push)를 그대로 쓴다. 삭제/차단 양방향/NOBODY/FRIENDS 정책을 재사용하고 친구 여부를 social 포트로 다시 읽는다. 초대는 비친구 할당량과 R9/R28 예산을 소비하지 않는다.
+
+마지막 rolling 24시간에 같은 소유자→수신자 초대가 있으면 조용히 건너뛴다. (sender_id,conversation_id,created_at) 부분 색인이 이를 조회하며 (gathering_id,conversation_id) 부분 unique가 영구 중복 방어다. 취소/수정은 보내거나 지우지 않는다. 탈퇴는 기존 M22 R13처럼 대화의 모든 쪽지를 지우고 상대에게 tombstone을 남긴다. TAKEDOWN의 redact는 대화 id 순으로 행을 잠근 뒤 쪽지 본문만 지우고 요약 갱신을 커밋 뒤 보낸다.
+
+message BC에는 gathering id만 저장한다. 일정·현재 상태·장소는 gathering REST에서 웹이 읽으므로 message → gathering 의존이 없고 BC 그래프가 순환하지 않는다. 알림 BC의 기존 MessageSent collapse는 kind를 알 필요 없이 message-domain이 만든 preview를 그대로 저장한다.
+
+M23 R28: TAKEDOWN도 inbox에 제목을 남기지 않는다. message-app은 같은 redact 트랜잭션에서 `MessagesRedacted(messageIds, recipientIds, preview)`를 발행하며 notification-infra의 기존 message 이벤트 어댑터가 BEFORE_COMMIT에 받는다. MESSAGE_RECEIVED의 현재 lastMessageId가 그 id 중 하나인 행만 "이벤트 초대"로 바꾸고 AFTER_COMMIT에 upsert한다. 읽은 행도 지우며 count/read state는 유지한다. 더 새 쪽지로 collapse된 preview는 건드리지 않는다. 새 알림 종류·스키마·BC 간선은 없다. 잠금은 대화 → 쪽지 → 알림 순서다.
+R28의 지우기 전용 리스너는 messages 플래그와 독립적이다. 플래그가 꺼져 있는 동안 내린 초대도, 나중에 플래그를 다시 켰을 때 옛 제목을 노출하지 않는다. 새 쪽지 알림 생성은 기존처럼 messages 플래그에 묶여 있다.

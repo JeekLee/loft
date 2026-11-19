@@ -22,11 +22,23 @@ class WorldMessagePusherTest {
             new ConversationSummary(
                     "c",
                     new Counterpart(other, "솔라", "1234", true, false),
-                    new ConversationSummary.LastMessage("m", false, "안녕 둘째", Instant.ofEpochMilli(1234)),
+                    new ConversationSummary.LastMessage(
+                            "m",
+                            false,
+                            "안녕 둘째",
+                            Instant.ofEpochMilli(1234),
+                            com.jeeklee.loft.message.domain.model.MessageKind.TEXT),
                     2,
                     false,
                     "MSG-005"),
-            List.of(new MessageItem("m", "c", other, "안녕\n둘째", Instant.ofEpochMilli(1234))),
+            List.of(new MessageItem(
+                    "m",
+                    "c",
+                    other,
+                    "안녕\n둘째",
+                    Instant.ofEpochMilli(1234),
+                    com.jeeklee.loft.message.domain.model.MessageKind.TEXT,
+                    null)),
             "m0",
             3);
 
