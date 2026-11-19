@@ -77,8 +77,10 @@ html:has(.game-shell[data-phone]), body:has(.game-shell[data-phone]) { overflow:
 .game-shell[data-phone="portrait"] [data-studio-panel] { height: 100% !important; min-height: 0 !important; }
 .game-shell[data-phone="portrait"] [data-studio-panel] > :is([data-now-playing], [role="tablist"]) { flex-shrink: 0; }
 .game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--phone-gap); padding: var(--phone-gap); }
-.game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] > :first-child,
-.game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] > :last-child { grid-column: 1 / -1; }
+/* Only metadata and progress share a row; optional lanes must not displace the stage. */
+.game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] > [data-playlist-lane],
+.game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] > [data-now-stage],
+.game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] > [data-now-controls] { grid-column: 1 / -1; }
 
 .game-shell[data-phone="portrait"] [data-studio-panel] > [role="tabpanel"] { overflow: auto; }
 .game-shell[data-phone="portrait"] [data-play-queue] { height: auto; min-height: 100%; }
