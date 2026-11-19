@@ -61,6 +61,29 @@ async function capture(page: Page, name: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.LOFT_WI_EVIDENCE) { await mkdir(process.env.LOFT_WI_EVIDENCE, { recursive: true }); await page.screenshot({ path: `${process.env.LOFT_WI_EVIDENCE}/${name}.png`, fullPage: true }); }
 }
+/** Establish a settled-layout reading position before a response can change the scroll extent. */
+async function scrollThread(page: Page, destination: { messageId: string } | { bottomGap: number }) {
+  if ('messageId' in destination) await page.locator(`[data-message-id="${destination.messageId}"]`).waitFor({ state: 'attached' });
+  await page.evaluate(() => document.fonts.ready);
+  return page.locator('[data-message-thread]').evaluate(async (el, destination) => {
+    // The existing product observer is registered first. Its initial content measurement must finish
+    // before an imperative test scroll is treated as a user's established reading position.
+    await new Promise<void>(resolve => {
+      const observer = new ResizeObserver(() => { observer.disconnect(); resolve(); });
+      observer.observe(el.firstElementChild!);
+    });
+    await new Promise<void>(resolve => {
+      const onScroll = () => resolve();
+      el.addEventListener('scroll', onScroll, { once: true });
+      const before = el.scrollTop;
+      if ('bottomGap' in destination) el.scrollTop = el.scrollHeight - el.clientHeight - destination.bottomGap;
+      else Array.from(el.querySelectorAll<HTMLElement>('[data-message-id]')).find(row => row.dataset.messageId === destination.messageId)!.scrollIntoView({ block: 'center' });
+      // No changed offset means the requested position was already established and emits no event.
+      if (el.scrollTop === before) { el.removeEventListener('scroll', onScroll); resolve(); }
+    });
+    return el.scrollHeight - el.clientHeight - el.scrollTop;
+  }, destination);
+}
 for (const width of [1920, 412]) {
   test.describe(`${width}px invitation`, () => {
     test.use({ viewport: { width, height: width === 1920 ? 1080 : 892 } });
@@ -125,7 +148,7 @@ for (const width of [1920, 412]) {
       try {
         await page.getByRole('button', { name: /^쪽지함 ·/ }).click(); await page.getByRole('button', { name: /새벽/ }).click();
         const last = page.locator('[data-message-id="n000"]');
-        if (history) await last.evaluate(el => el.scrollIntoView({ block: 'center' }));
+        if (history) await scrollThread(page, { messageId: 'n000' });
         await expect(last).toBeVisible();
         const card = page.locator('[data-invite-state="LOADING"]'); await expect(card.getByRole('status')).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
@@ -147,7 +170,7 @@ for (const width of [1920, 412]) {
       await page.getByRole('button', { name: /^쪽지함 ·/ }).click(); await page.getByRole('button', { name: /새벽/ }).click();
       await expect(page.locator('[data-invite-state="SCHEDULED"]')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      await page.locator('[data-message-thread]').evaluate(el => { el.scrollTop = el.scrollHeight - el.clientHeight - 40; });
+      expect(await scrollThread(page, { bottomGap: 40 })).toBe(40);
       const target = page.locator('[data-message-id="n000"]'); await expect(target).toBeVisible(); const before = await target.boundingBox();
       Object.assign(server.state.gathering, { state: 'CANCELLED', cancelReason: 'TAKEDOWN' });
       world.send({ body: { case: 'gatheringsChanged', value: { revision: 1n } } });
