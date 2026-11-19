@@ -6,32 +6,35 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jeeklee.loft.playback.application.port.ChannelAudience;
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
 import com.jeeklee.loft.studio.domain.model.MemberId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.support.PlaybackAudienceTestConfig;
 import java.net.http.HttpResponse;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @IntegrationTest
+@Import(PlaybackAudienceTestConfig.class)
 @ActiveProfiles("e2e")
 @TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
 class StudioPlaylistApiIT {
     @MockitoBean
     SoundCloudMetadata soundcloud;
 
-    @MockitoBean
-    ChannelAudience audience;
+    @Autowired
+    PlaybackAudienceTestConfig.Audience audience;
 
     @Autowired
     StudioApplicationService applications;
@@ -54,8 +57,14 @@ class StudioPlaylistApiIT {
     LoftHttp http;
     String admin;
 
+    @AfterEach
+    void resetAudience() {
+        audience.reset();
+    }
+
     @BeforeEach
     void setup() {
+        audience.reset();
         http = new LoftHttp(port);
         admin = http.devLogin("owner@example.com", "사장님");
         when(soundcloud.lookup(any())).thenAnswer(call -> {
@@ -81,7 +90,7 @@ class StudioPlaylistApiIT {
                 send("POST", path, admin, "{\"source\":\"UPLOAD\",\"uploadId\":\"" + UUID.randomUUID() + "\"}"),
                 404,
                 "PLY-013");
-        when(audience.isInside(any(), any())).thenReturn(true);
+        audience.inside(true);
         assertThat(http.get(path, guest).statusCode()).isEqualTo(200);
         code(send("DELETE", path + "/" + id, guest, null), 403, "PLY-006");
         code(send("PUT", path + "/" + id + "/position", guest, "{\"index\":1}"), 403, "PLY-006");
@@ -89,7 +98,7 @@ class StudioPlaylistApiIT {
         var second = send("POST", path, admin, song().replace("/song", "/second"));
         assertThat(second.statusCode()).as(second.body()).isEqualTo(201);
         // Feed the same authoritative occupancy transition the world adapter emits.
-        when(audience.isOccupied(any())).thenReturn(true);
+        audience.occupied(true);
         engine.occupancyChanged(com.jeeklee.loft.playback.domain.model.ChannelId.studio("public-1"), true);
         send("PUT", path + "/" + id + "/position", admin, "{\"index\":0}");
         JsonNode playback =
@@ -102,7 +111,7 @@ class StudioPlaylistApiIT {
         String skip = "/api/studios/public-1/playback/skip";
         String expected = "{\"itemId\":\"" + id + "\"}";
         code(send("POST", skip, guest, expected), 403, "PLY-006");
-        when(audience.isInside(any(), any())).thenReturn(false);
+        audience.inside(false);
         assertThat(send("POST", skip, admin, expected).statusCode()).isEqualTo(204);
 
         JsonNode summary =
@@ -130,7 +139,7 @@ class StudioPlaylistApiIT {
         assertThat(http.get(path, owner).statusCode()).isEqualTo(200);
         code(http.get(path, guest), 403, "PLY-005");
         code(send("POST", path, admin, song()), 403, "PLY-006");
-        when(audience.isInside(any(), any())).thenReturn(true);
+        audience.inside(true);
         assertThat(http.get(path, guest).statusCode()).isEqualTo(200);
         code(send("POST", path, guest, song()), 403, "PLY-006");
     }
@@ -146,7 +155,7 @@ class StudioPlaylistApiIT {
         String oldPath = "/api/studios/" + oldStudio.studioId().value();
         assertThat(send("POST", oldPath + "/playlist", owner, song()).statusCode())
                 .isEqualTo(201);
-        when(audience.isInside(any(), any())).thenReturn(true);
+        audience.inside(true);
         assertThat(send("POST", oldPath + "/queue", owner, song()).statusCode()).isEqualTo(201);
         switch (mode) {
             case "return" -> allocation.returnStudio(ownerId);

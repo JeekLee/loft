@@ -21,12 +21,14 @@ import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @IntegrationTest
+@Import(PlaybackAudienceTestConfig.class)
 @ActiveProfiles("e2e")
 @TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
 class LibraryApiIT {
@@ -36,8 +38,8 @@ class LibraryApiIT {
     @MockitoBean
     SoundCloudMetadata soundcloud;
 
-    @MockitoBean
-    ChannelAudience audience;
+    @Autowired
+    PlaybackAudienceTestConfig.Audience audience;
 
     @LocalServerPort
     int port;
@@ -75,13 +77,14 @@ class LibraryApiIT {
 
     @BeforeEach
     void setup() {
+        audience.reset();
         http = new LoftHttp(port);
         session = http.devLogin("library@example.com", "가방");
         owner = users.findByGoogleSubject("dev:library@example.com")
                 .orElseThrow()
                 .id()
                 .value();
-        when(audience.isInside(any(), any())).thenReturn(true);
+        audience.inside(true);
         metadata();
         cleanPublic("public-1");
         cleanPublic("public-2");
@@ -89,12 +92,16 @@ class LibraryApiIT {
 
     @AfterEach
     void cleanup() {
-        cleanPublic("public-1");
-        cleanPublic("public-2");
+        try {
+            cleanPublic("public-1");
+            cleanPublic("public-2");
+        } finally {
+            audience.reset();
+        }
     }
 
     void cleanPublic(String studio) {
-        when(audience.isInside(any(), any())).thenReturn(true);
+        audience.inside(true);
         var actor = new com.jeeklee.loft.playback.application.service.Actor(
                 new com.jeeklee.loft.playback.domain.model.MemberId(owner), "가방", true);
         var channel = ChannelId.studio(studio);
@@ -277,7 +284,7 @@ class LibraryApiIT {
         String id = bagSong("playing");
         assertThat(tree(batch("public-1", "QUEUE", List.of(id))).path("added")).hasSize(1);
         var channel = ChannelId.studio("public-1");
-        when(audience.isOccupied(any())).thenReturn(true);
+        audience.occupied(true);
         try {
             engine.occupancyChanged(channel, true);
             assertThat(engine.stateOf(channel).nowPlaying()).isNotNull();
@@ -286,7 +293,7 @@ class LibraryApiIT {
                             .asText())
                     .isEqualTo("DUPLICATE");
         } finally {
-            when(audience.isOccupied(any())).thenReturn(false);
+            audience.occupied(false);
             engine.occupancyChanged(channel, false);
         }
     }
@@ -329,7 +336,7 @@ class LibraryApiIT {
                 400,
                 "LIB-011");
         code(batch("missing", "QUEUE", List.of(id)), 404, "PLY-010");
-        when(audience.isInside(any(), any())).thenReturn(false);
+        audience.inside(false);
         code(batch("public-1", "QUEUE", List.of(id)), 403, "PLY-005");
         code(batch("public-1", "PLAYLIST", List.of(id)), 403, "PLY-006");
         var member = new com.jeeklee.loft.studio.domain.model.MemberId(owner);
@@ -643,7 +650,7 @@ class LibraryApiIT {
     @Test
     void queueFullAndOutsideErrorsMatchExistingQueue() {
         String id = tree(save(List.of())).path("id").asText();
-        when(audience.isInside(any(), any())).thenReturn(false);
+        audience.inside(false);
         var bag = send("POST", "/items/" + id + "/enqueue", Map.of("studioId", "public-1"));
         var original = http.send(
                 "POST",
@@ -654,7 +661,7 @@ class LibraryApiIT {
         assertThat(bag.statusCode()).isEqualTo(original.statusCode());
         assertThat(tree(bag).path("code")).isEqualTo(tree(original).path("code"));
         code(bag, 403, "PLY-005");
-        when(audience.isInside(any(), any())).thenReturn(true);
+        audience.inside(true);
         for (int i = 0; i < 5; i++)
             assertThat(send("POST", "/items/" + id + "/enqueue", Map.of("studioId", "public-1"))
                             .statusCode())
