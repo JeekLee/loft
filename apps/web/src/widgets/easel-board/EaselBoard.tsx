@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnnouncementCard } from '@/entities/studio-announcement';
-import { GatheringRow, gatheringApi, gatheringKeys, useGatheringQuery, deriveGatheringState, systemNow } from '@/entities/gathering';
+import { GatheringRow, gatheringApi, gatheringKeys, useGatheringQuery, deriveGatheringState, systemNow, scheduleGatheringRefresh } from '@/entities/gathering';
 import { useWorld } from '@/entities/world';
 import { closeEasel, useActiveWindow, useWorldWindowShortcut } from '@/features/game-shell';
 import { openReportDoorPhoto } from '@/features/report-user';
@@ -12,18 +12,21 @@ import { GameWindow } from '@/shared/ui/window';
 import { easelKey, readEasel } from './api';
 import './easel.css';
 
-export function EaselBoard() {
+export function EaselBoard({ now = systemNow }: { now?: () => number } = {}) {
   const active = useActiveWindow(s => s.active);
   if (!features.studioEvents || active?.kind !== 'easel') return null;
-  return <OpenEasel key={active.studioId} studioId={active.studioId} slot={active.slot} />;
+  return <OpenEasel key={active.studioId} studioId={active.studioId} slot={active.slot} now={now} />;
 }
-function OpenEasel({ studioId, slot }: { studioId: string; slot: number }) {
+function OpenEasel({ studioId, slot, now: readNow }: { studioId: string; slot: number; now: () => number }) {
   const { t } = useTranslation();
   const world = useWorld();
   const client = useQueryClient();
   const [tab, setTab] = useState('gatherings');
-  const query = useQuery({ queryKey: easelKey(studioId), queryFn: ({ signal }) => readEasel(studioId, signal) });
-  const events = useGatheringQuery(gatheringKeys.studio(studioId), signal => gatheringApi.studio(studioId, signal));
+  const query = useQuery({ queryKey: easelKey(studioId), queryFn: async ({ signal }) => {
+    const data = await readEasel(studioId, signal);
+    return { ...data, receivedAt: readNow() };
+  } });
+  const events = useGatheringQuery(gatheringKeys.studio(studioId), signal => gatheringApi.studio(studioId, signal), true, readNow);
   useWorldWindowShortcut('easel');
   useEffect(() => world.onStudioEntered((_visit, requested) => { if (requested) closeEasel(); }), [world]);
   useEffect(() => world.store.subscribe((next, prev) => {
@@ -31,15 +34,21 @@ function OpenEasel({ studioId, slot }: { studioId: string; slot: number }) {
     else if (next.slots[slot] !== prev.slots[slot]) void client.invalidateQueries({ queryKey: easelKey(studioId) });
   }), [world, slot, studioId, client]);
   useEffect(() => {
-    const next = query.data?.nextChangeAt;
-    if (!next) return;
-    const delay = Date.parse(next) - Date.now();
-    if (!Number.isFinite(delay)) return;
-    const timer = window.setTimeout(() => { void client.invalidateQueries({ queryKey: easelKey(studioId) }); }, Math.min(86400000, Math.max(0, delay)));
-    return () => window.clearTimeout(timer);
-  }, [client, studioId, query.data, query.dataUpdatedAt]);
+    const data = query.data;
+    if (!data?.nextChangeAt) return;
+    const boundary = Date.parse(data.nextChangeAt);
+    const serverNow = Date.parse(data.serverNow);
+    const elapsed = Math.max(0, readNow() - data.receivedAt);
+    if (![boundary, serverNow, elapsed].every(Number.isFinite)) return;
+    // An already-due response must not rearm an immediate invalidation loop. Focus/reconnect or
+    // a slot update can refresh it later; a future boundary gets exactly one scheduled refresh.
+    if (boundary <= serverNow) return;
+    return scheduleGatheringRefresh({ nextChangeAt: data.nextChangeAt, serverNow: new Date(serverNow + elapsed).toISOString() }, () => {
+      void client.invalidateQueries({ queryKey: easelKey(studioId) });
+    });
+  }, [client, studioId, query.data, query.dataUpdatedAt, readNow]);
   const data = query.data;
-  const now = systemNow();
+  const now = readNow();
   const offset = events.data?.clockOffset ?? 0;
   const items = (events.data?.items ?? []).filter(item => ['LIVE', 'SCHEDULED'].includes(deriveGatheringState(item, now, offset)))
     .sort((a, b) => Number(deriveGatheringState(b, now, offset) === 'LIVE') - Number(deriveGatheringState(a, now, offset) === 'LIVE') || Date.parse(a.startsAt) - Date.parse(b.startsAt));

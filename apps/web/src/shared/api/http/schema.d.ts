@@ -3071,6 +3071,11 @@ export interface components {
             owner: components["schemas"]["EaselOwner"];
             /** Format: int64 */
             photoVersion: number;
+            /**
+             * Format: date-time
+             * @description Server instant when the response is produced
+             */
+            serverNow: string;
             /** Format: int32 */
             slot: number;
             studioId: string;

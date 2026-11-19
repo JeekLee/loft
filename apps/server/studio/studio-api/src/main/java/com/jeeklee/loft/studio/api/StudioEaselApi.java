@@ -50,7 +50,12 @@ public interface StudioEaselApi {
             List<StudioAnnouncementApi.AnnouncementItem> announcements,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
-            Instant nextChangeAt) {}
+            Instant nextChangeAt,
+
+            @Schema(
+                    requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "Server instant when the response is produced")
+            Instant serverNow) {}
 
     @GetMapping(path = "/api/studios/{studioId}/easel", produces = "application/json")
     @Operation(

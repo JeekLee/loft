@@ -23,7 +23,7 @@ async function setup(page: Page, width: number, { intro = true, locked = false, 
     else if (path === '/api/me/blocks') json = [];
     else if (path === '/api/voice/token') return route.fulfill({ status: 404, json: { code: 'COM-404' } });
     else if (path === '/api/studios/room/door-photo') return route.fulfill({ contentType: 'image/png', body: photo });
-    else if (path === '/api/studios/room/easel') { reads++; json = data; }
+    else if (path === '/api/studios/room/easel') { reads++; json = { ...data, serverNow: new Date().toISOString() }; }
     else if (path === '/api/studios/room/gatherings') {
       const now = Date.now();
       json = { items: [{ id: 'live', title: '새벽 어쿠스틱 라이브', description: '직접 만든 곡 6곡을 불러요.', kind: 'PERFORMANCE', state: 'LIVE', startsAt: new Date(now - 60000).toISOString(), endsAt: new Date(now + 3600000).toISOString(), scheduledEndsAt: new Date(now + 3600000).toISOString(), version: 0, cancelReason: null, ownerIsFriend: false, venue: { kind: 'STUDIO', studioId: 'room', studioKind: 'ALLOCATED', floor: 2, slot: 1, name: '비밀 작업실' } }], serverNow: new Date(now).toISOString(), nextChangeAt: null };
