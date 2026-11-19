@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { components } from '../../src/shared/api/http/schema';
 import { expect, test } from './support/diagnostics';
 import { ApiSession, revokeAllNamed } from './live-client';
 import { befriend, conversations, ko, messagesWindow, notifications, openConversation, openMessages, person, thread } from './messages-page';
@@ -106,12 +107,12 @@ test('blocking an eligible never-invited friend excludes only them while a contr
     await recipient.ok('POST', `/api/friends/requests/${me.id}/accept`);
     expect((await recipient.ok<{ items: unknown[] }>('GET', '/api/me/conversations')).items).toEqual([]);
   }
-  const friends = () => owner.ok<{ friends: { user: { id: string } }[] }>('GET', '/api/friends');
-  expect((await friends()).friends.map(friend => friend.user.id)).toEqual(expect.arrayContaining([blockedMe.id, controlMe.id]));
+  const friends = () => owner.ok<components['schemas']['FriendsList']>('GET', '/api/friends');
+  expect((await friends()).friends.map(friend => friend.user.userId)).toEqual(expect.arrayContaining([blockedMe.id, controlMe.id]));
   // Blocking itself removes friendship in this product (SocialService.blocked); there is no explicit unfriend.
   await blocked.ok('PUT', `/api/me/blocks/${me.id}`);
   expect(await blocked.ok('GET', '/api/me/blocks')).toEqual([expect.objectContaining({ userId: me.id })]);
-  expect((await friends()).friends.map(friend => friend.user.id)).toEqual([controlMe.id]);
+  expect((await friends()).friends.map(friend => friend.user.userId)).toEqual([controlMe.id]);
   const { serverNow } = await owner.ok<{ serverNow: string }>('GET', '/api/me/studio/gatherings');
   const { gathering: event, invitedCount } = await owner.ok<{ gathering: { id: string }; invitedCount: number }>('POST', '/api/me/studio/gatherings', { ...gatheringForm('차단 정책 대조 초대', Date.parse(serverNow) + 3_600_000), notifyFriends: true });
   expect(invitedCount).toBe(1);
