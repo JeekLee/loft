@@ -113,6 +113,19 @@ public class StudioAnnouncementService {
                         : sessionAdmin && members.isAdmin(member));
         if (!studio.active()) throw ExceptionCreator.create(CommonErrorCode.NOT_FOUND);
         if (!manager && !audience.isInside(member, id)) throw ExceptionCreator.create(CommonErrorCode.FORBIDDEN);
+        return activeContent(id);
+    }
+
+    /** Door visibility approved in M23 (ADR-0032); allocated active studios only. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Visitor easel(StudioId id) {
+        Studio studio = found(id);
+        if (!studio.active() || studio.kind() != StudioKind.ALLOCATED)
+            throw ExceptionCreator.create(CommonErrorCode.NOT_FOUND);
+        return activeContent(id);
+    }
+
+    private Visitor activeContent(StudioId id) {
         Instant now = clock.instant();
         List<StudioAnnouncement> all = announcements.findByStudio(id);
         List<StudioAnnouncement> active = all.stream()

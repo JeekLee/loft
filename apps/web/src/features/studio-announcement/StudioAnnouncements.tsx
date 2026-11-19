@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 
-import { AnnouncementBody, announcementKeys, formatAnnouncementPeriod, visitorAnnouncementApi } from '@/entities/studio-announcement';
+import { AnnouncementCard, announcementKeys, visitorAnnouncementApi } from '@/entities/studio-announcement';
 import { useWorld, useWorldState } from '@/entities/world';
 import { useTranslation } from '@/shared/lib/i18n';
 import { Modal } from '@/shared/ui/modal';
@@ -82,19 +82,12 @@ export function StudioAnnouncements({ now = Date.now }: { now?: () => number } =
     </button>
     {popup && visible.length ? <Modal title={t('studioAnnouncement.popupTitle', { name: studio.name })} onClose={close} phoneSheet closeInHeader maxWidth={tokens.layout.inventory.linkDialog}>
       <div data-announcement-popup className="flex min-h-0 flex-col gap-3 overflow-y-auto">
-        {visible.map(item => <article key={item.id} className={`flex flex-col gap-2 border border-border bg-surface p-4 ${item.pinned ? 'border-l-4 border-l-warm' : ''}`}>
-          <h3 className="flex flex-wrap items-center gap-2 font-semibold text-text">
-            {item.pinned ? <span className="bg-warm px-2 py-1 text-xs text-bg">{t('studioAnnouncement.pinned')}</span> : null}{item.title}
-          </h3>
-          <AnnouncementBody body={item.body} />
-          <div className="announcement-card-footer flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-text-muted">{formatAnnouncementPeriod(item)}</p>
+        {visible.map(item => <AnnouncementCard key={item.id} item={item}>
             <label className="flex min-h-12 cursor-pointer items-center gap-2 text-sm text-text-muted">
               <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={checked.has(dismissalKey(item))} onChange={() => toggle(dismissalKey(item))} />
               {t('studioAnnouncement.dismissWeek')}
             </label>
-          </div>
-        </article>)}
+        </AnnouncementCard>)}
       </div>
       <div data-announcement-confirm className="flex shrink-0 justify-end border-t border-border pt-3">
         <button type="button" onClick={close} className="min-h-12 rounded-lg bg-primary px-6 font-semibold text-bg">{t('studioAnnouncement.visitorConfirm')}</button>

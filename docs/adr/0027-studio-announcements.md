@@ -33,3 +33,5 @@ M19 launched in code on the merge date, 2026-11-11; deployment is recorded separ
 ## Consequences
 
 Migration `V23__studio_announcement.sql` adds one table, read/retention indexes, same-BC cascading FK and the revision column. No BC edge changes. Lifecycle deletion increments the revision and publishes a change when it removes rows and the feature is enabled; flag-off cleanup never increments revisions. Purging already-invisible retention history never changes revisions or publishes events, independent of the feature flag. The existing relay remains eventually consistent after commit; REST uses a repeatable-read snapshot for matching items and revision.
+
+M23: see ADR-0032 이젤 for announcement visibility at allocated studio doors.

@@ -39,7 +39,8 @@ export function createDoorPhotos(port: {
 }
 
 /** Uses the controller's nearest interaction, exactly the same reach and precedence as the E prompt. */
-export function visibleDoorIntro(hint: Interaction | null, slot: WorldSlot | undefined) {
+export function visibleDoorIntro(hint: Interaction | null, slot: WorldSlot | undefined, studioEvents = false) {
+  if (studioEvents) return null;
   if (hint?.kind !== "door" || !slot || hint.target !== `studio:${slot.slot}` ||
       !slot.studioId || ![StudioSlotState.OCCUPIED, StudioSlotState.LOCKED].includes(slot.state) ||
       (!slot.intro && !(slot.photoVersion! > 0))) return null;

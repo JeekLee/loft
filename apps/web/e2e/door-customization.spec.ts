@@ -1,3 +1,4 @@
+import { studioEventsOff } from "./support/studio-events-flag";
 import { StudioSlotState } from "@loft/protocol";
 import { expect, test, type Page } from "./hermetic-fixtures";
 import { fakeWorld, gotoWorld, mapView, type Bounds, type MapView } from "./support";
@@ -14,6 +15,7 @@ const slot = { slot: 1, studioId: "sky", name: "새벽작업실", state: StudioS
 
 /** Corridor (floor 2) with the customized door in slot 1; `update` broadcasts a slot change and keeps it for resyncs. */
 async function corridor(page: Page, width: number) {
+  await studioEventsOff(page);
   await page.setViewportSize(viewportFor(width));
   await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default } }));
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404, json: { code: "VOC-001" } }));

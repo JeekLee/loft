@@ -63,6 +63,8 @@ export type MapModel = {
   /** Client-only window interaction rectangles, at most one of each per map. */
   boards: Rect[];
   computers: Rect[];
+  /** Client-only, non-colliding door easels, installed only on 2F+ under the events flag. */
+  easels?: { slot: number; rect: Rect }[];
   seats: MapSeat[];
   lights: MapLight[];
   /** Where the floor number is drawn (floor template). */

@@ -31,11 +31,23 @@ class GatheringFeatureFlagIT {
     @Autowired
     Clock clock;
 
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioApplicationService applications;
+
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioAllocationService allocations;
+
     @Test
     void everyRouteIsAbsentNoPushAndVisitIsUnknownCommand() throws Exception {
         var http = new LoftHttp(port);
         var user = new MessageItSupport(http).login("owner@example.com", "사장님");
+        var member = new com.jeeklee.loft.studio.domain.model.MemberId(user.id().toString());
+        var studio = allocations.approve(applications.submit(member, "이젤", ""), member);
+        assertThat(http.get("/api/studios/" + studio.studioId().value() + "/easel", user.cookie())
+                        .statusCode())
+                .isEqualTo(404);
         for (String path : List.of(
+                "/api/studios/public-1/easel",
                 "/api/gatherings",
                 "/api/gatherings/id",
                 "/api/studios/public-1/gatherings",

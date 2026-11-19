@@ -2,3 +2,5 @@ export type { StudioAnnouncement, AnnouncementManagement, AnnouncementVisitor, A
 export { ownerAnnouncementApi, adminAnnouncementApi, visitorAnnouncementApi, announcementKeys } from './api';
 export { formatAnnouncementPeriod } from './period';
 export { AnnouncementBody } from './AnnouncementBody';
+
+export { AnnouncementCard } from './AnnouncementCard';

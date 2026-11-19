@@ -84,3 +84,10 @@ it("does not let an aborted decode release the same photo reloaded on returning 
   expect(release).toHaveBeenCalledTimes(releases);
   expect(show).toHaveBeenLastCalledWith(1, "door-photo:same:1");
 });
+
+it("moves the intro and photo action off the door only under the events flag", () => {
+  const slot = { slot: 1, studioId: "s", name: "s", online: 0, state: StudioSlotState.OCCUPIED, intro: "hello", photoVersion: 2 };
+  const hint = { kind: "door", target: "studio:1" } as const;
+  expect(visibleDoorIntro(hint, slot, true)).toBeNull();
+  expect(visibleDoorIntro(hint, slot, false)).toEqual({ studioId: "s", intro: "hello", photoVersion: 2 });
+});

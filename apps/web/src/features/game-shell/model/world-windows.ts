@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { activeWindowStore, useActiveWindow } from "./active-window";
 
+export function openEasel(studioId: string, slot: number) { activeWindowStore.getState().open({ kind: "easel", studioId, slot }); }
+export function closeEasel() { activeWindowStore.getState().close("easel"); }
+
 export type BoardTab = "notices" | "gatherings" | "studios" | "apply";
 
 export function openBoard(tab: BoardTab = "notices") {
@@ -38,7 +41,7 @@ export function useComputerWindow() {
 }
 
 /** E closes these local interaction windows; GameWindow owns Esc and phone Back. */
-export function useWorldWindowShortcut(kind: "board" | "computer") {
+export function useWorldWindowShortcut(kind: "board" | "computer" | "easel") {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (
