@@ -10,7 +10,7 @@ export const layout = {
   window: { width: "1220px", height: "820px", navWidth: "176px" },
   gathering: { time: "150px", adminTime: "120px" },
   /** M22 쪽지함 (mockup ⑤ ④ ⑧): window, conversation list column, 새 쪽지 dialog, phone sheet height. */
-  messages: { width: "860px", height: "600px", list: "300px", dialog: "520px", sheet: "90dvh" },
+  messages: { width: "860px", height: "600px", list: "300px", dialog: "520px", sheet: "90dvh", inviteMinHeight: "220px" },
   breakpoint: {
     /** Wide enough for the map plus the side panel. */
     panel: "900px",

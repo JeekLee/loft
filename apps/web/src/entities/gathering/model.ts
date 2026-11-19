@@ -10,10 +10,11 @@ export function deriveGatheringState(item: Pick<Gathering, 'state' | 'startsAt' 
   const serverNow = now + offset;
   return serverNow < Date.parse(item.startsAt) ? 'SCHEDULED' : serverNow < Date.parse(item.endsAt) ? 'LIVE' : 'ENDED';
 }
-export function formatGatheringTime(item: Pick<Gathering, 'startsAt' | 'endsAt'>, now: number): string {
+export function formatGatheringTime(item: Pick<Gathering, 'startsAt' | 'endsAt'>, now: number, calendarDate = false): string {
   const start = kstParts(item.startsAt), end = kstParts(item.endsAt);
-  const date = start.slice(0, 10) === kstParts(now).slice(0, 10) ? t('gathering.today') : t('gathering.dateFormat', { month: Number(start.slice(5, 7)), day: Number(start.slice(8, 10)), weekday: t(weekdayKeys[new Date(start).getUTCDay()] ?? weekdayKeys[0]) });
-  return t('gathering.timeFormat', { date, start: start.slice(11, 16), end: end.slice(11, 16) === '00:00' ? '24:00' : end.slice(11, 16) });
+  const date = !calendarDate && start.slice(0, 10) === kstParts(now).slice(0, 10) ? t('gathering.today') : t('gathering.dateFormat', { month: calendarDate ? start.slice(5, 7) : Number(start.slice(5, 7)), day: calendarDate ? start.slice(8, 10) : Number(start.slice(8, 10)), weekday: t(weekdayKeys[new Date(start).getUTCDay()] ?? weekdayKeys[0]) });
+  const time = t('gathering.timeFormat', { date, start: start.slice(11, 16), end: end.slice(11, 16) === '00:00' ? '24:00' : end.slice(11, 16) });
+  return calendarDate ? time.replace('~', ' ~') : time;
 }
 export function formatGatheringVenue(item: Pick<Gathering, 'venue' | 'ownerIsFriend'>): string {
   const v = item.venue;
