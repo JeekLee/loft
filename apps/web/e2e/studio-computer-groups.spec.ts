@@ -1,3 +1,4 @@
+import { selectComputerTab } from "./computer-navigation";
 import { StudioKind } from "@loft/protocol";
 import { expect, test, type Page } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
@@ -55,7 +56,11 @@ for (const width of [1920, 412, 360]) {
     else await dialog.getByRole("tab", { name: ko.management.tabs.regulars, exact: true }).click();
     await expect(dialog.getByLabel(ko.management.regulars.label)).toBeVisible();
     await capture("people-regulars");
-    await dialog.getByRole(width < 768 ? "button" : "tab", { name: ko.management.tabs.announcements, exact: true }).click();
+    await selectComputerTab(dialog, "announcements");
+    await expect(dialog.getByRole("tab", { name: ko.management.tabs.announcements, exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(dialog.getByRole("tab", { name: ko.management.tabs.gatherings, exact: true })).toBeVisible();
+    if (width < 768) await expect(dialog.getByRole("button", { name: ko.management.groups.inform, exact: true })).toHaveAttribute("aria-pressed", "true");
+    else await expect(dialog.getByText(ko.management.groups.inform, { exact: true })).toBeVisible();
     await expect(dialog.getByText(ko.studioAnnouncement.empty, { exact: true })).toBeVisible();
     await expect(dialog.getByRole("button", { name: ko.studioAnnouncement.create, exact: true })).toBeVisible();
     await capture("announcements");
