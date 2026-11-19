@@ -21,7 +21,7 @@ public class GatheringFanout {
             GatheringInvitationCounts counts,
             GatheringFriends friends,
             GatheringInvitationSender sender,
-            Clock clock,
+            @org.springframework.beans.factory.annotation.Qualifier("gatheringClock") Clock clock,
             @Value("${loft.features.messages:false}") boolean messages,
             @Value("${loft.features.studio-events:false}") boolean events) {
         this.queries = queries;

@@ -13,7 +13,10 @@ public class GatheringRetention {
     private final Clock clock;
     private final TransactionTemplate batch;
 
-    public GatheringRetention(GatheringRepository gatherings, Clock clock, PlatformTransactionManager manager) {
+    public GatheringRetention(
+            GatheringRepository gatherings,
+            @org.springframework.beans.factory.annotation.Qualifier("gatheringClock") Clock clock,
+            PlatformTransactionManager manager) {
         this.gatherings = gatherings;
         this.clock = clock;
         batch = new TransactionTemplate(manager);

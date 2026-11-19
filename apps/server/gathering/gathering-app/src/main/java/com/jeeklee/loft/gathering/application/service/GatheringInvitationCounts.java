@@ -15,7 +15,9 @@ public class GatheringInvitationCounts {
     private final Clock clock;
 
     public GatheringInvitationCounts(
-            GatheringRepository gatherings, GatheringInvitationRedactor redactor, Clock clock) {
+            GatheringRepository gatherings,
+            GatheringInvitationRedactor redactor,
+            @org.springframework.beans.factory.annotation.Qualifier("gatheringClock") Clock clock) {
         this.gatherings = gatherings;
         this.redactor = redactor;
         this.clock = clock;
