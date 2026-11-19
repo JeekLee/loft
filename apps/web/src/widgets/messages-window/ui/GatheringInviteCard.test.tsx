@@ -52,7 +52,7 @@ it.each([404, 500])('unreadable %s is neutral even with cached title and retries
   await act(async () => { await refreshGatherings(client); }); await screen.findByText('끝났어요'); expect(screen.queryByText(item.title)).toBeNull(); expect(screen.queryByText('보낼 때 제목')).toBeNull(); expect(screen.queryByRole('button')).toBeNull();
   const calls = view.load.mock.calls.length; view.unmount(); render(<GatheringInviteCard gatheringId={item.id} body={BODY} />, { wrapper: view.wrapper }); await waitFor(() => expect(view.load.mock.calls.length).toBe(calls + 1));
 });
-it('loading reserves card space, deduplicating requests for the same id', async () => {
+it('loading shows compact placeholders, deduplicating requests for the same id', async () => {
   let resolve!: (value: GatheringDetail) => void; const pending = new Promise<GatheringDetail>(r => { resolve = r; });
   const { load } = setup(pending, '제목', 2); expect(screen.getAllByRole('status')).toHaveLength(2); expect(screen.queryByText(item.title)).toBeNull(); expect(load).toHaveBeenCalledTimes(1);
   await act(async () => { resolve(item); }); expect(await screen.findAllByText(item.title)).toHaveLength(2);
