@@ -463,6 +463,7 @@ def test_every_rule_has_a_failing_case():
         "size",
         "map-spec",
         "studio-design",
+        "exit-door-clearance",  # Intersection/touching fixtures live in test_exit_doors.py.
     }
     assert covered >= {r.name for r in v.RULES}
 
