@@ -4,7 +4,7 @@ import { createStore, useStore } from "zustand";
 export type ActiveWindow =
   | { kind: "settings"; tab: string }
   | { kind: "inventory"; tab: string }
-  | { kind: "board"; tab: "notices" | "studios" | "apply" }
+  | { kind: "board"; tab: "notices" | "gatherings" | "studios" | "apply"; focusGatheringId?: string }
   | { kind: "computer" }
   /** M22 쪽지함: the selected conversation, or a person without one yet (the first send creates it). */
   | { kind: "messages"; conversationId: string | null; userId: string | null }

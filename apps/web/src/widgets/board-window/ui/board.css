@@ -4,3 +4,9 @@
 [data-phone-window] .board-notice-detail { border-left: 0; padding-left: 0; }
 
 .board-plate-chip { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border: 1px solid; }
+
+@media (max-width: 639px) {
+  .gathering-board-window .game-window-position { align-items: flex-end; }
+  .gathering-board-window .game-window { height: 90dvh; padding-top: 0; }
+  .gathering-board-window .game-window-kicker, .gathering-board-window .game-window-footer { display: none; }
+}

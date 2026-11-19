@@ -1,4 +1,5 @@
 interface ImportMetaEnv {
+  readonly VITE_FEATURE_STUDIO_EVENTS?: string;
   readonly VITE_FEATURE_STUDIO_NEON?: string;
   readonly VITE_WS_URL?: string;
   /** "true" turns the M4 studio screens on (src/shared/config/client-env.ts `ClientFeatures`). */

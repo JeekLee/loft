@@ -10,10 +10,11 @@ import { activeWindowStore, openComputer } from "@/features/game-shell";
 import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { StudioComputer } from "./StudioComputer";
-vi.mock("@/shared/config/features", () => ({ features: { } }));
+const flags = vi.hoisted(() => ({ studioEvents: false }));
+vi.mock("@/shared/config/features", () => ({ features: flags }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { cleanup(); server.resetHandlers(); activeWindowStore.setState({ active: null }); });
+afterEach(() => { cleanup(); flags.studioEvents = false; server.resetHandlers(); activeWindowStore.setState({ active: null }); });
 afterAll(() => server.close());
 function setup(owner = "self", kind = StudioKind.ALLOCATED, deleted = false, infoError = false) {
   const mock = createStudioMock({ self: { userId: owner, name: deleted ? null : "루나", tag: deleted ? null : "1234" }, studio: { name: "달빛", floor: 2, slot: 3 } });
@@ -146,4 +147,14 @@ it("computer validates passwords and removes a saved secret from the mutation ca
   await screen.findByText(t("studio.owner.lock.lockedDone"));
   await waitFor(() => expect(queryClient.getMutationCache().getAll().map((mutation) => mutation.state.variables)).not.toContain("쉿-비밀-7319"));
   expect((password as HTMLInputElement).value).toBe("");
+});
+
+it("events flag moves notices under 알리기 and adds live 새 while off keeps eight tabs", async () => {
+  flags.studioEvents = true;
+  server.use(http.get("*/api/me/studio/gatherings", () => HttpResponse.json({ items: [{ id: "live", state: "LIVE", startsAt: "2026-11-19T12:00:00Z", endsAt: "2026-11-19T14:00:00Z" }], serverNow: "2026-11-19T13:00:00Z", nextChangeAt: null })));
+  setup();
+  expect(await screen.findByRole("tab", { name: "이벤트 새" })).toBeTruthy();
+  expect(screen.getAllByRole("tab")).toHaveLength(9);
+  expect(screen.getByText("알리기")).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "공지" }).className).not.toContain("game-window-category-label");
 });

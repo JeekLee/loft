@@ -37,6 +37,7 @@ export interface ClientFeatures {
   readonly messages: boolean;
   /** M23 studio door signs, independent of gatherings. */
   readonly studioNeon: boolean;
+  readonly studioEvents: boolean;
 }
 
 export interface RawClientEnv {
@@ -45,6 +46,7 @@ export interface RawClientEnv {
   readonly VITE_FEATURE_PERFORM?: string;
   readonly VITE_FEATURE_MESSAGES?: string;
   readonly VITE_FEATURE_STUDIO_NEON?: string;
+  readonly VITE_FEATURE_STUDIO_EVENTS?: string;
 }
 
 export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
@@ -53,6 +55,7 @@ export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
     perform: raw.VITE_FEATURE_PERFORM === "true",
     messages: raw.VITE_FEATURE_MESSAGES === "true",
     studioNeon: raw.VITE_FEATURE_STUDIO_NEON === "true",
+    studioEvents: raw.VITE_FEATURE_STUDIO_EVENTS === "true",
   };
 }
 

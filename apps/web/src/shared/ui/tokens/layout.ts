@@ -8,6 +8,7 @@ export const layout = {
   notification: { width: "400px", maxHeight: "min(70dvh, 640px)" },
   inventory: { slot: "88px", detail: "280px", cover: "200px", linkDialog: "620px", pickerHeight: "240px" },
   window: { width: "1220px", height: "820px", navWidth: "176px" },
+  gathering: { time: "150px", adminTime: "120px" },
   /** M22 쪽지함 (mockup ⑤ ④ ⑧): window, conversation list column, 새 쪽지 dialog, phone sheet height. */
   messages: { width: "860px", height: "600px", list: "300px", dialog: "520px", sheet: "90dvh" },
   breakpoint: {

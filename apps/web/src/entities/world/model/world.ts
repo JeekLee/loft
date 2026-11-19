@@ -212,6 +212,7 @@ export type World = {
   visitFriendStudio(friend: FriendVisit, password?: string): boolean;
   /** Visit the caller’s current allocation; no target is supplied by the client. */
   visitOwnStudio(): boolean;
+  visitGatheringStudio(gatheringId: string): boolean;
   /** Suppress the next redesign toast for this studio for ten seconds; call before its design PUT. */
   expectOwnRedesign(studioId: string): void;
   /** Every StudioEntered reply, including resume; requested means our entry was in flight. */
@@ -452,7 +453,7 @@ export function createWorld(options: WorldOptions): World {
 
   const handlers: Handlers = {
     // M23 G supplies the wire contract; WG adds gathering query invalidation.
-    gatheringsChanged: () => {},
+    gatheringsChanged: () => {}, // entities/gathering session binding owns REST invalidation (seq 0).
     studioRedesigned: (redesigned, message) => {
       const previous = getState();
       const snapshot = redesigned.snapshot;
@@ -638,7 +639,7 @@ export function createWorld(options: WorldOptions): World {
     },
     studioEntered: (entered, message) => {
       const entry = getState().entry;
-      const visiting = entry?.visit !== undefined;
+      const visiting = entry?.visit !== undefined || entry?.gatheringVisit !== undefined;
       const requested = entry !== null;
       cancelEntryTimeout();
       setState({ entry: null });
@@ -721,7 +722,7 @@ export function createWorld(options: WorldOptions): World {
       // the embedded Snapshot covers it, so it is expected, not a scope bug. The same for the room's events
       // before StudioEntered, and the floor's (the studio's door floor) before StudioExited.
       if (scope?.worldId === s.worldId && scope?.floorId === s.elevator.riding && !scope.studioId) return false;
-      if (scope?.worldId === s.worldId && (s.entry?.visit || s.entry?.ownVisit) && message.body.case === "presenceJoined" && message.body.value.presence?.userId === s.selfUserId) return false;
+      if (scope?.worldId === s.worldId && (s.entry?.visit || s.entry?.ownVisit || s.entry?.gatheringVisit) && message.body.case === "presenceJoined" && message.body.value.presence?.userId === s.selfUserId) return false;
       if (scope?.worldId === s.worldId && scope.studioId !== "" && scope.studioId === s.entry?.studioId) return false;
       // Only our own arrival on the door floor (just before StudioExited); anything else of that floor reaching a
       // room is a leak and is recorded below (review S6 I1). The exit snapshot replaces the floor state anyway.
@@ -881,6 +882,19 @@ export function createWorld(options: WorldOptions): World {
         cancelEntryTimer = null;
         const entry = getState().entry;
         if (entry?.visit?.userId !== friend.userId || !entry.pending) return;
+        setState({ entry: null }); notify("COM-503");
+      }, ENTRY_TIMEOUT_MS);
+      return true;
+    },
+    visitGatheringStudio(gatheringId) {
+      if (!features.studioEvents || getState().entry?.pending) return false;
+      if (!sendBody({ case: "visitGatheringStudio", value: { gatheringId } })) return false;
+      interaction = null;
+      setState({ entry: { ...newEntry(""), gatheringVisit: gatheringId } });
+      cancelEntryTimeout();
+      cancelEntryTimer = schedule(() => {
+        cancelEntryTimer = null;
+        if (getState().entry?.gatheringVisit !== gatheringId || !getState().entry?.pending) return;
         setState({ entry: null }); notify("COM-503");
       }, ENTRY_TIMEOUT_MS);
       return true;

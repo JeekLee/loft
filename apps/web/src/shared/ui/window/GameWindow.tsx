@@ -15,10 +15,11 @@ import { pushOverlay } from "@/shared/ui/overlay";
 import { tokens } from "@/shared/ui/tokens";
 import "./window.css";
 
-export type GameWindowTab = { id: string; label: string };
+export type GameWindowTab = { id: string; label: string; badge?: string };
 export type GameWindowTabGroup = { id: string; label: string; icon?: ReactNode; tabs: readonly GameWindowTab[] };
 export type GameWindowProps = {
   title: string;
+  className?: string;
   kicker?: string;
   children: ReactNode;
   footer?: ReactNode;
@@ -88,6 +89,7 @@ const variables = {
 /** Mount to open. Controlled tabs use automatic activation and vertical arrow navigation. */
 export function GameWindow({
   title,
+  className,
   kicker,
   children,
   footer,
@@ -132,7 +134,7 @@ export function GameWindow({
     const index = itemTabs?.findIndex((item) => item.id === tab.id) ?? 0;
     return <button type="button" role="tab" id={tabId(tab.id)} key={tab.id}
       className={category ? "game-window-category-label game-window-category-tab" : undefined}
-      aria-controls={`${id}-panel`} aria-selected={selected?.id === tab.id}
+      aria-label={tab.badge ? `${tab.label} ${tab.badge}` : undefined} aria-controls={`${id}-panel`} aria-selected={selected?.id === tab.id}
       tabIndex={selected?.id === tab.id ? 0 : -1}
       onClick={() => selectTab(tab.id)} onKeyDown={(event) => {
         if (!itemTabs?.length) return;
@@ -148,7 +150,7 @@ export function GameWindow({
           selectTab(targetTab.id);
           document.getElementById(tabId(targetTab.id))?.focus();
         }
-      }}>{category?.icon}{category?.label ?? tab.label}</button>;
+      }}>{category?.icon}{category?.label ?? tab.label}{tab.badge ? <span className="ml-2 bg-warm px-1 text-xs text-bg">{tab.badge}</span> : null}</button>;
   }
   function renderTabs(items: readonly GameWindowTab[], label: string) {
     return <div className="game-window-tabs" role="tablist" aria-label={label}
@@ -171,7 +173,7 @@ export function GameWindow({
     });
   }, [container, phone, historyOwner]);
   return createPortal(
-    <div className="game-window-host" data-phone-window={phone || undefined} style={{ ...variables, "--gw-phone-top": mode === "landscape" ? layout.phone.landscapeTop : layout.phone.top, "--gw-phone-bottom": mode === "landscape" ? layout.phone.landscapeBottom : layout.phone.bottom, "--gw-phone-target": layout.phone.target } as CSSProperties}>
+    <div className={className ? `game-window-host ${className}` : "game-window-host"} data-phone-window={phone || undefined} style={{ ...variables, "--gw-phone-top": mode === "landscape" ? layout.phone.landscapeTop : layout.phone.top, "--gw-phone-bottom": mode === "landscape" ? layout.phone.landscapeBottom : layout.phone.bottom, "--gw-phone-target": layout.phone.target } as CSSProperties}>
       <div className="game-window-scrim" aria-hidden="true" />
       <div className="game-window-position">
         <div

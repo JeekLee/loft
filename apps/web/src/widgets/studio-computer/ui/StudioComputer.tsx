@@ -1,3 +1,6 @@
+import { GatheringManagement } from "@/features/manage-gathering";
+import { gatheringKeys, gatheringManagementApi, useGatheringQuery, deriveGatheringState, systemNow } from "@/entities/gathering";
+import { features } from "@/shared/config/features";
 import { AnnouncementManagement } from "@/features/studio-announcement-management";
 import { StudioPlaylistEditor, StudioPlaylistPreview } from "@/features/studio-playlist";
 import { PlaylistAddDialog } from "@/features/queue-add";
@@ -20,10 +23,13 @@ const INFO_TAB = "info";
 export function StudioComputer() {
   const state = useComputerWindow();
   const tabHistoryRef = useRef<Record<string, string>>({});
-  const [active, setActive] = useState<ManagementTab>("basic");
+  const [active, setActive] = useState<ManagementTab | "gatherings">("basic");
   const studio = useWorldState((s) => s.studio);
   const self = useWorldState((s) => s.selfUserId);
   const { t } = useTranslation();
+  const gatherings = useGatheringQuery(gatheringKeys.owner, signal => gatheringManagementApi().list(signal), state.open && studio?.kind === StudioKind.ALLOCATED && studio.ownerUserId === self);
+  const live = gatherings.data?.items.some(item => deriveGatheringState(item, systemNow(), gatherings.data?.clockOffset ?? 0) === "LIVE");
+  const groups = features.studioEvents ? [...managementTabGroups.filter(group => group.id !== "announcements"), { id: "inform" as const, tabs: ["announcements", "gatherings"] as (ManagementTab | "gatherings")[] }] : managementTabGroups;
   useWorldWindowShortcut("computer");
   useEffect(() => { if (state.open && !studio) state.closeComputer(); }, [state.open, state.closeComputer, studio]);
   if (!state.open || !studio) return null;
@@ -31,15 +37,15 @@ export function StudioComputer() {
   return (
     <GameWindow kicker={t("computer.kicker")} footer={<p className="text-xs text-text-muted">{t("computer.footer")}</p>} title={t(owner ? "computer.manageTitle" : "computer.infoTitle")} onClose={state.closeComputer}
       tabHistoryRef={tabHistoryRef}
-      tabGroups={owner ? managementTabGroups.map((group) => ({ ...group, icon: <ComputerCategoryIcon category={group.id} />, label: t(`management.groups.${group.id}`), tabs: group.tabs.map((id) => ({ id, label: t(`management.tabs.${id}`) })) })) : undefined}
-      tabs={owner ? undefined : [{ id: INFO_TAB, label: t("computer.infoTab") }]} activeTab={owner ? active : INFO_TAB} onTabChange={(id) => setActive(id as ManagementTab)}>
+      tabGroups={owner ? groups.map((group) => ({ ...group, icon: <ComputerCategoryIcon category={group.id} />, label: t(`management.groups.${group.id}`), tabs: group.tabs.map((id) => ({ id, label: t(`management.tabs.${id}`), badge: id === "gatherings" && live ? t("gathering.new") : undefined })) })) : undefined}
+      tabs={owner ? undefined : [{ id: INFO_TAB, label: t("computer.infoTab") }]} activeTab={owner ? active : INFO_TAB} onTabChange={(id) => setActive(id as ManagementTab | "gatherings")}>
       <div className="studio-computer" style={plateVariables}>
         {owner ? <Owner key={studio.studioId} studio={studio} active={active} onReturned={state.closeComputer} /> : <Info key={studio.studioId} studio={studio} />}
       </div>
     </GameWindow>
   );
 }
-function Owner({ studio, active, onReturned }: { studio: WorldStudio; active: ManagementTab; onReturned: () => void }) {
+function Owner({ studio, active, onReturned }: { studio: WorldStudio; active: ManagementTab | "gatherings"; onReturned: () => void }) {
   const { t } = useTranslation();
   const mine = useMyStudio();
   const [adding, setAdding] = useState(false);
@@ -48,7 +54,7 @@ function Owner({ studio, active, onReturned }: { studio: WorldStudio; active: Ma
   return <>
     {adding ? <PlaylistAddDialog studioId={studio.studioId} mode={PLAYLIST_MODE} onClose={() => setAdding(false)} loadSoundCloudApi={loadSoundCloudApi} /> : null}
     {active === "door" ? <p className="text-sm text-text-muted">{t("management.photo.doorHint")}</p> : null}
-    {active === "announcements" ? <AnnouncementManagement studioId={studio.studioId} /> : active === "design" ? <DesignManagement studioId={studio.studioId} /> : active === "playlist" ? <StudioPlaylistEditor studioId={studio.studioId} onAdd={() => setAdding(true)} /> : active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
+    {active === "gatherings" && features.studioEvents ? <GatheringManagement /> : active === "announcements" ? <AnnouncementManagement studioId={studio.studioId} /> : active === "design" ? <DesignManagement studioId={studio.studioId} /> : active === "playlist" ? <StudioPlaylistEditor studioId={studio.studioId} onAdd={() => setAdding(true)} /> : active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
     {stale ? <p role="alert" className="text-sm text-danger">{stale}</p> : null}
     {stale && mine.data?.studio === null ? null : <StudioOwnerPanel studio={{ design, id: studio.studioId, name: studio.name, locked: studio.locked, floor: Number(studio.floorId), slot: studio.slot, intro: "", plateColor: null, doorIntro: "", doorPhotoVersion: 0 }} onReturned={onReturned} onStale={setStale}
       beforeReturn={<section className="computer-delay"><StudioDelaySetting studioId={studio.studioId} /></section>} />}

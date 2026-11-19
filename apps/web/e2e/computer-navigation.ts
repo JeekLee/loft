@@ -5,7 +5,7 @@ type Item = keyof typeof ko.management.tabs;
 const category: Record<Item, keyof typeof ko.management.groups> = {
   basic: "studio", design: "studio", door: "studio",
   playlist: "music", queue: "music", regulars: "people", kick: "people",
-  announcements: "announcements",
+  announcements: "inform", gatherings: "inform",
 };
 /**
  * Desktop exposes all items as tabs; phone first opens the item's category (a group button), whose panel then shows

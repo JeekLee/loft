@@ -1,10 +1,13 @@
 import { useEffect } from "react";
 import { activeWindowStore, useActiveWindow } from "./active-window";
 
-export type BoardTab = "notices" | "studios" | "apply";
+export type BoardTab = "notices" | "gatherings" | "studios" | "apply";
 
 export function openBoard(tab: BoardTab = "notices") {
   activeWindowStore.getState().open({ kind: "board", tab: tab });
+}
+export function openGatheringBoard(gatheringId: string) {
+  activeWindowStore.getState().open({ kind: "board", tab: "gatherings", focusGatheringId: gatheringId });
 }
 export function closeBoard() {
   activeWindowStore.getState().close("board");
@@ -22,6 +25,7 @@ export function useBoardWindow() {
     open: active?.kind === "board",
     tab: active?.kind === "board" ? active.tab : "notices" as BoardTab,
     openBoard,
+    focusGatheringId: active?.kind === "board" ? active.focusGatheringId : undefined,
     closeBoard,
   };
 }

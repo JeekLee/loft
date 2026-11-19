@@ -17,6 +17,7 @@ export const emoteEmoji = (kind: EmoteKind): string => emotes.find((e) => e.kind
  * Unknown codes get a generic text.
  */
 const noticeKeys = {
+  "GTH-016": "gathering.errors.GTH-016",
   "SOC-009": "friends.visitDialog.notFriend",
   "SOC-010": "friends.visitDialog.noStudio",
   "WLD-001": "world.error.full",
@@ -43,6 +44,7 @@ const noticeKeys = {
 
 /** Every known code must choose a surface; unknown replies are global. */
 export const noticeKinds = {
+  "GTH-016": "global",
   "SOC-009": "global",
   "SOC-010": "global",
   "WLD-001": "global",

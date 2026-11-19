@@ -1,3 +1,5 @@
+import { features } from "@/shared/config/features";
+import { GatheringsTab } from "./GatheringsTab";
 import { StudioAnnouncementsTab } from "./StudioAnnouncementsTab";
 import { StudioPlaylistsTab } from "./StudioPlaylistsTab";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
@@ -14,10 +16,10 @@ import { PublicStudiosTab } from "./PublicStudiosTab";
 import { ReportsTab } from "./ReportsTab";
 import { StudiosTab } from "./StudiosTab";
 
-const ALL_TABS = ["applications", "studios", "public", "hall", "studioPlaylists", "studioAnnouncements", "reports", "notices"] as const;
+const ALL_TABS = ["applications", "studios", "public", "hall", "studioPlaylists", "studioAnnouncements", "gatherings", "reports", "notices"] as const;
 type Tab = (typeof ALL_TABS)[number];
 /** All launched admin surfaces are always available. */
-const TABS: readonly Tab[] = ALL_TABS;
+const TABS: readonly Tab[] = ALL_TABS.filter(tab => tab !== "gatherings" || features.studioEvents);
 
 /**
  * `/admin` (ADMIN only, behind the admin guard): 신청 (approve / reject with a reason), 분양 작업실 (revoke
@@ -97,13 +99,14 @@ export function AdminPage() {
             );
           })}
         </div>
-        <div role="tabpanel" id={panelId(tab)} aria-labelledby={tabId(tab)} tabIndex={0} className={`mx-auto w-full outline-none ${tab === "studioPlaylists" || tab === "studioAnnouncements" ? "max-w-6xl" : "max-w-3xl"}`}>
+        <div role="tabpanel" id={panelId(tab)} aria-labelledby={tabId(tab)} tabIndex={0} className={`mx-auto w-full outline-none ${tab === "studioPlaylists" || tab === "studioAnnouncements" || tab === "gatherings" ? "max-w-6xl" : "max-w-3xl"}`}>
           {tab === "applications" ? <ApplicationsTab /> : null}
           {tab === "studios" ? <StudiosTab /> : null}
           {tab === "public" ? <PublicStudiosTab /> : null}
           {tab === "hall" ? <HallPlaylistTab /> : null}
           {tab === "studioPlaylists" ? <StudioPlaylistsTab /> : null}
           {tab === "studioAnnouncements" ? <StudioAnnouncementsTab /> : null}
+          {tab === "gatherings" && features.studioEvents ? <GatheringsTab /> : null}
           {tab === "reports" ? <ReportsTab /> : null}
           {tab === "notices" ? <NoticesTab /> : null}
         </div>

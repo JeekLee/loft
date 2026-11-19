@@ -27,6 +27,10 @@ async function stubHermeticDefaults(context: BrowserContext) {
   // M22 W2: Settings › 알림 loads 쪽지 받기 (flag on in e2e).
   await context.route("**/api/me/message-settings", route => route.fulfill({ json: { receive: "EVERYONE" } }));
   await stubFriendData(context);
+  const emptyGatherings = () => ({ items: [], serverNow: new Date().toISOString(), nextChangeAt: null, scheduledCount: 0, maxScheduled: 5, pastCount: 0, friendCount: 0 });
+  await context.route("**/api/me/studio/gatherings", route => route.fulfill({ json: emptyGatherings() }));
+  await context.route("**/api/gatherings", route => route.fulfill({ json: emptyGatherings() }));
+  await context.route("**/api/admin/gatherings/counts", route => route.fulfill({ json: {} }));
   await context.route("**/api/studios/*/announcements", route => route.fulfill({ json: { revision: 0, items: [], nextChangeAt: null } }));
   await context.route("**/api/library", route => route.fulfill({ json: { folders: [], items: [], limits: { maxItems: 1000, maxFolders: 200, maxDepth: 10, folderNameMax: 40 } } }));
 }

@@ -31,6 +31,7 @@ export type FriendVisit = { userId: string; owner: string; name: string; floorNu
 export type StudioEntry = {
   visit?: FriendVisit;
   ownVisit?: boolean;
+  gatheringVisit?: string;
   studioId: string;
   name: string;
   pending: boolean;
@@ -88,6 +89,7 @@ const dialogErrors: ReadonlySet<string> = new Set(["STU-002", "STU-003", "STU-00
  * STU codes and COM codes (e.g. COM-400 from a server without studios) answer EnterStudio.
  */
 export function entryOutcome(code: string, entry: StudioEntry): "ask" | "dialog" | "end" | "ignore" {
+  if (entry.gatheringVisit && (code.startsWith("GTH-") || code.startsWith("STU-") || code.startsWith("COM-") || code.startsWith("WLD-"))) return "end";
   if (entry.ownVisit && (code.startsWith("STU-") || code.startsWith("COM-") || code.startsWith("WLD-"))) return "end";
   if (entry.visit && (code.startsWith("SOC-") || code.startsWith("WLD-"))) return "end";
   if (!code.startsWith("STU-") && !code.startsWith("COM-")) return "ignore";
