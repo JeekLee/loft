@@ -82,7 +82,16 @@ for (const width of [1920, 412]) {
       Object.assign(server.state.gathering, { state: 'CANCELLED', cancelReason: 'OWNER' }); world.send({ body: { case: 'gatheringsChanged', value: { revision: 1n } } });
       await expect(page.getByText('취소됐어요')).toBeVisible(); await expect(page.getByRole('button', { name: '이벤트 보기 ›' })).toHaveCount(0); await capture(page, `cancelled-${width}`);
       server.state.gathering.cancelReason = 'TAKEDOWN'; world.send({ body: { case: 'gatheringsChanged', value: { revision: 2n } } });
-      await expect(page.locator('[data-invite-state="TAKEDOWN"]')).toBeVisible(); await expect(page.locator('[data-message-thread]')).not.toContainText(base.title); await capture(page, `takedown-${width}`); expect(server.state.unexpected).toEqual([]);
+      await expect(page.locator('[data-invite-state="TAKEDOWN"]')).toBeVisible(); await expect(page.locator('[data-message-thread]')).not.toContainText(base.title);
+      // The gathering hint alone protects the card above; INV's separate replacement push also neutralizes
+      // the loaded thread snapshot and conversation preview, matching the real takedown fan-out.
+      const message = server.state.messages[0]!; message.body = '';
+      world.send({ body: { case: 'messagesChanged', value: {
+        conversation: { id: 'c1', counterpart, unreadCount: 0, canSend: true, lastMessage: { id: message.id, senderIsMe: false, kind: 'GATHERING_INVITE', preview: '이벤트 초대', createdAtMs: BigInt(NOW) } },
+        added: [], redacted: [{ message: { ...message, gatheringId: message.gatheringId ?? undefined, createdAtMs: BigInt(NOW) }, preview: '이벤트 초대' }], unreadConversations: 0,
+      } } });
+      await expect(page.getByText(base.title, { exact: false })).toHaveCount(0);
+      await capture(page, `takedown-${width}`); expect(server.state.unexpected).toEqual([]);
     });
     test('live hall routes to highlighted board row', async ({ page }) => {
       const server = backend(); Object.assign(server.state.gathering, { startsAt: '2026-11-19T12:00:00Z', endsAt: '2026-11-19T14:00:00Z', state: 'LIVE', venue: { ...base.venue, kind: 'HALL' } });
