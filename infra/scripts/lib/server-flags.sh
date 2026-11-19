@@ -16,7 +16,7 @@ flag_state() {
 }
 
 # env_flag_state VALUE: a LOFT_FEATURES_* value from .env.prod. Unset means compose.prod.yml's default, which is true
-# for voice, perform and messages, so it resolves "on"; otherwise like flag_state.
+# for voice, perform, messages, events and neon, so it resolves "on"; otherwise like flag_state.
 env_flag_state() {
   local state
   state="$(flag_state "$1")"
@@ -37,11 +37,12 @@ for entry in json.loads(sys.stdin.read()):
     print(entry)' <<<"$json"
 }
 
-# server_flags_report HOST CONTAINER_ID [deploy|rollback]: reports voice, perform, messages and storage kind.
-# 0 = voice/perform/messages on; 1 = unreadable env (warning); 2 = off/invalid (deploy failure).
-# Bare application.yml defaults voice/perform/messages false; compose passes all three true.
+# server_flags_report HOST CONTAINER_ID [deploy|rollback]: reports voice, perform, messages, events, neon and storage kind.
+# 0 = voice/perform/messages/events on; 1 = unreadable env (warning); 2 = off/invalid (deploy failure).
+# Bare application.yml defaults false; compose passes true for launched features.
+# Neon is reported but never required on: it is an independent kill switch.
 # Rollback tolerates only an absent perform entry (pre-M6 images) or an absent messages entry (pre-M22 images), never an
-# explicit off/empty value.
+# explicit off/empty value for enforced flags. Events absence is also tolerated on pre-M23 rollback.
 server_flags_report() {
   local host="$1" id="$2" mode="${3:-deploy}" env flag value name since status=0
   if ! env="$(read_server_env "$host" "$id")"; then
@@ -52,10 +53,10 @@ server_flags_report() {
     value="$(sed -n "s/^$flag=//p" <<<"$env" | tail -n 1)"
     echo "deploy: server $flag=${value:-unset}"
   done
-  for flag in VOICE PERFORM MESSAGES; do
+  for flag in VOICE PERFORM MESSAGES STUDIO_EVENTS; do
     name="${flag,,}"
     value="$(sed -n "s/^LOFT_FEATURES_$flag=//p" <<<"$env" | tail -n 1)"
-    case "$flag" in PERFORM) since=pre-M6 ;; MESSAGES) since=pre-M22 ;; *) since="" ;; esac
+    case "$flag" in PERFORM) since=pre-M6 ;; MESSAGES) since=pre-M22 ;; STUDIO_EVENTS) since=pre-M23 ;; *) since="" ;; esac
     if [ -n "$since" ] && [ "$mode" = rollback ] && ! grep -q "^LOFT_FEATURES_$flag=" <<<"$env"; then
       echo "deploy: rollback: LOFT_FEATURES_$flag absent in $since server env; skipping only $name flag check"
     elif [ "$(flag_state "$value")" != on ]; then

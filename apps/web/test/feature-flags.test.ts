@@ -22,17 +22,19 @@ describe("feature flags per mode", () => {
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_VOICE=true$/mu);
   });
 
-  it("studio events is on in dev/vitest and off in the production image until LAUNCH", () => {
+  it("studio events is on in dev/vitest and on in the production image (M23 LAUNCH)", () => {
     expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_EVENTS=true$/mu);
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_EVENTS=true$/mu);
-    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIO_EVENTS=false$/mu);
+    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIO_EVENTS=true$/mu);
+    expect(repo("infra/compose.prod.yml")).toMatch(/^\s+LOFT_FEATURES_STUDIO_EVENTS: \$\{LOFT_FEATURES_STUDIO_EVENTS:-true\}$/mu);
     expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIO_EVENTS=\$\{VITE_FEATURE_STUDIO_EVENTS\}$/mu);
   });
 
-  it("studio neon is on in dev/vitest and off in the production image until LAUNCH", () => {
+  it("studio neon is on in dev/vitest and on in the production image (M23 LAUNCH)", () => {
     expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_NEON=true$/mu);
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_NEON=true$/mu);
-    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIO_NEON=false$/mu);
+    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIO_NEON=true$/mu);
+    expect(repo("infra/compose.prod.yml")).toMatch(/^\s+LOFT_FEATURES_STUDIO_NEON: \$\{LOFT_FEATURES_STUDIO_NEON:-true\}$/mu);
     expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIO_NEON=\$\{VITE_FEATURE_STUDIO_NEON\}$/mu);
   });
 
@@ -68,8 +70,8 @@ describe("feature flags per mode", () => {
     expect(compose).toMatch(/^\s+LOFT_FEATURES_VOICE: \$\{LOFT_FEATURES_VOICE:-true\}$/mu);
   });
 
-  it("deploy.sh still checks voice, perform and messages", () => {
-    expect(repo("infra/scripts/deploy.sh")).toContain("for key in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM LOFT_FEATURES_MESSAGES;");
+  it("deploy.sh checks voice, perform, messages and events", () => {
+    expect(repo("infra/scripts/deploy.sh")).toContain("for key in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM LOFT_FEATURES_MESSAGES LOFT_FEATURES_STUDIO_EVENTS;");
   });
 
   it("no .env file sets a production flag (the image build never sees them)", () => {

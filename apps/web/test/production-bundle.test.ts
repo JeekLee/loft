@@ -24,7 +24,24 @@ function check(env: string, inPreload = false, shell = true, worker: "loaded" | 
 }
 
 describe("production built-bundle flag smoke", () => {
-  const shipped = 'VITE_FEATURE_VOICE:"true",VITE_FEATURE_PERFORM:"true",VITE_FEATURE_MESSAGES:"true"';
+  const shipped = 'VITE_FEATURE_VOICE:"true",VITE_FEATURE_PERFORM:"true",VITE_FEATURE_MESSAGES:"true",VITE_FEATURE_STUDIO_EVENTS:"true",VITE_FEATURE_STUDIO_NEON:"true",events:"/api/gatherings"';
+  it("accepts neon off as an independent kill switch", () => {
+    expect(check(shipped.replace('VITE_FEATURE_STUDIO_NEON:"true"', 'VITE_FEATURE_STUDIO_NEON:"false"')).status).toBe(0);
+  });
+  it.each(["false", "yes", ""])("rejects studio events %s", (value) => {
+    expect(check(shipped.replace('VITE_FEATURE_STUDIO_EVENTS:"true"', `VITE_FEATURE_STUDIO_EVENTS:"${value}"`)).status).toBe(1);
+  });
+  it("rejects a bundle without the events flag", () => {
+    expect(check(shipped.replace(',VITE_FEATURE_STUDIO_EVENTS:"true"', '')).status).toBe(1);
+  });
+  it.each(['VITE_FEATURE_STUDIO_NEON:"yes"', 'VITE_FEATURE_STUDIO_NEON:""', ''])(
+    "rejects missing or invalid neon configuration: %s", (value) => {
+      expect(check(shipped.replace('VITE_FEATURE_STUDIO_NEON:"true"', value)).status).toBe(1);
+    },
+  );
+  it("requires the events client code", () => {
+    expect(check(shipped.replace('/api/gatherings', '')).status).toBe(1);
+  });
   it("accepts the shipped perform bundle", () => {
     expect(check(shipped).status).toBe(0);
   });

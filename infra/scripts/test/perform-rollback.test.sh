@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/../lib/server-flags.sh"
-bundle_checks="$(sed -n '/^  for flag in PERFORM MESSAGES; do$/,/^  done$/p' "$here/../smoke.sh")"
+bundle_checks="$(sed -n '/^  for flag in PERFORM MESSAGES STUDIO_EVENTS; do$/,/^  done$/p' "$here/../smoke.sh")"
 [ -n "$bundle_checks" ]
 pass() { echo "$*"; }
 fail() { echo "$*" >&2; exit 2; }
@@ -28,10 +28,10 @@ check "normal deploy rejects pre-M6 bundle" 2 "PERFORM off" eval "$bundle_checks
 
 for mode in deploy rollback; do
   for value in false yes '""'; do
-    entry="VITE_FEATURE_PERFORM:$value,VITE_FEATURE_MESSAGES:\"true\""
+    entry="VITE_FEATURE_PERFORM:$value,VITE_FEATURE_MESSAGES:\"true\",VITE_FEATURE_STUDIO_EVENTS:\"true\""
     check "$mode refuses present bundle perform=$value" 2 "PERFORM off" eval "$bundle_checks"
   done
-  entry='VITE_FEATURE_PERFORM:"true",VITE_FEATURE_MESSAGES:"true"'
+  entry='VITE_FEATURE_PERFORM:"true",VITE_FEATURE_MESSAGES:"true",VITE_FEATURE_STUDIO_EVENTS:"true"'
   check "$mode accepts perform ON bundle" 0 "VITE_FEATURE_PERFORM=true" eval "$bundle_checks"
 
   # Faithful old docker inspect env surface (M5): no LOFT_FEATURES_PERFORM entry.
@@ -45,7 +45,7 @@ for mode in deploy rollback; do
     server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_MESSAGES=true\nLOFT_FEATURES_PERFORM='"$value"
     check "$mode refuses present server perform=${value:-empty}" 2 "perform off" server_flags_report fake-vm 0123 "$mode"
   done
-  server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_MESSAGES=true'
+  server_env=$'LOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_MESSAGES=true\nLOFT_FEATURES_STUDIO_EVENTS=true'
   check "$mode accepts perform ON server" 0 "LOFT_FEATURES_PERFORM=true" server_flags_report fake-vm 0123 "$mode"
   server_env=$'LOFT_FEATURES_VOICE=false'
   check "$mode still refuses voice off" 2 "voice off" server_flags_report fake-vm 0123 "$mode"

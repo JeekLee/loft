@@ -168,13 +168,13 @@ wait_stack_healthy() {
   fi
 }
 
-# Report voice/perform/messages and storage kind; unreadable env warns, off/invalid flags fail.
-# Rollback tolerates an absent perform entry only for pre-M6 targets and an absent messages entry only for pre-M22 targets.
+# Report launched flags, neon and storage kind; unreadable env warns, enforced flags off/invalid fail.
+# Rollback tolerates absent perform (pre-M6), messages (pre-M22) and events/neon (pre-M23) entries.
 server_flags() {
   local id status=0
   id="$(remote "$compose ${profiles[*]} ps -q server" 2>/dev/null)" || id=""
   server_flags_report "$host" "$id" "$mode" || status=$?
-  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_VOICE, LOFT_FEATURES_PERFORM and LOFT_FEATURES_MESSAGES must be true in the container (check $remote_dir/.env.prod)"
+  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_VOICE, LOFT_FEATURES_PERFORM, LOFT_FEATURES_MESSAGES and LOFT_FEATURES_STUDIO_EVENTS must be true in the container (check $remote_dir/.env.prod)"
 }
 
 # smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
@@ -239,7 +239,7 @@ for svc in server web; do
   running="\$running \$svc=\${img:-none}"
 done
 echo "running:\$running"
-# The running server's shipped flags (configured by compose defaults; deploy.sh refuses any of them off).
+# The running server's shipped flags (neon is an independent kill switch).
 id="\$($compose ps -q server 2>/dev/null | head -n 1)"
 flags="\$( [ -z "\$id" ] || docker inspect --format '{{json .Config.Env}}' "\$id" 2>/dev/null \
   | grep -o '"LOFT_FEATURES_[A-Z_]*=[^"]*"' | tr -d '"' | sort | paste -sd ' ' -)"
@@ -343,8 +343,8 @@ done
 for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (LiveKit key pair; the server needs it once voice is on)"
 done
-# Voice/perform/messages must match the web image's build-time gates; unset uses compose's true default.
-for key in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM LOFT_FEATURES_MESSAGES; do
+# Voice/perform/messages/events must match the web image's build-time gates; unset uses compose's true default.
+for key in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM LOFT_FEATURES_MESSAGES LOFT_FEATURES_STUDIO_EVENTS; do
   [ "$(env_flag_state "$(env_value "$key")")" = on ] \
     || die "$key in $env_file must be true or unset (the web image has it on at build time; turning it off needs a code change: apps/web/Dockerfile and compose.prod.yml)"
 done
