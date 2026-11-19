@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { StudioKind } from '@loft/protocol';
 import { expect, test, type Page } from './hermetic-fixtures';
-import { fakeWorld, freezeClock, gotoFixture } from './support';
+import { fakeWorld, freezeClock, pauseFixedClock, gotoFixture } from './support';
 import type { components } from '../src/shared/api/http/schema';
 type Gathering = components['schemas']['GatheringItem'];
 const NOW = Date.parse('2026-11-19T12:30:00Z');
@@ -13,9 +13,17 @@ const upcoming: Gathering = { ...base, id: 'upcoming', title: '비 오는 날 �
 const ended: Gathering = { ...base, id: 'ended', title: '지난 모임', startsAt: '2026-11-18T12:00:00Z', endsAt: '2026-11-18T14:00:00Z', state: 'ENDED' };
 const hallLive: Gathering = { ...base, id: 'hall', title: '금요일 밤 홀 음감회', description: 'JeekRin 플레이리스트를 처음부터 끝까지 들어요.', kind: 'LISTENING', venue: hall, ownerIsFriend: false, endsAt: '2026-11-19T15:00:00Z' };
 function state(item: Gathering, now: number) { return item.state === 'CANCELLED' ? item.state : now < Date.parse(item.startsAt) ? 'SCHEDULED' : now < Date.parse(item.endsAt) ? 'LIVE' : 'ENDED'; }
-async function setup(page: Page, view = 'owner', options: { items?: Gathering[]; friendCount?: number; query?: string } = {}) {
-  const clock = await freezeClock(page, NOW);
-  let serverNow = NOW;
+async function setup(page: Page, view = 'owner', options: { items?: Gathering[]; friendCount?: number; query?: string; fixedClock?: boolean; serverNow?: number } = {}) {
+  // Boundary scenarios keep Date fixed through boot, then hand over to a paused clock.
+  // A flowing boot plus fixed REST serverNow otherwise shifts the client deadline by cold-boot latency.
+  const initialServerNow = options.serverNow ?? NOW;
+  const fixedAt = initialServerNow - 3_600_000;
+  if (options.fixedClock) await page.clock.setFixedTime(fixedAt);
+  const clock = options.fixedClock ? {
+    pause: async () => { await pauseFixedClock(page, fixedAt); return fixedAt; },
+    runFor: (ms: number) => page.clock.runFor(ms),
+  } : await freezeClock(page, NOW);
+  let serverNow = initialServerNow;
   const items = options.items ?? [structuredClone(base), structuredClone(upcoming), structuredClone(ended), structuredClone(hallLive), { ...upcoming, id: 'public', venue: publicVenue(1) }];
   let refusal: string | null = null;
   const calls: { method: string; path: string; body: Record<string, unknown> }[] = [];
@@ -184,14 +192,23 @@ for (const [code, copy] of Object.entries(refusals)) test(`server refusal ${code
 });
 test('open board transitions into live with the server clock offset and no push', async ({ page }) => {
   const next = { ...upcoming, startsAt: new Date(NOW + 60_000).toISOString(), endsAt: new Date(NOW + 3_660_000).toISOString() };
-  const fixture = await setup(page, 'board', { items: [next], query: '&focus=missing' });
+  const fixture = await setup(page, 'board', { items: [next], query: '&focus=missing', fixedClock: true, serverNow: NOW + 59_000 });
   await expect(page.getByRole('tab', { name: '이벤트', exact: true })).toBeVisible();
+  // Navigation exists before the HTTP query commits; wait for its scheduled row before advancing time.
+  await expect(page.locator('[data-gathering-id="upcoming"]')).toBeVisible();
   await expect(page.getByRole('button', { name: '작업실로 가기 ›' })).toHaveCount(0);
-  const pausedAt = await fixture.clock.pause();
+  await fixture.clock.pause();
+  const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/api/gatherings' && response.ok());
   fixture.setNow(NOW + 60_000);
-  await fixture.clock.runFor(NOW + 60_000 - pausedAt);
+  // One server second crosses the minute-aligned start without also exercising socket heartbeats.
+  await fixture.clock.runFor(1_000);
+  await (await refreshed).finished();
+  await expect(page.locator('html')).toHaveAttribute('data-gathering-server-now', new Date(NOW + 60_000).toISOString());
+  // HTTP completion queues TanStack's zero-delay observer notification after the paused clock stops.
+  await fixture.clock.runFor(1);
   await expect(page.getByRole('tab', { name: '이벤트 새' })).toBeVisible();
   await expect(page.getByRole('button', { name: '작업실로 가기 ›' })).toBeVisible();
+  expect(fixture.world.cases().filter(value => value === 'joinWorld')).toHaveLength(1);
   fixture.assertStubbed();
 });
 test('scheduled cap disables creation while a live event does not count', async ({ page }) => {
