@@ -6,7 +6,7 @@ import { ApiError } from "@/shared/api/http";
 import { studioApi } from "@/shared/api/studio";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
-import { readLocalPhoto, renderPhoto, photoPng, type LocalPhoto } from "../lib/browser-photo";
+import { readLocalPhoto, renderPhoto, renderInteractivePhoto, photoPng, type LocalPhoto } from "../lib/browser-photo";
 import { cropSquare } from "../lib/photo";
 import { DoorPreview } from "./DoorPreview";
 import { Confirm, Section } from "./feedback";
@@ -29,10 +29,21 @@ export function PhotoEditor({
   const generation = useRef(0);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const preview = useMemo(
-    () => photo ? renderPhoto(photo, zoom, pan.x, pan.y).toDataURL("image/png") : null,
+  const interactivePreview = useMemo(
+    () => photo ? renderInteractivePhoto(photo, zoom, pan.x, pan.y).toDataURL("image/png") : null,
     [photo, zoom, pan],
   );
+  const [thumbnail, setThumbnail] = useState<{ photo: LocalPhoto; zoom: number; x: number; y: number; url: string } | null>(null);
+  useEffect(() => {
+    if (!photo) return;
+    // Cancel stale exports during a drag/key repeat; full-quality work only runs after settling.
+    const timer = window.setTimeout(() => {
+      setThumbnail({ photo, zoom, x: pan.x, y: pan.y, url: renderPhoto(photo, zoom, pan.x, pan.y).toDataURL("image/png") });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [photo, zoom, pan]);
+  const preview = thumbnail?.photo === photo && thumbnail?.zoom === zoom && thumbnail?.x === pan.x && thumbnail?.y === pan.y
+    ? thumbnail.url : interactivePreview;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<PhotoError | null>(null);
   const [done, setDone] = useState<"upload" | "remove" | null>(null);
@@ -50,6 +61,7 @@ export function PhotoEditor({
     photoRef.current?.dispose();
     photoRef.current = null;
     setPhoto(null);
+    setThumbnail(null);
     setError(null);
     drag.current = null;
   };
@@ -73,6 +85,7 @@ export function PhotoEditor({
       }
       photoRef.current?.dispose();
       photoRef.current = next;
+      setThumbnail(null);
       setPhoto(next);
       setZoom(1);
       setPan({ x: 0, y: 0 });
@@ -202,6 +215,7 @@ export function PhotoEditor({
                     draggable={false}
                     style={{
                       width: `${(photo.data.width / crop.size) * 100}%`,
+                      height: `${(photo.data.height / crop.size) * 100}%`,
                       maxWidth: "none",
                       transform: `translate(${(-crop.x / photo.data.width) * 100}%, ${(-crop.y / photo.data.height) * 100}%)`,
                     }}
