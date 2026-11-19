@@ -14,11 +14,11 @@ public record FeatureProperties(
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public FeatureProperties {}
 
-    public FeatureProperties(boolean voice,boolean perform,boolean messages,boolean studioNeon){
-        this(voice,perform,messages,studioNeon,false);
+    public FeatureProperties(boolean voice, boolean perform, boolean messages, boolean studioNeon) {
+        this(voice, perform, messages, studioNeon, false);
     }
 
-    public FeatureProperties(boolean voice,boolean perform,boolean messages){
-        this(voice,perform,messages,false,false);
+    public FeatureProperties(boolean voice, boolean perform, boolean messages) {
+        this(voice, perform, messages, false, false);
     }
 }
