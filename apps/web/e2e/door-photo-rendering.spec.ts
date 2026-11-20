@@ -1,3 +1,4 @@
+import { studioEventsOff } from "./support/studio-events-flag";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
@@ -7,6 +8,7 @@ import { fakeWorld, gotoWorld, mapView } from "./support";
 
 for (const size of [20, 96]) {
   test(`corridor door renders ${size}px photo`, async ({ page }, info) => {
+    await studioEventsOff(page);
     await page.setViewportSize({ width: 1440, height: 1000 });
     const photo = await readFile(new URL(`./fixtures/door-photo-${size === 20 ? "legacy" : "96"}.png`, import.meta.url));
     await page.route("**/api/me", r => r.fulfill({ json: { id: "me", email: "me@example.com", role: "USER", nickname: { name: "하늘", tag: "0001", display: "하늘#0001" }, avatar: avatar.default, onboarding: "COMPLETE" } }));
