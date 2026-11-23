@@ -423,7 +423,7 @@
 
 - 상태: Open — [#569](https://github.com/JeekLee/loft/issues/569)
 - 영역: backend
-- 위치: `apps/server/contexts/message/message-infra/src/main/java/com/jeeklee/loft/message/infrastructure/identity/MessageAccountDeletionCleanup.java`(`attempt >= ATTEMPTS` 분기와 일반 `RuntimeException` 분기), `MessageRetention`.
+- 위치: `apps/server/contexts/social/social-infra/src/main/java/com/jeeklee/loft/social/infrastructure/identity/MessageAccountDeletionCleanup.java`(`attempt >= ATTEMPTS` 분기와 일반 `RuntimeException` 분기), `MessageRetention`.
 - 내용: `UserDeletedEvent`(AFTER_COMMIT) 뒤의 쪽지 정리(`forget`)가 정해진 재시도를 모두 실패하면 오류 로그만 남긴다. 그러면 탈퇴한 사람의 쪽지가 상대에게 계속 보이고 알림함 미리보기도 비워지지 않는다(R32). 90일 보관 정리가 지울 때까지 "상대는 사본을 갖지 않는다"(R13)가 깨진다.
 - 이유: 잠금 순서상 교착이 나지 않아 실패 가능성이 낮고, 다른 BC 의 AFTER_COMMIT 정리와 같은 최선 노력 모양이다.
 - 갚는 시점: 이 실패가 한 번이라도 로그에 보이거나 출시 뒤 첫 정리 주기. `MessageRetention` 의 매일 정리가 identity 가 더 이상 모르는 참가자 id 에 `forget` 을 돌린다(identity 조회 포트 필요).
@@ -432,8 +432,8 @@
 
 - 상태: Open — [#570](https://github.com/JeekLee/loft/issues/570)
 - 영역: backend
-- 위치: `apps/server/contexts/message/message-app/src/main/java/com/jeeklee/loft/message/application/service/MessageQueries.java`(행마다 `views.summary`), `MessageViews`, `MessageChanges.deliver`.
-- 내용: 요약 하나가 쿼리 10–12개(참가자, 마지막 쪽지, `members.find` ×2, `areFriends` ×2, `blocked` ×2, 설정, 받는 사람 참가자, 친구가 아니고 답이 없으면 `counted` + `countedConversations`)를 돈다. 20행 한 쪽이 약 200문장이고, 보내기·읽기마다 두 참가자에게 같은 일을 한다.
+- 위치: `apps/server/contexts/social/social-app/src/main/java/com/jeeklee/loft/social/application/service/MessageQueries.java`(행마다 `views.summary`), `MessageViews`, `MessageChanges.deliver`.
+- 내용: 요약 하나가 쿼리 10–12개(참가자, 마지막 쪽지, `members.find` ×2, `areFriends` ×2, `BlockDao.exists` ×2, 설정, 받는 사람 참가자, 친구가 아니고 답이 없으면 `counted` + `countedConversations`)를 돈다. 20행 한 쪽이 약 200문장이고, 보내기·읽기마다 두 참가자에게 같은 일을 한다.
 - 이유: 출시 규모에서는 충분하고, 요약 규칙(R33)을 한 곳에 두는 편이 정확성에 낫다.
 - 갚는 시점: 대화 목록 p95 가 눈에 띄게 늘거나 쪽 크기를 키울 때. 쪽의 멤버·친구·차단 조회를 한 번에 묶고 `countedConversations` 를 쪽마다 한 번만 센다.
 
