@@ -3,7 +3,7 @@ package com.jeeklee.loft.library.application.service;
 import com.jeeklee.loft.library.application.port.LibraryPlayback;
 import com.jeeklee.loft.library.application.port.LibraryPlayback.Target;
 import com.jeeklee.loft.library.domain.exception.LibraryErrorCode;
-import com.jeeklee.loft.library.domain.model.LibraryItem;
+import com.jeeklee.loft.library.domain.model.library.LibraryItem;
 import com.jeeklee.loft.shared.exception.*;
 import java.util.*;
 import org.springframework.stereotype.Service;

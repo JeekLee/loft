@@ -1,6 +1,6 @@
 package com.jeeklee.loft.library.application.service;
 
-import com.jeeklee.loft.library.domain.model.LibraryFolder;
+import com.jeeklee.loft.library.domain.model.library.LibraryFolder;
 import java.time.Instant;
 import java.util.*;
 import org.jspecify.annotations.Nullable;

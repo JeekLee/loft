@@ -1,6 +1,6 @@
 package com.jeeklee.loft.library.application.port;
 
-import com.jeeklee.loft.library.domain.model.LibraryItem;
+import com.jeeklee.loft.library.domain.model.library.LibraryItem;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.library.application.repository;
 
-import com.jeeklee.loft.library.domain.model.Library;
+import com.jeeklee.loft.library.domain.model.library.Library;
 import java.util.UUID;
 
 /** Caller holds a transaction; owner lock precedes every read/write of a collection. */

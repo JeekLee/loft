@@ -1,5 +1,9 @@
 package com.jeeklee.loft.library.domain.model;
 
+import com.jeeklee.loft.library.domain.model.library.Library;
+import com.jeeklee.loft.library.domain.model.library.LibraryFolder;
+import com.jeeklee.loft.library.domain.model.library.LibraryItem;
+
 import static org.assertj.core.api.Assertions.*;
 
 import java.time.Instant;

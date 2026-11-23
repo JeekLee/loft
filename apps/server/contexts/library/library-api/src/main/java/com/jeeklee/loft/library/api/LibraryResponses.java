@@ -3,7 +3,7 @@ package com.jeeklee.loft.library.api;
 import com.jeeklee.loft.library.application.port.LibraryPlayback;
 import com.jeeklee.loft.library.application.service.LibraryBatchEnqueue;
 import com.jeeklee.loft.library.application.service.LibraryView;
-import com.jeeklee.loft.library.domain.model.LibraryFolder;
+import com.jeeklee.loft.library.domain.model.library.LibraryFolder;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.*;
