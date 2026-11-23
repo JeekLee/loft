@@ -1,6 +1,7 @@
 # ADR-0028: Notification bounded context and atomic event ingestion
 
 - Status: Accepted; launched in code 2026-11-12 (deployment recorded separately); superseded in part by [ADR-0029](0029-legacy-studio-result-delivery-removed.md)
+- Partly superseded by [ADR-0033](0033-social-absorbs-message-and-blocks.md) (social ownership and dependency edges; earlier policy decisions remain in force).
 - References: ADR-0003, ADR-0011, M20 rulings R1–R11, R17
 
 ## Context

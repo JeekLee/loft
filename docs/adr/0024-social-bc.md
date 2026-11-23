@@ -1,6 +1,7 @@
 # ADR-0024: Social bounded context for friends
 
 - Status: Accepted (2026-11-09, M16 ruling R1)
+- Partly superseded by [ADR-0033](0033-social-absorbs-message-and-blocks.md) (social ownership and dependency edges; earlier policy decisions remain in force).
 
 ## Context
 

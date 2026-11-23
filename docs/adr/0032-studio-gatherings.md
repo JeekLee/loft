@@ -1,6 +1,7 @@
 # ADR-0032: 작업실 이벤트와 네온
 
 - Status: Accepted (M23, 2026-11-19)
+- Partly superseded by [ADR-0033](0033-social-absorbs-message-and-blocks.md) (social ownership and dependency edges; earlier policy decisions remain in force).
 - References: ADR-0003, ADR-0004, ADR-0011, ADR-0027, ADR-0030; M23 R1–R29
 
 ## 새 gathering BC

@@ -18,12 +18,13 @@
 | 공지 | `Notice`, `NoticeReader` (`bulletin`) | 게시판 공지와 사용자별 마지막 확인 시각. 분양 결과는 notification BC 소유 |
 | 작업실 공지 | `StudioAnnouncement`, `studio_announcement`, REST `/announcements`, 웹 `studio-announcement` | 작업실 방문자용 공지. 분양 결과 알림 및 게시판 `Notice`와 별개. 항상 제공한다 |
 | 작업실 컴퓨터 | studio computer | 작업실 안 주인 관리 / 읽기 전용 작업실 정보 창 |
-| 쪽지 | `Message` (`message` BC), `MessageItem` | 한 사람이 다른 한 사람에게 보내는 일반 텍스트(1–500자). HTML·자동 링크 없음 |
-| 대화 | `Conversation`, `ConversationSummary` | 순서 없는 두 사람 쌍마다 하나. 첫 쪽지에 생긴다(`initiator`) |
+| 쪽지 | `Message` (`social` BC), `MessageItem` | 한 사람이 다른 한 사람에게 보내는 일반 텍스트(1–500자). HTML·자동 링크 없음 |
+| 대화 | `Conversation`, `ConversationSummary` (`social`) | 순서 없는 두 사람 쌍마다 하나. 첫 쪽지에 생긴다(`initiator`) |
 | 쪽지함 | messages window (웹), REST `/api/me/conversations` | 내 대화 목록 + 대화. 화면 이름 "쪽지함" |
-| 읽음 위치 | `last_read_message_id`, `counterpartReadUpTo` | 참가자별 읽은 마지막 쪽지. 뒤로 가지 않는다. 상대 쪽 "읽음" |
-| 쪽지 받기 | `ReceiveSetting` (`EVERYONE`/`FRIENDS`/`NOBODY`, 모두/친구만/받지 않기) | 누가 나에게 새 쪽지를 보낼 수 있는지. 행 없음 = 모두 |
-| 보내기 규칙 | `MessagePolicy` | 서버가 보낼 때마다 거는 검사(MSG-001…008 순서) |
+| 읽음 위치 | `last_read_message_id`, `counterpartReadUpTo` | social의 참가자별 읽은 마지막 쪽지. 뒤로 가지 않으며 알림함 읽음·게시판 확인과 별개다. 상대 쪽 "읽음" |
+| 친구 신청 받기 | `social_settings.accepts_requests` (boolean, `social`) | 친구 신청 수신 여부. 쪽지 받기 설정과 별개 |
+| 쪽지 받기 | `ReceiveSetting` (`social`; `EVERYONE`/`FRIENDS`/`NOBODY`, 모두/친구만/받지 않기) | 누가 나에게 새 쪽지를 보낼 수 있는지. 행 없음 = 모두 |
+| 보내기 규칙 | `MessagePolicy` (`social`) | 서버가 보낼 때마다 거는 검사(MSG-001…008 순서) |
 | 탈퇴한 사용자 대화 | tombstone (`counterpart_deleted`, `Counterpart.deleted`) | 상대가 탈퇴한 뒤 남는 빈 대화. 쪽지는 지워진다 |
 | 문 사진 | `DoorPhoto`, `DoorPhotoStore`, `StudioDoorService` | 원본을 보내지 않는 96×96 PNG, 객체 키·버전. 기존 20×20 사진은 그대로 제공 |
 | 명판 색 | `DoorPlateColor` | 8색 enum, null은 칸 번호 기본색 |
@@ -33,8 +34,8 @@
 | 내보내기 | `KickFromStudio`, `KickResult`, `StudioExitReason.KICKED` | 주인이 방 안의 다른 사람을 문 앞으로 이동, 성공은 직접 응답 |
 | 입장 금지 | ban (`StudioBanService`, `StudioBanRepository`, `studio_ban`) | 별도 `StudioBan` 도메인 타입은 없음. 0/10/30/60분 중 양수만 저장, 관리자는 금지 면제 |
 | 큐 권한 | `QueuePolicy`, `queuePolicy` / wire `queue_policy` | 누구나 `ANYONE` / 주인과 단골만 `OWNER_AND_REGULARS`, playback 소유 |
-| 신고 대상 | `ReportSubject`, `ReportStudioId`, `ReportSubjectView`, `ReportedMessage` | `MEMBER`, `DOOR_PHOTO` 또는 `MESSAGE`(M22); 사진 대상 주인·버전은 서버가 정함, 쪽지 대상은 message BC 가 넘긴 스냅샷(쪽지 id·대화 id·본문·보낸 시각) |
-| 쪽지 신고 | `MessageReports`(message-app 포트), `MessageReportService`, `ModerationMessageReports`, wire `ReportMessageRequest`/`MessageReportFiled`, 관리자 `AdminReportMessage` | 받은 쪽지를 신고. 보낸 사람이 신고 대상. 관리자 화면 글자 "쪽지 신고" |
+| 신고 대상 | `ReportSubject`, `ReportStudioId`, `ReportSubjectView`, `ReportedMessage` | `MEMBER`, `DOOR_PHOTO` 또는 `MESSAGE`(M22); 사진 대상 주인·버전은 서버가 정함, 쪽지 대상은 social BC가 넘긴 스냅샷(쪽지 id·대화 id·본문·보낸 시각) |
+| 쪽지 신고 | `MessageReports`(social-app 포트), `MessageReportService`, `ModerationMessageReports`, wire `ReportMessageRequest`/`MessageReportFiled`, 관리자 `AdminReportMessage` | 받은 쪽지를 신고. 보낸 사람이 신고 대상. 관리자 화면 글자 "쪽지 신고" |
 | 비어있음 | `EMPTY` (칸 상태) | 게시판·엘리베이터의 미분양 칸 UI 표시. 배정 규칙의 “빈 칸”은 설명 문구 |
 | 신청 | `StudioApplication` | 분양 신청 애그리거트 |
 | 회수 / 반납 | revoke (`StudioRevoked`) / return (`StudioReturned`) | 관리자가 거둬감 / 주인이 스스로 돌려줌 |
@@ -57,9 +58,9 @@
 | 듣기 쌍 | `HearingPair`, 규칙 `HearingRule`, 반경 `HearingRange` | 순서 없는 두 사람의 연결. 들어옴 5타일 / 나감 6타일 |
 | 음성 방 | `VoiceRoom` (`loft-<worldId>`) | 건물 하나 = LiveKit 방 하나. 참가자 identity = `UserId` |
 | 발행자 쪽 구독 권한, 허용 목록 | subscription permissions, allow list | 발화자 브라우저가 SFU 에 거는 "내 소리를 들어도 되는 사람" = 듣기 집합 |
-| 개인 음소거 | mute (클라이언트만, `localStorage`) | 이 브라우저에서 한 사람의 소리를 끄는 것. 서버에 저장하지 않음 |
-| 차단 | `Block` | 서버 저장, 양방향: 음성·말풍선·이모지가 오가지 않음. 아바타는 보임 |
-| 신고 | `Report`, 사유 `ReportReason`(`HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`), 맥락 `ReportContext` | 기록만 하고 처리는 수동 |
+| 개인 음소거 | mute (클라이언트만, `localStorage`) | 이 브라우저에서 한 사람의 소리를 끄는 것. 서버에 저장하지 않음. social의 거리두기 범위지만 서버 모델·표는 없음 |
+| 차단 | `Block` (`social`) | 서버 저장, 양방향: 음성·말풍선·이모지가 오가지 않음. 아바타는 보임 |
+| 신고 | `Report` (`moderation`), 사유 `ReportReason`(`HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`), 맥락 `ReportContext` | 기록만 하고 처리는 수동 |
 
 도메인 이벤트 이름은 과거형 `<대상><동사 과거형>`: `StudioApplicationSubmitted`, `StudioApplicationApproved`, `StudioApplicationRejected`, `StudioAllocated`, `StudioRevoked`, `StudioReturned`, `FloorAdded`.
 
@@ -72,9 +73,9 @@
 - 앱 포트 패키지: `<bc>.application.repository`(애그리거트 영속, 애그리거트당 하나), `<bc>.application.dao`(읽기 전용 조회, 앱 DTO 반환), `<bc>.application.port`(외부 호출).
 - 클래스 이름: Spring Data `JpaXxxRepository`, 포트 구현 `XxxRepositoryImpl`·`XxxDaoImpl`, 매퍼 `XxxEntityMapper`, JPA 엔티티 `XxxJpaEntity`, BC 의 JPA 설정 `XxxJpaConfig`(예: `IdentityJpaConfig`), Swagger 인터페이스 `XxxApi` ← `XxxController`(예: `MeApi` ← `MeController`), BC 의 OpenAPI 설정 `XxxApiGroupConfig`.
 - 도메인 모델은 불변 record. 상태 변경 메서드는 동사 이름에 새 인스턴스를 돌려준다(`User.recordLogin`, `promoteToAdmin`, `changeNickname`). `set*` 이름은 쓰지 않는다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`).
-- BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 11개만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
+- BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md`의 12개 모듈 BC와 `admin`만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
 - ID 값 객체: `<애그리거트>Id`(`StudioId`, `UserId` …). JSON 에서는 문자열.
-- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN`·`WLD`·`MOD`·`VOC`·`PLY`·`BLT`·`LIB`·`SOC` 외에는 초안. `VOC` 는 M3 가 확정했지만 아직 쓰는 코드가 없다 — 음성 토큰의 실패는 공통 코드 `COM-401`/`403`/`404`/`429` 로 충분했다):
+- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC를 알 수 있어야 한다. **고정 wire 코드 예외(ADR-0033): social은 기존 MSG- 전체와 MOD-001–003을 소유한다. 웹이 코드 리터럴로 분기하므로 값·HTTP 상태·메시지를 바꾸지 않는다.** `SocialErrorCode`(SOC-), `MessageErrorCode`(MSG-), `BlockErrorCode`(MOD-001/002/003)를 합치지 않는다. MOD-002는 신고용 `ModerationErrorCode`에도 같은 값으로 남으며 MOD-001/003 번호는 그 enum에서 재사용하지 않는다. BC 접두어(`STU`·`COM`·`IDN`·`WLD`·`MOD`·`VOC`·`PLY`·`BLT`·`LIB`·`SOC`·`MSG`·`GTH` 외에는 초안. `VOC` 는 M3 가 확정했지만 아직 쓰는 코드가 없다 — 음성 토큰의 실패는 공통 코드 `COM-401`/`403`/`404`/`429` 로 충분했다):
 
   | BC | 접두어 |
   |---|---|
@@ -85,10 +86,12 @@
   | `playback` | `PLY` (M5 가 확정, 초안 `PLB` 대신) |
   | `upload` | `UPL` |
   | `voice` | `VOC` |
-  | `moderation` | `MOD` |
+  | `moderation` | `MOD` (신고: MOD-002·004–009) |
   | `admin` | `ADM` |
   | `bulletin` | `BLT` |
-  | `social` | `SOC` |
+  | `social` | `SOC`, 고정 예외 `MSG`·`MOD-001–003` |
+  | `library` | `LIB` |
+  | `gathering` | `GTH` |
 
 - 에러 코드 목록(코드에 있는 것만. 새 코드는 BC 의 `XxxErrorCode` enum 과 이 표를 같은 PR 에서 고친다):
 
@@ -108,15 +111,15 @@
   | `IDN-004` | 403 | 온보딩(닉네임 + 아바타) 전이라 허용 목록 밖의 `/api/**`·`/ws` 를 못 씀 | `OnboardingGuardFilter`, WebSocket 핸드셰이크 |
   | `IDN-005` | 404 | 사용자 없음 | `AccountService.get`(세션은 있는데 계정이 지워진 경우는 가드가 먼저 401) |
   | `IDN-006` | 400 | 아바타 외형 id 가 매니페스트(`avatar-manifest.json`)의 그 축 옵션에 없음 | `PUT /api/me/avatar` |
-  | `MOD-001` | 400 | 자기 자신을 차단·해제하려 함 | `PUT`·`DELETE /api/me/blocks/{userId}` |
-  | `MOD-002` | 404 | 대상 사용자 없음(없는 id 또는 탈퇴) | `PUT /api/me/blocks/{userId}`, `POST /api/reports`, 쪽지 신고 중 보낸 사람이 탈퇴(경쟁). `DELETE /api/me/blocks/{userId}` 는 없는 대상에도 204(멱등, 404 없음) |
-  | `MOD-003` | 409 | 이미 200명을 차단 중(같은 사람을 다시 차단하는 것은 성공) | `PUT /api/me/blocks/{userId}` |
-  | `MOD-004` | 400 | 자기 자신을 신고 | `POST /api/reports` |
-  | `MOD-005` | 400 | 사유가 `OTHER` 인데 설명이 없음(공백만 포함) | `POST /api/reports`, `POST /api/me/messages/{id}/report` |
-  | `MOD-006` | 400 | 신고 설명이 500자(코드 포인트)를 넘음 | `POST /api/reports`, `POST /api/me/messages/{id}/report` |
-  | `MOD-007` | 400 | 이전 페이지가 준 것이 아닌 커서 | `GET /api/admin/reports` |
-  | `MOD-008` | 404 | 신고할 현재 문 사진 없음(공개·종료 작업실 포함) | `POST /api/reports` 문 사진 대상 |
-  | `MOD-009` | 400 | 신고 대상 형식 오류·사람/사진 대상 혼합 | `POST /api/reports` |
+  | `MOD-001` | 400 | 자기 자신을 차단·해제하려 함 | social `BlockErrorCode` — `PUT`·`DELETE /api/me/blocks/{userId}` |
+  | `MOD-002` | 404 | 대상 사용자 없음(없는 id 또는 탈퇴) | 차단은 social `BlockErrorCode`, 신고는 moderation `ModerationErrorCode` — `PUT /api/me/blocks/{userId}`, `POST /api/reports`, 쪽지 신고 중 보낸 사람이 탈퇴(경쟁). `DELETE /api/me/blocks/{userId}` 는 없는 대상에도 204(멱등, 404 없음) |
+  | `MOD-003` | 409 | 이미 200명을 차단 중(같은 사람을 다시 차단하는 것은 성공) | social `BlockErrorCode` — `PUT /api/me/blocks/{userId}` |
+  | `MOD-004` | 400 | 자기 자신을 신고 | moderation `ModerationErrorCode` — `POST /api/reports` |
+  | `MOD-005` | 400 | 사유가 `OTHER` 인데 설명이 없음(공백만 포함) | moderation `ModerationErrorCode` — `POST /api/reports`, `POST /api/me/messages/{id}/report` |
+  | `MOD-006` | 400 | 신고 설명이 500자(코드 포인트)를 넘음 | moderation `ModerationErrorCode` — `POST /api/reports`, `POST /api/me/messages/{id}/report` |
+  | `MOD-007` | 400 | 이전 페이지가 준 것이 아닌 커서 | moderation `ModerationErrorCode` — `GET /api/admin/reports` |
+  | `MOD-008` | 404 | 신고할 현재 문 사진 없음(공개·종료 작업실 포함) | moderation `ModerationErrorCode` — `POST /api/reports` 문 사진 대상 |
+  | `MOD-009` | 400 | 신고 대상 형식 오류·사람/사진 대상 혼합 | moderation `ModerationErrorCode` — `POST /api/reports` |
   | `WLD-001` | 409 | 건물 정원(50명, 유예 중인 사람 포함)이 찼다 | `JoinWorld` (소켓은 열린 채 입장 안 됨, R9) |
   | `WLD-002` | 400 | 월드에 입장하지 않았거나 이 연결이 그 사용자의 현재 연결이 아니다 | 입장 전·교체된 탭의 월드 명령 |
   | `WLD-003` | 400 | 말풍선이 공백 제거 후 1–80 코드 포인트가 아니다 | `SendChat` |
@@ -218,7 +221,8 @@
 
 - identity 용어: 계정 `User`(`UserId`, UUID v7 문자열), 역할 `Role`(`USER`, `ADMIN`), 닉네임 `Nickname` = 이름 `NicknameName`(정규화 값 `value()`, 비교 키 `key()`) + 태그 `NicknameTag`(4자리 `0000`–`9999`), 표기 `display` = `이름#1234`. 웹에서 로그인한 사람은 `viewer`(`entities/viewer`), 전체 표기 컴포넌트는 `DisplayName`. 온보딩 = 첫 로그인 뒤 닉네임, 그다음 아바타를 정하는 것(`OnboardingStep` `NICKNAME` → `AVATAR` → `COMPLETE`, 둘 다 끝나면 `onboarded()`). 아바타 외형 `AvatarAppearance`(축 `skin`, `hairStyle`, `hairColor`, `outfit`, `accessory`, id 는 매니페스트 문자열).
 - studio 용어: 작업실 `Studio`(`StudioId`: 분양마다 새 UUID v7 문자열, 공개 작업실은 고정 `public-1`·`public-2`), 종류 `StudioKind`(`PUBLIC`, `ALLOCATED`), 상태 `StudioStatus`(`ALLOCATED` = 쓰는 중(공개 작업실 포함), `REVOKED` 회수, `RETURNED` 반납), 신청 `StudioApplication`(`ApplicationId`, `ApplicationStatus` `PENDING`→`APPROVED`|`REJECTED`), 층 `FloorNumber`(1층은 고정, 분양 층은 2층부터), 칸 `SlotNumber`(1–4), 위치 `FloorSlot`(예: "3층 2호"), 값 `StudioName`·`StudioIntro`·`Reason`·`StudioPassword`(평문, `toString` 가림), 잠금 판(版) `lockVersion`(잠금·풀기·회수·반납마다 1 증가, 들어가기 허가가 맞춰 보는 값). studio 쪽 사용자 id 는 `MemberId`(identity `UserId` 의 문자열 값; studio-domain 은 identity 타입을 import 하지 않는다). 목록 갱신 이벤트 `StudioRenamed`, `StudioLockChanged`.
-- moderation 용어: 차단 `Block`(차단한 사람 `blocker`, 차단당한 사람 `blocked`; 월드 쪽 순서 없는 쌍은 `BlockedPairs`), 신고 `Report`(`ReportId`, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 `detail`, 맥락 `ReportContext`), moderation 쪽 사용자 id `MemberId`. 이벤트 `UserBlocked`, `UserUnblocked`. 기능 플래그 `loft.features.voice`(판정 R17).
+- social 차단 용어: `Block`(차단한 사람 `blocker`, 차단당한 사람 `blocked`; 월드 쪽 순서 없는 쌍은 `BlockedPairs`), social 쪽 사용자 id `UserId`(UUID 값). 이벤트 `UserBlocked`, `UserUnblocked`; 친구·신청 정리는 `BlockService` → `SocialService.blocked` 직접 호출이다. 차단 HTTP만 기존 `loft.features.voice` 게이트를 유지한다.
+- moderation 용어: 신고 `Report`(`ReportId`, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 `detail`, 맥락 `ReportContext`, 대상 스냅샷 `ReportedMessage`), moderation 쪽 사용자 id `MemberId`. 신고 접수·관리자 신고 검토를 소유하며 기존 `loft.features.voice` 게이트를 유지한다.
 - voice 용어: LiveKit 방 `VoiceRoom`(건물 하나 = 방 하나, 이름 `loft-<worldId>` = `loft-loft`), 참가자 `VoiceParticipant`(identity = `UserId` 문자열 = 월드 `ParticipantId`, name = 닉네임 이름, 태그 없음), 입장 토큰 `VoiceToken`(`{token, url}`). 기능 플래그는 `loft.features.<name>`(`loft.features.voice`), LiveKit 설정은 `loft.voice.livekit.*`(env `LOFT_VOICE_LIVEKIT_*`), 메트릭 `loft.voice.livekit.calls{call,outcome}`.
 - playback 용어: 채널 `ChannelId`(`studio:<studioId>` 또는 `hall`, 2층 이상 복도는 채널 없음), 종류 `ChannelKind`(`QUEUE` 작업실: `Lane.QUEUE` 곡은 끝나면 지움, `Lane.PLAYLIST` 기본 재생목록은 저장된 `playlistCursor` 다음 곡으로 순환 / `PLAYLIST` 홀: 커서가 돌고 끝나면 처음으로), 채널 저장 상태 `PlaybackChannel`(애그리거트: 설정 + 곡 목록), 큐 항목 `QueueItem`(`ItemId` UUID v7, `position`, 출처 `ItemSource` `SOUNDCLOUD`·`UPLOAD`, `sourceRef`, 추가한 사람 이름 스냅샷 `addedByName`, `perform`), 청중 딜레이 `ListenerDelay`(D, 400–1500ms 50 단위, 기본 500), 곡 길이 `SongDuration`(1초–20분), 메모리 타임라인 `Timeline`(`IDLE`/지금 곡 `NowPlaying(itemId, startedAtMs, durationMs, delayMs)`, 전이 결과 `Transition`), 상태 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터), playback 쪽 사용자 id `MemberId`, 업로드 id `UploadId`. SoundCloud 설정 `loft.playback.soundcloud.*`(API 키 없음).
 - upload 용어: 업로드 `Upload`(`UploadId` UUID v7 문자열, 주인 `MemberId` = identity `UserId` 값), 제목 `UploadTitle`, 커버 `Cover`(`CoverFormat` `JPEG`·`PNG`·`WEBP`), 길이·인코더 지연 `AudioFacts`, 용량 `StorageQuota`. 객체 키 `uploads/<ownerId>/<uploadId>.mp3`, `covers/<uploadId>-<token>.<jpg|png|webp>`(커버마다 새 16자리 hex `token`, 키는 재사용하지 않는다). 객체 저장소 포트 `ObjectStore`(`loft.storage.kind` = `local`·`oci`), 읽기 URL `ReadUrl`(URL + 만료 시각). 지운 업로드 이벤트 `UploadDeleted`.
@@ -284,9 +288,9 @@
 | `StudioOccupancy` | Notification port "is user X inside studio S now", implemented by `api.realtime.WorldStudioOccupancy` from the world's room-membership copy |
 | `FriendPerforming` | Friends REST `presence.performing: {floor, slot} | null` while the friend holds a live stage in their allocated studio |
 
-## Message (M22) error codes
+## Social: message (M22) error codes
 
-`message` BC (ADR-0030). MSG-001…008 are the send refusals in ruling R7's order (first failure wins). The copy is the
+`social` BC (ADR-0030 정책, ADR-0033 소유권). MSG-001…008 are the send refusals in ruling R7's order (first failure wins). The copy is the
 user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 
 | Code | HTTP | 화면 글자 | Meaning |
@@ -304,7 +308,7 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 | MSG-010 | 409 | 쪽지 요청이 올바르지 않아요 | `clientId` already used for another recipient or text (`CLIENT_ID_REUSED`) |
 | MSG-011 | 404 | 쪽지를 찾을 수 없어요 | 신고(R26): a message I did not receive — mine, in a conversation I am not in, unknown, or older than 90 days (identical) (`MESSAGE_NOT_FOUND`). Web copy: "신고할 쪽지가 없어요. 지워졌거나 90일이 지났어요." |
 
-### Message events and realtime (M22)
+### Social message events and realtime (M22)
 
 | Term | Meaning |
 |---|---|
@@ -314,14 +318,14 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 | `MessagesChanged` | ServerMessage 230, direct seq 0, after commit, to both participants' connections, each with their own `ConversationSummary` |
 | counting message (`counts_toward_quota`) | Sent to a non-friend who had never sent in that conversation (fixed at send time) |
 
-### Message inbox items (M22, ADR-0030 "알림")
+### Notification items from social messages (M22, ADR-0030 "알림")
 
 | Term | Meaning |
 |---|---|
 | `MESSAGE_RECEIVED` | Kind 7: unread messages from one sender, collapsed into one item per (recipient, sender). Payload `{conversationId, count, preview, lastMessageId}`, REST `message: {conversationId, count, preview}`, proto `NotificationMessage message = 9`. Actor = sender, dedupe `message:<first messageId>`. 화면(W2): "○○님이 쪽지를 보냈어요 · N개" + 미리보기 + "쪽지 읽기 ›" |
 | collapse | A new message from the same sender into the unread item: count + 1; a newer message also takes the preview, conversation and `created_at` (its send time) |
 | `MessageNotifications` | notification-app service: `received` (collapse or insert) and `conversationRead` (read to the latest → item read) |
-| `MessageNotificationSource` | notification-infra consumer of `MessageSent` / `ConversationRead` (BEFORE_COMMIT), only while `loft.features.messages` is on |
+| `MessageNotificationSource` | `notification.infrastructure.social.MessageNotificationSource` in notification-infra; consumer of social-app `MessageSent` / `ConversationRead` (BEFORE_COMMIT), only while `loft.features.messages` is on |
 
 ### Social notification events (M20)
 
@@ -370,8 +374,8 @@ GTH-016은 알 수 없음·진행 중 아님·홀 이벤트 방문 거절이다.
 
 ### M23 invitation messages
 
-- `MessageKind`: `TEXT` | `GATHERING_INVITE`; `Message.gatheringId` is present iff GATHERING_INVITE. The id is opaque to message BC; no gathering dependency or FK.
+- `MessageKind`: `TEXT` | `GATHERING_INVITE`; `Message.gatheringId` is present iff GATHERING_INVITE. The id is opaque to social BC; no gathering dependency or FK.
 - `Message.INVITATION_PREVIEW` = `"이벤트 초대"`. `Message.preview()` appends `": " + title` for a non-redacted invitation; redacted bodies are empty and previews stay the constant. TEXT keeps MessageBody.preview().
 - `GatheringInvitations.send(ownerId, gatheringId, title, recipientIds)` returns deliveredCount; one per owner→recipient per rolling 24 h, idempotent per gathering/conversation, silent refusal, no quota/send budget. `redact(gatheringId)` keeps kind/id while blanking bodies.
-- `MessagesRedacted(messageIds, recipientIds, preview)` (M23 R28): message-app event inside TAKEDOWN redaction; notification consumes it BEFORE_COMMIT to neutralize only matching lastMessageId previews, preserving counts and read state, including retained rows while messages are off.
+- `MessagesRedacted(messageIds, recipientIds, preview)` (M23 R28): social-app event inside TAKEDOWN redaction; notification consumes it BEFORE_COMMIT to neutralize only matching lastMessageId previews, preserving counts and read state, including retained rows while messages are off.
 - `MessagesChanged.redacted` (proto tag 5): terminal body replacements, `MessageRedaction.message` (1) + neutral `preview` (2). They replace cached items by id without adding unread or inbox counts; stale deliveries cannot undo them. `MessageItem.kind/gathering_id` stay at 6/7 and ConversationLastMessage.kind stays at 5.

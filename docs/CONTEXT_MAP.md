@@ -8,7 +8,7 @@
 
 ## BC 목록
 
-BC 는 정확히 14개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
+BC 목록은 13개다(모듈을 가진 BC 12개와 관리자 유스케이스 패키지 `admin`; BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
 
 | BC | 담당 |
 |---|---|
@@ -18,13 +18,12 @@ BC 는 정확히 14개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `playback` | 큐·큐 권한, 재생 타임라인, perform |
 | `upload` | 사용자별 mp3 업로드(커버·용량), 작은 이미지 객체, 객체 저장소 |
 | `voice` | LiveKit 입장 토큰, 참가자 제거(구독 강제는 발화자 브라우저의 발행자 쪽 구독 권한, ADR-0014) |
-| `moderation` | 개인 음소거, 차단, 사람·문 사진 신고 |
+| `moderation` | 사람·문 사진·쪽지 신고, 관리자 신고 검토 |
 | `admin` | 관리자 화면용 유스케이스 |
 | `library` | 사용자 가방 곡·폴더·소속 |
-| `social` | 친구 신청·관계·설정 |
+| `social` | 친구 신청·관계·설정, 쪽지, 사용자 간 차단, 개인 음소거(클라이언트만) |
 | `notification` | 사용자 알림함·읽음·30일 보관 |
 | `bulletin` | 1층 게시판 공지, 사용자별 공지 확인 시각 |
-
 | `gathering` | 작업실·홀 이벤트, 일정·모더레이션·90일 보관 |
 
 ## 허용 의존 방향
@@ -92,7 +91,7 @@ M6 F2: 작업실 무대(공연자, 부스 이동·복귀, 토크백, 비대칭 �
 
 - **모듈** `:world:world-domain`(→ `shared-kernel`), `:world:world-app`(→ 자기 domain, `shared-kernel`), `:world:world-infra`(→ 자기 app·domain, `identity-app`, `studio-app`: 맵 로더 `TiledFloorMaps`/`TiledMapReader`, `IdentityParticipantProfiles`, 작업실 어댑터 `StudioDirectoryAdapter`·`StudioEventRelay`), `:world:world-api`(REST 가 아직 없어 `package-info` 뿐인 얇은 모듈. `runtimeOnly(world-infra)` 로 infra 를 실행 클래스패스에 올리는 ADR-0011 의 길. 웹 진입점은 `runnable:server` 의 `api.realtime`). `runnable:server → world-app`(실시간 어댑터가 액터를 부른다), `→ world-api`.
 - **domain** `world.domain`(불변 record, `@CheckReturnValue`): 평범한 입력 모델 `FloorMap`(격자 크기, 타일 32px, **충돌 사각형 목록**(px, 반열림), 스폰, 좌석, 문, 엘리베이터 영역, 작업실 칸 수 — `.tmj` 를 읽어 만드는 일은 `world-infra` 의 `TiledMapReader`). 걷기 모델(R22, `packages/art/README.md` "Walk model"): 칸은 중심이 사각형 안이면 막힘, 4방향 한 걸음은 중심–중심 선분이 사각형과 만나면 막힘(`blockedCells`, `isStepBlocked`, `maps/conformance/*.walk.json` 과 일치를 테스트). `Presence`(`ParticipantId`, 이름·태그·외형 `Profile`, 발 위치 `WorldPoint`, 방향, 걷는 중, 좌석 id = Tiled 오브젝트 id 문자열(R25). 층은 담지 않는다: 액터의 층 소속이 유일한 출처), `ChatText`(공백 제거, 1–80 코드 포인트), 듣기 규칙 입력 `Hearer`(참가자·발 위치·방 문자열)·`HearingRange`(5/6타일, 클라이언트로 보내는 최대 음량 반경 2타일)·`BlockedPairs`(쌍 판단)·`HearingPair`(순서 없는 두 사람), 도메인 서비스 `HearingRule`(같은 층만, 순서 없는 쌍마다 한 번 판단해 **대칭**: A 가 B 를 들음 ⇔ B 가 A 를 들음 — 음성 강제가 발행자 쪽 구독 권한뿐이라 한 집합이 "내가 듣는 사람"이자 "나를 들을 수 있는 사람"이다(Ruling R18). 같은 방 = 들림, 방 안↔밖 = never, 방 밖끼리 = 거리 + 쌍별 히스테리시스, 차단 쌍·자기 자신 = never, ADR-0010 "들리는 사람 집합"), `MovementValidator` + 이동 예산 `MoveBudget`(R28 토큰 버킷: 128px/s × 1.2 로 차고 최대 0.5초 분량 ≈ 77px, 수락된 이동이 거리만큼 쓴다. 입장·재접속·엘리베이터 도착·앉기 때 비운다. 쉬어도 한 번의 버스트 이상 쌓이지 않고, 잘게 쪼갠 메시지로 여유가 늘지 않는다). 검사: 목표가 지도 안·충돌 사각형 밖·걸을 수 있는 칸, 직전 위치→새 위치 선분이 사각형과 만나지 않음, 지나는 칸 사이가 R22 걸음으로 이어짐(격자 모서리를 정확히 지나는 대각선은 두 직각 경로가 모두 열려 있어야 함). 좌석 점에서 일어설 때만 그 좌석 사각형을 좌석 칸 안에서 빠져나가는 동안 면제), 층 이벤트 `FloorEvent`(sealed), 직접 응답 `WorldReply`(sealed), `WorldErrorCode`(`WLD-001`–`011`).
-- **application** `world.application`: `actor.WorldActor`(단일 스레드 메일박스 `Executor`, 명령 = sealed `command.WorldCommand`), 포트 `port.FloorMaps`(층 맵 읽기, 부팅 때 한 번), `port.ParticipantProfiles`(이름·태그·외형, DB 조회라 액터 스레드에서 부르지 않는다), `port.WorldOutbox`(액터 스레드에서 불림: 큐에 넣기만, I/O 금지, 예외 금지. 액터는 명령 하나의 응답·방송을 상태 변경이 끝난 뒤 한꺼번에 내보낸다), `port.WorldScheduler`(20Hz 틱·주기 점검), `port.WorldConnections`(살아 있는 소켓 확인), `port.WorldMetrics`(명령마다 처리 시간, 구현 `api.realtime.MicrometerWorldMetrics` — `loft.world.command`, M2 W9), 읽기 포트 `port.RoomMembership`(`RoomId(studioId)`, 액터 상태에서 답한다. M3 는 항상 빈 값, M4 가 채운다), 출력 `port.AudibleSet`(`WorldOutbox.audibleSet`, M3 V2. 층·방을 담는다, V5), 읽기 명령 `WorldCommand.Locate` → `port.Whereabouts`(신고 맥락, V5). 액터는 층마다 연결된 쌍 집합을 히스테리시스 상태로 갖고 각 사람의 집합을 거기서 파생한다(V2b). 퇴장·유예 시작(소켓 닫힘, R19)·엘리베이터·새 연결로 재입장 때 그 사람의 쌍을 지운다. 차단 쌍은 액터가 갖는다(`Join` 에 담긴 입장자의 차단 목록, `SetBlocks`/`AddBlock`/`RemoveBlock` 명령, Ruling R4): world 는 moderation 에 의존하지 않고 실시간 어댑터가 넣어 준다. 시간은 주입한 `Clock`. 테스트는 같은 스레드 실행기 + 가상 시계·스케줄러.
+- **application** `world.application`: `actor.WorldActor`(단일 스레드 메일박스 `Executor`, 명령 = sealed `command.WorldCommand`), 포트 `port.FloorMaps`(층 맵 읽기, 부팅 때 한 번), `port.ParticipantProfiles`(이름·태그·외형, DB 조회라 액터 스레드에서 부르지 않는다), `port.WorldOutbox`(액터 스레드에서 불림: 큐에 넣기만, I/O 금지, 예외 금지. 액터는 명령 하나의 응답·방송을 상태 변경이 끝난 뒤 한꺼번에 내보낸다), `port.WorldScheduler`(20Hz 틱·주기 점검), `port.WorldConnections`(살아 있는 소켓 확인), `port.WorldMetrics`(명령마다 처리 시간, 구현 `api.realtime.MicrometerWorldMetrics` — `loft.world.command`, M2 W9), 읽기 포트 `port.RoomMembership`(`RoomId(studioId)`, 액터 상태에서 답한다. M3 는 항상 빈 값, M4 가 채운다), 출력 `port.AudibleSet`(`WorldOutbox.audibleSet`, M3 V2. 층·방을 담는다, V5), 읽기 명령 `WorldCommand.Locate` → `port.Whereabouts`(신고 맥락, V5). 액터는 층마다 연결된 쌍 집합을 히스테리시스 상태로 갖고 각 사람의 집합을 거기서 파생한다(V2b). 퇴장·유예 시작(소켓 닫힘, R19)·엘리베이터·새 연결로 재입장 때 그 사람의 쌍을 지운다. 차단 쌍은 액터가 갖는다(`Join` 에 담긴 입장자의 차단 목록, `SetBlocks`/`AddBlock`/`RemoveBlock` 명령, Ruling R4): world 는 social 에 의존하지 않고 실시간 어댑터가 넣어 준다. 시간은 주입한 `Clock`. 테스트는 같은 스레드 실행기 + 가상 시계·스케줄러.
 - 상호작용 범위(R25, 웹 W7 과 같은 값): 앉기 = 좌석 점에서 1.5타일(48px) 이내, 앉으면 위치 = 좌석 점·방향 = 좌석 `facing`. 엘리베이터 = 발이 엘리베이터 영역을 32px 넓힌 안. 엘리베이터 도착 = 새 층의 빈 스폰.
 - 층 `seq` 는 층마다 단조 증가하고, 층 방송은 보낸 사람을 포함해 그 층의 모든 연결된 사람에게 간다(R16). 입장·엘리베이터는 `PresenceJoined` 를 먼저 순번 매긴 뒤 스냅샷을 찍는다. 말풍선·이모지는 방송만 하고 상태·스냅샷에 남기지 않으며, 층 seq 없이(seq 0) 보낸 사람과 차단 쌍인 사람을 빼고 보낸다(R3). 사람마다 속도 제한: 말풍선 2/s, 이모지 3/s, 앉기·일어서기 2/s, 엘리베이터 1/s(넘으면 직접 `WLD-004`).
 - **infrastructure** `world.infrastructure`: `map.TiledMapReader`(`.tmj` 의 `collision`·`spawn`·`seat`·`door`·`elevator` 오브젝트 층만 읽는다. 타일 층·타일 오브젝트·GID 는 읽지 않는다. 스폰 = 덮는 걸을 수 있는 칸의 중심, 좌석 id = Tiled 오브젝트 id, `slot` 1–4 문 수 = 작업실 칸 수, 깨진 맵은 부팅 실패), `map.TiledFloorMaps`(R2: 층 "1" = `hall-1f`, 2층 이상 = `floor-template`(층 목록은 studio 의 `studio_floor`, 2층은 마이그레이션 시드), 작업실 내부 = `studio`, 클래스패스 `maps/<map>.tmj` — Gradle 이 저장소 `maps/*.tmj` 를 복사, R8), `profile.IdentityParticipantProfiles`. 로더 테스트는 `maps/conformance/*.walk.json`(loft-walk-v2: 칸·걸음·스폰·문·좌석 칸)과 일치를 확인한다(형식을 아는 곳은 테스트의 `WalkVector` 하나).
@@ -124,21 +123,21 @@ M12 K1/K2 추가:
 
 문 사진 신고는 `ReportableDoorPhotos` 포트 → moderation-infra의 studio-app 조회 어댑터로 활성 분양 작업실의 주인·현재 사진 버전을 확인한다(`moderation → studio`, R10).
 
-허용 방향 `moderation → identity`, `moderation → studio`: 사용자는 moderation 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 존재·현재 역할·닉네임은 `moderation-app` 의 포트 `port.Members` 를 `moderation-infra` 의 `IdentityMembers` 가 identity-app(`UserRepository.findById`·`findAllById`)으로 구현한다. 역할은 매번 다시 읽는다(KI-005). 개인 음소거는 클라이언트(localStorage)만 한다(판정 R6).
+허용 방향 `moderation → identity`, `moderation → studio`: 사용자는 moderation 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 존재·현재 역할·닉네임은 `moderation-app` 의 포트 `port.Members` 를 `moderation-infra` 의 `IdentityMembers` 가 identity-app(`UserRepository.findById`·`findAllById`)으로 구현한다. 역할은 매번 다시 읽는다(KI-005).
 
-- **모듈** `:moderation:moderation-domain`(→ `shared-kernel`), `:moderation:moderation-app`(→ 자기 domain, `shared-kernel`), `:moderation:moderation-infra`(→ 자기 app·domain, `setting:database`, `identity-app`, `studio-app`), `:moderation:moderation-api`(컨트롤러·OpenAPI, `runtimeOnly(moderation-infra)`). `runnable:server → moderation-api`, `→ moderation-app`(조립 루트의 차단·신고 맥락 배선, M3 V5).
-- **domain** `moderation.domain`(불변 record, `@CheckReturnValue`): `Block`(애그리거트, 키 = (blocker, blocked), 자기 차단 `MOD-001`, 1인 200명 `MOD-003`)(판정 R8: 차단은 양방향이지만 저장은 방향 있는 행 — 월드가 쌍을 만든다), `Report`(애그리거트, 대상 `ReportSubject` = `MEMBER` / `DOOR_PHOTO` + `ReportStudioId` + 서버가 읽은 사진 버전, `ReportId` UUID v7, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 공백 제거 후 1–500 코드 포인트·`OTHER` 면 필수 `MOD-005`/`MOD-006`, 자기 신고 `MOD-004`), `ReportContext`(상대 닉네임 스냅샷·시각, 알면 층·두 사람 위치), `ModerationErrorCode`(`MOD-001`–`009`).
-- **application** `moderation.application`: 포트 `repository.BlockRepository`(쓰기 + 같은 차단자의 추가를 직렬화하는 `lockBlocksOf`), `repository.ReportRepository`, 조회 `dao.BlockDao`(차단 목록 최신순), `dao.ReportDao`(최신순 키셋 `ReportCursor`), `port.Members`, `port.ReportContextSource`(신고 맥락), `port.ReportableDoorPhotos`(주인·현재 사진/작업실 메타데이터). 유스케이스 `BlockService.block/unblock`(멱등, 실제로 바뀔 때만 `event.UserBlocked`/`UserUnblocked` 발행 — 받는 쪽은 `@TransactionalEventListener(AFTER_COMMIT)`), `blockedBy`, `blockedIdsOf`(그 사람이 한 차단 id, 월드 입장 때 읽음 — M3 V5. 월드는 차단자별로 들고 양쪽 방향을 모두 막는다), `forget`(`REQUIRES_NEW`), `ReportService.file/fileDoorPhoto`, `ReportAdminService.page`(현재 ADMIN 만, 기본 20·최대 100).
-- **infrastructure** `moderation.infrastructure`: `blocks`·`reports` 테이블(Flyway `V7__moderation.sql`. BC 를 넘는 FK 없음), `persistence.BlockJpaEntity`/`ReportJpaEntity` + `ModerationJpaConfig`, `BlockRepositoryImpl`(PostgreSQL 트랜잭션 advisory lock 으로 200 상한), `ReportRepositoryImpl`(맥락은 jsonb, `ReportEntityMapper`), `identity.IdentityMembers`, `identity.AccountDeletionCleanup`(`UserDeletedEvent` AFTER_COMMIT → 그 사람의 차단 양방향 삭제. 신고는 남긴다), `context.SnapshotReportContextSource`(닉네임 + 시각; 운영에서는 조립 루트의 `@Primary` `api.realtime.WorldReportContextSource` 가 층·위치까지 담는다, M3 V5).
-- **api** `moderation.api`: `BlockApi` ← `BlockController`(`GET /api/me/blocks`, `PUT`/`DELETE /api/me/blocks/{userId}`), `ReportApi` ← `ReportController`(`POST /api/reports` → 201 `{id}`), `AdminReportApi` ← `AdminReportController`(`GET /api/admin/reports?cursor=&limit=` → `{items, nextCursor}`), `ModerationApiGroupConfig`. 세 컨트롤러는 `loft.features.voice=true` 일 때만 생긴다(판정 R17, 꺼지면 404). 로그인·온보딩·CSRF 는 다른 `/api/**` 와 같다. 속도 제한(판정 R11): 차단·해제 합쳐 20/분, 신고 5/10분.
+- **모듈** `:moderation:moderation-{domain,app,infra,api}`. infra는 자기 app·domain, `setting:database`, identity-app, studio-app을 사용하며 API는 infra를 `runtimeOnly`로 조립한다. `runnable:server → moderation-api`, `→ moderation-app`은 신고 API와 조립 루트의 신고 맥락 배선이다. 사용자 간 차단은 social 소유다([ADR-0033](adr/0033-social-absorbs-message-and-blocks.md)).
+- **domain** `moderation.domain`(불변 record, `@CheckReturnValue`): `Report`(대상 `ReportSubject` = `MEMBER` / `DOOR_PHOTO` / `MESSAGE`, `ReportStudioId`, 사진 버전 또는 `ReportedMessage` 스냅샷, `ReportId` UUID v7), `ReportReason`(`HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`), `ReportContext`(상대 닉네임·시각·선택적 위치). `OTHER` 설명 필수 `MOD-005`, 설명 500 코드 포인트 상한 `MOD-006`, 자기 신고 `MOD-004`. `ModerationErrorCode`는 MOD-002와 MOD-004–009를 유지하고 MOD-001/003 번호를 재사용하지 않는다.
+- **application** `moderation.application`: `repository.ReportRepository`, 읽기 전용 `dao.ReportDao`(최신순 키셋 `ReportCursor`), `port.Members`, `port.ReportContextSource`, `port.ReportableDoorPhotos`. `ReportService.file/fileDoorPhoto/fileMessage`가 신고를 접수하며, `ReportAdminService.page`는 현재 ADMIN만 허용한다(기본 20·최대 100).
+- **infrastructure** `moderation.infrastructure`: `reports` 테이블(Flyway V7/V17/V29, BC 간 FK 없음), `persistence.ReportJpaEntity`, `ModerationJpaConfig`, `ReportRepositoryImpl`·`ReportEntityMapper`(jsonb 맥락), `identity.IdentityMembers`, `context.SnapshotReportContextSource`. 운영의 `@Primary api.realtime.WorldReportContextSource`가 층·위치를 더한다. 계정이 지워져도 신고는 남긴다.
+- **api** `moderation.api`: `ReportApi` ← `ReportController`(`POST /api/reports` → 201 `{id}`), `AdminReportApi` ← `AdminReportController`(`GET /api/admin/reports?cursor=&limit=`), `ModerationApiGroupConfig`. 두 컨트롤러는 기존 `loft.features.voice=true`일 때만 등록된다(꺼지면 404). 로그인·온보딩·CSRF는 다른 `/api/**`와 같고, 신고 속도 제한은 5/10분이다.
 
 M12 K5의 `V17__moderation_report_subject.sql`은 `reports.subject_kind`·`subject_studio_id`·`subject_photo_version`와 대상 조합 체크를 추가한다. 기존 nullable kind는 `MEMBER`로 읽는다. 사진 신고 요청은 `subject: {kind: "DOOR_PHOTO", studioId}`이며 주인·버전은 서버가 조회한다. `ReportSubjectView`는 신고 당시 버전과 현재 버전을 함께 반환한다. 현재 사진만 제공하며 교체된 사진의 증거 보관은 하지 않는다(TD-035). 사진 삭제는 moderation이 수행하지 않고 studio의 관리자 API가 맡는다.
 
-M22 R26 의 `V29__message_reports.sql` 은 `reports.subject_message_id`·`subject_conversation_id`·`subject_message_body`·`subject_message_sent_at` 와 `MESSAGE` 대상 체크(스냅샷 네 열은 `MESSAGE` 일 때만, 모두)를 추가한다. `ReportSubject.Kind.MESSAGE` 는 `ReportedMessage` 스냅샷(쪽지 id·대화 id·보낸 그대로의 본문·보낸 시각, 보낸 사람 = `target_id`)을 갖는다. 접수는 `ReportService.fileMessage` 하나로, message BC 가 부른다(`message → moderation`; moderation 은 쪽지를 읽지 않고 message 를 모른다, R2). 스냅샷은 쪽지 90일 정리와 보낸 사람 탈퇴 뒤에도 남는다. `POST /api/reports` 는 `MESSAGE` 대상을 받지 않는다(`MOD-009`). 관리자 목록의 `AdminReportSubject.message` 가 스냅샷이다(다른 대상은 null).
+M22 R26 의 `V29__message_reports.sql` 은 `reports.subject_message_id`·`subject_conversation_id`·`subject_message_body`·`subject_message_sent_at` 와 `MESSAGE` 대상 체크(스냅샷 네 열은 `MESSAGE` 일 때만, 모두)를 추가한다. `ReportSubject.Kind.MESSAGE` 는 `ReportedMessage` 스냅샷(쪽지 id·대화 id·보낸 그대로의 본문·보낸 시각, 보낸 사람 = `target_id`)을 갖는다. 접수는 `ReportService.fileMessage` 하나로, social BC가 부른다(`social → moderation`; moderation은 social의 쪽지 표를 읽지 않고 받은 스냅샷만 보관한다, R2·ADR-0033). 스냅샷은 쪽지 90일 정리와 보낸 사람 탈퇴 뒤에도 남는다. `POST /api/reports` 는 `MESSAGE` 대상을 받지 않는다(`MOD-009`). 관리자 목록의 `AdminReportSubject.message` 가 스냅샷이다(다른 대상은 null).
 
 ## voice (M3 V4 에서 구현)
 
-허용 방향 `voice → world`(와 아직 쓰지 않는 `voice → studio`). LiveKit 입장 토큰 발급과 탈퇴한 사용자 내보내기만 한다. 듣기 집합 계산은 `world` 의 `HearingRule` 이 유일한 구현이고, 강제는 클라이언트의 발행자 쪽 구독 권한이다(Ruling R18, ADR-0014): 서버는 LiveKit 에 구독 호출을 하지 않는다. 집합은 voice 가 아니라 조립 루트(`WorldOutbound.audibleSet`, 아래 "moderation·voice 배선")가 듣는 사람에게 보내고, 웹의 `entities/voice` 가 받은 집합을 허용 목록과 구독에 건다. 기능 플래그 `loft.features.voice`(판정 R17)가 꺼져 있으면 voice 빈이 하나도 없다. 끝에서 끝까지의 확인은 라이브 e2e `apps/web/e2e/live/voice.spec.ts`(진짜 LiveKit, 먼 사람 0 바이트), SFU 부하는 `corepack pnpm voice:smoke`(`docs/load-smoke.md`).
+허용 방향 `voice → world`(와 아직 쓰지 않는 `voice → studio`). LiveKit 입장 토큰 발급과 탈퇴한 사용자 내보내기만 한다. 듣기 집합 계산은 `world` 의 `HearingRule` 이 유일한 구현이고, 강제는 클라이언트의 발행자 쪽 구독 권한이다(Ruling R18, ADR-0014): 서버는 LiveKit 에 구독 호출을 하지 않는다. 집합은 voice 가 아니라 조립 루트(`WorldOutbound.audibleSet`, 아래 "social·voice 배선")가 듣는 사람에게 보내고, 웹의 `entities/voice` 가 받은 집합을 허용 목록과 구독에 건다. 기능 플래그 `loft.features.voice`(판정 R17)가 꺼져 있으면 voice 빈이 하나도 없다. 끝에서 끝까지의 확인은 라이브 e2e `apps/web/e2e/live/voice.spec.ts`(진짜 LiveKit, 먼 사람 0 바이트), SFU 부하는 `corepack pnpm voice:smoke`(`docs/load-smoke.md`).
 
 - **모듈** `:voice:voice-domain`(→ `shared-kernel`), `:voice:voice-app`(→ 자기 domain, `shared-kernel`), `:voice:voice-infra`(→ 자기 app·domain, `world-app`, LiveKit JVM 서버 SDK `io.livekit:livekit-server`), `:voice:voice-api`(→ 자기 app, `runtimeOnly(voice-infra)`). `runnable:server → voice-api`, `→ voice-app`(조립 루트의 탈퇴 리스너).
 - **domain** `voice.domain`: `VoiceRoom`(`loft-<worldId>`), `VoiceParticipant`(identity = `UserId` 문자열, name = 닉네임 이름). 에러 코드는 M3 에서 없다(`VOC-` 접두어만 확정, 토큰 실패는 `COM-401`/`403`/`404`/`429`).
@@ -186,7 +185,7 @@ M12 K1의 작은 이미지 객체 유스케이스 `upload-app.ImageObjects`는 `
 
 ## BC 가 아닌 최상위 패키지
 
-BC 슬라이스는 위 **13개 BC 패키지 + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
+BC 슬라이스는 위 **12개 BC 패키지 + `admin` + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
 아래 두 패키지는 BC 가 아니며 BC 슬라이스 규칙(`BC_SLICES_RESPECT_CONTEXT_MAP`) 밖에 있다. 여기에 BC 코드를 두지 않는다.
 
 | 패키지 | 무엇 | 이 패키지가 의존할 수 있는 것 | 이 패키지를 의존할 수 있는 것 |
@@ -195,8 +194,8 @@ BC 슬라이스는 위 **13개 BC 패키지 + `shared`** 만 대상으로 한다
 | `com.jeeklee.loft.protocol..` | `packages/protocol` 에서 생성한 Protobuf Java 코드(`protocol.v1`). 손으로 고치지 않는다 | (생성 코드, protobuf 런타임만) | `com.jeeklee.loft.api..` 만(실제로는 `api.realtime` 어댑터). BC 는 생성 타입을 직접 쓰지 않는다 |
 
 - 실시간 어댑터(`api.realtime`)는 BC 규칙을 거치지 않고 여러 BC 를 부를 수 있다. M2 에서 다시 검토해 유지했다(판정 R24): 월드 액터와 identity 이벤트를 소켓에 잇는 곳이라 `world-app`·`identity-app` 의 포트·유스케이스를 직접 써야 한다. 조립 루트가 BC 내부 타입을 쓰는 곳은 이 패키지뿐이다(ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`).
-- **moderation·voice 배선(M3 V5)**: world 는 moderation 을, voice 는 moderation 을 모르므로(표) 차단과 신고 맥락은 이 패키지가 잇는다(`runnable:server → moderation-app`).
-  - 차단 → 액터(판정 R4): `WorldBlocks` 가 입장 때 소켓 스레드에서 `BlockService.blockedIdsOf`(그 사람이 한 차단, 한 방향)를 읽고 `WorldGateway` 가 그 목록을 **`Join` 명령 안에** 담는다(메일박스 한 칸: 그 사이에 유예 만료가 끼어 차단을 지울 수 없다). 못 읽으면 입장시키지 않고 소켓을 1011 로 닫는다. 다른 사람이 한 차단은 그 사람의 입장·이벤트로 이미 액터에 있다. `UserBlocked`/`UserUnblocked`(AFTER_COMMIT) → `AddBlock`/`RemoveBlock`(액터는 월드에 없는 차단자의 `AddBlock` 을 버린다: 그 사람의 다음 입장이 다시 읽는다). 입장의 읽기 뒤에 커밋된 차단은 사용자별 세대 번호로 알아채 입장 뒤 다시 읽어 `SetBlocks` 로 보낸다.
+- **social·voice 배선(M3 V5, ADR-0033)**: world는 social을, voice는 social과 moderation을 모르므로(표) 조립 루트가 social의 차단을 잇는다(`runnable:server → social-app`). 신고 맥락은 별도로 moderation-app에 연결한다.
+  - 차단 → 액터(판정 R4): `WorldBlocks` 가 입장 때 소켓 스레드에서 `social.application.service.BlockService.blockedIdsOf`(그 사람이 한 차단, 한 방향)를 읽고 `WorldGateway` 가 그 목록을 **`Join` 명령 안에** 담는다(메일박스 한 칸: 그 사이에 유예 만료가 끼어 차단을 지울 수 없다). 못 읽으면 입장시키지 않고 소켓을 1011 로 닫는다. 다른 사람이 한 차단은 그 사람의 입장·이벤트로 이미 액터에 있다. `UserBlocked`/`UserUnblocked`(AFTER_COMMIT) → `AddBlock`/`RemoveBlock`(액터는 월드에 없는 차단자의 `AddBlock` 을 버린다: 그 사람의 다음 입장이 다시 읽는다). 입장의 읽기 뒤에 커밋된 차단은 사용자별 세대 번호로 알아채 입장 뒤 다시 읽어 `SetBlocks` 로 보낸다.
   - 듣기 집합 → 와이어: `WorldOutbound.audibleSet` 이 `ServerMessage.voice_audible_set`(seq 0, 범위 = 월드 + 듣는 사람의 층, 작업실 안이면 작업실 범위, 반경은 `WorldSettings.hearing`)을 그 사람의 소켓 큐에만 넣는다. `loft.features.voice=false`(`api.config.FeatureProperties.voice`) 면 버린다(판정 R17). 큐가 소켓마다 FIFO 이고 액터가 집합을 기준점(Snapshot·FloorChanged·StudioEntered)을 보낸 명령보다 뒤의 틱에서만 만들므로 와이어에서 항상 기준점 뒤에 온다.
   - 신고 맥락(판정 R12): `@Primary` `WorldReportContextSource` 가 액터에 읽기 명령 `WorldCommand.Locate`(액터 스레드에서 `CompletableFuture` 를 채운다)를 보내고 요청 스레드에서 최대 500ms 기다린다. 둘이 같은 층(또는 같은 작업실, `studio:<id>`)에 있을 때만 층과 두 사람 위치를 담고, 상대가 월드에 없거나 다른 곳이거나 답이 늦으면 위치 없이 닉네임·시각만 담는다.
   - 탈퇴 → LiveKit 참가자 제거는 `VoiceAccountRemoval`(V4).
@@ -221,6 +220,8 @@ graph LR
   world --> studio
   upload --> identity
   bulletin --> identity
+  library --> playback
+  library --> upload
   social --> identity
   social --> studio
   social --> moderation
@@ -228,14 +229,9 @@ graph LR
   notification --> studio
   notification --> social
   notification --> playback
-  notification --> message
   gathering --> identity
   gathering --> studio
   gathering --> social
-  gathering --> message
-  message --> identity
-  message --> social
-  message --> moderation
 ```
 
 ## M6 웹 오디오와 무대 연결
@@ -256,15 +252,33 @@ graph LR
 
 ## social (M16)
 
-[ADR-0024](adr/0024-social-bc.md): 친구 신청(PENDING/DECLINED), 대칭 친구 관계, 신청 수신 설정을 소유한다.
+[ADR-0024](adr/0024-social-bc.md)·[ADR-0033](adr/0033-social-absorbs-message-and-blocks.md): social은 사용자가 연결하고, 대화하고, 거리를 두는 범위다. 친구 신청(PENDING/DECLINED)·대칭 친구 관계·신청 수신 설정에 쪽지와 사용자 간 차단을 포함한다. 개인 음소거는 이 범위의 클라이언트 기능이며 `localStorage`에만 있고 서버 코드·표는 없다(판정 R6).
 social의 호출 간선은 `social → identity, studio, moderation`이며 notification-infra는 social-app의 이벤트 계약을 소비한다.
 
-- **모듈** `:social:social-{domain,app,infra,api}`. API는 infra를 `runtimeOnly`로 조립한다. `social-infra`는 identity 정확한 닉네임·프로필, studio의 ALLOCATED 작업실과 PUBLIC 포함 현재 방 메타데이터, moderation의 양방향 차단을 자체 app 포트로 변환한다.
-- **영속성** JDBC, `social_friend_requests`, `social_friendships`, `social_settings`(Flyway V20). BC 간 FK 없음. 단일 PostgreSQL transaction advisory lock으로 social 변경·한도 검사·차단 정리를 직렬화한다. 쓰기 작업은 작고 실시간 presence 조회에는 이 잠금을 사용하지 않는다.
-- **차단** `UserBlocked`의 동기 `@EventListener`가 발행 중인 moderation 트랜잭션에 참여해 친구·양방향 신청을 삭제한다. 블록 롤백 시 삭제와 notification 저장도 롤백된다. 실시간 push는 AFTER_COMMIT이다. 계정 삭제는 `UserDeletedEvent` AFTER_COMMIT → `REQUIRES_NEW`의 멱등 전체 삭제다.
+- **모듈** `:social:social-{domain,app,infra,api}`. API는 infra를 `runtimeOnly`로 조립한다. `social-infra`는 identity 정확한 닉네임·프로필, studio의 ALLOCATED 작업실과 PUBLIC 포함 현재 방 메타데이터, moderation의 신고 접수를 자체 app 포트 `MessageReports`로 연결한다. 차단·친구 여부는 같은 BC의 `BlockDao`·`FriendshipQueries`를 직접 쓴다.
+- **친구 영속성** JDBC, `social_friend_requests`, `social_friendships`, `social_settings`(Flyway V20). BC 간 FK 없음. 단일 PostgreSQL transaction advisory lock으로 친구 변경·한도 검사·차단 정리를 직렬화한다. 쓰기 작업은 작고 실시간 presence 조회에는 이 잠금을 사용하지 않는다.
+- **트랜잭션 내 차단 정리** `BlockService.block`이 차단을 저장한 뒤 `SocialService.blocked`를 직접 호출하고 나서 `UserBlocked`를 발행한다. 기존 동기 리스너는 삭제됐다. 같은 트랜잭션·같은 잠금 순서(차단자 block 잠금 → social 전역 잠금 → notification 행)로 친구·양방향 신청을 지우며, 롤백은 차단·친구·신청·알림 저장을 함께 되돌린다. world의 차단 이벤트 소비와 실시간 push는 AFTER_COMMIT이다.
 - **실시간 포트** `FriendPresence.locate(Set<UserId>)`(기본 OFFLINE), `FriendNotifier.changed(Set<UserId>, Kind)`(기본 no-op), `FriendVisits.studioToVisit`(Studio 또는 NOT_FRIEND/NO_STUDIO). runnable `api.realtime`가 presence/notifier를 교체한다. 조회자별 5초 presence 캐시를 사용하되 관계·설정·방 메타데이터는 매번 읽는다. 공연 시작·끝(playback `PerformStarted`/`PerformEnded`)은 조립 루트 `api.realtime.PerformFriendPresence`가 받아 그 공연이 보이는 캐시 항목을 지운다(M22 #557, 새 BC 간선 없음). OFFLINE은 위치 없음. decline 알림은 거절한 사람에게만 간다.
 - **한도** 친구 200(양쪽), outgoing 50(DECLINED 포함), 실제 새 신청 30/rolling hour. HTTP 인터셉터는 요청 단위라 멱등 재시도까지 차감하므로 사용하지 않는다. `Clock` 기반 per-user 메모리 sliding window를 사용한다(재시작 시 초기화, 단일 인스턴스 ADR-0002).
 - **API** `/api/friends`와 `/api/me/friend-settings`는 항상 등록된다. 오류 SOC-001–010은 NAMING에 등록한다.
+
+### 사용자 간 차단 (M3에서 이동, ADR-0033)
+
+- **모델·포트** `domain.model.block.Block`은 social의 `domain.model.common.UserId`로 차단자·대상을 가리킨다. 자기 차단 MOD-001, 차단자당 200명 MOD-003; `BlockRepository`는 쓰기·차단자 잠금, `BlockDao`는 목록·방향별/양방향 존재 조회다. `SocialMembers.account`는 온보딩 전을 포함한 실제 계정 존재를 읽고, `nicknames`는 현재 이름·태그를 배치 조회한다(없는 이름은 null 응답).
+- **영속성·수명** `blocks`(Flyway V7), `infrastructure.persistence.block`의 JPA 엔티티·리포지토리와 상위 `SocialJpaConfig`. 두 키 advisory 잠금의 기존 MOD 네임스페이스와 canonical 차단자 문자열 해시를 그대로 쓴다. 자기 자신·없는 대상·한도 오류는 `BlockErrorCode`의 MOD-001/002/003이며 값·HTTP 상태·메시지는 고정이다.
+- **API·world** `BlockApi` ← `BlockController`: `GET /api/me/blocks`, `PUT`/`DELETE /api/me/blocks/{userId}`. 멱등, 차단·해제 합계 20/분, 기존 `loft.features.voice` 게이트 유지(꺼지면 404). 경로 UUID는 `Uuids.canonical`로 검사해 대문자를 소문자로 정규화하고 비정식·잘못된 값은 COM-400이다. `blockedIdsOf`와 `UserBlocked`/`UserUnblocked`를 조립 루트 `WorldBlocks`가 world 명령으로 잇는다.
+- **탈퇴** `SocialAccountDeletionCleanup`, `BlockAccountDeletionCleanup`, `MessageAccountDeletionCleanup`는 social의 `infrastructure.identity` 안에서 별도 리스너로 유지한다. 각각 `UserDeletedEvent` AFTER_COMMIT 후 새 트랜잭션으로 친구·차단·쪽지를 정리한다. 한 정리 실패가 다른 정리를 건너뛰게 하지 않으며 쪽지 리스너의 최대 3회 재시도도 유지한다.
+
+### 쪽지 (M22에서 흡수, ADR-0033)
+
+[ADR-0030](adr/0030-message-bc.md)의 쪽지 정책·잠금·보관 규칙은 social 소유로 유지한다. 순서 없는 사용자 쌍마다 대화 하나(`Conversation`), 쪽지(`Message`), 참가자별 읽음 위치·안 읽은 수, 쪽지 받기 설정(`ReceiveSetting` 모두/친구만/받지 않기), 보내기 규칙(`MessagePolicy`), 하루 할당량·분당 속도 제한, 90일 보관, 탈퇴 정리를 소유한다.
+별도 message BC나 Gradle 모듈은 없다. 외부 간선은 `social → identity, studio, moderation`이며 moderation에는 신고 스냅샷만 넘긴다.
+
+- **모듈·포트** 기존 `:social:social-{domain,app,infra,api}`에 흡수했다. 조립 루트는 social-api(REST)와 social-app(`MessagePusher` 포트)을 사용한다. `MessageMembers`·`IdentityMessageMembers`는 정확한 닉네임/온보딩 조회와 MSG-010 오류 의미를 유지하려고 별도로 남긴다. `MessageReports` → `social.infrastructure.moderation.ModerationMessageReports`가 `ReportService.fileMessage`로 스냅샷을 전달한다. 경계만 잇던 두 쪽지 포트와 어댑터는 삭제하고 `FriendshipQueries.areFriends`와 `BlockDao.exists`(방향별 두 번, MSG-006/004 구분)를 직접 쓴다.
+- **영속성** `social.infrastructure.persistence.message`의 JPA 엔티티·DAO/리포지토리는 `SocialJpaConfig`가 스캔한다. 표는 `conversation`, `conversation_participant`, `message`, `message_setting`(Flyway, BC 간 FK 없음). 보내기는 한 트랜잭션(두 참가자의 advisory lock(키 오름차순) → 대화 get-or-create `on conflict do nothing` → 쪽지 → 마지막 쪽지·안 읽은 수·`has_sent`). `(sender_id, client_id)` 로 멱등.
+- **이벤트** social-app `application.event` 의 `MessageSent`(보내기 트랜잭션 안), `ConversationRead`(읽음 트랜잭션 안). 소비자는 notification(BEFORE_COMMIT, M22 N).
+- **신고(R26)** `POST /api/me/messages/{id}/report` → `MessageReportService` 가 받은 사람(보내지 않은 참가자)인지, 90일 안인지 보고(아니면 모두 404 `MSG-011`) 스냅샷을 만들어 `MessageReports` 포트(social-infra `ModerationMessageReports`)로 moderation 에 접수한다. 쪽지 행은 읽기만 한다(잠금 없음). 신고는 차단·삭제·읽음을 하지 않는다. 속도 제한은 `POST /api/reports` 와 같은 `report` 예산(5/10분), 중복 제거 없음.
+- **실시간** 커밋 뒤 `MessagesChanged`(230, seq 0)를 두 참가자의 모든 연결에 각자 관점의 요약으로 보낸다. `loft.features.messages` 가 꺼져 있으면 REST 는 404, push 는 버린다.
 
 ## notification (M20)
 
@@ -272,7 +286,7 @@ social의 호출 간선은 `social → identity, studio, moderation`이며 notif
 
 M22 (ADR-0031): `notification → playback` consumes `PerformStarted`/`PerformEnded` (published by playback-infra off the channel lock, from one dedicated thread) for friend perform alerts; playback never calls notification. Friends come from social's public query `FriendQueries` (`friendsOf`, `blockedEitherWay`, existing `notification → social` edge, no social tables); social also publishes `FriendshipEnded(a, b)` on unfriend and on a block between friends. The performer's own allocated studio is read through studio's `StudioQueries` (existing `notification → studio`). "Is the friend inside that studio" is notification's `StudioOccupancy` port, implemented in the composition root `api.realtime` from the world's room-membership copy (no new BC edge).
 
-M22 N (ADR-0030 "알림"): `notification → message` consumes `MessageSent`/`ConversationRead` (message-app `application.event`, published inside the send/read transaction) BEFORE_COMMIT in `notification-infra` `MessageNotificationSource`; message never calls notification. Unread messages from one sender collapse into one `MESSAGE_RECEIVED` item; a read to the latest message marks it read. The consumer exists only while `loft.features.messages` is on.
+M22 N (ADR-0030 "알림"): `notification → social` consumes `MessageSent`/`ConversationRead` (social-app `application.event`, published inside the send/read transaction) BEFORE_COMMIT in `notification.infrastructure.social.MessageNotificationSource`; social never calls notification. Unread messages from one sender collapse into one `MESSAGE_RECEIVED` item; a read to the latest message marks it read. The consumer exists only while `loft.features.messages` is on.
 
 M20b removes the notification feature flag and legacy acknowledgement bridge; inbox REST and push are always enabled (ADR-0029).
 
@@ -280,21 +294,9 @@ M20b WA removes the launched web gates for friends, bag library, studio playlist
 
 M20b WB: 웹 작업실·재생·작업실 관리 화면과 문 꾸밈은 항상 제공한다. 해당 웹 플래그와 OFF 전용 문 스프라이트는 제거했다(TD-037). `ClientFeatures`는 LiveKit 설정 게이트 `voice`와 음성·브라우저 능력 게이트 `perform`만 가진다. SoundCloud 대체 경로와 `/settings?tab=studio` 재지정·`#my-uploads` 앵커는 유지한다.
 
-## message (M22)
-
-[ADR-0030](adr/0030-message-bc.md): 쪽지. 순서 없는 사용자 쌍마다 대화 하나(`Conversation`), 쪽지(`Message`), 참가자별 읽음 위치·안 읽은 수, 쪽지 받기 설정(`ReceiveSetting` 모두/친구만/받지 않기), 보내기 규칙(`MessagePolicy`), 하루 할당량·분당 속도 제한, 90일 보관, 탈퇴 정리를 소유한다.
-호출 간선은 `message → identity, social, moderation` 이다(순환 없음: moderation 은 message 를 모른다).
-
-- **모듈** `:message:message-{domain,app,infra,api}`. 조립 루트는 `message-api`(REST)와 `message-app`(실시간 어댑터 `api.realtime.WorldMessagePusher` 가 구현하는 `MessagePusher` 포트)에 의존한다.
-- **간선** `message-infra → identity-app`(존재·이름·태그, 정확한 `닉네임#태그` 조회 `UserLookupDao.exactOnboardedId`, `UserDeletedEvent`), `→ social-app`(친구 여부: social 의 공개 조회 `FriendshipQueries.areFriends`, social 표를 읽지 않는다), `→ moderation-app`(차단: `BlockDao.exists` 한 방향 두 번 — MSG-006 과 MSG-004 를 가른다. 신고: `ReportService.fileMessage` 에 스냅샷을 넘긴다, R26). 포트는 message-app 의 `MessageMembers`·`MessageFriendships`·`MessageBlocks`·`MessageReports`.
-- **영속성** `conversation`, `conversation_participant`, `message`, `message_setting`(Flyway, BC 간 FK 없음). 보내기는 한 트랜잭션(보낸 사람 advisory lock → 대화 get-or-create `on conflict do nothing` → 쪽지 → 마지막 쪽지·안 읽은 수·`has_sent`). `(sender_id, client_id)` 로 멱등.
-- **이벤트** message-app `application.event` 의 `MessageSent`(보내기 트랜잭션 안), `ConversationRead`(읽음 트랜잭션 안). 소비자는 notification(BEFORE_COMMIT, M22 N).
-- **신고(R26)** `POST /api/me/messages/{id}/report` → `MessageReportService` 가 받은 사람(보내지 않은 참가자)인지, 90일 안인지 보고(아니면 모두 404 `MSG-011`) 스냅샷을 만들어 `MessageReports` 포트(message-infra `ModerationMessageReports`)로 moderation 에 접수한다. 쪽지 행은 읽기만 한다(잠금 없음). 신고는 차단·삭제·읽음을 하지 않는다. 속도 제한은 `POST /api/reports` 와 같은 `report` 예산(5/10분), 중복 제거 없음.
-- **실시간** 커밋 뒤 `MessagesChanged`(230, seq 0)를 두 참가자의 모든 연결에 각자 관점의 요약으로 보낸다. `loft.features.messages` 가 꺼져 있으면 REST 는 404, push 는 버린다.
-
 
 ## gathering
 
-ADR-0032. 모듈 `:gathering:gathering-{domain,app,infra,api}`. gathering-infra → identity-app, studio-app, social-app, message-app. `gathering → message`는 생성 커밋 뒤 `GatheringInvitations.send`로 초대를 전달하고 TAKEDOWN 트랜잭션에서 `redact`로 본문을 지운다. message는 gathering id만 보관하며 역방향 의존이나 FK가 없다.
+ADR-0032. 모듈 `:gathering:gathering-{domain,app,infra,api}`. gathering-infra → identity-app, studio-app, social-app. `gathering → social`은 생성 커밋 뒤 `GatheringInvitations.send`로 초대를 전달하고 TAKEDOWN 트랜잭션에서 `redact`로 본문을 지운다. social의 쪽지는 gathering id만 보관하며 역방향 의존이나 FK가 없다.
 
-M23 R28 uses the existing `notification → message` edge for `MessagesRedacted`: a BEFORE_COMMIT consumer neutralizes MESSAGE_RECEIVED previews whose lastMessageId was taken down and pushes their upserts after commit. It creates no item or new notification kind; retained rows are redacted even while the messages flag is off.
+M23 R28 uses the existing `notification → social` edge for `MessagesRedacted`: a BEFORE_COMMIT consumer in `notification.infrastructure.social.MessageRedactionSource` neutralizes MESSAGE_RECEIVED previews whose lastMessageId was taken down and pushes their upserts after commit. It creates no item or new notification kind; retained rows are redacted even while the messages flag is off.
