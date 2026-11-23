@@ -1,4 +1,4 @@
-package com.jeeklee.loft.identity.domain.model;
+package com.jeeklee.loft.identity.domain.model.user;
 
 /** What Google's OIDC login tells us about a person: stable subject, current email and its verified flag. */
 public record GoogleAccount(String subject, String email, boolean emailVerified) {

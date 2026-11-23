@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AccountService;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;

@@ -1,8 +1,8 @@
 package com.jeeklee.loft.playback.api;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.model.Role;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.Role;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.playback.application.port.ChannelAudience;
 import com.jeeklee.loft.playback.application.port.MediaUrls;
 import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;

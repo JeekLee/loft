@@ -1,8 +1,11 @@
 package com.jeeklee.loft.gathering.infrastructure.identity;
 
+import com.jeeklee.loft.identity.domain.model.user.Role;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
+
 import com.jeeklee.loft.gathering.application.port.GatheringMembers;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.model.*;
 import java.util.*;
 import org.springframework.stereotype.Component;
 

@@ -8,7 +8,7 @@ import static org.mockito.Mockito.doThrow;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AccountService;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
 import com.jeeklee.loft.studio.application.repository.StudioRegularsRepository;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;

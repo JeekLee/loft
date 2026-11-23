@@ -116,7 +116,7 @@ class MessageRaceIT {
                 release);
         assertThat(ready.await(20, TimeUnit.SECONDS)).isTrue();
         Future<?> deletion = pool.submit(() -> accounts.delete(
-                new com.jeeklee.loft.identity.domain.model.UserId(deleted.id().toString())));
+                new com.jeeklee.loft.identity.domain.model.user.UserId(deleted.id().toString())));
         // The identity delete commits; its cleanup (forget) then waits for the in-flight send's lock.
         awaitBlockedOnLock("advisory", "pg_advisory_xact_lock");
         assertThat(deletion.isDone()).isFalse();

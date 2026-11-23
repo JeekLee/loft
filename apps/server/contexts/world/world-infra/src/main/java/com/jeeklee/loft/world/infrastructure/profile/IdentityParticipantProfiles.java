@@ -2,9 +2,9 @@ package com.jeeklee.loft.world.infrastructure.profile;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AvatarService;
-import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
-import com.jeeklee.loft.identity.domain.model.User;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
 import com.jeeklee.loft.world.domain.model.Appearance;
 import com.jeeklee.loft.world.domain.model.ParticipantId;

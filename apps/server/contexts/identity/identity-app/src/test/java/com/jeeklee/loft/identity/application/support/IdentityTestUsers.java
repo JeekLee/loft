@@ -1,8 +1,8 @@
 package com.jeeklee.loft.identity.application.support;
 
-import com.jeeklee.loft.identity.domain.model.GoogleAccount;
-import com.jeeklee.loft.identity.domain.model.User;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;

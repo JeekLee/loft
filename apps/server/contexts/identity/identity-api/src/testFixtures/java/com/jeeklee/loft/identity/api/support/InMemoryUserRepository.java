@@ -2,10 +2,10 @@ package com.jeeklee.loft.identity.api.support;
 
 import com.jeeklee.loft.identity.application.repository.NicknameAlreadyTakenException;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.model.Nickname;
-import com.jeeklee.loft.identity.domain.model.NicknameTag;
-import com.jeeklee.loft.identity.domain.model.User;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.Nickname;
+import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;

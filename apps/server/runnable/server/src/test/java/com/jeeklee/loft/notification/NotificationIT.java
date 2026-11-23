@@ -450,7 +450,7 @@ class NotificationIT {
             create(user, "mine");
             create(other, "other");
         });
-        var deleted = new UserDeletedEvent(new com.jeeklee.loft.identity.domain.model.UserId(user.toString()));
+        var deleted = new UserDeletedEvent(new com.jeeklee.loft.identity.domain.model.user.UserId(user.toString()));
         tx().executeWithoutResult(s -> {
             events.publishEvent(deleted);
             s.setRollbackOnly();

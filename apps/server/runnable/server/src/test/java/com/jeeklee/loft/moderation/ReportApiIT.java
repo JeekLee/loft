@@ -71,7 +71,7 @@ class ReportApiIT {
     void storesTheReportWithAServerSideContext() throws Exception {
         Login alice = support.login("alice@example.com", "Alice");
         Login bob = support.login("bob@example.com", "Bobby");
-        String bobNickname = users.findById(new com.jeeklee.loft.identity.domain.model.UserId(bob.id()))
+        String bobNickname = users.findById(new com.jeeklee.loft.identity.domain.model.user.UserId(bob.id()))
                 .orElseThrow()
                 .nickname()
                 .orElseThrow()

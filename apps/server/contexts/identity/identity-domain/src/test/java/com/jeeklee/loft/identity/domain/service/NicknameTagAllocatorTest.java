@@ -4,7 +4,7 @@ import static com.jeeklee.loft.identity.domain.IdentityAssertions.assertFailsWit
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
-import com.jeeklee.loft.identity.domain.model.NicknameTag;
+import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;

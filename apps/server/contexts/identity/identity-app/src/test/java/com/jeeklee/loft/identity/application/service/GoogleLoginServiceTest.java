@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.identity.application.support.FixedRandom;
 import com.jeeklee.loft.identity.application.support.InMemoryUserRepository;
-import com.jeeklee.loft.identity.domain.model.GoogleAccount;
-import com.jeeklee.loft.identity.domain.model.Role;
-import com.jeeklee.loft.identity.domain.model.User;
+import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
+import com.jeeklee.loft.identity.domain.model.user.Role;
+import com.jeeklee.loft.identity.domain.model.user.User;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;

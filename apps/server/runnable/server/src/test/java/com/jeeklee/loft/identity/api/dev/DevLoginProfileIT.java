@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jeeklee.loft.identity.api.security.LoftOidcUser;
 import com.jeeklee.loft.identity.application.service.GoogleLoginService;
 import com.jeeklee.loft.identity.application.service.NicknameService;
-import com.jeeklee.loft.identity.domain.model.GoogleAccount;
-import com.jeeklee.loft.identity.domain.model.User;
+import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
+import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import jakarta.servlet.http.Cookie;

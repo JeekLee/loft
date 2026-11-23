@@ -4,7 +4,7 @@ import com.jeeklee.loft.gathering.application.service.GatheringService;
 import com.jeeklee.loft.identity.application.event.AvatarChangedEvent;
 import com.jeeklee.loft.identity.application.event.NicknameChangedEvent;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.social.application.port.FriendVisits;

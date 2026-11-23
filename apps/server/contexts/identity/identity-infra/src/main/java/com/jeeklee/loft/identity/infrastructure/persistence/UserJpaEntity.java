@@ -1,6 +1,6 @@
 package com.jeeklee.loft.identity.infrastructure.persistence;
 
-import com.jeeklee.loft.identity.domain.model.Role;
+import com.jeeklee.loft.identity.domain.model.user.Role;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

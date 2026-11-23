@@ -7,7 +7,7 @@ import com.jeeklee.loft.identity.application.service.AvatarService;
 import com.jeeklee.loft.identity.application.service.GoogleLoginService;
 import com.jeeklee.loft.identity.application.service.NicknameService;
 import com.jeeklee.loft.identity.application.service.UserIdGenerator;
-import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
+import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;

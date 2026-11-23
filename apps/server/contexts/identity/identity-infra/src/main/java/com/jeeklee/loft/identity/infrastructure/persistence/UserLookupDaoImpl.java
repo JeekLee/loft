@@ -1,7 +1,7 @@
 package com.jeeklee.loft.identity.infrastructure.persistence;
 
 import com.jeeklee.loft.identity.application.dao.UserLookupDao;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;

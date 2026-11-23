@@ -16,7 +16,7 @@ class MessageAccountDeletionCleanupTest {
     final MessageAccountDeletionCleanup cleanup = new MessageAccountDeletionCleanup(deletion);
     final UUID id = UUID.randomUUID();
     final UserDeletedEvent event =
-            new UserDeletedEvent(new com.jeeklee.loft.identity.domain.model.UserId(id.toString()));
+            new UserDeletedEvent(new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()));
 
     @Test
     void retriesALostLockRaceUntilItCommits() {

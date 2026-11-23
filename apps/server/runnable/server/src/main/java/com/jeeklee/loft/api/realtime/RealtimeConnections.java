@@ -1,6 +1,6 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import java.io.IOException;
 import java.util.List;

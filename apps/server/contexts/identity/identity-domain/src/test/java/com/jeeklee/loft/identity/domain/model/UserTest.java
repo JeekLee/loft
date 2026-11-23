@@ -1,5 +1,15 @@
 package com.jeeklee.loft.identity.domain.model;
 
+import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
+import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
+import com.jeeklee.loft.identity.domain.model.user.Nickname;
+import com.jeeklee.loft.identity.domain.model.user.NicknameName;
+import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
+import com.jeeklee.loft.identity.domain.model.user.OnboardingStep;
+import com.jeeklee.loft.identity.domain.model.user.Role;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

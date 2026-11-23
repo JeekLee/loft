@@ -9,11 +9,11 @@ import com.jeeklee.loft.identity.application.repository.NicknameAlreadyTakenExce
 import com.jeeklee.loft.identity.application.support.FixedRandom;
 import com.jeeklee.loft.identity.application.support.InMemoryUserRepository;
 import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
-import com.jeeklee.loft.identity.domain.model.Nickname;
-import com.jeeklee.loft.identity.domain.model.NicknameName;
-import com.jeeklee.loft.identity.domain.model.NicknameTag;
-import com.jeeklee.loft.identity.domain.model.User;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.Nickname;
+import com.jeeklee.loft.identity.domain.model.user.NicknameName;
+import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import java.util.ArrayList;

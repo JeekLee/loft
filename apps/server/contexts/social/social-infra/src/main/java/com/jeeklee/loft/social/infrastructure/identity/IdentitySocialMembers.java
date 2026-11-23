@@ -1,9 +1,13 @@
 package com.jeeklee.loft.social.infrastructure.identity;
 
+import com.jeeklee.loft.identity.domain.model.user.NicknameName;
+import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
+
 import com.jeeklee.loft.identity.application.dao.UserLookupDao;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AvatarService;
-import com.jeeklee.loft.identity.domain.model.*;
 import com.jeeklee.loft.shared.exception.*;
 import com.jeeklee.loft.social.application.port.SocialMembers;
 import com.jeeklee.loft.social.domain.exception.SocialErrorCode;
@@ -25,7 +29,7 @@ class IdentitySocialMembers implements SocialMembers {
     }
 
     public Optional<Member> find(UserId id) {
-        return users.findById(new com.jeeklee.loft.identity.domain.model.UserId(id.toString()))
+        return users.findById(new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()))
                 .filter(User::onboarded)
                 .map(this::member);
     }
@@ -33,7 +37,7 @@ class IdentitySocialMembers implements SocialMembers {
     @Override
     public Optional<UserId> resolve(@Nullable UserId id, @Nullable String handle) {
         if (id != null)
-            return lookup.onboardedId(new com.jeeklee.loft.identity.domain.model.UserId(id.toString()))
+            return lookup.onboardedId(new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()))
                     .map(found -> UserId.of(found.value()));
         String[] parts = java.util.Objects.requireNonNull(handle).split("#", -1);
         if (parts.length != 2) throw ExceptionCreator.create(SocialErrorCode.INVALID_HANDLE);

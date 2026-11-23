@@ -1,7 +1,7 @@
 package com.jeeklee.loft.identity.application.port;
 
-import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
-import com.jeeklee.loft.identity.domain.model.AvatarAxis;
+import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
+import com.jeeklee.loft.identity.domain.model.user.AvatarAxis;
 
 /**
  * The avatar options that exist now: M2a's {@code avatar-manifest.json}, the only source of option ids (copied onto

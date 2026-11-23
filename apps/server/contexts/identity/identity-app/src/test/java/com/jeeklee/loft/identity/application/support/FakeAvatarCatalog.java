@@ -1,8 +1,8 @@
 package com.jeeklee.loft.identity.application.support;
 
 import com.jeeklee.loft.identity.application.port.AvatarCatalog;
-import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
-import com.jeeklee.loft.identity.domain.model.AvatarAxis;
+import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
+import com.jeeklee.loft.identity.domain.model.user.AvatarAxis;
 import java.util.Map;
 import java.util.Set;
 

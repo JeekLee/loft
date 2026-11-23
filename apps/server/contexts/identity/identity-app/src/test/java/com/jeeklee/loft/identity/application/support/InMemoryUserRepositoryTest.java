@@ -4,7 +4,7 @@ import static com.jeeklee.loft.identity.application.support.IdentityTestUsers.us
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.identity.domain.model.User;
+import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ConflictException;
 import org.junit.jupiter.api.Test;

@@ -1,7 +1,7 @@
 package com.jeeklee.loft.notification.infrastructure.identity;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.notification.application.port.NotificationMembers;
 import java.util.*;
 import org.springframework.stereotype.Component;

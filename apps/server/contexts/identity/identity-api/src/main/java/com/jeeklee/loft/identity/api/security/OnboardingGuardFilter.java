@@ -2,8 +2,8 @@ package com.jeeklee.loft.identity.api.security;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
-import com.jeeklee.loft.identity.domain.model.User;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

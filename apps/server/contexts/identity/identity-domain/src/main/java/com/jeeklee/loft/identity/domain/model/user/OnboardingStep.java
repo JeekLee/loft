@@ -1,4 +1,4 @@
-package com.jeeklee.loft.identity.domain.model;
+package com.jeeklee.loft.identity.domain.model.user;
 
 /** Where a user is in onboarding: the next missing step, or {@link #COMPLETE}. */
 public enum OnboardingStep {

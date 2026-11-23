@@ -1,6 +1,6 @@
 package com.jeeklee.loft.identity.api.response;
 
-import com.jeeklee.loft.identity.domain.model.Nickname;
+import com.jeeklee.loft.identity.domain.model.user.Nickname;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** A nickname as the web shows it ({@code Viewer.nickname}). */

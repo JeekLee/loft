@@ -3,7 +3,7 @@ package com.jeeklee.loft.identity.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.identity.application.support.FixedRandom;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;

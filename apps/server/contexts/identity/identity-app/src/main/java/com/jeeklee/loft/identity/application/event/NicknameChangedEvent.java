@@ -1,6 +1,6 @@
 package com.jeeklee.loft.identity.application.event;
 
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 
 /**
  * Published when a user's nickname as others see it changes (first nickname included): {@code displayName} is the
