@@ -6,6 +6,6 @@ import java.util.Objects;
 public record StudioId(String value) {
     public StudioId {
         Objects.requireNonNull(value);
-        if (value.isBlank() || value.equals("hall")) throw new IllegalArgumentException("studio id required");
+        if (value.isBlank()) throw new IllegalArgumentException("studio id required");
     }
 }

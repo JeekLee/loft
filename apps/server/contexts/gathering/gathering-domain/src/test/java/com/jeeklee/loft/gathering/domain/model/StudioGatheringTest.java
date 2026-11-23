@@ -10,8 +10,8 @@ import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringState;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringTitle;
-import com.jeeklee.loft.gathering.domain.model.gathering.HallVenue;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioVenue;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import java.time.*;
 import java.util.*;
@@ -25,7 +25,7 @@ class StudioGatheringTest {
     StudioGathering gathering() {
         return StudioGathering.create(
                 new GatheringId("019aa6d1-0000-7000-8000-000000000001"),
-                new HallVenue(),
+                new StudioVenue("public-1"),
                 null,
                 UUID.randomUUID(),
                 GatheringKind.PERFORMANCE,

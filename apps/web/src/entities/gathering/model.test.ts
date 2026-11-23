@@ -13,7 +13,7 @@ describe('gathering clocks and copy', () => {
     expect(formatGatheringTime(item, Date.parse(item.startsAt))).toBe('오늘 21:00~ 24:00');
     expect(formatGatheringTime(item, Date.parse('2026-11-18T00:00:00Z'))).toBe('11/19 (목) 21:00~ 24:00');
     expect(formatGatheringVenue({ venue: { kind: 'STUDIO', studioKind: 'ALLOCATED', studioId: 's', floor: 3, slot: 2, name: '비밀 작업실' }, ownerIsFriend: true })).toBe('3층 2번 · 비밀 작업실 · 친구');
-    expect(formatGatheringVenue({ venue: { kind: 'HALL', studioKind: null, studioId: null, floor: null, slot: null, name: null }, ownerIsFriend: false })).toBe('1층 홀');
+    expect(formatGatheringVenue({ venue: { kind: 'STUDIO', studioKind: 'PUBLIC', studioId: 'public-1', floor: 1, slot: 1, name: '공개 작업실 1' }, ownerIsFriend: false })).toBe('공개 작업실 1');
   });
   it('refetches exactly at nextChangeAt using the server offset and cleans up', () => {
     vi.useFakeTimers();

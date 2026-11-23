@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 @CheckReturnValue
 public record StudioGathering(
         GatheringId id,
-        Venue venue,
+        StudioVenue venue,
         @Nullable MemberId ownerId,
         MemberId createdBy,
         GatheringKind kind,
@@ -42,7 +42,7 @@ public record StudioGathering(
 
     public static StudioGathering create(
             GatheringId id,
-            Venue venue,
+            StudioVenue venue,
             @Nullable UUID owner,
             UUID actor,
             GatheringKind kind,

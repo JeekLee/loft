@@ -18,7 +18,7 @@ export function formatGatheringTime(item: Pick<Gathering, 'startsAt' | 'endsAt'>
 }
 export function formatGatheringVenue(item: Pick<Gathering, 'venue' | 'ownerIsFriend'>): string {
   const v = item.venue;
-  const venue = v.kind === 'HALL' ? t('gathering.hall') : v.studioKind === 'PUBLIC' ? t('gathering.publicStudio', { slot: v.slot ?? (v.studioId === 'public-2' ? 2 : 1) }) : t('gathering.studioVenue', { floor: v.floor, slot: v.slot, name: v.name });
+  const venue = v.studioKind === 'PUBLIC' ? t('gathering.publicStudio', { slot: v.slot ?? (v.studioId === 'public-2' ? 2 : 1) }) : t('gathering.studioVenue', { floor: v.floor, slot: v.slot, name: v.name });
   return item.ownerIsFriend ? t('gathering.friendVenue', { venue }) : venue;
 }
 export function scheduleGatheringRefresh(clock: { serverNow: string; nextChangeAt: string | null }, refresh: () => void): () => void {

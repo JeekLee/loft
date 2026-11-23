@@ -597,7 +597,7 @@ class GatheringApiIT {
     void adminCreateNeverFansOutEvenWhenNotifyFriendsWasSubmitted() throws Exception {
         befriend(admin.id(), other.id());
         var response = http.send(
-                "POST", "/api/admin/gatherings?venue=hall", admin.cookie(), payload(1, "21:00", "22:00"), true);
+                "POST", "/api/admin/gatherings?venue=public-2", admin.cookie(), payload(1, "21:00", "22:00"), true);
         assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
         assertThat(tree(response).path("invitedCount").asInt()).isZero();
         assertThat(jdbc.queryForObject("select count(*) from loft.message", Integer.class))
@@ -622,7 +622,7 @@ class GatheringApiIT {
                 Timestamp.from(clock.instant().plus(Duration.ofDays(31))),
                 Timestamp.from(clock.instant().plus(Duration.ofDays(31)).plusSeconds(3600)),
                 far.id().value());
-        service.create(admin.id(), "hall", true, command(1, "21:00", "22:00"));
+        service.create(admin.id(), "public-2", true, command(1, "21:00", "22:00"));
         service.create(admin.id(), "public-1", true, command(1, "21:00", "22:00"));
         var response = tree(http.get("/api/studios/" + studio + "/gatherings", other.cookie()));
         List<String> ids = new ArrayList<>();
@@ -676,15 +676,40 @@ class GatheringApiIT {
     }
 
     @Test
+    void hallIsNotAnAdminVenueAndSchemaStoresOnlyStudioIds() throws Exception {
+        code(
+                http.send(
+                        "POST", "/api/admin/gatherings?venue=hall", admin.cookie(), payload(1, "21:00", "22:00"), true),
+                403,
+                "GTH-012");
+        code(http.get("/api/admin/gatherings?venue=hall", admin.cookie()), 403, "GTH-012");
+        code(http.get("/api/admin/gatherings/past?venue=hall", admin.cookie()), 403, "GTH-012");
+        assertThat(jdbc.queryForList(
+                        "select column_name from information_schema.columns where table_schema='loft' and table_name='gathering'",
+                        String.class))
+                .contains("studio_id")
+                .doesNotContain("venue_kind", "venue_key");
+        assertThat(jdbc.queryForObject(
+                        "select is_nullable from information_schema.columns where table_schema='loft' and table_name='gathering' and column_name='studio_id'",
+                        String.class))
+                .isEqualTo("NO");
+        var event = future();
+        assertThatThrownBy(() -> jdbc.update(
+                        "update loft.gathering set studio_id=null where id=?",
+                        event.id().value()))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
     void publicAndAdminRoutesModerationTombstoneAndCounts() throws Exception {
         var own = future();
         String adminBase = "/api/admin/gatherings";
         var venueList = tree(http.get(adminBase + "/venues", admin.cookie()));
-        assertThat(venueList.path("items")).hasSize(3);
+        assertThat(venueList.path("items")).hasSize(2);
         assertThat(venueList.path("serverNow").asText())
                 .isEqualTo(clock.instant().toString());
         assertThat(venueList.path("nextChangeAt").isNull()).isTrue();
-        for (String key : List.of("hall", "public-1", "public-2")) {
+        for (String key : List.of("public-1", "public-2")) {
             var response =
                     http.send("POST", adminBase + "?venue=" + key, admin.cookie(), payload(1, "21:00", "22:00"), true);
             assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
@@ -728,13 +753,17 @@ class GatheringApiIT {
         var g = future();
         for (String path : List.of(
                 "/api/admin/gatherings/venues",
-                "/api/admin/gatherings?venue=hall",
-                "/api/admin/gatherings/past?venue=hall",
+                "/api/admin/gatherings?venue=public-2",
+                "/api/admin/gatherings/past?venue=public-2",
                 "/api/admin/gatherings/counts",
                 "/api/admin/studios/" + studio + "/gatherings")) code(http.get(path, other.cookie()), 403, "COM-403");
         code(
                 http.send(
-                        "POST", "/api/admin/gatherings?venue=hall", other.cookie(), payload(1, "21:00", "22:00"), true),
+                        "POST",
+                        "/api/admin/gatherings?venue=public-2",
+                        other.cookie(),
+                        payload(1, "21:00", "22:00"),
+                        true),
                 403,
                 "COM-403");
         for (String op : List.of("cancel", "end", "takedown"))
@@ -933,14 +962,14 @@ class GatheringApiIT {
     }
 
     @Test
-    void administratorCanEndALiveHallGathering() throws Exception {
+    void administratorCanEndALivePublicStudioGathering() throws Exception {
         var now = clock.instant().truncatedTo(ChronoUnit.MINUTES).atZone(GatheringSchedule.KST);
         var gathering = service.create(
                 admin.id(),
-                "hall",
+                "public-2",
                 true,
                 new GatheringCommand(
-                        "홀 공연",
+                        "공개 작업실 공연",
                         GatheringKind.PERFORMANCE,
                         "",
                         now.toLocalDate(),

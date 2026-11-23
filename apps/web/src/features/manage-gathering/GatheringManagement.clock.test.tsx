@@ -10,7 +10,7 @@ const now = () => new Date().getTime();
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 it('keeps an open editor draft while its deadline refetch makes date and start read-only', async () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-19T11:59:50Z'));
-  const item: Gathering = { id: 'one', title: '곧 시작할 모임', description: '원래 내용', kind: 'MEETUP', startsAt: '2026-11-19T12:00:00Z', endsAt: '2026-11-19T13:00:00Z', scheduledEndsAt: '2026-11-19T13:00:00Z', state: 'SCHEDULED', version: 0, cancelReason: null, ownerIsFriend: false, venue: { kind: 'HALL', studioId: null, studioKind: null, floor: null, slot: null, name: null } };
+  const item: Gathering = { id: 'one', title: '곧 시작할 모임', description: '원래 내용', kind: 'MEETUP', startsAt: '2026-11-19T12:00:00Z', endsAt: '2026-11-19T13:00:00Z', scheduledEndsAt: '2026-11-19T13:00:00Z', state: 'SCHEDULED', version: 0, cancelReason: null, ownerIsFriend: false, venue: { kind: 'STUDIO', studioId: 'public-1', studioKind: 'PUBLIC', floor: 1, slot: 1, name: '공개 작업실 1' } };
   const before: GatheringPage = { items: [item], serverNow: '2026-11-19T11:59:50Z', nextChangeAt: item.startsAt, friendCount: 0, pastCount: 0 };
   const after: GatheringPage = { ...before, items: [{ ...item, state: 'LIVE' }], serverNow: item.startsAt, nextChangeAt: item.endsAt };
   const read = vi.spyOn(http, 'get').mockResolvedValueOnce(before).mockResolvedValueOnce(after);

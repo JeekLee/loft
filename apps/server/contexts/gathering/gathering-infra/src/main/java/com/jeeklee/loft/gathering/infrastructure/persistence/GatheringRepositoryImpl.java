@@ -40,7 +40,7 @@ class GatheringRepositoryImpl implements GatheringRepository {
 
     @Override
     public List<StudioGathering> venue(String key) {
-        return jpa.findByVenueKey(key).stream()
+        return jpa.findByStudioId(key).stream()
                 .map(GatheringEntityMapper::toDomain)
                 .toList();
     }
@@ -66,7 +66,7 @@ class GatheringRepositoryImpl implements GatheringRepository {
     public int purge(Instant cutoff, int limit) {
         @SuppressWarnings("unchecked")
         List<Object[]> candidates = em.createNativeQuery(
-                        "select id,venue_key from loft.gathering where coalesce(cancelled_at,effective_ends_at)<:cutoff order by coalesce(cancelled_at,effective_ends_at),id limit :limit",
+                        "select id,studio_id from loft.gathering where coalesce(cancelled_at,effective_ends_at)<:cutoff order by coalesce(cancelled_at,effective_ends_at),id limit :limit",
                         Object[].class)
                 .setParameter("cutoff", cutoff)
                 .setParameter("limit", Math.min(limit, 500))

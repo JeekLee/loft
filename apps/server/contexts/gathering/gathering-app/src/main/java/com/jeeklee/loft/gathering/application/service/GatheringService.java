@@ -7,10 +7,8 @@ import com.jeeklee.loft.gathering.domain.model.common.MemberId;
 import com.jeeklee.loft.gathering.domain.model.gathering.CancelReason;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringState;
-import com.jeeklee.loft.gathering.domain.model.gathering.HallVenue;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioVenue;
-import com.jeeklee.loft.gathering.domain.model.gathering.Venue;
 import com.jeeklee.loft.shared.exception.*;
 import java.time.*;
 import java.util.*;
@@ -65,19 +63,18 @@ public class GatheringService {
         if (!members.isAdmin(actor)) throw ExceptionCreator.create(CommonErrorCode.FORBIDDEN);
     }
 
-    private Venue venue(String key) {
-        return key.equals("hall") ? new HallVenue() : new StudioVenue(key);
+    private StudioVenue venue(String key) {
+        return new StudioVenue(key);
     }
 
     private void authorize(UUID actor, String key, boolean admin) {
         if (admin) {
             requireAdmin(actor);
-            if (!Set.of("hall", "public-1", "public-2").contains(key))
+            if (!Set.of("public-1", "public-2").contains(key))
                 throw ExceptionCreator.create(GatheringErrorCode.VENUE_NOT_MANAGEABLE);
-            if (!key.equals("hall")
-                    && venues.recorded(key)
-                            .filter(s -> s.active() && s.kind().equals("PUBLIC"))
-                            .isEmpty()) throw ExceptionCreator.create(GatheringErrorCode.VENUE_NOT_MANAGEABLE);
+            if (venues.recorded(key)
+                    .filter(s -> s.active() && s.kind().equals("PUBLIC"))
+                    .isEmpty()) throw ExceptionCreator.create(GatheringErrorCode.VENUE_NOT_MANAGEABLE);
         } else if (!members.exists(actor) || !ownedVenue(actor).equals(key))
             throw ExceptionCreator.create(GatheringErrorCode.NOT_ALLOWED);
     }
@@ -212,7 +209,6 @@ public class GatheringService {
         return gatherings
                 .find(id)
                 .filter(g -> g.state(clock.instant()) == GatheringState.LIVE)
-                .filter(g -> g.venue() instanceof StudioVenue)
                 .map(g -> g.venue().key());
     }
 }

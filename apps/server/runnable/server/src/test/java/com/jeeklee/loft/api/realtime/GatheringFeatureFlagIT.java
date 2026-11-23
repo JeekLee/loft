@@ -56,8 +56,8 @@ class GatheringFeatureFlagIT {
                 "/api/me/studio/gatherings",
                 "/api/me/studio/gatherings/past",
                 "/api/admin/gatherings/venues",
-                "/api/admin/gatherings?venue=hall",
-                "/api/admin/gatherings/past?venue=hall",
+                "/api/admin/gatherings?venue=public-2",
+                "/api/admin/gatherings/past?venue=public-2",
                 "/api/admin/gatherings/counts",
                 "/api/admin/studios/public-1/gatherings"))
             assertThat(http.get(path, user.cookie()).statusCode()).as(path).isEqualTo(404);
@@ -78,7 +78,7 @@ class GatheringFeatureFlagIT {
         try {
             service.create(
                     user.id(),
-                    "hall",
+                    "public-2",
                     true,
                     new GatheringCommand(
                             "홀",

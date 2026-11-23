@@ -46,7 +46,7 @@ export function GatheringInviteCard({ gatheringId, body }: { gatheringId: string
         {active && item.description ? <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-text-muted">{item.description}</p> : null}
       </> : null}
       {active ? <button type="button" className="mt-3 min-h-12 w-full border border-primary/50 px-3 text-sm font-semibold text-primary hover:bg-primary/20" onClick={() => {
-        if (state === 'LIVE' && item.venue.kind === 'STUDIO') world.visitGatheringStudio(item.id);
+        if (state === 'LIVE') world.visitGatheringStudio(item.id);
         else afterPhoneSheetClose(closeMessages, () => openGatheringBoard(item.id));
       }}>{t('message.invite.view')}</button> : <p className="mt-3 text-xs text-text-muted">{t(state === 'CANCELLED' ? 'message.invite.cancelled' : 'message.invite.ended')}</p>}
     </>}

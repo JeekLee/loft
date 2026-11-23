@@ -6,12 +6,11 @@ import type { components } from '../src/shared/api/http/schema';
 type Gathering = components['schemas']['GatheringItem'];
 const NOW = Date.parse('2026-11-19T12:30:00Z');
 const allocated = { kind: 'STUDIO' as const, studioId: 'studio-1', studioKind: 'ALLOCATED' as const, floor: 3, slot: 2, name: '비밀 작업실' };
-const hall = { kind: 'HALL' as const, studioId: null, studioKind: null, floor: null, slot: null, name: null };
 const publicVenue = (slot: number) => ({ ...allocated, studioId: `public-${slot}`, studioKind: 'PUBLIC' as const, floor: 1, slot, name: `공개 작업실 ${slot}` });
 const base: Gathering = { id: 'live-friend', title: '새벽 어쿠스틱 라이브', description: '직접 만든 곡 6곡을 불러요. 늦게 와도 괜찮아요.', kind: 'PERFORMANCE', venue: allocated, startsAt: '2026-11-19T12:00:00Z', endsAt: '2026-11-19T14:00:00Z', scheduledEndsAt: '2026-11-19T14:00:00Z', state: 'LIVE', version: 1, cancelReason: null, ownerIsFriend: true, invitedCount: 12, notifyFriends: true };
 const upcoming: Gathering = { ...base, id: 'upcoming', title: '비 오는 날 플레이리스트 같이 듣기', description: '각자 한 곡씩 큐에 올려 주세요.', kind: 'LISTENING', startsAt: '2026-11-23T11:00:00Z', endsAt: '2026-11-23T13:00:00Z', scheduledEndsAt: '2026-11-23T13:00:00Z', state: 'SCHEDULED', invitedCount: 0, notifyFriends: false, ownerIsFriend: false };
 const ended: Gathering = { ...base, id: 'ended', title: '지난 모임', startsAt: '2026-11-18T12:00:00Z', endsAt: '2026-11-18T14:00:00Z', state: 'ENDED' };
-const hallLive: Gathering = { ...base, id: 'hall', title: '금요일 밤 홀 음감회', description: 'JeekRin 플레이리스트를 처음부터 끝까지 들어요.', kind: 'LISTENING', venue: hall, ownerIsFriend: false, endsAt: '2026-11-19T15:00:00Z' };
+const publicLive: Gathering = { ...base, id: 'public-live', title: '금요일 밤 공개 작업실 음감회', description: 'JeekRin 플레이리스트를 처음부터 끝까지 들어요.', kind: 'LISTENING', venue: publicVenue(1), ownerIsFriend: false, endsAt: '2026-11-19T15:00:00Z' };
 function state(item: Gathering, now: number) { return item.state === 'CANCELLED' ? item.state : now < Date.parse(item.startsAt) ? 'SCHEDULED' : now < Date.parse(item.endsAt) ? 'LIVE' : 'ENDED'; }
 async function setup(page: Page, view = 'owner', options: { items?: Gathering[]; friendCount?: number; query?: string; fixedClock?: boolean; serverNow?: number } = {}) {
   // Boundary scenarios keep Date fixed through boot, then hand over to a paused clock.
@@ -24,12 +23,12 @@ async function setup(page: Page, view = 'owner', options: { items?: Gathering[];
     runFor: (ms: number) => page.clock.runFor(ms),
   } : await freezeClock(page, NOW);
   let serverNow = initialServerNow;
-  const items = options.items ?? [structuredClone(base), structuredClone(upcoming), structuredClone(ended), structuredClone(hallLive), { ...upcoming, id: 'public', venue: publicVenue(1) }];
+  const items = options.items ?? [structuredClone(base), structuredClone(upcoming), structuredClone(ended), structuredClone(publicLive), { ...upcoming, id: 'public', venue: publicVenue(1) }];
   let refusal: string | null = null;
   const calls: { method: string; path: string; body: Record<string, unknown> }[] = [];
   const unexpected: string[] = [];
   let reads = 0;
-  const active = (venue?: string, past = false) => items.filter(item => (venue === undefined || (venue === 'hall' ? item.venue.kind === 'HALL' : item.venue.studioId === venue)) && (past ? ['ENDED', 'CANCELLED'].includes(state(item, serverNow)) : ['LIVE', 'SCHEDULED'].includes(state(item, serverNow))));
+  const active = (venue?: string, past = false) => items.filter(item => (venue === undefined || item.venue.studioId === venue) && (past ? ['ENDED', 'CANCELLED'].includes(state(item, serverNow)) : ['LIVE', 'SCHEDULED'].includes(state(item, serverNow))));
   const pageOf = (rows: Gathering[], owner = false, venue?: string) => ({ items: rows.map(item => ({ ...item, state: state(item, serverNow) })), serverNow: new Date(serverNow).toISOString(), nextChangeAt: rows.flatMap(item => item.state === 'CANCELLED' ? [] : [item.startsAt, item.endsAt]).filter(at => Date.parse(at) > serverNow).sort()[0] ?? null, scheduledCount: rows.filter(item => state(item, serverNow) === 'SCHEDULED').length, maxScheduled: 5, pastCount: active(venue, true).length, ...(owner ? { friendCount: options.friendCount ?? 12 } : {}) });
   await page.route('**/api/**', async route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname;
@@ -46,7 +45,7 @@ async function setup(page: Page, view = 'owner', options: { items?: Gathering[];
     if (path === '/api/admin/studio-applications') return json([]);
     if (path === '/api/admin/studios') return json([{ id: 'studio-1', name: '비밀 작업실', kind: 'ALLOCATED', floor: 3, slot: 2, locked: false, owner: null, allocatedAt: null, doorPhotoVersion: 0, announcementCount: 0 }]);
     if (path === '/api/admin/gatherings/counts') return json({ 'studio-1': active('studio-1').length });
-    if (path === '/api/admin/gatherings/venues') return json({ items: ['hall', 'public-1', 'public-2'].map(venue => ({ venue, liveCount: active(venue).filter(item => state(item, serverNow) === 'LIVE').length, scheduledCount: active(venue).filter(item => state(item, serverNow) === 'SCHEDULED').length })), serverNow: new Date(serverNow).toISOString(), nextChangeAt: items.flatMap(item => [item.startsAt, item.endsAt]).filter(at => Date.parse(at) > serverNow).sort()[0] ?? null });
+    if (path === '/api/admin/gatherings/venues') return json({ items: ['public-1', 'public-2'].map(venue => ({ venue, liveCount: active(venue).filter(item => state(item, serverNow) === 'LIVE').length, scheduledCount: active(venue).filter(item => state(item, serverNow) === 'SCHEDULED').length })), serverNow: new Date(serverNow).toISOString(), nextChangeAt: items.flatMap(item => [item.startsAt, item.endsAt]).filter(at => Date.parse(at) > serverNow).sort()[0] ?? null });
     if (path === '/api/admin/studios/studio-1/gatherings') return json(pageOf(items.filter(item => item.venue.studioId === 'studio-1')));
     const owner = path.startsWith('/api/me/studio/gatherings');
     const venue = owner ? 'studio-1' : url.searchParams.get('venue') ?? undefined;
@@ -58,7 +57,7 @@ async function setup(page: Page, view = 'owner', options: { items?: Gathering[];
       if (method === 'POST' && !id) {
         const start = Date.parse(`${body.date}T${body.start}:00+09:00`);
         let end = Date.parse(`${body.date}T${body.end}:00+09:00`); if (end <= start) end += 86_400_000;
-        const item = { ...base, ...body, id: `created-${items.length}`, startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString(), scheduledEndsAt: new Date(end).toISOString(), state: 'SCHEDULED' as const, venue: owner ? allocated : venue === 'hall' ? hall : publicVenue(venue === 'public-2' ? 2 : 1), invitedCount: body.notifyFriends ? 12 : 0, notifyFriends: !!body.notifyFriends } as Gathering;
+        const item = { ...base, ...body, id: `created-${items.length}`, startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString(), scheduledEndsAt: new Date(end).toISOString(), state: 'SCHEDULED' as const, venue: owner ? allocated : publicVenue(venue === 'public-2' ? 2 : 1), invitedCount: body.notifyFriends ? 12 : 0, notifyFriends: !!body.notifyFriends } as Gathering;
         items.push(item); return json({ gathering: item, invitedCount: item.invitedCount }, 201);
       }
       if (existing) {
@@ -140,7 +139,7 @@ for (const width of [1920, 412]) {
       const friend = page.locator('[data-gathering-id="live-friend"]');
       await expect(friend).toHaveAttribute('data-focused', 'true');
       await expect(friend.getByText('3층 2번 · 비밀 작업실 · 친구')).toBeVisible();
-      await expect(page.locator('[data-gathering-id="hall"]').getByText('여기서 열려요')).toBeVisible();
+      await expect(page.locator('[data-gathering-id="public-live"]').getByRole('button', { name: '작업실로 가기 ›' })).toBeVisible();
       await expect(page.locator('[data-gathering-id="upcoming"]').getByRole('button')).toHaveCount(0);
       await capture(page, `③-board-${width}`);
       const visit = friend.getByRole('button', { name: '작업실로 가기 ›' });
@@ -152,15 +151,25 @@ for (const width of [1920, 412]) {
       await expect(friend.getByRole('heading', { name: '다른 창에서 고친 제목' })).toBeVisible();
       fixture.assertStubbed();
     });
+    test('board presents upcoming and live studio events together', async ({ page }) => {
+      const fixture = await setup(page, 'board', { items: [structuredClone(base), structuredClone(upcoming)] });
+      await expect(page.locator('[data-gathering-id="live-friend"]').getByRole('button', { name: '작업실로 가기 ›' })).toBeVisible();
+      await expect(page.locator('[data-gathering-id="upcoming"]').getByRole('heading', { name: upcoming.title })).toBeInViewport();
+      await capture(page, `board-studio-events-${width}`);
+      fixture.assertStubbed();
+    });
     test('admin manages each venue and takes down allocated studio gatherings', async ({ page }) => {
       const fixture = await setup(page, 'admin');
       await page.getByRole('tab', { name: '이벤트', exact: true }).click();
-      await expect(page.getByText('예정 0개 · 진행 중 1개 · 최대 5개')).toBeVisible();
+      await expect(page.getByText('예정 1개 · 진행 중 1개 · 최대 5개')).toBeVisible();
+      const venues = page.getByRole('navigation', { name: '이벤트', exact: true });
+      await expect(venues.getByRole('button')).toHaveCount(2);
+      await expect(venues.getByRole('button', { pressed: true })).toContainText('공개 작업실 1');
       await capture(page, `⑧-admin-${width}`);
       for (const slot of [1, 2]) {
         await page.getByRole('button', { name: new RegExp(`공개 작업실 ${slot}`) }).click();
         await page.getByRole('button', { name: '+ 이벤트 만들기' }).click();
-        const form = await fillForm(page, `공개 ${slot} 모임`); await expect(form.getByRole('checkbox')).toHaveCount(0);
+        const form = await fillForm(page, `공개 ${slot} 모임`); await capture(page, `admin-create-${slot}-${width}`); await expect(form.getByRole('checkbox')).toHaveCount(0);
         await form.getByRole('button', { name: '만들기', exact: true }).click();
         await expect(page.getByRole('heading', { name: `공개 ${slot} 모임` })).toBeVisible();
       }

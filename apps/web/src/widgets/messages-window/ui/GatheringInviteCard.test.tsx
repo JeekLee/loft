@@ -27,11 +27,10 @@ it('scheduled: renders current detail, kind, place and opens board focused on th
   setup(); await screen.findByText(item.title); expect(screen.getByText(/3층 2번/).textContent).toContain('비밀 작업실'); expect(screen.getByText(item.description)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '이벤트 보기 ›' })); expect(activeWindowStore.getState().active).toEqual({ kind: 'board', tab: 'gatherings', focusGatheringId: 'g1' });
 });
-it('live studio visits; live hall opens board', async () => {
+it('live studio visits', async () => {
   const live = { ...item, startsAt: '2026-11-19T12:00:00Z', state: 'LIVE' as const };
   const view = setup(live); fireEvent.click(await screen.findByRole('button', { name: '이벤트 보기 ›' })); expect(view.visit).toHaveBeenCalledWith('g1');
-  await act(async () => { client.setQueryData(gatheringKeys.detail('g1'), { ...live, venue: { ...live.venue, kind: 'HALL' } }); });
-  await screen.findByText(/1층 홀/); fireEvent.click(screen.getByRole('button', { name: '이벤트 보기 ›' })); expect(activeWindowStore.getState().active?.kind).toBe('board'); expect(view.visit).toHaveBeenCalledTimes(1);
+
 });
 it.each(['OWNER', 'STUDIO_CLOSED', 'OWNER_DELETED'] as const)('cancelled %s keeps title and time but removes description, place and action', async cancelReason => {
   setup({ ...item, state: 'CANCELLED', cancelReason }); await screen.findByText('취소됐어요'); expect(screen.getByText(item.title)).toBeTruthy(); expect(screen.queryByText(item.description)).toBeNull(); expect(screen.queryByRole('button')).toBeNull();

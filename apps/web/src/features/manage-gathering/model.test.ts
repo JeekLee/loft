@@ -23,7 +23,7 @@ it('maps server GTH refusals and fallback', () => {
 });
 
 it('rejects overlaps and the sixth scheduled event, excludes the edited event and allows touching bounds', () => {
-  const other: Gathering = { id: 'other', title: '다른 모임', description: '', kind: 'MEETUP', startsAt: '2026-11-19T13:00:00Z', endsAt: '2026-11-19T14:00:00Z', scheduledEndsAt: '2026-11-19T14:00:00Z', state: 'SCHEDULED', version: 0, cancelReason: null, ownerIsFriend: false, venue: { kind: 'HALL', studioId: null, studioKind: null, floor: null, slot: null, name: null } };
+  const other: Gathering = { id: 'other', title: '다른 모임', description: '', kind: 'MEETUP', startsAt: '2026-11-19T13:00:00Z', endsAt: '2026-11-19T14:00:00Z', scheduledEndsAt: '2026-11-19T14:00:00Z', state: 'SCHEDULED', version: 0, cancelReason: null, ownerIsFriend: false, venue: { kind: 'STUDIO', studioId: 'public-1', studioKind: 'PUBLIC', floor: 1, slot: 1, name: '공개 작업실 1' } };
   expect(validateGathering({ ...value, end: '22:30' }, now, null, [other])).toBe('GTH-007');
   expect(validateGathering(value, now, null, [other])).toBeNull();
   expect(validateGathering(value, now, null, Array.from({ length: 5 }, (_, n) => ({ ...other, id: String(n) })))).toBe('GTH-006');

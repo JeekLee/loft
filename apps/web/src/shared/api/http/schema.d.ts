@@ -3228,7 +3228,7 @@ export interface components {
         VenueItem: {
             floor: number | null;
             /** @enum {unknown} */
-            kind: "STUDIO" | "HALL";
+            kind: "STUDIO";
             name: string | null;
             slot: number | null;
             studioId: string | null;
