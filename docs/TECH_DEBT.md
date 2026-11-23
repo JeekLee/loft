@@ -160,7 +160,7 @@
 
 - 상태: 상환됨 (2026-11-16, PR #555) — [#538](https://github.com/JeekLee/loft/issues/538)
 - 영역: backend
-- 위치: `apps/server/studio/studio-infra`(리스너 없음), KI-029
+- 위치: `apps/server/contexts/studio/studio-infra`(리스너 없음), KI-029
 - 내용: `UserDeletedEvent` 를 받는 studio 쪽 리스너가 없어 탈퇴한 주인의 작업실이 ALLOCATED 로 남고, PENDING 신청도 남는다(M4 최종 리뷰 M2).
 - 이유: M4 범위 밖. 관리자가 "탈퇴한 사용자"를 보고 회수·거절한다(KI-029).
 - 갚는 시점: M5 또는 다음 studio 작업. `AFTER_COMMIT` 리스너(`REQUIRES_NEW`)로 작업실을 반납 처리(문 안의 사람은 `StudioClosed`)하고 대기 중인 신청을 거절(또는 삭제)한다. IT 로 고정한다.
@@ -169,7 +169,7 @@
 
 - 상태: Open
 - 영역: backend
-- 위치: `apps/server/world/world-infra/.../studio/StudioDirectoryAdapter.java`(`find`)
+- 위치: `apps/server/contexts/world/world-infra/.../studio/StudioDirectoryAdapter.java`(`find`)
 - 내용: `find(id)` 가 `queries.directory()` 로 모든 작업실을 읽고 메모리에서 거른다. 이벤트마다 O(작업실 수)(S5 리뷰 M5, 최종 리뷰 M8).
 - 이유: M4 규모(작업실 몇 개)에서는 문제없다.
 - 갚는 시점: 작업실이 수십 개를 넘거나 릴레이 지연이 보일 때. `StudioQueries.find(id)` 를 더한다.
@@ -196,7 +196,7 @@
 
 - 상태: Open
 - 영역: backend
-- 위치: `apps/server/world/world-app/src/test/java/com/jeeklee/loft/world/application/actor/`(S4 의 M2 회귀 테스트)
+- 위치: `apps/server/contexts/world/world-app/src/test/java/com/jeeklee/loft/world/application/actor/`(S4 의 M2 회귀 테스트)
 - 내용: 구현자가 밝힌 대로 그 테스트는 고치기 전 코드에서도 실패하지 않는다. 동작을 적어 둘 뿐 지키지 못한다(S4 재리뷰 N2, 최종 리뷰 M13).
 - 이유: 회귀를 재현하는 순서를 단위 테스트로 만들기 어려웠다.
 - 갚는 시점: 그 경로를 다시 고칠 때. 고치기 전 코드에서 실패하는 테스트로 다시 쓰거나, 이름에서 "회귀"라는 주장을 뺀다.
@@ -232,7 +232,7 @@
 
 - 상태: Open
 - 영역: backend
-- 위치: `apps/server/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/mp3/FileMp3Probe.java`(`readTag`), `apps/server/gradle/libs.versions.toml`(`jaudiotagger`)
+- 위치: `apps/server/contexts/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/mp3/FileMp3Probe.java`(`readTag`), `apps/server/gradle/libs.versions.toml`(`jaudiotagger`)
 - 내용: 계획은 "유지되는 Java mp3 태그 라이브러리"를 요구했다. jaudiotagger 의 마지막 Maven 릴리스는 3.0.1(2021-10)이다. 쓰는 범위는 좁다: 경계가 정해진 ID3v2 바이트에서 제목·아티스트·그림만 읽고, 읽기 실패는 무시한다(오디오 판정은 자체 `MpegFrameScanner`). 판정 R31(M5 P2 리뷰 M6)로 받아들였다.
 - 이유: 대안(mp3agic 2017, Tika 는 무겁다)이 더 낫지 않다. 사용처가 `FileMp3Probe.readTag` 한 곳뿐이라 바꾸기 쉽다.
 - 갚는 시점: jaudiotagger 에 보안 문제가 알려지거나, 유지되는 대체 라이브러리가 나오거나, 태그 읽기 범위를 넓힐 때. `readTag` 뒤에서 바꾼다.
@@ -241,7 +241,7 @@
 
 - 상태: 상환됨 (2026-11-16, PR #562) — [#539](https://github.com/JeekLee/loft/issues/539)
 - 영역: backend
-- 위치: `apps/server/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/service/UploadService.java`(`upload`, `replaceCover`), `apps/server/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/cleanup/ObjectRemovalSweeper.java`, `apps/server/playback/playback-infra/src/main/java/com/jeeklee/loft/playback/infrastructure/{upload/UploadQueueCleanup,studio/StudioQueueCleanup}.java`; 해결 뒤: `upload-app` `application/port/ObjectWriteJournal.java`·`application/service/ImageObjects.java`, `upload-infra` `persistence/ObjectWriteJournalImpl.java`, `playback-app` `application/service/StudioChannelReconciler.java`, `playback-infra` `infrastructure/studio/StudioChannelSweeper.java`
+- 위치: `apps/server/contexts/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/service/UploadService.java`(`upload`, `replaceCover`), `apps/server/contexts/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/cleanup/ObjectRemovalSweeper.java`, `apps/server/contexts/playback/playback-infra/src/main/java/com/jeeklee/loft/playback/infrastructure/{upload/UploadQueueCleanup,studio/StudioQueueCleanup}.java`; 해결 뒤: `upload-app` `application/port/ObjectWriteJournal.java`·`application/service/ImageObjects.java`, `upload-infra` `persistence/ObjectWriteJournalImpl.java`, `playback-app` `application/service/StudioChannelReconciler.java`, `playback-infra` `infrastructure/studio/StudioChannelSweeper.java`
 - 내용: (1) PUT 뒤 DB 커밋 전에 프로세스가 죽으면 어떤 행도 대기열도 모르는 비공개 객체가 남는다(P2 M7, 저장 비용). (2) P6 리뷰 M4 에서 미룬 커밋 뒤 정리 실패도 이 항목에 포함한다: 회수·반납 이벤트의 채널 삭제가 DB 장애로 실패하면 이전 작업실의 채널·항목 행이 남는다. 새 분양은 새 작업실 id 를 쓰므로 재사용되지는 않지만 단순 저장 비용만의 문제라고 보지는 않는다. 현재 리스너는 로그만 남기며 재시도·작업실 존재 대조가 없다.
 - 해결한 부분: 업로드 삭제 뒤 큐/홀 정리 실패·이벤트 누락으로 남던 죽은 참조는 R40 복구 점검으로 해결했다. 점검이 메모리 슬롯뿐 아니라 DB 의 모든 업로드 참조를 조회하고, 업로드가 실제로 없으면 업로드 → 채널 잠금 순서로 제거한다. 조회 오류는 삭제로 간주하지 않고 다음 점검에서 재시도한다. `UploadDeletionRaceTest` 는 누락 이벤트/재시작 뒤 미접근 홀, 실패한 정리 뒤 회복을 검증한다. 성공 이벤트와 추가가 경합하던 I2 는 별도 원자성 문제였으며 같은 수정에서 잠금으로 막았다.
 - 이유: 단일 인스턴스 M5 에서는 낮은 빈도의 저장소 고아·옛 작업실 행 복구를 이월한다(P6 M4 수용). 업로드 재생 참조 복구는 더 이상 이월하지 않는다.
@@ -252,7 +252,7 @@
 
 - 상태: Open
 - 영역: backend
-- 위치: `apps/server/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/storage/OciObjectStore.java`
+- 위치: `apps/server/contexts/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/storage/OciObjectStore.java`
 - 내용: 읽기 URL(객체 한정 ObjectRead PAR, 1시간)은 서버 메모리에서 재사용한다(15분 이상 남으면). 재시작하면 캐시가 비어, 커버 N개를 보이는 목록 응답은 PAR 생성을 N번 차례로 부른다(한 번에 수십 ms, OCI 장애 때는 호출마다 최대 약 10초 — `OciClientSettings`). 같은 키의 동시 미스 두 개는 PAR 을 둘 만든다(둘 다 동작, 남는 것은 만료 뒤 하루 정리가 지운다). 옛 프로세스의 PAR 은 만료까지 남는다.
 - 이유: Loft 규모(사용자 수십, 업로드 1인 200MB)에서는 지연이 보이지 않고, PAR 은 무료이며 수 제한이 문제 되지 않는다(P3 리뷰 M6).
 - 갚는 시점: 목록 응답 지연이 보이거나 버킷의 PAR 수가 수천을 넘을 때. 키별 생성 단일화(`computeIfAbsent` 식 진행 중 future), 목록의 커버 URL 을 병렬로 만들기, 또는 커버만 같은 출처 캐시 프록시로 돌리기.
@@ -261,7 +261,7 @@
 
 - 상태: Resolved (M6 F3, 2026-11-05)
 - 영역: backend
-- 위치: `apps/server/playback/playback-app/src/main/java/com/jeeklee/loft/playback/application/service/PlaybackEngine.java`, `apps/server/playback/playback-infra/src/main/java/com/jeeklee/loft/playback/infrastructure/scheduler/ExecutorPlaybackScheduler.java`, `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/PlaybackRequests.java`, `apps/web/e2e/load/playback-load.smoke.ts`
+- 위치: `apps/server/contexts/playback/playback-app/src/main/java/com/jeeklee/loft/playback/application/service/PlaybackEngine.java`, `apps/server/contexts/playback/playback-infra/src/main/java/com/jeeklee/loft/playback/infrastructure/scheduler/ExecutorPlaybackScheduler.java`, `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/PlaybackRequests.java`, `apps/web/e2e/load/playback-load.smoke.ts`
 - 내용: 월드 액터는 명령마다 시간을 재지만(`loft.world.command`), 재생은 곡 끝 타이머가 얼마나 늦게 돌았는지, 1초 점검이 몇 번 고쳤는지(끝났는데 재생 중, 점유 불일치), `playback-push` 대기열 깊이·버린 수(가득 차면 WARN 만), 채널 잠금 대기 시간을 재지 않는다. 지금 아는 것은 부하 스모크가 클라이언트에서 잰 "곡이 끝난 서버 시각 → 다음 상태 도착" 뿐이다(2026-11-05, 같은 기계: p99 33ms).
 - 이유: 단일 인스턴스·수십 명 규모에서 스모크 수치가 목표(p99 < 50ms)보다 한참 아래이고, M5 범위가 이미 넓다.
 - 갚는 시점: 운영에서 곡이 늦게 넘어간다는 말이 나오거나 M6(perform, 타이밍이 더 빡빡함) 전에. Micrometer 타이머 `loft.playback.advance.lateness`(예정 시각 → 처리 시각), 카운터 `loft.playback.sweep.fixed{kind}`, 게이지 `loft.playback.push.queue`. 액터가 아니므로 엔진에 `Clock` 과 같이 지표 포트를 주입한다.
@@ -414,7 +414,7 @@
 
 - 상태: Open — [#566](https://github.com/JeekLee/loft/issues/566)
 - 영역: backend
-- 위치: `apps/server/setting/database/src/main/resources/db/migration/V15__studio_door.sql`, `apps/server/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/port/ObjectWriteJournal.java`, `ObjectWriteJournalImpl`.
+- 위치: `apps/server/shared/setting/database/src/main/resources/db/migration/V15__studio_door.sql`, `apps/server/contexts/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/port/ObjectWriteJournal.java`, `ObjectWriteJournalImpl`.
 - 내용: TD-024(#562)로 이 표가 문 사진뿐 아니라 mp3·커버 쓰기 의도도 담는데 이름은 `image_write_intents` 그대로다.
 - 이유: TD1 이전 이미지로 코드 롤백해도 같은 표를 쓰게 일부러 이름을 지켰다(판정 R7a).
 - 갚는 시점: TD1 이전으로의 롤백 창이 지난 뒤. Flyway 마이그레이션으로 표 이름을 바꾸고 `ObjectWriteJournalImpl` 을 맞춘다.
@@ -423,7 +423,7 @@
 
 - 상태: Open — [#569](https://github.com/JeekLee/loft/issues/569)
 - 영역: backend
-- 위치: `apps/server/message/message-infra/src/main/java/com/jeeklee/loft/message/infrastructure/identity/MessageAccountDeletionCleanup.java`(`attempt >= ATTEMPTS` 분기와 일반 `RuntimeException` 분기), `MessageRetention`.
+- 위치: `apps/server/contexts/message/message-infra/src/main/java/com/jeeklee/loft/message/infrastructure/identity/MessageAccountDeletionCleanup.java`(`attempt >= ATTEMPTS` 분기와 일반 `RuntimeException` 분기), `MessageRetention`.
 - 내용: `UserDeletedEvent`(AFTER_COMMIT) 뒤의 쪽지 정리(`forget`)가 정해진 재시도를 모두 실패하면 오류 로그만 남긴다. 그러면 탈퇴한 사람의 쪽지가 상대에게 계속 보이고 알림함 미리보기도 비워지지 않는다(R32). 90일 보관 정리가 지울 때까지 "상대는 사본을 갖지 않는다"(R13)가 깨진다.
 - 이유: 잠금 순서상 교착이 나지 않아 실패 가능성이 낮고, 다른 BC 의 AFTER_COMMIT 정리와 같은 최선 노력 모양이다.
 - 갚는 시점: 이 실패가 한 번이라도 로그에 보이거나 출시 뒤 첫 정리 주기. `MessageRetention` 의 매일 정리가 identity 가 더 이상 모르는 참가자 id 에 `forget` 을 돌린다(identity 조회 포트 필요).
@@ -432,7 +432,7 @@
 
 - 상태: Open — [#570](https://github.com/JeekLee/loft/issues/570)
 - 영역: backend
-- 위치: `apps/server/message/message-app/src/main/java/com/jeeklee/loft/message/application/service/MessageQueries.java`(행마다 `views.summary`), `MessageViews`, `MessageChanges.deliver`.
+- 위치: `apps/server/contexts/message/message-app/src/main/java/com/jeeklee/loft/message/application/service/MessageQueries.java`(행마다 `views.summary`), `MessageViews`, `MessageChanges.deliver`.
 - 내용: 요약 하나가 쿼리 10–12개(참가자, 마지막 쪽지, `members.find` ×2, `areFriends` ×2, `blocked` ×2, 설정, 받는 사람 참가자, 친구가 아니고 답이 없으면 `counted` + `countedConversations`)를 돈다. 20행 한 쪽이 약 200문장이고, 보내기·읽기마다 두 참가자에게 같은 일을 한다.
 - 이유: 출시 규모에서는 충분하고, 요약 규칙(R33)을 한 곳에 두는 편이 정확성에 낫다.
 - 갚는 시점: 대화 목록 p95 가 눈에 띄게 늘거나 쪽 크기를 키울 때. 쪽의 멤버·친구·차단 조회를 한 번에 묶고 `countedConversations` 를 쪽마다 한 번만 센다.
@@ -441,7 +441,7 @@
 
 - 상태: Open — [#571](https://github.com/JeekLee/loft/issues/571)
 - 영역: backend
-- 위치: `apps/server/notification/notification-app/src/main/java/com/jeeklee/loft/notification/application/service/FriendPerformAlerts.java`(`started`), `NotificationPreferences.java`, `NotificationAccountDeletion`.
+- 위치: `apps/server/contexts/notification/notification-app/src/main/java/com/jeeklee/loft/notification/application/service/FriendPerformAlerts.java`(`started`), `NotificationPreferences.java`, `NotificationAccountDeletion`.
 - 내용: `started` 가 `friendsOf(performer)` 를 읽은 뒤 친구마다 따로 넣는데, 그 사이 친구 F 의 탈퇴 정리(REQUIRES_NEW, AFTER_COMMIT)가 끝나면 비운 알림함에 새 `FRIEND_PERFORM_STARTED` 행이 생긴다. 탈퇴와 겹친 `PUT /api/me/notification-preferences` 도 `preferences.delete` 뒤에 `notification_preference` 행을 다시 만든다. 알림 행은 30일 정리가 지우지만 설정 행은 영원히 남는다. 화면에 보이지 않고 uuid 말고 개인 정보는 없다.
 - 이유: 창이 좁고 사용자에게 보이는 영향이 없다. 교차 BC FK 는 설계상 없다.
 - 갚는 시점: 탈퇴 데이터 감사 때. 보관 정리가 identity 에 없는 사용자의 `notification_preference` 행(과 알림 행)을 지운다(identity 조회 포트 필요).

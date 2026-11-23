@@ -11,7 +11,7 @@ plugins {
 sourceSets {
     main {
         proto {
-            srcDir("../../../packages/protocol/proto")
+            srcDir(rootProject.layout.projectDirectory.dir("../../packages/protocol/proto"))
         }
     }
 }

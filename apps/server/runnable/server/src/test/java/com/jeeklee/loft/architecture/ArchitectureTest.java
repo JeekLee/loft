@@ -80,16 +80,17 @@ class ArchitectureTest {
                         .filter(c -> !c.getSource()
                                 .map(source -> source.getUri().toString())
                                 .orElse("")
-                                .contains("/shared-kernel/"))
+                                .contains("/shared/kernel/"))
                         .map(JavaClass::getName))
-                .as("shared classes outside apps/server/shared-kernel")
+                .as("shared classes outside apps/server/shared/kernel")
                 .isEmpty();
     }
 
     @Test
     void everyClassLivesInTheModuleItsPackageNames() {
-        // ADR-0011: <bc>.domain -> <bc>/<bc>-domain, application -> -app, api -> -api, infrastructure -> -infra;
-        // api.. -> runnable/server, protocol.. -> protocol, shared.. -> shared-kernel. The Gradle module rules
+        // ADR-0011: <bc>.domain -> contexts/<bc>/<bc>-domain, application -> -app, api -> -api, infrastructure ->
+        // -infra;
+        // api.. -> runnable/server, protocol.. -> shared/protocol, shared.. -> shared/kernel. The Gradle module rules
         // (loft.module-boundaries) only hold if the code sits in the module its package claims.
         assertThat(PRODUCTION_CLASSES.stream()
                         .filter(c -> !c.getSource()
@@ -108,18 +109,18 @@ class ArchitectureTest {
     @Test
     void expectedModuleDirectoryFollowsThePackage() {
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.domain.model"))
-                .isEqualTo("/identity/identity-domain/");
+                .isEqualTo("/contexts/identity/identity-domain/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.notification.application.port"))
-                .isEqualTo("/notification/notification-app/");
+                .isEqualTo("/contexts/notification/notification-app/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.world.application.port"))
-                .isEqualTo("/world/world-app/");
+                .isEqualTo("/contexts/world/world-app/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.infrastructure.persistence"))
-                .isEqualTo("/identity/identity-infra/");
+                .isEqualTo("/contexts/identity/identity-infra/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.api.security"))
-                .isEqualTo("/identity/identity-api/");
+                .isEqualTo("/contexts/identity/identity-api/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.api.realtime")).isEqualTo("/runnable/server/");
-        assertThat(expectedModuleDirectory("com.jeeklee.loft.protocol.v1")).isEqualTo("/protocol/");
-        assertThat(expectedModuleDirectory("com.jeeklee.loft.shared.exception")).isEqualTo("/shared-kernel/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.protocol.v1")).isEqualTo("/shared/protocol/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.shared.exception")).isEqualTo("/shared/kernel/");
         // A BC class outside the four layer packages belongs to no module.
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity")).isEqualTo("<no module>");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.util")).isEqualTo("<no module>");
@@ -134,9 +135,9 @@ class ArchitectureTest {
             case "api":
                 return "/runnable/server/";
             case "protocol":
-                return "/protocol/";
+                return "/shared/protocol/";
             case "shared":
-                return "/shared-kernel/";
+                return "/shared/kernel/";
             default:
                 break;
         }
@@ -148,7 +149,7 @@ class ArchitectureTest {
             case "infrastructure" -> "infra";
             default -> "";
         };
-        return module.isEmpty() ? "<no module>" : "/" + top + "/" + top + "-" + module + "/";
+        return module.isEmpty() ? "<no module>" : "/contexts/" + top + "/" + top + "-" + module + "/";
     }
 
     @Test

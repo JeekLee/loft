@@ -57,7 +57,7 @@ record WalkVector(
     }
 
     static Stream<WalkVector> all() throws IOException {
-        Path dir = Path.of(System.getProperty("loft.walkVectors", "../../../maps/conformance"));
+        Path dir = Path.of(System.getProperty("loft.walkVectors", "../../../../maps/conformance"));
         List<WalkVector> vectors = new ArrayList<>();
         try (Stream<Path> files = Files.list(dir)) {
             for (Path file : files.filter(p -> p.toString().endsWith(".walk.json"))
