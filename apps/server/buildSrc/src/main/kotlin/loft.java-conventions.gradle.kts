@@ -112,6 +112,5 @@ val integrationTest = tasks.register<Test>("integrationTest") {
     shouldRunAfter(tasks.named("test"))
 }
 
-tasks.named("check") {
-    dependsOn(tasks.named("test"), integrationTest)
-}
+// `build`/`check` run unit tests only. Integration tests (Docker, ~5 min) run on demand and in the merge gate:
+// `./gradlew build integrationTest`.
