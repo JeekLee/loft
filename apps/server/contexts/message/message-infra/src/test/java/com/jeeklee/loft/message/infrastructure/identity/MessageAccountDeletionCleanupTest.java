@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.message.application.service.MessageAccountDeletion;
-import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.message.domain.model.common.UserId;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.CannotAcquireLockException;

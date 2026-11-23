@@ -1,8 +1,8 @@
 package com.jeeklee.loft.message.application.port;
 
-import com.jeeklee.loft.message.domain.model.ConversationId;
-import com.jeeklee.loft.message.domain.model.MessageId;
-import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
+import com.jeeklee.loft.message.domain.model.message.MessageId;
+import com.jeeklee.loft.message.domain.model.common.UserId;
 import java.time.Instant;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;

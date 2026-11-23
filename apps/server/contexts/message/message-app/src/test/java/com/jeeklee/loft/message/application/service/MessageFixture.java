@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.message.application.port.*;
 import com.jeeklee.loft.message.domain.exception.MessageErrorCode;
-import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import java.time.*;
 import java.util.*;
@@ -84,7 +84,7 @@ final class MessageFixture {
         friendships.add(Set.of(a, b));
     }
 
-    void receive(UserId user, com.jeeklee.loft.message.domain.model.ReceiveSetting setting) {
+    void receive(UserId user, com.jeeklee.loft.message.domain.model.setting.ReceiveSetting setting) {
         store.settings.put(user, setting);
     }
 

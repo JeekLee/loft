@@ -1,6 +1,6 @@
 package com.jeeklee.loft.message.application.service;
 
-import com.jeeklee.loft.message.domain.model.MessageKind;
+import com.jeeklee.loft.message.domain.model.message.MessageKind;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 

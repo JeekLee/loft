@@ -1,5 +1,12 @@
 package com.jeeklee.loft.message.domain.model;
 
+import com.jeeklee.loft.message.domain.model.common.UserId;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
+import com.jeeklee.loft.message.domain.model.message.Message;
+import com.jeeklee.loft.message.domain.model.message.MessageBody;
+import com.jeeklee.loft.message.domain.model.message.MessageId;
+import com.jeeklee.loft.message.domain.model.message.MessageKind;
+
 import static org.assertj.core.api.Assertions.*;
 
 import java.time.Instant;

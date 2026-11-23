@@ -1,7 +1,15 @@
 package com.jeeklee.loft.message.infrastructure.persistence;
 
+import com.jeeklee.loft.message.domain.model.common.UserId;
+import com.jeeklee.loft.message.domain.model.conversation.Conversation;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationPair;
+import com.jeeklee.loft.message.domain.model.conversation.Participant;
+import com.jeeklee.loft.message.domain.model.message.Message;
+import com.jeeklee.loft.message.domain.model.message.MessageId;
+import com.jeeklee.loft.message.domain.model.setting.ReceiveSetting;
+
 import com.jeeklee.loft.message.application.dao.*;
-import com.jeeklee.loft.message.domain.model.*;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import java.time.Instant;

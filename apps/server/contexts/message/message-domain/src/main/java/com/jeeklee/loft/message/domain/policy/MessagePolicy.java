@@ -3,7 +3,7 @@ package com.jeeklee.loft.message.domain.policy;
 import static com.jeeklee.loft.message.domain.exception.MessageErrorCode.*;
 
 import com.jeeklee.loft.message.domain.exception.MessageErrorCode;
-import com.jeeklee.loft.message.domain.model.ReceiveSetting;
+import com.jeeklee.loft.message.domain.model.setting.ReceiveSetting;
 import java.util.Objects;
 import java.util.Optional;
 

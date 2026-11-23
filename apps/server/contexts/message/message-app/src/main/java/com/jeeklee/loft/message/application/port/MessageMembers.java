@@ -1,6 +1,6 @@
 package com.jeeklee.loft.message.application.port;
 
-import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.message.domain.model.common.UserId;
 import java.util.Optional;
 
 /** Identity facts for messages: onboarded accounts only (a deleted account is simply absent). */

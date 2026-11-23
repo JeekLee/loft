@@ -1,10 +1,17 @@
 package com.jeeklee.loft.message.application.service;
 
+import com.jeeklee.loft.message.domain.model.common.UserId;
+import com.jeeklee.loft.message.domain.model.conversation.Conversation;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationPair;
+import com.jeeklee.loft.message.domain.model.conversation.Participant;
+import com.jeeklee.loft.message.domain.model.message.Message;
+import com.jeeklee.loft.message.domain.model.message.MessageId;
+
 import static com.jeeklee.loft.message.domain.exception.MessageErrorCode.*;
 
 import com.jeeklee.loft.message.application.dao.*;
 import com.jeeklee.loft.message.application.port.MessageMembers;
-import com.jeeklee.loft.message.domain.model.*;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;

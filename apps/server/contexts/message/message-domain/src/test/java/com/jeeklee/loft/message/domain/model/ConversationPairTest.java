@@ -1,5 +1,8 @@
 package com.jeeklee.loft.message.domain.model;
 
+import com.jeeklee.loft.message.domain.model.common.UserId;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationPair;
+
 import static org.assertj.core.api.Assertions.*;
 
 import java.util.UUID;

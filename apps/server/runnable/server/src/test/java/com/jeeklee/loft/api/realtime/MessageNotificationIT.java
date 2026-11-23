@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.jeeklee.loft.message.MessageItSupport;
 import com.jeeklee.loft.message.MessageItSupport.Login;
 import com.jeeklee.loft.message.application.service.MessageService;
-import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.notification.application.service.MessageNotifications;
 import com.jeeklee.loft.protocol.v1.NotificationItem;
 import com.jeeklee.loft.protocol.v1.NotificationKind;

@@ -3,7 +3,7 @@ package com.jeeklee.loft.api.realtime;
 import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.message.application.port.MessagePusher;
 import com.jeeklee.loft.message.application.service.*;
-import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import lombok.extern.slf4j.Slf4j;

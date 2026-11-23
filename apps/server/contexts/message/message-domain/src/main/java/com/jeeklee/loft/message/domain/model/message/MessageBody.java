@@ -1,4 +1,4 @@
-package com.jeeklee.loft.message.domain.model;
+package com.jeeklee.loft.message.domain.model.message;
 
 import java.util.Objects;
 import java.util.Optional;

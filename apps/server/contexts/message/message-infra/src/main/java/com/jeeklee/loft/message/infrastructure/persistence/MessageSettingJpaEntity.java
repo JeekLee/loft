@@ -1,6 +1,6 @@
 package com.jeeklee.loft.message.infrastructure.persistence;
 
-import com.jeeklee.loft.message.domain.model.ReceiveSetting;
+import com.jeeklee.loft.message.domain.model.setting.ReceiveSetting;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;

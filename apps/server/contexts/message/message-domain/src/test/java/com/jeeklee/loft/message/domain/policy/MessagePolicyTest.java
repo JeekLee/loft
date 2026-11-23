@@ -3,7 +3,7 @@ package com.jeeklee.loft.message.domain.policy;
 import static com.jeeklee.loft.message.domain.exception.MessageErrorCode.*;
 import static org.assertj.core.api.Assertions.*;
 
-import com.jeeklee.loft.message.domain.model.ReceiveSetting;
+import com.jeeklee.loft.message.domain.model.setting.ReceiveSetting;
 import com.jeeklee.loft.message.domain.policy.MessagePolicy.Facts;
 import com.jeeklee.loft.message.domain.policy.MessagePolicy.Quota;
 import org.junit.jupiter.api.Test;

@@ -1,4 +1,7 @@
-package com.jeeklee.loft.message.domain.model;
+package com.jeeklee.loft.message.domain.model.conversation;
+
+import com.jeeklee.loft.message.domain.model.common.UserId;
+import com.jeeklee.loft.message.domain.model.message.MessageId;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.time.Instant;
