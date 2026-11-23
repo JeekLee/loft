@@ -41,6 +41,10 @@ class SocialServiceTest {
                     throw new UnsupportedOperationException();
                 }
 
+                public Optional<Nickname> onboardedNickname(UserId id) {
+                    throw new UnsupportedOperationException();
+                }
+
                 public Optional<Member> find(UserId id) {
                     return Optional.of(new Member(id.toString(), "name", "0001", new Avatar("s", "h", "c", "o", "a")));
                 }

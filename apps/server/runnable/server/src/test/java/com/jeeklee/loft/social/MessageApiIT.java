@@ -281,6 +281,39 @@ class MessageApiIT {
     }
 
     @Test
+    void messageLookupsHideNicknameOnlyAccounts() {
+        Login sender = user("보내는사람");
+        String pending = http.devLogin("pending-message@example.com", "아직온보딩", false);
+        JsonNode me = json(http.get("/api/me", pending));
+        UUID id = UUID.fromString(me.path("id").asText());
+        String handle =
+                me.at("/nickname/name").asText() + "#" + me.at("/nickname/tag").asText();
+
+        assertError(api.recipient(sender, handle), 404, "MSG-002");
+        assertError(api.withUser(sender, id), 404, "MSG-002");
+        assertError(api.send(sender, id, "hi"), 404, "MSG-002");
+    }
+
+    @Test
+    void malformedHandlesKeepMessageErrorCodeAndMessage() {
+        Login sender = user("잘못된요청");
+        for (String handle : List.of("bad", "name#123", "name#abcd", "name#1234#5678", "admin#1234")) {
+            var response = api.recipient(sender, handle);
+            assertError(response, 400, "MSG-010");
+            assertThat(json(response).path("message").asText()).isEqualTo("쪽지 요청이 올바르지 않아요");
+        }
+        // Sending selects recipientId, never a handle; handle-shaped IDs retain MSG-010.
+        var send = http.send(
+                "POST",
+                "/api/me/messages",
+                sender.cookie(),
+                "{\"recipientId\":\"name#123\",\"body\":\"hi\",\"clientId\":\"" + UUID.randomUUID() + "\"}",
+                true);
+        assertError(send, 400, "MSG-010");
+        assertThat(json(send).path("message").asText()).isEqualTo("쪽지 요청이 올바르지 않아요");
+    }
+
+    @Test
     void recipientLookupIsExactOnly() {
         Login luna = user("루나");
         Login sol = user("솔라찾기");

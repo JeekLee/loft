@@ -39,25 +39,37 @@ final class MessageFixture {
 
     final MovableClock clock = new MovableClock();
     final InMemoryMessages store = new InMemoryMessages();
-    final Map<UserId, MessageMembers.Member> members = new HashMap<>();
+    final Map<UserId, SocialMembers.Nickname> members = new HashMap<>();
     final Set<Set<UserId>> friendships = new HashSet<>();
     final Set<List<UserId>> blocks = new HashSet<>();
     final List<Object> events = new ArrayList<>();
     final MessageChanges changes = mock(MessageChanges.class);
     final ApplicationEventPublisher publisher = events::add;
-    final MessageMembers memberPort = new MessageMembers() {
+    final SocialMembers memberPort = new SocialMembers() {
+        public Optional<Member> find(UserId id) {
+            throw new UnsupportedOperationException("message reads must not load avatars");
+        }
+
+        public Optional<UserId> account(UserId id) {
+            return members.containsKey(id) ? Optional.of(id) : Optional.empty();
+        }
+
+        public Map<UserId, Nickname> nicknames(Collection<UserId> ids) {
+            throw new UnsupportedOperationException();
+        }
+
         @Override
-        public Optional<Member> find(UserId user) {
+        public Optional<Nickname> onboardedNickname(UserId user) {
             return Optional.ofNullable(members.get(user));
         }
 
         @Override
-        public Optional<UserId> findByHandle(String handle) {
-            String[] parts = handle.split("#", -1);
-            if (parts.length != 2 || parts[0].isBlank() || !parts[1].matches("\\d{4}"))
-                throw com.jeeklee.loft.shared.exception.ExceptionCreator.create(MessageErrorCode.INVALID_REQUEST);
+        public Optional<UserId> resolve(UserId id, String handle) {
+            if (id != null) return members.containsKey(id) ? Optional.of(id) : Optional.empty();
+            String[] parts = Objects.requireNonNull(handle).split("#", -1);
+            if (parts.length != 2 || parts[0].isBlank() || !parts[1].matches("\\d{4}")) throw new InvalidHandle();
             return members.entrySet().stream()
-                    .filter(e -> e.getValue().displayName().equals(parts[0])
+                    .filter(e -> e.getValue().name().equals(parts[0])
                             && e.getValue().tag().equals(parts[1]))
                     .map(Map.Entry::getKey)
                     .findFirst();
@@ -87,7 +99,7 @@ final class MessageFixture {
 
     UserId user(String name) {
         UserId id = new UserId(UUID.randomUUID());
-        members.put(id, new MessageMembers.Member(name, Integer.toString(next++)));
+        members.put(id, new SocialMembers.Nickname(name, Integer.toString(next++)));
         return id;
     }
 

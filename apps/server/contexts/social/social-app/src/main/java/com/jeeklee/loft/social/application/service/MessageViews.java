@@ -22,13 +22,13 @@ public class MessageViews {
     static final Duration QUOTA_WINDOW = Duration.ofHours(24);
 
     private final MessageDao dao;
-    private final MessageMembers members;
+    private final SocialMembers members;
     private final FriendshipQueries friendships;
     private final BlockDao blocks;
     private final Clock clock;
 
     public MessageViews(
-            MessageDao dao, MessageMembers members, FriendshipQueries friendships, BlockDao blocks, Clock clock) {
+            MessageDao dao, SocialMembers members, FriendshipQueries friendships, BlockDao blocks, Clock clock) {
         this.dao = dao;
         this.members = members;
         this.friendships = friendships;
@@ -45,7 +45,7 @@ public class MessageViews {
      * pair's existing conversation, if any (the quota needs whether the recipient ever sent in it).
      */
     MessagePolicy.Facts facts(UserId sender, UserId recipient, @Nullable Conversation conversation) {
-        boolean exists = members.find(recipient).isPresent();
+        boolean exists = members.onboardedNickname(recipient).isPresent();
         boolean self = sender.equals(recipient);
         var none = new MessagePolicy.Quota(false, false, 0);
         if (!exists || self)
@@ -77,18 +77,14 @@ public class MessageViews {
 
     /** Whether {@code user} is an onboarded account right now. */
     boolean exists(UserId user) {
-        return members.find(user).isPresent();
+        return members.onboardedNickname(user).isPresent();
     }
 
     public Counterpart counterpart(UserId viewer, UserId other, boolean knownDeleted) {
-        Optional<MessageMembers.Member> member = knownDeleted ? Optional.empty() : members.find(other);
+        Optional<SocialMembers.Nickname> member = knownDeleted ? Optional.empty() : members.onboardedNickname(other);
         if (member.isEmpty()) return new Counterpart(other.value(), null, null, false, true);
         return new Counterpart(
-                other.value(),
-                member.get().displayName(),
-                member.get().tag(),
-                friendships.areFriends(viewer, other),
-                false);
+                other.value(), member.get().name(), member.get().tag(), friendships.areFriends(viewer, other), false);
     }
 
     /**

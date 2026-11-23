@@ -78,7 +78,7 @@ class StudioEventInvitationsTest {
         assertThat(send("g", missing)).isZero();
         f.members.remove(friend);
         assertThat(send("g", friend)).isZero();
-        f.members.put(friend, new com.jeeklee.loft.social.application.port.MessageMembers.Member("친구", "1234"));
+        f.members.put(friend, new com.jeeklee.loft.social.application.port.SocialMembers.Nickname("친구", "1234"));
         f.block(owner, friend);
         assertThat(send("g", friend)).isZero();
         f.blocks.clear();

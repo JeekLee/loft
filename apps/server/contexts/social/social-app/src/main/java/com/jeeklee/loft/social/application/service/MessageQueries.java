@@ -4,7 +4,7 @@ import static com.jeeklee.loft.social.domain.exception.MessageErrorCode.*;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.social.application.dao.*;
-import com.jeeklee.loft.social.application.port.MessageMembers;
+import com.jeeklee.loft.social.application.port.SocialMembers;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.conversation.Conversation;
 import com.jeeklee.loft.social.domain.model.conversation.ConversationId;
@@ -25,10 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class MessageQueries {
     private final MessageDao dao;
     private final MessageViews views;
-    private final MessageMembers members;
+    private final SocialMembers members;
     private final MessageRateLimits limits;
 
-    public MessageQueries(MessageDao dao, MessageViews views, MessageMembers members, MessageRateLimits limits) {
+    public MessageQueries(MessageDao dao, MessageViews views, SocialMembers members, MessageRateLimits limits) {
         this.dao = dao;
         this.views = views;
         this.members = members;
@@ -120,7 +120,12 @@ public class MessageQueries {
         var wait = limits.tryLookup(user);
         if (wait.isPresent()) throw ExceptionCreator.tooManyRequests(TOO_FAST, wait.get());
         if (handle == null || handle.isBlank()) throw ExceptionCreator.create(INVALID_REQUEST);
-        UserId found = members.findByHandle(handle).orElseThrow(() -> ExceptionCreator.create(RECIPIENT_NOT_FOUND));
+        UserId found;
+        try {
+            found = members.resolve(null, handle).orElseThrow(() -> ExceptionCreator.create(RECIPIENT_NOT_FOUND));
+        } catch (SocialMembers.InvalidHandle e) {
+            throw ExceptionCreator.create(INVALID_REQUEST);
+        }
         if (found.equals(user)) throw ExceptionCreator.create(SELF);
         Counterpart counterpart = views.counterpart(user, found, false);
         // Ruling R33: a found person may already share a conversation with me (its quota state counts).

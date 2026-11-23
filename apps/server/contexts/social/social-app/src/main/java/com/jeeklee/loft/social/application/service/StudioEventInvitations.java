@@ -26,7 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class StudioEventInvitations {
     private final ConversationRepository conversations;
     private final MessageDao dao;
-    private final MessageMembers members;
+    private final SocialMembers members;
     private final FriendshipQueries friendships;
     private final BlockDao blocks;
     private final MessageChanges changes;
@@ -38,7 +38,7 @@ public class StudioEventInvitations {
     public StudioEventInvitations(
             ConversationRepository conversations,
             MessageDao dao,
-            MessageMembers members,
+            SocialMembers members,
             FriendshipQueries friendships,
             BlockDao blocks,
             MessageChanges changes,
@@ -80,8 +80,8 @@ public class StudioEventInvitations {
 
     private boolean deliver(UserId owner, UserId recipient, String gatheringId, MessageBody body) {
         conversations.lockUsers(List.of(owner, recipient));
-        if (members.find(owner).isEmpty()) return false;
-        boolean exists = members.find(recipient).isPresent();
+        if (members.onboardedNickname(owner).isEmpty()) return false;
+        boolean exists = members.onboardedNickname(recipient).isPresent();
         boolean self = owner.equals(recipient);
         // Reuse the ordered policy with quota and rate explicitly disabled for invitations.
         var facts = new MessagePolicy.Facts(
