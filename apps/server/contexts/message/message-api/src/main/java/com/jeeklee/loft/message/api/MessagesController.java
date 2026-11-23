@@ -1,7 +1,7 @@
 package com.jeeklee.loft.message.api;
 
 import com.jeeklee.loft.message.application.service.*;
-import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.shared.exception.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;

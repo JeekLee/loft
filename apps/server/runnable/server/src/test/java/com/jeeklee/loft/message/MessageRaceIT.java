@@ -1,5 +1,12 @@
 package com.jeeklee.loft.message;
 
+import com.jeeklee.loft.message.domain.model.common.UserId;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationPair;
+import com.jeeklee.loft.message.domain.model.message.Message;
+import com.jeeklee.loft.message.domain.model.message.MessageBody;
+import com.jeeklee.loft.message.domain.model.message.MessageId;
+
 import static com.jeeklee.loft.message.MessageItSupport.json;
 import static org.assertj.core.api.Assertions.*;
 import static org.awaitility.Awaitility.await;
@@ -8,7 +15,6 @@ import com.jeeklee.loft.identity.application.service.AccountService;
 import com.jeeklee.loft.message.MessageItSupport.Login;
 import com.jeeklee.loft.message.application.repository.ConversationRepository;
 import com.jeeklee.loft.message.application.service.*;
-import com.jeeklee.loft.message.domain.model.*;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.support.*;

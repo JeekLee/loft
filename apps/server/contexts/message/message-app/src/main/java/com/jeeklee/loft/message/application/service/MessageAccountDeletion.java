@@ -2,7 +2,7 @@ package com.jeeklee.loft.message.application.service;
 
 import com.jeeklee.loft.message.application.event.MessagesForgotten;
 import com.jeeklee.loft.message.application.repository.ConversationRepository;
-import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.message.domain.model.common.UserId;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;

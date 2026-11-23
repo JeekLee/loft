@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.jeeklee.loft.message.MessageItSupport;
 import com.jeeklee.loft.message.MessageItSupport.Login;
 import com.jeeklee.loft.message.application.service.MessageService;
-import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.support.*;
 import java.util.UUID;

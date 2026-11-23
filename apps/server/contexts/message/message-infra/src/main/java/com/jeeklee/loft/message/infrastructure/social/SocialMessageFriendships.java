@@ -1,7 +1,7 @@
 package com.jeeklee.loft.message.infrastructure.social;
 
 import com.jeeklee.loft.message.application.port.MessageFriendships;
-import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.social.application.service.FriendshipQueries;
 import org.springframework.stereotype.Component;
 

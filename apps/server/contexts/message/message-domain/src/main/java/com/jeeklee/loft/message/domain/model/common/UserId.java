@@ -1,4 +1,4 @@
-package com.jeeklee.loft.message.domain.model;
+package com.jeeklee.loft.message.domain.model.common;
 
 import java.util.Objects;
 import java.util.UUID;

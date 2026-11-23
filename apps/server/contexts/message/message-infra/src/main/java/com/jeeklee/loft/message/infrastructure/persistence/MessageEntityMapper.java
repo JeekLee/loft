@@ -1,6 +1,14 @@
 package com.jeeklee.loft.message.infrastructure.persistence;
 
-import com.jeeklee.loft.message.domain.model.*;
+import com.jeeklee.loft.message.domain.model.common.UserId;
+import com.jeeklee.loft.message.domain.model.conversation.Conversation;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationPair;
+import com.jeeklee.loft.message.domain.model.conversation.Participant;
+import com.jeeklee.loft.message.domain.model.message.Message;
+import com.jeeklee.loft.message.domain.model.message.MessageBody;
+import com.jeeklee.loft.message.domain.model.message.MessageId;
+
 
 final class MessageEntityMapper {
     private MessageEntityMapper() {}

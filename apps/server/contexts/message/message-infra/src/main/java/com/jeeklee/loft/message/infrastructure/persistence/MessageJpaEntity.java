@@ -1,6 +1,6 @@
 package com.jeeklee.loft.message.infrastructure.persistence;
 
-import com.jeeklee.loft.message.domain.model.MessageKind;
+import com.jeeklee.loft.message.domain.model.message.MessageKind;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;

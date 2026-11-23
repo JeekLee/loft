@@ -1,7 +1,7 @@
 package com.jeeklee.loft.message.api;
 
 import com.jeeklee.loft.message.application.service.*;
-import com.jeeklee.loft.message.domain.model.MessageKind;
+import com.jeeklee.loft.message.domain.model.message.MessageKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.*;

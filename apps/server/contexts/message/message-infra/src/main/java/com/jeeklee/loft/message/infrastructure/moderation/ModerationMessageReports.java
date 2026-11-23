@@ -1,7 +1,7 @@
 package com.jeeklee.loft.message.infrastructure.moderation;
 
 import com.jeeklee.loft.message.application.port.MessageReports;
-import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.moderation.application.service.ReportService;
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.moderation.domain.model.report.ReportReason;

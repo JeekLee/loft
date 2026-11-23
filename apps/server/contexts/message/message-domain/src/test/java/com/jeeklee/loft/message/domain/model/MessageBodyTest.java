@@ -1,5 +1,7 @@
 package com.jeeklee.loft.message.domain.model;
 
+import com.jeeklee.loft.message.domain.model.message.MessageBody;
+
 import static org.assertj.core.api.Assertions.*;
 
 import java.util.Optional;

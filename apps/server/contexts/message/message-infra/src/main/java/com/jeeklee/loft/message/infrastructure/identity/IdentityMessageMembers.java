@@ -25,7 +25,7 @@ class IdentityMessageMembers implements MessageMembers {
     }
 
     @Override
-    public Optional<Member> find(com.jeeklee.loft.message.domain.model.UserId user) {
+    public Optional<Member> find(com.jeeklee.loft.message.domain.model.common.UserId user) {
         return users.findById(new UserId(user.toString()))
                 .filter(User::onboarded)
                 .flatMap(User::nickname)
@@ -33,7 +33,7 @@ class IdentityMessageMembers implements MessageMembers {
     }
 
     @Override
-    public Optional<com.jeeklee.loft.message.domain.model.UserId> findByHandle(String handle) {
+    public Optional<com.jeeklee.loft.message.domain.model.common.UserId> findByHandle(String handle) {
         String[] parts = handle.split("#", -1);
         if (parts.length != 2) throw ExceptionCreator.create(MessageErrorCode.INVALID_REQUEST);
         String name, tag;
@@ -44,6 +44,6 @@ class IdentityMessageMembers implements MessageMembers {
             throw ExceptionCreator.create(MessageErrorCode.INVALID_REQUEST);
         }
         return lookup.exactOnboardedId(name, tag)
-                .map(found -> new com.jeeklee.loft.message.domain.model.UserId(UUID.fromString(found.value())));
+                .map(found -> new com.jeeklee.loft.message.domain.model.common.UserId(UUID.fromString(found.value())));
     }
 }
