@@ -1,6 +1,6 @@
 package com.jeeklee.loft.notification.application.dao;
 
-import com.jeeklee.loft.notification.domain.model.Notification;
+import com.jeeklee.loft.notification.domain.model.notification.Notification;
 import java.time.Instant;
 import java.util.*;
 import org.jspecify.annotations.Nullable;

@@ -1,4 +1,4 @@
-package com.jeeklee.loft.notification.domain.model;
+package com.jeeklee.loft.notification.domain.model.notification;
 
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;

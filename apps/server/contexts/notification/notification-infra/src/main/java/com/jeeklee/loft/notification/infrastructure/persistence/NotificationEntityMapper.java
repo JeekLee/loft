@@ -1,8 +1,12 @@
 package com.jeeklee.loft.notification.infrastructure.persistence;
 
+import com.jeeklee.loft.notification.domain.model.common.UserId;
+import com.jeeklee.loft.notification.domain.model.notification.Notification;
+import com.jeeklee.loft.notification.domain.model.notification.NotificationId;
+import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.*;
-import com.jeeklee.loft.notification.domain.model.*;
 import org.springframework.stereotype.Component;
 
 @Component

@@ -1,8 +1,8 @@
 package com.jeeklee.loft.notification.application.repository;
 
-import com.jeeklee.loft.notification.domain.model.FriendRequestState;
-import com.jeeklee.loft.notification.domain.model.Notification;
-import com.jeeklee.loft.notification.domain.model.NotificationPayload;
+import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
+import com.jeeklee.loft.notification.domain.model.notification.Notification;
+import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
 import java.time.Instant;
 import java.util.*;
 

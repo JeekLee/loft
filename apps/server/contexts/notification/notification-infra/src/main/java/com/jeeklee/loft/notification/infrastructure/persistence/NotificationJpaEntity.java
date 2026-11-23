@@ -1,6 +1,6 @@
 package com.jeeklee.loft.notification.infrastructure.persistence;
 
-import com.jeeklee.loft.notification.domain.model.NotificationKind;
+import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;

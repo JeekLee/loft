@@ -1,10 +1,13 @@
 package com.jeeklee.loft.api.realtime;
 
+import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
+import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
+import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
+
 import static org.assertj.core.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.notification.application.service.NotificationWriter;
-import com.jeeklee.loft.notification.domain.model.*;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.support.*;
 import java.sql.Timestamp;

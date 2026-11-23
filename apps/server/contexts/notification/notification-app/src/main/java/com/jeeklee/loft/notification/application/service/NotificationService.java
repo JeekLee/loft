@@ -4,7 +4,7 @@ import com.jeeklee.loft.notification.application.dao.NotificationDao;
 import com.jeeklee.loft.notification.application.port.NotificationMembers;
 import com.jeeklee.loft.notification.application.repository.NotificationRepository;
 import com.jeeklee.loft.notification.domain.exception.NotificationErrorCode;
-import com.jeeklee.loft.notification.domain.model.Notification;
+import com.jeeklee.loft.notification.domain.model.notification.Notification;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.*;
 import java.util.*;
