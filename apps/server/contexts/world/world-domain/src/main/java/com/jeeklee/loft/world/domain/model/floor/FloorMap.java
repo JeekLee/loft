@@ -1,9 +1,8 @@
 package com.jeeklee.loft.world.domain.model.floor;
 
+import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.world.domain.model.common.Seat;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
-
-import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;

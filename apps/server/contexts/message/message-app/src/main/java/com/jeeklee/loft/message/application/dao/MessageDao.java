@@ -8,7 +8,6 @@ import com.jeeklee.loft.message.domain.model.conversation.Participant;
 import com.jeeklee.loft.message.domain.model.message.Message;
 import com.jeeklee.loft.message.domain.model.message.MessageId;
 import com.jeeklee.loft.message.domain.model.setting.ReceiveSetting;
-
 import java.time.Instant;
 import java.util.*;
 import org.jspecify.annotations.Nullable;

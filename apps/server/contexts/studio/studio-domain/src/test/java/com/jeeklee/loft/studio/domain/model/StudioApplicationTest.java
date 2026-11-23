@@ -1,12 +1,5 @@
 package com.jeeklee.loft.studio.domain.model;
 
-import com.jeeklee.loft.studio.domain.model.application.ApplicationId;
-import com.jeeklee.loft.studio.domain.model.application.ApplicationStatus;
-import com.jeeklee.loft.studio.domain.model.application.StudioApplication;
-import com.jeeklee.loft.studio.domain.model.common.Reason;
-import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
-import com.jeeklee.loft.studio.domain.model.common.StudioName;
-
 import static com.jeeklee.loft.studio.domain.StudioAssertions.assertFailsWith;
 import static com.jeeklee.loft.studio.domain.model.StudioFixtures.ADMIN;
 import static com.jeeklee.loft.studio.domain.model.StudioFixtures.ID;
@@ -15,6 +8,12 @@ import static com.jeeklee.loft.studio.domain.model.StudioFixtures.OWNER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
+import com.jeeklee.loft.studio.domain.model.application.ApplicationId;
+import com.jeeklee.loft.studio.domain.model.application.ApplicationStatus;
+import com.jeeklee.loft.studio.domain.model.application.StudioApplication;
+import com.jeeklee.loft.studio.domain.model.common.Reason;
+import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 

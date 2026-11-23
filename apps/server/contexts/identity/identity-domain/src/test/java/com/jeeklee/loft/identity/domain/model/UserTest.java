@@ -1,5 +1,8 @@
 package com.jeeklee.loft.identity.domain.model;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
 import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
 import com.jeeklee.loft.identity.domain.model.user.Nickname;
@@ -9,10 +12,6 @@ import com.jeeklee.loft.identity.domain.model.user.OnboardingStep;
 import com.jeeklee.loft.identity.domain.model.user.Role;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;

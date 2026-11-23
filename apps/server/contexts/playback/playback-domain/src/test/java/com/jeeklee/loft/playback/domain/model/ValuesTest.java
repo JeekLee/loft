@@ -1,16 +1,15 @@
 package com.jeeklee.loft.playback.domain.model;
 
+import static com.jeeklee.loft.playback.domain.PlaybackAssertions.assertFails;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelKind;
 import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
 import com.jeeklee.loft.playback.domain.model.channel.ListenerDelay;
 import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
 import com.jeeklee.loft.playback.domain.model.channel.SongDuration;
-
-import static com.jeeklee.loft.playback.domain.PlaybackAssertions.assertFails;
-import static org.assertj.core.api.Assertions.assertThat;
-
-import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;

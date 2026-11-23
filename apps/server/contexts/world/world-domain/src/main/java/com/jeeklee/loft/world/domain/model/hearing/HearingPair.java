@@ -1,8 +1,7 @@
 package com.jeeklee.loft.world.domain.model.hearing;
 
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
-
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 
 /**
  * Two different people on a floor as an unordered pair (Ruling R18: hearing is decided per pair, so A hears B exactly

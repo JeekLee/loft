@@ -1,5 +1,10 @@
 package com.jeeklee.loft.message.application.service;
 
+import static com.jeeklee.loft.message.domain.exception.MessageErrorCode.*;
+
+import com.jeeklee.loft.message.application.dao.MessageDao;
+import com.jeeklee.loft.message.application.event.*;
+import com.jeeklee.loft.message.application.repository.ConversationRepository;
 import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.message.domain.model.conversation.Conversation;
 import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
@@ -8,12 +13,6 @@ import com.jeeklee.loft.message.domain.model.conversation.Participant;
 import com.jeeklee.loft.message.domain.model.message.Message;
 import com.jeeklee.loft.message.domain.model.message.MessageBody;
 import com.jeeklee.loft.message.domain.model.message.MessageId;
-
-import static com.jeeklee.loft.message.domain.exception.MessageErrorCode.*;
-
-import com.jeeklee.loft.message.application.dao.MessageDao;
-import com.jeeklee.loft.message.application.event.*;
-import com.jeeklee.loft.message.application.repository.ConversationRepository;
 import com.jeeklee.loft.message.domain.policy.MessagePolicy;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;

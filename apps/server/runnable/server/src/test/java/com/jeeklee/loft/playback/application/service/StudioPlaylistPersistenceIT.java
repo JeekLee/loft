@@ -1,5 +1,11 @@
 package com.jeeklee.loft.playback.application.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jeeklee.loft.playback.application.port.ChannelAudience;
+import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
+import com.jeeklee.loft.playback.application.port.UploadLookup;
+import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
@@ -8,13 +14,6 @@ import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
 import com.jeeklee.loft.playback.domain.model.channel.SongDuration;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
-import com.jeeklee.loft.playback.application.port.ChannelAudience;
-import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
-import com.jeeklee.loft.playback.application.port.UploadLookup;
-import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
 import com.jeeklee.loft.support.IntegrationTest;
 import java.time.Clock;
 import java.time.Duration;

@@ -1,9 +1,8 @@
 package com.jeeklee.loft.social.infrastructure.persistence;
 
+import com.jeeklee.loft.social.application.repository.SocialRepository;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.request.FriendRequest;
-
-import com.jeeklee.loft.social.application.repository.SocialRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;

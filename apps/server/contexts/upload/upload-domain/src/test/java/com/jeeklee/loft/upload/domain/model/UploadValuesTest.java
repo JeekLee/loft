@@ -1,5 +1,9 @@
 package com.jeeklee.loft.upload.domain.model;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.upload.domain.model.common.MemberId;
 import com.jeeklee.loft.upload.domain.model.upload.AudioFacts;
 import com.jeeklee.loft.upload.domain.model.upload.Cover;
@@ -8,11 +12,6 @@ import com.jeeklee.loft.upload.domain.model.upload.StorageQuota;
 import com.jeeklee.loft.upload.domain.model.upload.Upload;
 import com.jeeklee.loft.upload.domain.model.upload.UploadId;
 import com.jeeklee.loft.upload.domain.model.upload.UploadTitle;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import com.jeeklee.loft.shared.exception.AbstractException;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;

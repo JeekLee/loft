@@ -1,10 +1,9 @@
 package com.jeeklee.loft.gathering.application.service;
 
-import com.jeeklee.loft.gathering.domain.model.gathering.CancelReason;
-import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
-
 import com.jeeklee.loft.gathering.application.port.GatheringInvitationRedactor;
 import com.jeeklee.loft.gathering.application.repository.GatheringRepository;
+import com.jeeklee.loft.gathering.domain.model.gathering.CancelReason;
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
 import java.time.Clock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;

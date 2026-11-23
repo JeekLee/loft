@@ -1,13 +1,12 @@
 package com.jeeklee.loft.studio.domain.model;
 
+import static org.assertj.core.api.Assertions.*;
+
 import com.jeeklee.loft.studio.domain.model.announcement.AnnouncementBody;
 import com.jeeklee.loft.studio.domain.model.announcement.AnnouncementLimits;
 import com.jeeklee.loft.studio.domain.model.announcement.AnnouncementTitle;
 import com.jeeklee.loft.studio.domain.model.announcement.StudioAnnouncement;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
-
-import static org.assertj.core.api.Assertions.*;
-
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;

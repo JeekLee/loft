@@ -2,8 +2,8 @@ package com.jeeklee.loft.moderation.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
 import com.jeeklee.loft.moderation.domain.model.report.Report;
 import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
 import com.jeeklee.loft.moderation.domain.model.report.ReportId;

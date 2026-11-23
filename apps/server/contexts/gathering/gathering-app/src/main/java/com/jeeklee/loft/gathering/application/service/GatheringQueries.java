@@ -1,13 +1,12 @@
 package com.jeeklee.loft.gathering.application.service;
 
+import com.jeeklee.loft.gathering.application.dao.GatheringDao;
+import com.jeeklee.loft.gathering.application.port.*;
+import com.jeeklee.loft.gathering.domain.exception.GatheringErrorCode;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringState;
 import com.jeeklee.loft.gathering.domain.model.gathering.HallVenue;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioVenue;
-
-import com.jeeklee.loft.gathering.application.dao.GatheringDao;
-import com.jeeklee.loft.gathering.application.port.*;
-import com.jeeklee.loft.gathering.domain.exception.GatheringErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.*;
 import java.util.*;

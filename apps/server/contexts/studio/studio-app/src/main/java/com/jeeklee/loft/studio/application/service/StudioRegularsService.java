@@ -1,14 +1,13 @@
 package com.jeeklee.loft.studio.application.service;
 
-import com.jeeklee.loft.studio.domain.model.common.MemberId;
-import com.jeeklee.loft.studio.domain.model.regulars.StudioRegulars;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
-import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
-
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
 import com.jeeklee.loft.studio.application.repository.StudioRegularsRepository;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.regulars.StudioRegulars;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;

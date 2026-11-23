@@ -2,7 +2,6 @@ package com.jeeklee.loft.notification.application.service;
 
 import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
-
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;

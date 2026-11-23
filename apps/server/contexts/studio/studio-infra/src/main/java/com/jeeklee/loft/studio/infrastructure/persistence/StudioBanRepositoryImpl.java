@@ -1,9 +1,8 @@
 package com.jeeklee.loft.studio.infrastructure.persistence;
 
+import com.jeeklee.loft.studio.application.repository.StudioBanRepository;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
-
-import com.jeeklee.loft.studio.application.repository.StudioBanRepository;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.Optional;

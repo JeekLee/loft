@@ -2,9 +2,9 @@ package com.jeeklee.loft.world.infrastructure.map;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import com.jeeklee.loft.world.domain.model.floor.Area;
 import com.jeeklee.loft.world.domain.model.floor.Cell;
-import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

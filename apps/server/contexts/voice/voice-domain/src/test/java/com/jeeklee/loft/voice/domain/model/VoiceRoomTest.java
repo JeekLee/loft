@@ -1,11 +1,10 @@
 package com.jeeklee.loft.voice.domain.model;
 
-import com.jeeklee.loft.voice.domain.model.room.VoiceParticipant;
-import com.jeeklee.loft.voice.domain.model.room.VoiceRoom;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.jeeklee.loft.voice.domain.model.room.VoiceParticipant;
+import com.jeeklee.loft.voice.domain.model.room.VoiceRoom;
 import org.junit.jupiter.api.Test;
 
 class VoiceRoomTest {

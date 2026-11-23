@@ -9,7 +9,6 @@ import com.jeeklee.loft.gathering.domain.model.gathering.HallVenue;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioVenue;
 
-
 final class GatheringEntityMapper {
     private GatheringEntityMapper() {}
 

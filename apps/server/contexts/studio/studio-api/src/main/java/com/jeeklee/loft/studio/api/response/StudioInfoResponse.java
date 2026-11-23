@@ -2,8 +2,8 @@ package com.jeeklee.loft.studio.api.response;
 
 import com.jeeklee.loft.studio.application.service.StudioAdminQueries.ActiveStudio;
 import com.jeeklee.loft.studio.application.service.StudioView;
-import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
 import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;

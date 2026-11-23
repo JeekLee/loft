@@ -1,7 +1,5 @@
 package com.jeeklee.loft.notification.domain.model.common;
 
-import com.jeeklee.loft.notification.domain.model.notification.Notification;
-
 import java.util.Objects;
 import java.util.UUID;
 

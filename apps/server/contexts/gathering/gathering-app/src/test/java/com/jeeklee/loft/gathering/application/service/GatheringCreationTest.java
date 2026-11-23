@@ -1,14 +1,13 @@
 package com.jeeklee.loft.gathering.application.service;
 
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringId;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioVenue;
-
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

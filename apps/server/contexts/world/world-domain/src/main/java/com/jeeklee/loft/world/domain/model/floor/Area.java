@@ -1,8 +1,7 @@
 package com.jeeklee.loft.world.domain.model.floor;
 
-import com.jeeklee.loft.world.domain.model.common.WorldPoint;
-
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 
 /**
  * An axis-aligned rectangle in world pixels as the half-open region {@code [x, x+width) x [y, y+height)} (left/top

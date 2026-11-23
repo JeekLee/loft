@@ -1,13 +1,12 @@
 package com.jeeklee.loft.studio.domain.model;
 
+import static com.jeeklee.loft.studio.domain.model.StudioFixtures.*;
+import static org.assertj.core.api.Assertions.*;
+
 import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import com.jeeklee.loft.studio.domain.model.studio.DoorIntro;
 import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
 import com.jeeklee.loft.studio.domain.model.studio.Studio;
-
-import static com.jeeklee.loft.studio.domain.model.StudioFixtures.*;
-import static org.assertj.core.api.Assertions.*;
-
 import org.junit.jupiter.api.Test;
 
 class DoorCustomizationTest {

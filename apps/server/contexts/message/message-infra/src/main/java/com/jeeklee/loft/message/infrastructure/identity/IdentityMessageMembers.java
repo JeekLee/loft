@@ -1,12 +1,11 @@
 package com.jeeklee.loft.message.infrastructure.identity;
 
+import com.jeeklee.loft.identity.application.dao.UserLookupDao;
+import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.user.NicknameName;
 import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
-
-import com.jeeklee.loft.identity.application.dao.UserLookupDao;
-import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.message.application.port.MessageMembers;
 import com.jeeklee.loft.message.domain.exception.MessageErrorCode;
 import com.jeeklee.loft.shared.exception.*;

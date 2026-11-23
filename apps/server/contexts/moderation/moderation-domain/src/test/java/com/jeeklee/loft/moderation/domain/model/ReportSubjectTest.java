@@ -1,11 +1,10 @@
 package com.jeeklee.loft.moderation.domain.model;
 
+import static org.assertj.core.api.Assertions.*;
+
 import com.jeeklee.loft.moderation.domain.model.common.ReportStudioId;
 import com.jeeklee.loft.moderation.domain.model.report.ReportSubject;
 import com.jeeklee.loft.moderation.domain.model.report.ReportedMessage;
-
-import static org.assertj.core.api.Assertions.*;
-
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

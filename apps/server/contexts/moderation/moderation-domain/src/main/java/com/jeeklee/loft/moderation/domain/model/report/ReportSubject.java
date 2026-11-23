@@ -1,8 +1,7 @@
 package com.jeeklee.loft.moderation.domain.model.report;
 
-import com.jeeklee.loft.moderation.domain.model.common.ReportStudioId;
-
 import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
+import com.jeeklee.loft.moderation.domain.model.common.ReportStudioId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import org.jspecify.annotations.Nullable;
 

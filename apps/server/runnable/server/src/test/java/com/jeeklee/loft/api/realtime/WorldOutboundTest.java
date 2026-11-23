@@ -11,12 +11,12 @@ import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
-import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
-import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
 import com.jeeklee.loft.world.domain.model.floor.FloorSnapshot;
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -439,7 +439,8 @@ class WorldOutboundTest {
         outbound.broadcast(new FloorBroadcast(
                 FLOOR,
                 10,
-                new FloorEvent.PresenceLeft(SLOW_USER, com.jeeklee.loft.world.domain.model.presence.LeaveReason.FLOOR_CHANGED),
+                new FloorEvent.PresenceLeft(
+                        SLOW_USER, com.jeeklee.loft.world.domain.model.presence.LeaveReason.FLOOR_CHANGED),
                 List.of(slow),
                 java.util.Set.of(),
                 new com.jeeklee.loft.world.application.port.RoomId("public-1")));

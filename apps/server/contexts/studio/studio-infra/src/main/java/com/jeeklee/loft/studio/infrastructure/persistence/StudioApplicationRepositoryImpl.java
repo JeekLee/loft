@@ -6,8 +6,8 @@ import com.jeeklee.loft.studio.application.repository.StudioApplicationRepositor
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.application.ApplicationId;
 import com.jeeklee.loft.studio.domain.model.application.ApplicationStatus;
-import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.application.StudioApplication;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;

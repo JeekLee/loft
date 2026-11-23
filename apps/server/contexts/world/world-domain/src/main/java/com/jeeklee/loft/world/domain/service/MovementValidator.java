@@ -1,9 +1,9 @@
 package com.jeeklee.loft.world.domain.service;
 
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import com.jeeklee.loft.world.domain.model.floor.Area;
 import com.jeeklee.loft.world.domain.model.floor.Cell;
 import com.jeeklee.loft.world.domain.model.floor.FloorMap;
-import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 
 /**
  * Checks one move from the authoritative position against the speed budget and the floor's walk model (R22,

@@ -1,5 +1,10 @@
 package com.jeeklee.loft.studio.domain.model;
 
+import static com.jeeklee.loft.studio.domain.StudioAssertions.assertFailsWith;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.common.Reason;
 import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
@@ -8,12 +13,6 @@ import com.jeeklee.loft.studio.domain.model.studio.FloorNumber;
 import com.jeeklee.loft.studio.domain.model.studio.SlotNumber;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioPassword;
-
-import static com.jeeklee.loft.studio.domain.StudioAssertions.assertFailsWith;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import org.junit.jupiter.api.Test;
 
 class StudioValuesTest {

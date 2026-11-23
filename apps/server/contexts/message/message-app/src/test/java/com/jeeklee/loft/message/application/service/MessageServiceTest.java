@@ -1,18 +1,17 @@
 package com.jeeklee.loft.message.application.service;
 
-import com.jeeklee.loft.message.domain.model.common.UserId;
-import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
-import com.jeeklee.loft.message.domain.model.conversation.ConversationPair;
-import com.jeeklee.loft.message.domain.model.message.Message;
-import com.jeeklee.loft.message.domain.model.message.MessageId;
-import com.jeeklee.loft.message.domain.model.setting.ReceiveSetting;
-
 import static com.jeeklee.loft.message.application.service.MessageFixture.assertCode;
 import static com.jeeklee.loft.message.domain.exception.MessageErrorCode.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.message.application.event.*;
+import com.jeeklee.loft.message.domain.model.common.UserId;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
+import com.jeeklee.loft.message.domain.model.conversation.ConversationPair;
+import com.jeeklee.loft.message.domain.model.message.Message;
+import com.jeeklee.loft.message.domain.model.message.MessageId;
+import com.jeeklee.loft.message.domain.model.setting.ReceiveSetting;
 import com.jeeklee.loft.shared.exception.TooManyRequestsException;
 import java.time.Duration;
 import java.util.UUID;

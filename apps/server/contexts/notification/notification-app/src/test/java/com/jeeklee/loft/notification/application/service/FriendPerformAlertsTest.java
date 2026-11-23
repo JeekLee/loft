@@ -1,12 +1,5 @@
 package com.jeeklee.loft.notification.application.service;
 
-import com.jeeklee.loft.notification.domain.model.common.UserId;
-import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
-import com.jeeklee.loft.notification.domain.model.notification.Notification;
-import com.jeeklee.loft.notification.domain.model.notification.NotificationId;
-import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
-import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
-
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -15,6 +8,12 @@ import com.jeeklee.loft.notification.application.port.PerformStudios;
 import com.jeeklee.loft.notification.application.port.StudioOccupancy;
 import com.jeeklee.loft.notification.application.repository.NotificationPreferenceRepository;
 import com.jeeklee.loft.notification.application.repository.NotificationRepository;
+import com.jeeklee.loft.notification.domain.model.common.UserId;
+import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
+import com.jeeklee.loft.notification.domain.model.notification.Notification;
+import com.jeeklee.loft.notification.domain.model.notification.NotificationId;
+import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
+import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
 import java.time.*;
 import java.util.*;
 import org.jspecify.annotations.Nullable;

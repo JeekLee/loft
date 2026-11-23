@@ -8,7 +8,6 @@ import com.jeeklee.loft.world.domain.model.floor.Door;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
 import com.jeeklee.loft.world.domain.model.floor.FloorMap;
-
 import java.util.List;
 
 /**

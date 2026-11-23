@@ -1,11 +1,11 @@
 package com.jeeklee.loft.notification.application.service;
 
 import com.jeeklee.loft.notification.application.repository.NotificationRepository;
+import com.jeeklee.loft.notification.domain.model.common.UserId;
 import com.jeeklee.loft.notification.domain.model.notification.Notification;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationId;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
-import com.jeeklee.loft.notification.domain.model.common.UserId;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

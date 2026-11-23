@@ -1,9 +1,8 @@
 package com.jeeklee.loft.gathering.application.service;
 
+import com.jeeklee.loft.gathering.application.port.*;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringState;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
-
-import com.jeeklee.loft.gathering.application.port.*;
 import java.time.Clock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;

@@ -1,11 +1,10 @@
 package com.jeeklee.loft.notification.infrastructure.social;
 
+import com.jeeklee.loft.notification.application.service.FriendPerformAlerts;
+import com.jeeklee.loft.notification.application.service.NotificationWriter;
 import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
-
-import com.jeeklee.loft.notification.application.service.FriendPerformAlerts;
-import com.jeeklee.loft.notification.application.service.NotificationWriter;
 import com.jeeklee.loft.social.application.event.*;
 import java.time.Instant;
 import org.springframework.stereotype.Component;

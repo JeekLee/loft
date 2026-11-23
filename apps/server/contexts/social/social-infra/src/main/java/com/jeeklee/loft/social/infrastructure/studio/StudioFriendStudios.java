@@ -1,13 +1,12 @@
 package com.jeeklee.loft.social.infrastructure.studio;
 
+import com.jeeklee.loft.social.application.port.FriendStudios;
+import com.jeeklee.loft.social.domain.model.common.UserId;
+import com.jeeklee.loft.studio.application.service.*;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.studio.Studio;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
-
-import com.jeeklee.loft.social.application.port.FriendStudios;
-import com.jeeklee.loft.social.domain.model.common.UserId;
-import com.jeeklee.loft.studio.application.service.*;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 

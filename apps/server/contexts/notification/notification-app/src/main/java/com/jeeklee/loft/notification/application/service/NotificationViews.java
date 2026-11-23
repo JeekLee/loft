@@ -1,10 +1,9 @@
 package com.jeeklee.loft.notification.application.service;
 
+import com.jeeklee.loft.notification.application.port.NotificationMembers;
 import com.jeeklee.loft.notification.domain.model.common.UserId;
 import com.jeeklee.loft.notification.domain.model.notification.Notification;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
-
-import com.jeeklee.loft.notification.application.port.NotificationMembers;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;

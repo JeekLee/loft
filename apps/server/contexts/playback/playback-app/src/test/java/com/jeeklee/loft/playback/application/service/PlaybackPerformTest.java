@@ -1,11 +1,10 @@
 package com.jeeklee.loft.playback.application.service;
 
-import com.jeeklee.loft.playback.domain.model.channel.ItemId;
-import com.jeeklee.loft.playback.domain.model.common.UploadId;
-
 import static com.jeeklee.loft.playback.application.service.PlaybackFixture.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

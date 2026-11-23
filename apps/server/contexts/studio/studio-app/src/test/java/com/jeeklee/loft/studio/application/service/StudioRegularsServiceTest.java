@@ -1,5 +1,9 @@
 package com.jeeklee.loft.studio.application.service;
 
+import static org.assertj.core.api.Assertions.*;
+
+import com.jeeklee.loft.studio.application.port.*;
+import com.jeeklee.loft.studio.application.repository.*;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
 import com.jeeklee.loft.studio.domain.model.common.StudioName;
@@ -7,11 +11,6 @@ import com.jeeklee.loft.studio.domain.model.regulars.StudioRegulars;
 import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
 import com.jeeklee.loft.studio.domain.model.studio.Studio;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
-
-import static org.assertj.core.api.Assertions.*;
-
-import com.jeeklee.loft.studio.application.port.*;
-import com.jeeklee.loft.studio.application.repository.*;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;

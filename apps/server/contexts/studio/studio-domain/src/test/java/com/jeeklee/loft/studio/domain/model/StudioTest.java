@@ -1,13 +1,5 @@
 package com.jeeklee.loft.studio.domain.model;
 
-import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
-import com.jeeklee.loft.studio.domain.model.common.StudioName;
-import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
-import com.jeeklee.loft.studio.domain.model.studio.Studio;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
-import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
-import com.jeeklee.loft.studio.domain.model.studio.StudioStatus;
-
 import static com.jeeklee.loft.studio.domain.StudioAssertions.assertFailsWith;
 import static com.jeeklee.loft.studio.domain.model.StudioFixtures.ID;
 import static com.jeeklee.loft.studio.domain.model.StudioFixtures.NOW;
@@ -17,6 +9,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
+import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
+import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
+import com.jeeklee.loft.studio.domain.model.studio.Studio;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
+import com.jeeklee.loft.studio.domain.model.studio.StudioStatus;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 

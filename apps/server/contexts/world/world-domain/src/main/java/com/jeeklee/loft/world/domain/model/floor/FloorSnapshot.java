@@ -1,12 +1,11 @@
 package com.jeeklee.loft.world.domain.model.floor;
 
+import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.Presence;
 import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
 import com.jeeklee.loft.world.domain.model.studio.StudioNeon;
 import com.jeeklee.loft.world.domain.model.studio.StudioSlot;
-
-import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 

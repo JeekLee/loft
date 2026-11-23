@@ -1,7 +1,6 @@
 package com.jeeklee.loft.notification.domain.model.notification;
 
 import com.jeeklee.loft.notification.domain.model.common.UserId;
-
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.time.Instant;
 import java.util.Objects;

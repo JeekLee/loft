@@ -1,5 +1,10 @@
 package com.jeeklee.loft.studio.domain.model;
 
+import static com.jeeklee.loft.studio.domain.StudioAssertions.assertFailsWith;
+import static com.jeeklee.loft.studio.domain.model.StudioFixtures.*;
+import static org.assertj.core.api.Assertions.*;
+
+import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
 import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import com.jeeklee.loft.studio.domain.model.studio.DoorIntro;
@@ -10,12 +15,6 @@ import com.jeeklee.loft.studio.domain.model.studio.StudioDesign;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
 import com.jeeklee.loft.studio.domain.model.studio.StudioStatus;
-
-import static com.jeeklee.loft.studio.domain.StudioAssertions.assertFailsWith;
-import static com.jeeklee.loft.studio.domain.model.StudioFixtures.*;
-import static org.assertj.core.api.Assertions.*;
-
-import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import org.junit.jupiter.api.Test;
 
 class StudioDesignTest {

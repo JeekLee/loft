@@ -1,8 +1,7 @@
 package com.jeeklee.loft.upload.domain.model.upload;
 
-import com.jeeklee.loft.upload.domain.model.common.MemberId;
-
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
+import com.jeeklee.loft.upload.domain.model.common.MemberId;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
