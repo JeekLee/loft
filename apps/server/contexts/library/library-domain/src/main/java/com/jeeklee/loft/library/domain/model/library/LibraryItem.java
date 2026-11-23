@@ -1,4 +1,4 @@
-package com.jeeklee.loft.library.domain.model;
+package com.jeeklee.loft.library.domain.model.library;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.time.Instant;

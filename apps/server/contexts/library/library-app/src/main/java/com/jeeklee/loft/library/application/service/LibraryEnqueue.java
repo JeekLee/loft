@@ -1,7 +1,7 @@
 package com.jeeklee.loft.library.application.service;
 
 import com.jeeklee.loft.library.application.port.LibraryPlayback;
-import com.jeeklee.loft.library.domain.model.LibraryItem;
+import com.jeeklee.loft.library.domain.model.library.LibraryItem;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import java.util.UUID;
 import org.springframework.stereotype.Service;

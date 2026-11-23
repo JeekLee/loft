@@ -1,4 +1,4 @@
-package com.jeeklee.loft.library.domain.model;
+package com.jeeklee.loft.library.domain.model.library;
 
 import static com.jeeklee.loft.library.domain.exception.LibraryErrorCode.*;
 

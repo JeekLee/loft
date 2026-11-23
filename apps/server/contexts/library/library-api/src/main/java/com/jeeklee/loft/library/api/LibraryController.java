@@ -4,7 +4,7 @@ import com.jeeklee.loft.library.api.LibraryRequests.*;
 import com.jeeklee.loft.library.api.LibraryResponses.*;
 import com.jeeklee.loft.library.application.port.LibraryPlayback;
 import com.jeeklee.loft.library.application.service.*;
-import com.jeeklee.loft.library.domain.model.Library;
+import com.jeeklee.loft.library.domain.model.library.Library;
 import com.jeeklee.loft.shared.exception.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
