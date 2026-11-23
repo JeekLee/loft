@@ -5,7 +5,7 @@ import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.world.application.port.PerformStage;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 

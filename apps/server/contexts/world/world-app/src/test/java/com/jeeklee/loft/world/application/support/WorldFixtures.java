@@ -1,21 +1,21 @@
 package com.jeeklee.loft.world.application.support;
 
 import com.jeeklee.loft.world.application.port.WorldMaps;
-import com.jeeklee.loft.world.domain.model.Appearance;
-import com.jeeklee.loft.world.domain.model.Area;
-import com.jeeklee.loft.world.domain.model.ConnectionId;
-import com.jeeklee.loft.world.domain.model.Door;
-import com.jeeklee.loft.world.domain.model.Facing;
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.FloorInfo;
-import com.jeeklee.loft.world.domain.model.FloorMap;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
-import com.jeeklee.loft.world.domain.model.Profile;
-import com.jeeklee.loft.world.domain.model.Seat;
-import com.jeeklee.loft.world.domain.model.StudioEntry;
-import com.jeeklee.loft.world.domain.model.StudioInfo;
-import com.jeeklee.loft.world.domain.model.StudioKind;
-import com.jeeklee.loft.world.domain.model.WorldPoint;
+import com.jeeklee.loft.world.domain.model.presence.Appearance;
+import com.jeeklee.loft.world.domain.model.floor.Area;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.domain.model.floor.Door;
+import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
+import com.jeeklee.loft.world.domain.model.floor.FloorMap;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.presence.Profile;
+import com.jeeklee.loft.world.domain.model.common.Seat;
+import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
+import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
+import com.jeeklee.loft.world.domain.model.studio.StudioKind;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import java.util.ArrayList;
 import java.util.List;
 

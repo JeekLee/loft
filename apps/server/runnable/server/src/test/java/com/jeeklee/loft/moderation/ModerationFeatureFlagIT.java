@@ -11,7 +11,7 @@ import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

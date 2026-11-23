@@ -1,8 +1,8 @@
 package com.jeeklee.loft.world.application.actor;
 
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.StudioEntry;
-import com.jeeklee.loft.world.domain.model.StudioKind;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
+import com.jeeklee.loft.world.domain.model.studio.StudioKind;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;

@@ -7,7 +7,7 @@ import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -32,7 +32,7 @@ class PerformDisabledIT {
         var loaded = directory.load();
         world.tell(new WorldCommand.LoadDirectory(loaded.studios(), loaded.floors()));
         String studio = loaded.studios().stream()
-                .filter(s -> s.info().kind() == com.jeeklee.loft.world.domain.model.StudioKind.PUBLIC)
+                .filter(s -> s.info().kind() == com.jeeklee.loft.world.domain.model.studio.StudioKind.PUBLIC)
                 .filter(s -> s.info().slot() == 1)
                 .findFirst()
                 .orElseThrow()

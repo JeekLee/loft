@@ -9,7 +9,7 @@ import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.time.Duration;
 import java.util.Set;
 import org.junit.jupiter.api.Test;

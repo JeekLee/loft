@@ -7,7 +7,7 @@ import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.message.application.service.*;
 import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;

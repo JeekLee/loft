@@ -1,14 +1,14 @@
 package com.jeeklee.loft.world.domain.event;
 
 import com.jeeklee.loft.shared.exception.ErrorCode;
-import com.jeeklee.loft.world.domain.model.Facing;
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.FloorSnapshot;
-import com.jeeklee.loft.world.domain.model.FloorSummary;
-import com.jeeklee.loft.world.domain.model.StudioExitReason;
-import com.jeeklee.loft.world.domain.model.StudioInfo;
-import com.jeeklee.loft.world.domain.model.StudioSlot;
-import com.jeeklee.loft.world.domain.model.WorldPoint;
+import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.floor.FloorSnapshot;
+import com.jeeklee.loft.world.domain.model.floor.FloorSummary;
+import com.jeeklee.loft.world.domain.model.studio.StudioExitReason;
+import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
+import com.jeeklee.loft.world.domain.model.studio.StudioSlot;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import java.util.List;
 
 /** A direct reply to one connection (wire seq 0). */

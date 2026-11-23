@@ -7,7 +7,7 @@ import com.jeeklee.loft.playback.application.event.PerformStarted;
 import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.world.application.port.StageChange;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;

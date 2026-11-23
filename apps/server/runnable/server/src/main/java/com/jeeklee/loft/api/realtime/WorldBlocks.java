@@ -5,7 +5,7 @@ import com.jeeklee.loft.moderation.application.event.UserUnblocked;
 import com.jeeklee.loft.moderation.application.service.BlockService;
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;

@@ -6,7 +6,7 @@ import com.jeeklee.loft.playback.application.service.PlaybackStateView;
 import com.jeeklee.loft.playback.application.service.StudioSign;
 import com.jeeklee.loft.playback.application.service.StudioSignDebouncer;
 import com.jeeklee.loft.world.application.port.StudioSigns;
-import com.jeeklee.loft.world.domain.model.NeonSign;
+import com.jeeklee.loft.world.domain.model.studio.NeonSign;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

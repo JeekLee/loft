@@ -4,7 +4,7 @@ import com.jeeklee.loft.social.application.port.FriendPresence;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.Whereabouts;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;

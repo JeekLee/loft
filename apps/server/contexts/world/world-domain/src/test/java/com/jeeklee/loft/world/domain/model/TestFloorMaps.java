@@ -1,5 +1,14 @@
 package com.jeeklee.loft.world.domain.model;
 
+import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.common.Seat;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
+import com.jeeklee.loft.world.domain.model.floor.Area;
+import com.jeeklee.loft.world.domain.model.floor.Door;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
+import com.jeeklee.loft.world.domain.model.floor.FloorMap;
+
 import java.util.List;
 
 /**

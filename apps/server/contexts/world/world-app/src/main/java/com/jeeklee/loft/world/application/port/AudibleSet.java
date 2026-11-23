@@ -1,8 +1,8 @@
 package com.jeeklee.loft.world.application.port;
 
-import com.jeeklee.loft.world.domain.model.ConnectionId;
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 

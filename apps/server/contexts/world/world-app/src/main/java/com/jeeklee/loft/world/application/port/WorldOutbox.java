@@ -1,7 +1,7 @@
 package com.jeeklee.loft.world.application.port;
 
 import com.jeeklee.loft.world.domain.event.WorldReply;
-import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 
 /**
  * Where the world actor sends what it produces. Called on the actor thread: implementations must only enqueue

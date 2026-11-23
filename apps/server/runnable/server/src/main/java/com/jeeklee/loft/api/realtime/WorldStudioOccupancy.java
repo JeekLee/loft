@@ -2,7 +2,7 @@ package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.notification.application.port.StudioOccupancy;
 import com.jeeklee.loft.world.application.port.RoomId;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 

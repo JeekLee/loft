@@ -17,25 +17,25 @@ import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.StudioEntryError;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
-import com.jeeklee.loft.world.domain.model.Appearance;
-import com.jeeklee.loft.world.domain.model.ChatText;
-import com.jeeklee.loft.world.domain.model.ConnectionId;
-import com.jeeklee.loft.world.domain.model.EmoteKind;
-import com.jeeklee.loft.world.domain.model.Facing;
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.FloorInfo;
-import com.jeeklee.loft.world.domain.model.FloorSnapshot;
-import com.jeeklee.loft.world.domain.model.FloorSummary;
-import com.jeeklee.loft.world.domain.model.LeaveReason;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
-import com.jeeklee.loft.world.domain.model.PositionUpdate;
-import com.jeeklee.loft.world.domain.model.Presence;
-import com.jeeklee.loft.world.domain.model.Profile;
-import com.jeeklee.loft.world.domain.model.StudioExitReason;
-import com.jeeklee.loft.world.domain.model.StudioInfo;
-import com.jeeklee.loft.world.domain.model.StudioKind;
-import com.jeeklee.loft.world.domain.model.StudioSlot;
-import com.jeeklee.loft.world.domain.model.WorldPoint;
+import com.jeeklee.loft.world.domain.model.presence.Appearance;
+import com.jeeklee.loft.world.domain.model.presence.ChatText;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
+import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
+import com.jeeklee.loft.world.domain.model.floor.FloorSnapshot;
+import com.jeeklee.loft.world.domain.model.floor.FloorSummary;
+import com.jeeklee.loft.world.domain.model.presence.LeaveReason;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.presence.PositionUpdate;
+import com.jeeklee.loft.world.domain.model.presence.Presence;
+import com.jeeklee.loft.world.domain.model.presence.Profile;
+import com.jeeklee.loft.world.domain.model.studio.StudioExitReason;
+import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
+import com.jeeklee.loft.world.domain.model.studio.StudioKind;
+import com.jeeklee.loft.world.domain.model.studio.StudioSlot;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -52,8 +52,8 @@ class WorldMessagesTest {
 
     @Test
     void neonWireRoundTripsFloorSequenceAndSnapshotFieldSeven() throws Exception {
-        var neon = new com.jeeklee.loft.world.domain.model.StudioNeon(
-                "public-1", com.jeeklee.loft.world.domain.model.NeonSign.LISTEN);
+        var neon = new com.jeeklee.loft.world.domain.model.studio.StudioNeon(
+                "public-1", com.jeeklee.loft.world.domain.model.studio.NeonSign.LISTEN);
         var update = messages.broadcast(
                 new FloorBroadcast(new FloorId("1"), 7, new FloorEvent.StudioNeonChanged(neon), List.of(CONN)));
         var decoded = ServerMessage.parseFrom(update.toByteArray());
@@ -220,7 +220,7 @@ class WorldMessagesTest {
                         3,
                         List.of(StudioSlot.empty(1), StudioSlot.empty(2)))),
                 List.of(new StudioSlot(
-                        com.jeeklee.loft.world.domain.model.StudioSlotState.OCCUPIED, "공개 작업실 1", 1, "public-1", 2))));
+                        com.jeeklee.loft.world.domain.model.studio.StudioSlotState.OCCUPIED, "공개 작업실 1", 1, "public-1", 2))));
         assertThat(list.getScope().getFloorId()).isEmpty();
         assertThat(list.getSeq()).isZero();
         assertThat(list.getFloorList().getPublicStudios(0).getStudioId()).isEqualTo("public-1");
@@ -343,7 +343,7 @@ class WorldMessagesTest {
                 new FloorId("2"),
                 5,
                 new FloorEvent.SlotUpdated(new StudioSlot(
-                        com.jeeklee.loft.world.domain.model.StudioSlotState.LOCKED, "루나의 방", 2, S2.studioId(), 3)),
+                        com.jeeklee.loft.world.domain.model.studio.StudioSlotState.LOCKED, "루나의 방", 2, S2.studioId(), 3)),
                 List.of(CONN)));
         assertThat(slot.getScope().getFloorId()).isEqualTo("2");
         assertThat(slot.getScope().getStudioId()).isEmpty();
@@ -392,7 +392,7 @@ class WorldMessagesTest {
                 List.of(),
                 List.of(
                         StudioSlot.empty(1),
-                        new StudioSlot(com.jeeklee.loft.world.domain.model.StudioSlotState.OCCUPIED, "a", 2, "x", 0)),
+                        new StudioSlot(com.jeeklee.loft.world.domain.model.studio.StudioSlotState.OCCUPIED, "a", 2, "x", 0)),
                 null);
         ServerMessage exited =
                 messages.reply(new WorldReply.StudioExited(S2.studioId(), StudioExitReason.CLOSED, floor));

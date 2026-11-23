@@ -1,7 +1,7 @@
 package com.jeeklee.loft.world.application.port;
 
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.WorldPoint;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import org.jspecify.annotations.Nullable;
 
 /**

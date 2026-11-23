@@ -174,7 +174,7 @@ class StudioRegularDeletionRaceIT {
                 .ban(studio, victim, 10);
         assertThatThrownBy(() -> banPort.ban(
                                 studio.value(),
-                                new com.jeeklee.loft.world.domain.model.ParticipantId(victim.value()),
+                                new com.jeeklee.loft.world.domain.model.common.ParticipantId(victim.value()),
                                 10)
                         .toCompletableFuture()
                         .join())

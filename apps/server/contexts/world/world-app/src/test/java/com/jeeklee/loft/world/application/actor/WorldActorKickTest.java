@@ -1,5 +1,8 @@
 package com.jeeklee.loft.world.application.actor;
 
+import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.studio.StudioExitReason;
+
 import static com.jeeklee.loft.world.application.support.WorldFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -7,7 +10,6 @@ import com.jeeklee.loft.world.application.command.*;
 import com.jeeklee.loft.world.application.port.*;
 import com.jeeklee.loft.world.domain.event.*;
 import com.jeeklee.loft.world.domain.exception.StudioEntryError;
-import com.jeeklee.loft.world.domain.model.*;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;

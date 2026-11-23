@@ -11,10 +11,10 @@ import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
 import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
 import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import com.jeeklee.loft.world.application.command.EntryGrant;
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
-import com.jeeklee.loft.world.domain.model.StudioEntry;
-import com.jeeklee.loft.world.domain.model.StudioInfo;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
+import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +52,7 @@ class StudioDirectoryAdapterTest {
                         true,
                         new FloorId("3"),
                         2,
-                        com.jeeklee.loft.world.domain.model.StudioKind.ALLOCATED));
+                        com.jeeklee.loft.world.domain.model.studio.StudioKind.ALLOCATED));
         assertThat(entry.info().doorTarget()).isEqualTo("studio:2");
     }
 

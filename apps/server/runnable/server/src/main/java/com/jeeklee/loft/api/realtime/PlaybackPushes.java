@@ -6,7 +6,7 @@ import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.world.application.port.AudienceSpace;
 import com.jeeklee.loft.world.application.port.RoomId;
-import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
