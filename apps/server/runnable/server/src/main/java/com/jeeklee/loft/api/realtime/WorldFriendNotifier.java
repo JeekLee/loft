@@ -3,7 +3,7 @@ package com.jeeklee.loft.api.realtime;
 import com.jeeklee.loft.protocol.v1.FriendsChanged;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.social.application.port.FriendNotifier;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;

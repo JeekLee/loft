@@ -1,11 +1,13 @@
 package com.jeeklee.loft.social.application.service;
 
+import com.jeeklee.loft.social.domain.model.common.UserId;
+import com.jeeklee.loft.social.domain.model.request.FriendRequest;
+
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.social.application.event.*;
 import com.jeeklee.loft.social.application.port.*;
 import com.jeeklee.loft.social.application.repository.SocialRepository;
-import com.jeeklee.loft.social.domain.model.*;
 import java.time.*;
 import java.util.*;
 import java.util.function.Supplier;

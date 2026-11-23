@@ -2,7 +2,7 @@ package com.jeeklee.loft.social.infrastructure.identity;
 
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.social.application.service.SocialService;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.*;
 

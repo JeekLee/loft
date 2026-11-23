@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.*;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.social.application.port.*;
 import com.jeeklee.loft.social.application.service.SocialService;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.support.*;
 import java.net.http.HttpResponse;
 import java.time.*;

@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.social.application.port.*;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.time.*;
 import java.util.*;
 import org.jspecify.annotations.Nullable;

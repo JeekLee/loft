@@ -1,6 +1,6 @@
 package com.jeeklee.loft.social.application.port;
 
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;

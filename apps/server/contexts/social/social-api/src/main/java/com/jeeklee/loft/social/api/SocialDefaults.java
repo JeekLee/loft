@@ -11,7 +11,7 @@ public class SocialDefaults {
     @ConditionalOnMissingBean(FriendPresence.class)
     FriendPresence offlineFriends() {
         return ids -> {
-            var result = new HashMap<com.jeeklee.loft.social.domain.model.UserId, FriendPresence.Presence>();
+            var result = new HashMap<com.jeeklee.loft.social.domain.model.common.UserId, FriendPresence.Presence>();
             ids.forEach(id -> result.put(id, FriendPresence.Presence.offline()));
             return Map.copyOf(result);
         };

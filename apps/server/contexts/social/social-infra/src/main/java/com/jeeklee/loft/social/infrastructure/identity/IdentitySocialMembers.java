@@ -11,7 +11,7 @@ import com.jeeklee.loft.identity.application.service.AvatarService;
 import com.jeeklee.loft.shared.exception.*;
 import com.jeeklee.loft.social.application.port.SocialMembers;
 import com.jeeklee.loft.social.domain.exception.SocialErrorCode;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;

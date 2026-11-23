@@ -1,6 +1,8 @@
 package com.jeeklee.loft.social.application.repository;
 
-import com.jeeklee.loft.social.domain.model.*;
+import com.jeeklee.loft.social.domain.model.common.UserId;
+import com.jeeklee.loft.social.domain.model.request.FriendRequest;
+
 import java.time.Instant;
 import java.util.*;
 

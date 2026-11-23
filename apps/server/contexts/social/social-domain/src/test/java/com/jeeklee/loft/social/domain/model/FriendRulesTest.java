@@ -1,5 +1,7 @@
 package com.jeeklee.loft.social.domain.model;
 
+import com.jeeklee.loft.social.domain.model.request.FriendRules;
+
 import static org.assertj.core.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;

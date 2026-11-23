@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.*;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.social.application.event.*;
 import com.jeeklee.loft.social.application.service.SocialService;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.support.*;
 import java.util.*;
 import org.junit.jupiter.api.*;

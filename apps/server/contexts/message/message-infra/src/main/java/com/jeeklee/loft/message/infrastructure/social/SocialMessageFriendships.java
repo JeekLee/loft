@@ -16,7 +16,7 @@ class SocialMessageFriendships implements MessageFriendships {
     @Override
     public boolean areFriends(UserId a, UserId b) {
         return friendships.areFriends(
-                new com.jeeklee.loft.social.domain.model.UserId(a.value()),
-                new com.jeeklee.loft.social.domain.model.UserId(b.value()));
+                new com.jeeklee.loft.social.domain.model.common.UserId(a.value()),
+                new com.jeeklee.loft.social.domain.model.common.UserId(b.value()));
     }
 }
