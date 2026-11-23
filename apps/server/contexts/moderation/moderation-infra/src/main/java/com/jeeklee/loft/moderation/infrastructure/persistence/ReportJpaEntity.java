@@ -1,9 +1,9 @@
 package com.jeeklee.loft.moderation.infrastructure.persistence;
 
-import com.jeeklee.loft.moderation.domain.model.ReportReason;
-import com.jeeklee.loft.moderation.domain.model.ReportStudioId;
-import com.jeeklee.loft.moderation.domain.model.ReportSubject;
-import com.jeeklee.loft.moderation.domain.model.ReportedMessage;
+import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
+import com.jeeklee.loft.moderation.domain.model.common.ReportStudioId;
+import com.jeeklee.loft.moderation.domain.model.report.ReportSubject;
+import com.jeeklee.loft.moderation.domain.model.report.ReportedMessage;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

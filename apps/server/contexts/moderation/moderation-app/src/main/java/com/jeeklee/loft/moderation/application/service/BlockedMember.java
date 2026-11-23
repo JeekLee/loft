@@ -1,7 +1,7 @@
 package com.jeeklee.loft.moderation.application.service;
 
 import com.jeeklee.loft.moderation.application.port.MemberNickname;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 

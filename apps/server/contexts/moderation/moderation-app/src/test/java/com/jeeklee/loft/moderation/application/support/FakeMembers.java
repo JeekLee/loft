@@ -3,7 +3,7 @@ package com.jeeklee.loft.moderation.application.support;
 import com.jeeklee.loft.moderation.application.port.Member;
 import com.jeeklee.loft.moderation.application.port.MemberNickname;
 import com.jeeklee.loft.moderation.application.port.Members;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;

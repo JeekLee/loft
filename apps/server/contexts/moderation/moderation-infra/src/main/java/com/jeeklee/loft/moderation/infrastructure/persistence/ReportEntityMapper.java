@@ -4,11 +4,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jeeklee.loft.moderation.domain.model.ContextPosition;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
-import com.jeeklee.loft.moderation.domain.model.Report;
-import com.jeeklee.loft.moderation.domain.model.ReportContext;
-import com.jeeklee.loft.moderation.domain.model.ReportId;
+import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+import com.jeeklee.loft.moderation.domain.model.report.Report;
+import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
+import com.jeeklee.loft.moderation.domain.model.report.ReportId;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 

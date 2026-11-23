@@ -3,7 +3,7 @@ package com.jeeklee.loft.message.infrastructure.moderation;
 import com.jeeklee.loft.message.application.port.MessageBlocks;
 import com.jeeklee.loft.message.domain.model.UserId;
 import com.jeeklee.loft.moderation.application.dao.BlockDao;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import org.springframework.stereotype.Component;
 
 @Component

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.moderation.api.response;
 
-import com.jeeklee.loft.moderation.domain.model.ReportContext;
+import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;

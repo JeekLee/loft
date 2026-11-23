@@ -2,8 +2,8 @@ package com.jeeklee.loft.moderation.infrastructure.persistence;
 
 import com.jeeklee.loft.moderation.application.dao.BlockDao;
 import com.jeeklee.loft.moderation.application.repository.BlockRepository;
-import com.jeeklee.loft.moderation.domain.model.Block;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.block.Block;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.springframework.stereotype.Repository;

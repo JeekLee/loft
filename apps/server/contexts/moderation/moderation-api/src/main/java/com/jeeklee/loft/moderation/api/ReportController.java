@@ -4,7 +4,7 @@ import com.jeeklee.loft.moderation.api.request.ReportRequest;
 import com.jeeklee.loft.moderation.api.response.ReportFiledResponse;
 import com.jeeklee.loft.moderation.application.service.ReportService;
 import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
-import com.jeeklee.loft.moderation.domain.model.ReportId;
+import com.jeeklee.loft.moderation.domain.model.report.ReportId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.security.Principal;

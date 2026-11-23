@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.moderation.application.port.Member;
 import com.jeeklee.loft.moderation.application.port.MemberNickname;
-import com.jeeklee.loft.moderation.domain.model.ContextPosition;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
-import com.jeeklee.loft.moderation.domain.model.ReportContext;
+import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.domain.model.Appearance;

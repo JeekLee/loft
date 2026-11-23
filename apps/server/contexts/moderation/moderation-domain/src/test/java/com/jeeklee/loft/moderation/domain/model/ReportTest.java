@@ -1,5 +1,11 @@
 package com.jeeklee.loft.moderation.domain.model;
 
+import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
+import com.jeeklee.loft.moderation.domain.model.report.Report;
+import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
+import com.jeeklee.loft.moderation.domain.model.report.ReportId;
+import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
+
 import static com.jeeklee.loft.moderation.domain.model.BlockTest.ALICE;
 import static com.jeeklee.loft.moderation.domain.model.BlockTest.BOB;
 import static com.jeeklee.loft.moderation.domain.model.BlockTest.NOW;

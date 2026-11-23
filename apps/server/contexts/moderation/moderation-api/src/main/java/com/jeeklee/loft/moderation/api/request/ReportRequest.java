@@ -1,6 +1,6 @@
 package com.jeeklee.loft.moderation.api.request;
 
-import com.jeeklee.loft.moderation.domain.model.ReportReason;
+import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;

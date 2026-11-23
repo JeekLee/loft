@@ -2,14 +2,14 @@ package com.jeeklee.loft.moderation.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.moderation.domain.model.ContextPosition;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
-import com.jeeklee.loft.moderation.domain.model.Report;
-import com.jeeklee.loft.moderation.domain.model.ReportContext;
-import com.jeeklee.loft.moderation.domain.model.ReportId;
-import com.jeeklee.loft.moderation.domain.model.ReportReason;
-import com.jeeklee.loft.moderation.domain.model.ReportSubject;
-import com.jeeklee.loft.moderation.domain.model.ReportedMessage;
+import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+import com.jeeklee.loft.moderation.domain.model.report.Report;
+import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
+import com.jeeklee.loft.moderation.domain.model.report.ReportId;
+import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
+import com.jeeklee.loft.moderation.domain.model.report.ReportSubject;
+import com.jeeklee.loft.moderation.domain.model.report.ReportedMessage;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

@@ -1,7 +1,7 @@
 package com.jeeklee.loft.moderation.application.dao;
 
-import com.jeeklee.loft.moderation.domain.model.Block;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.block.Block;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import java.util.List;
 
 /** Read-only block queries. */
