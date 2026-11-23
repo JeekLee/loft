@@ -6,14 +6,14 @@ import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.*;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
+import com.jeeklee.loft.library.application.service.*;
+import com.jeeklee.loft.library.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.playback.application.port.*;
 import com.jeeklee.loft.playback.application.service.QueueService;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.support.*;
-import com.jeeklee.loft.upload.application.service.*;
-import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
 import java.io.ByteArrayInputStream;
 import java.net.http.HttpResponse;
 import java.util.*;
@@ -51,7 +51,7 @@ class LibraryApiIT {
     UserRepository users;
 
     @Autowired
-    UploadService uploads;
+    TrackService uploads;
 
     @Autowired
     QueueService queues;
@@ -252,10 +252,10 @@ class LibraryApiIT {
         String adminId =
                 JSON.readTree(http.get("/api/me", session).body()).path("id").asText();
         var upload = uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.common.MemberId(adminId),
+                new com.jeeklee.loft.library.domain.model.common.MemberId(adminId),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(2300)),
                 "batch.mp3",
-                new UploadMeta("기본 곡"),
+                new TrackMeta("기본 곡"),
                 null);
         String id = tree(send(
                         "POST",
@@ -511,10 +511,10 @@ class LibraryApiIT {
                 .thenReturn(new SoundCloudMetadata.TrackInfo("0", "https://soundcloud.com/a/b", "t", "a", null));
         assertThat(save(List.of()).statusCode()).isEqualTo(200);
         var unusedUpload = uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.common.MemberId(owner),
+                new com.jeeklee.loft.library.domain.model.common.MemberId(owner),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(100)),
                 "extra.mp3",
-                new UploadMeta("extra"),
+                new TrackMeta("extra"),
                 null);
         assertThat(tree(http.get(BASE, session)).path("items")).hasSize(1001);
     }
@@ -566,10 +566,10 @@ class LibraryApiIT {
     @Test
     void preExistingUploadsAreAutomaticLiveAndCleanedUpOnDelete() {
         var upload = uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.common.MemberId(owner),
+                new com.jeeklee.loft.library.domain.model.common.MemberId(owner),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(2300)),
                 "song.mp3",
-                new UploadMeta("원래"),
+                new TrackMeta("원래"),
                 null);
         String uid = upload.uploadId().value();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM loft.library_item WHERE owner_id=?", Integer.class, owner))
@@ -598,7 +598,7 @@ class LibraryApiIT {
         assertThat(live.path("title").asText()).isEqualTo("수정");
         assertThat(live.path("hasCover").asBoolean()).isFalse();
         var unusedCover = uploads.replaceCover(
-                new com.jeeklee.loft.upload.domain.model.common.MemberId(owner),
+                new com.jeeklee.loft.library.domain.model.common.MemberId(owner),
                 upload.uploadId(),
                 new CoverInput(new ByteArrayInputStream(Mp3Fixtures.png(300))));
         assertThat(tree(http.get(BASE, session))
@@ -627,10 +627,10 @@ class LibraryApiIT {
         assertThat(tree(queued).path("addedBy").path("id").asText()).isEqualTo(owner);
         assertThat(tree(queued).path("title").asText()).isEqualTo("Artist - 산책");
         var up = uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.common.MemberId(owner),
+                new com.jeeklee.loft.library.domain.model.common.MemberId(owner),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(2300)),
                 "song.mp3",
-                new UploadMeta("perform"),
+                new TrackMeta("perform"),
                 null);
         String uploadId = tree(send(
                         "POST",

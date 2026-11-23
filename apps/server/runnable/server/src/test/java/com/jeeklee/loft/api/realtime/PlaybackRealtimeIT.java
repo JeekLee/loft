@@ -3,6 +3,10 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.jeeklee.loft.library.application.service.TrackMeta;
+import com.jeeklee.loft.library.application.service.TrackService;
+import com.jeeklee.loft.library.application.service.TrackView;
+import com.jeeklee.loft.library.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.playback.application.service.Actor;
 import com.jeeklee.loft.playback.application.service.HallPlaylistService;
 import com.jeeklee.loft.playback.application.service.ItemView;
@@ -16,10 +20,6 @@ import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
-import com.jeeklee.loft.upload.application.service.UploadMeta;
-import com.jeeklee.loft.upload.application.service.UploadService;
-import com.jeeklee.loft.upload.application.service.UploadView;
-import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -77,7 +77,7 @@ class PlaybackRealtimeIT {
     com.jeeklee.loft.playback.application.service.StudioPlaylistService playlists;
 
     @Autowired
-    UploadService uploads;
+    TrackService uploads;
 
     @Autowired
     StudioApplicationService applications;
@@ -160,7 +160,7 @@ class PlaybackRealtimeIT {
     void defaultPlaylistStateAndUploadDeletionReachTheRealSocket() throws Exception {
         StudioTestClient admin = inHall("owner@example.com", "사장님");
         Actor manager = new Actor(member(admin), "사장님", true);
-        UploadView firstUpload = upload(admin, "기본 첫 곡");
+        TrackView firstUpload = upload(admin, "기본 첫 곡");
         ItemView first = playlists.addUpload(manager, PUBLIC_1, uploadId(firstUpload), false);
         ItemView second = playlists.addUpload(manager, PUBLIC_1, uploadId(upload(admin, "기본 둘째 곡")), false);
         enterPublic(admin, 1);
@@ -173,7 +173,7 @@ class PlaybackRealtimeIT {
         assertThat(state.getPlaylistNextList())
                 .extracting(value -> value.getItemId())
                 .containsExactly(second.id().value());
-        uploads.delete(new com.jeeklee.loft.upload.domain.model.common.MemberId(admin.selfId), firstUpload.uploadId());
+        uploads.delete(new com.jeeklee.loft.library.domain.model.common.MemberId(admin.selfId), firstUpload.uploadId());
         PlaybackState advanced = latestUntil(admin, value -> value.getPlaylistSize() == 1 && value.hasNowPlaying());
         assertThat(advanced.getNowPlaying().getItem().getItemId())
                 .isEqualTo(second.id().value());
@@ -250,11 +250,11 @@ class PlaybackRealtimeIT {
         assertThat(inside.body()).contains("\"audioUrl\":\"").contains("/api/storage/local/uploads/");
         assertThat(outside.statusCode()).isEqualTo(403);
 
-        UploadView tagged = uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.common.MemberId(luna.selfId),
+        TrackView tagged = uploads.upload(
+                new com.jeeklee.loft.library.domain.model.common.MemberId(luna.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.vbr(MINUTE_FRAMES, 576, 1000)),
                 "tagged.mp3",
-                new UploadMeta("Tagged"),
+                new TrackMeta("Tagged"),
                 null);
         ItemView taggedItem = queue.addUpload(actor(luna, "x"), PUBLIC_1, uploadId(tagged), false);
         HttpResponse<String> taggedMedia =
@@ -294,7 +294,7 @@ class PlaybackRealtimeIT {
         StudioTestClient sol = inHall("sol@example.com", "솔라");
         enterPublic(luna, 1);
         sol.walkTo(112, 144);
-        UploadView upload = upload(luna, "동시");
+        TrackView upload = upload(luna, "동시");
 
         // The entry and an add race: whichever the audience copy sees first, Sol ends up with the latest state.
         sol.enter("public-1", "");
@@ -311,12 +311,12 @@ class PlaybackRealtimeIT {
     void deletingThePlayingUploadMovesOn() throws Exception {
         StudioTestClient luna = inHall("luna@example.com", "루나");
         enterPublic(luna, 1);
-        UploadView doomed = upload(luna, "지울 곡");
+        TrackView doomed = upload(luna, "지울 곡");
         ItemView playing = queue.addUpload(actor(luna, "루나"), PUBLIC_1, uploadId(doomed), false);
         ItemView next = add(luna, PUBLIC_1, "다음 곡");
         latestUntil(luna, s -> s.getUpcomingCount() == 1);
 
-        uploads.delete(new com.jeeklee.loft.upload.domain.model.common.MemberId(luna.selfId), doomed.uploadId());
+        uploads.delete(new com.jeeklee.loft.library.domain.model.common.MemberId(luna.selfId), doomed.uploadId());
 
         PlaybackState after = latestUntil(
                 luna,
@@ -416,7 +416,7 @@ class PlaybackRealtimeIT {
         inside.drain();
         upstairs.drain();
 
-        UploadView track = upload(owner, "홀 음악");
+        TrackView track = upload(owner, "홀 음악");
         hall.add(new Actor(member(owner), "사장님", true), uploadId(track));
 
         PlaybackState toGuest = latestUntil(guest, PlaybackState::hasNowPlaying);
@@ -468,20 +468,20 @@ class PlaybackRealtimeIT {
     }
 
     private ItemView add(StudioTestClient client, ChannelId channel, String title) {
-        UploadView upload = upload(client, title);
+        TrackView upload = upload(client, title);
         return queue.addUpload(actor(client, "x"), channel, uploadId(upload), false);
     }
 
-    private UploadView upload(StudioTestClient client, String title) {
+    private TrackView upload(StudioTestClient client, String title) {
         return uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.common.MemberId(client.selfId),
+                new com.jeeklee.loft.library.domain.model.common.MemberId(client.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(MINUTE_FRAMES)),
                 title + ".mp3",
-                new UploadMeta(title),
+                new TrackMeta(title),
                 null);
     }
 
-    private static com.jeeklee.loft.playback.domain.model.common.UploadId uploadId(UploadView upload) {
+    private static com.jeeklee.loft.playback.domain.model.common.UploadId uploadId(TrackView upload) {
         return new com.jeeklee.loft.playback.domain.model.common.UploadId(
                 upload.uploadId().value());
     }

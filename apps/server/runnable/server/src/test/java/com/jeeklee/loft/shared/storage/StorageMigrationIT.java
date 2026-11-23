@@ -47,7 +47,7 @@ class StorageMigrationIT {
         jdbc.update(
                 "insert into loft.image_write_intents (object_key, started_at) values ('intent', '2026-11-05T11:00:00Z')");
 
-        flyway(dataSource).load().migrate();
+        flyway(dataSource).target("34").load().migrate();
 
         assertThat(jdbc.queryForObject("select object_key from loft.storage_object_removals", String.class))
                 .isEqualTo("queued");

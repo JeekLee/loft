@@ -52,7 +52,7 @@
 | perform | `perform` | 곡을 넣은 본인이 부스에서 곡에 맞춰 부르는 것 |
 | 공연자 / 청중 | performer / audience | perform 중 부스 안 사람 / 작업실 안 나머지 |
 | 토크백 | talkback | 청중이 누르고 있는 동안만 공연자에게 가는 음성 |
-| 업로드 | `Upload`, upload file | 사용자가 올린 mp3. 제목과 커버를 수정할 수 있다 |
+| 업로드 곡 | `Track`, upload file | 사용자가 올린 mp3. 제목과 커버를 수정할 수 있다 |
 | 서비스 관리자 | admin (`ADMIN` 역할) | DB 사용자 역할로 부여 |
 | 듣기 집합, 들리는 사람 | audible set (`VoiceAudibleSet`, 액터 `AudibleSet`) | 지금 서로 들을 수 있는 사람 목록. 대칭(내가 듣는 사람 = 나를 들을 수 있는 사람), 서버 `world` 가 계산(ADR-0014) |
 | 듣기 쌍 | `HearingPair`, 규칙 `HearingRule`, 반경 `HearingRange` | 순서 없는 두 사람의 연결. 들어옴 5타일 / 나감 6타일 |
@@ -84,13 +84,12 @@
   | `world` | `WLD` |
   | `studio` | `STU` |
   | `playback` | `PLY` (M5 가 확정, 초안 `PLB` 대신) |
-  | `upload` | `UPL` |
   | `voice` | `VOC` |
   | `moderation` | `MOD` (신고: MOD-002·004–009) |
   | `admin` | `ADM` |
   | `bulletin` | `BLT` |
   | `social` | `SOC`, 고정 예외 `MSG`·`MOD-001–003` |
-  | `library` | `LIB` |
+  | `library` | `LIB`, 고정 예외 `UPL` (Track, ADR-0035) |
   | `gathering` | `GTH` |
 
 - 에러 코드 목록(코드에 있는 것만. 새 코드는 BC 의 `XxxErrorCode` enum 과 이 표를 같은 PR 에서 고친다):
@@ -225,7 +224,7 @@
 - moderation 용어: 신고 `Report`(`ReportId`, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 `detail`, 맥락 `ReportContext`, 대상 스냅샷 `ReportedMessage`), moderation 쪽 사용자 id `MemberId`. 신고 접수·관리자 신고 검토를 소유하며 기존 `loft.features.voice` 게이트를 유지한다.
 - voice 용어: LiveKit 방 `VoiceRoom`(건물 하나 = 방 하나, 이름 `loft-<worldId>` = `loft-loft`), 참가자 `VoiceParticipant`(identity = `UserId` 문자열 = 월드 `ParticipantId`, name = 닉네임 이름, 태그 없음), 입장 토큰 `VoiceToken`(`{token, url}`). 기능 플래그는 `loft.features.<name>`(`loft.features.voice`), LiveKit 설정은 `loft.voice.livekit.*`(env `LOFT_VOICE_LIVEKIT_*`), 메트릭 `loft.voice.livekit.calls{call,outcome}`.
 - playback 용어: 채널 `ChannelId`(`studio:<studioId>` 또는 `hall`, 2층 이상 복도는 채널 없음), 종류 `ChannelKind`(`QUEUE` 작업실: `Lane.QUEUE` 곡은 끝나면 지움, `Lane.PLAYLIST` 기본 재생목록은 저장된 `playlistCursor` 다음 곡으로 순환 / `PLAYLIST` 홀: 커서가 돌고 끝나면 처음으로), 채널 저장 상태 `PlaybackChannel`(애그리거트: 설정 + 곡 목록), 큐 항목 `QueueItem`(`ItemId` UUID v7, `position`, 출처 `ItemSource` `SOUNDCLOUD`·`UPLOAD`, `sourceRef`, 추가한 사람 이름 스냅샷 `addedByName`, `perform`), 청중 딜레이 `ListenerDelay`(D, 400–1500ms 50 단위, 기본 500), 곡 길이 `SongDuration`(1초–20분), 메모리 타임라인 `Timeline`(`IDLE`/지금 곡 `NowPlaying(itemId, startedAtMs, durationMs, delayMs)`, 전이 결과 `Transition`), 상태 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터), playback 쪽 사용자 id `MemberId`, 업로드 id `UploadId`. SoundCloud 설정 `loft.playback.soundcloud.*`(API 키 없음).
-- upload 용어: 업로드 `Upload`(`UploadId` UUID v7 문자열, 주인 `MemberId` = identity `UserId` 값), 제목 `UploadTitle`, 커버 `Cover`(`CoverFormat` `JPEG`·`PNG`·`WEBP`), 길이·인코더 지연 `AudioFacts`, 용량 `StorageQuota`. 객체 키 `uploads/<ownerId>/<uploadId>.mp3`, `covers/<uploadId>-<token>.<jpg|png|webp>`(커버마다 새 16자리 hex `token`, 키는 재사용하지 않는다). 객체 저장소 포트 `ObjectStore`(`loft.storage.kind` = `local`·`oci`), 읽기 URL `ReadUrl`(URL + 만료 시각). 지운 업로드 이벤트 `UploadDeleted`.
+- library Track 용어(ADR-0035): 업로드 곡 `Track`(`TrackId` UUID v7 문자열, 주인 `MemberId` = identity `UserId` 값), 제목 `TrackTitle`, 커버 `Cover`(`CoverFormat` `JPEG`·`PNG`·`WEBP`), 길이·인코더 지연 `AudioFacts`, 용량 `StorageQuota`. 객체 키 `uploads/<ownerId>/<uploadId>.mp3`, `covers/<uploadId>-<token>.<jpg|png|webp>`(커버마다 새 16자리 hex `token`, 키는 재사용하지 않는다). 곡 파일 포트 `TrackFiles` → shared storage `ObjectStore`(`loft.storage.kind` = `local`·`oci`), 읽기 URL `TrackReadUrl`(URL + 만료 시각). 지운 곡 이벤트 `TrackDeleted`.
 - enum 은 `EnumType.STRING` 으로만 저장한다.
 
 **프로토콜**
@@ -379,3 +378,5 @@ GTH-016은 알 수 없음·진행 중 아님 이벤트 방문 거절이다. ADR-
 - `StudioEventInvitations.send(ownerId, gatheringId, title, recipientIds)` returns deliveredCount; one per owner→recipient per rolling 24 h, idempotent per gathering/conversation, silent refusal, no quota/send budget. `redact(gatheringId)` keeps kind/id while blanking bodies.
 - `MessagesRedacted(messageIds, recipientIds, preview)` (M23 R28): social-app event inside TAKEDOWN redaction; notification consumes it BEFORE_COMMIT to neutralize only matching lastMessageId previews, preserving counts and read state, including retained rows while messages are off.
 - `MessagesChanged.redacted` (proto tag 5): terminal body replacements, `MessageRedaction.message` (1) + neutral `preview` (2). They replace cached items by id without adding unread or inbox counts; stale deliveries cannot undo them. `MessageItem.kind/gathering_id` stay at 6/7 and ConversationLastMessage.kind stays at 5.
+
+ADR-0035의 고정 wire 예외: library의 `TrackErrorCode`는 기존 UPL-001…008(005 폐기)의 값·HTTP 상태·메시지를 유지한다. `UploadApi`·Upload 요청/응답·OpenAPI schema 이름, HTTP 경로와 rate-limit key도 유지한다. 내부 모델은 `library.domain.model.track`이며 upload BC/모듈은 없다.

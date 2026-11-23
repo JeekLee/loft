@@ -3,13 +3,13 @@ package com.jeeklee.loft.architecture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.archfixture.admin.infrastructure.persistence.AdminJpaConfig;
+import com.jeeklee.archfixture.library.infrastructure.persistence.JpaTrackRepository;
+import com.jeeklee.archfixture.library.infrastructure.persistence.LibraryJpaConfig;
+import com.jeeklee.archfixture.library.infrastructure.persistence.TrackJpaEntity;
 import com.jeeklee.archfixture.moderation.infrastructure.ModerationJpaConfig;
 import com.jeeklee.archfixture.playback.infrastructure.QueueJpaRow;
 import com.jeeklee.archfixture.playback.infrastructure.persistence.PlaybackJpaConfig;
 import com.jeeklee.archfixture.studio.infrastructure.persistence.StudioPersistenceConfig;
-import com.jeeklee.archfixture.upload.infrastructure.persistence.JpaUploadRepository;
-import com.jeeklee.archfixture.upload.infrastructure.persistence.UploadJpaConfig;
-import com.jeeklee.archfixture.upload.infrastructure.persistence.UploadJpaEntity;
 import com.jeeklee.archfixture.voice.infrastructure.persistence.VoiceJpaSetup;
 import com.jeeklee.archfixture.world.infrastructure.persistence.WorldJpaEntity;
 import com.jeeklee.loft.archfixture.FixtureRootThing;
@@ -441,9 +441,9 @@ class ArchitectureRulesSelfTest {
         void allowsAConfigScanningExactlyItsOwnPersistencePackage() {
             EvaluationResult result = evaluate(
                     PERSISTENCE_RULES.jpaConfigPerBoundedContext(),
-                    UploadJpaConfig.class,
-                    UploadJpaEntity.class,
-                    JpaUploadRepository.class);
+                    LibraryJpaConfig.class,
+                    TrackJpaEntity.class,
+                    JpaTrackRepository.class);
 
             assertThat(result.hasViolation()).isFalse();
         }
@@ -458,12 +458,12 @@ class ArchitectureRulesSelfTest {
 
         @Test
         void flagsARepositoryInABoundedContextWithoutConfig() {
-            // JpaUploadRepository alone: its BC's config is not among the classes.
+            // JpaTrackRepository alone: its BC's config is not among the classes.
             EvaluationResult result =
-                    evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), JpaUploadRepository.class);
+                    evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), JpaTrackRepository.class);
 
             assertThat(result.hasViolation()).isTrue();
-            assertThat(result.getFailureReport().toString()).contains("UploadJpaConfig");
+            assertThat(result.getFailureReport().toString()).contains("LibraryJpaConfig");
         }
 
         @Test
@@ -496,11 +496,11 @@ class ArchitectureRulesSelfTest {
         @Test
         void flagsAConfigScanningOutsideItsOwnPersistencePackage() {
             EvaluationResult result = evaluate(
-                    PERSISTENCE_RULES.jpaConfigPerBoundedContext(), AdminJpaConfig.class, UploadJpaEntity.class);
+                    PERSISTENCE_RULES.jpaConfigPerBoundedContext(), AdminJpaConfig.class, TrackJpaEntity.class);
 
             assertThat(result.hasViolation()).isTrue();
             assertThat(result.getFailureReport().toString())
-                    .contains("EntityScan scans com.jeeklee.archfixture.upload.infrastructure.persistence")
+                    .contains("EntityScan scans com.jeeklee.archfixture.library.infrastructure.persistence")
                     .contains("EnableJpaRepositories scans com.jeeklee.archfixture.admin.infrastructure");
         }
 

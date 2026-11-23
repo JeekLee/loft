@@ -3,13 +3,14 @@ package com.jeeklee.loft.library.application.service;
 import static com.jeeklee.loft.library.domain.exception.LibraryErrorCode.*;
 
 import com.jeeklee.loft.library.application.port.LibraryPlayback.Resolved;
-import com.jeeklee.loft.library.application.port.LibraryUploads;
 import com.jeeklee.loft.library.application.repository.LibraryRepository;
+import com.jeeklee.loft.library.domain.model.common.MemberId;
 import com.jeeklee.loft.library.domain.model.library.Library;
 import com.jeeklee.loft.library.domain.model.library.LibraryFolder;
 import com.jeeklee.loft.library.domain.model.library.LibraryItem;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -20,22 +21,35 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LibraryService {
     private final LibraryRepository repository;
-    private final LibraryUploads uploads;
+    private final TrackQueries tracks;
     private final Clock clock;
 
-    public LibraryService(LibraryRepository repository, LibraryUploads uploads, Clock clock) {
+    public LibraryService(LibraryRepository repository, TrackQueries tracks, Clock clock) {
         this.repository = repository;
-        this.uploads = uploads;
+        this.tracks = tracks;
         this.clock = clock;
     }
 
-    private record Loaded(Library before, Library library, List<LibraryUploads.Upload> uploads) {}
+    private record TrackSummary(UUID id, String title, int durationMs, boolean hasCover, Instant createdAt) {}
+
+    private List<TrackSummary> liveTracks(UUID owner) {
+        return tracks.mine(new MemberId(owner.toString())).items().stream()
+                .map(t -> new TrackSummary(
+                        UUID.fromString(t.uploadId().value()),
+                        t.title(),
+                        Math.toIntExact(t.durationMs()),
+                        t.hasCover(),
+                        t.createdAt()))
+                .toList();
+    }
+
+    private record Loaded(Library before, Library library, List<TrackSummary> uploads) {}
 
     private Loaded current(UUID owner) {
         repository.lock(owner);
         Library library = repository.load(owner);
         Library original = library;
-        List<LibraryUploads.Upload> live = uploads.mine(owner);
+        List<TrackSummary> live = liveTracks(owner);
         Set<UUID> ids = new HashSet<>();
         live.forEach(u -> ids.add(u.id()));
         library = new Library(
@@ -68,7 +82,7 @@ public class LibraryService {
         Loaded loaded = current(owner);
         Library l = loaded.library();
         repository.save(owner, loaded.before(), l);
-        Map<UUID, LibraryUploads.Upload> live = new HashMap<>();
+        Map<UUID, TrackSummary> live = new HashMap<>();
         loaded.uploads().forEach(u -> live.put(u.id(), u));
         return new LibraryView(
                 l.folders(),
@@ -83,16 +97,16 @@ public class LibraryService {
     }
 
     private LibraryView.Item view(UUID owner, LibraryItem i) {
-        LibraryUploads.Upload u = i.uploadId() == null
+        TrackSummary u = i.uploadId() == null
                 ? null
-                : uploads.mine(owner).stream()
+                : liveTracks(owner).stream()
                         .filter(x -> x.id().equals(i.uploadId()))
                         .findFirst()
                         .orElseThrow(() -> ExceptionCreator.create(NOT_FOUND));
         return view(i, u);
     }
 
-    private LibraryView.Item view(LibraryItem i, LibraryUploads.@Nullable Upload u) {
+    private LibraryView.Item view(LibraryItem i, @Nullable TrackSummary u) {
         return new LibraryView.Item(
                 i.id(),
                 i.source().name(),

@@ -8,7 +8,7 @@
 
 ## BC 목록
 
-BC 목록은 12개다(모듈을 가진 BC 11개와 관리자 유스케이스 패키지 `admin`; BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
+BC 목록은 11개다(모듈을 가진 BC 10개와 관리자 유스케이스 패키지 `admin`; BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
 
 | BC | 담당 |
 |---|---|
@@ -16,11 +16,10 @@ BC 목록은 12개다(모듈을 가진 BC 11개와 관리자 유스케이스 패
 | `world` | 건물, 층, 위치, 작업실 디자인의 지도 선택·원자적 재배치 |
 | `studio` | 작업실, 분양(신청·승인·회수·반납), 잠금, 문 꾸밈, 단골·입장 금지, 디자인 선택·저장·권한, 작업실 이벤트·일정·모더레이션·90일 보관 |
 | `playback` | 큐·큐 권한, 재생 타임라인, perform |
-| `upload` | 사용자별 mp3 업로드(커버·용량) |
 | `voice` | LiveKit 입장 토큰, 참가자 제거(구독 강제는 발화자 브라우저의 발행자 쪽 구독 권한, ADR-0014) |
 | `moderation` | 사람·문 사진·쪽지 신고, 관리자 신고 검토 |
 | `admin` | 관리자 화면용 유스케이스 |
-| `library` | 사용자 가방 곡·폴더·소속 |
+| `library` | 사용자 가방 곡·폴더·소속, 업로드한 Track·커버·용량 |
 | `social` | 친구 신청·관계·설정, 쪽지, 사용자 간 차단, 개인 음소거(클라이언트만) |
 | `notification` | 사용자 알림함·읽음·30일 보관 |
 | `bulletin` | 1층 게시판 공지, 사용자별 공지 확인 시각 |
@@ -33,14 +32,13 @@ BC 목록은 12개다(모듈을 가진 BC 11개와 관리자 유스케이스 패
 |---|---|
 | `admin` | `studio`, `identity`, `playback` |
 | `studio` | `identity`, `social` |
-| `playback` | `studio`, `upload`, `identity`, `world` |
+| `playback` | `studio`, `library`, `identity`, `world` |
 | `voice` | `world`, `studio` |
 | `moderation` | `identity`, `studio` |
 | `world` | `identity`, `studio` |
-| `upload` | `identity` |
 | `identity` | (없음) |
 | `bulletin` | `identity` |
-| `library` | `playback`, `upload` |
+| `library` | `playback`, `identity` |
 | `social` | `identity`, `studio`, `moderation` |
 | `notification` | `identity`, `studio`, `social`, `playback` |
 
@@ -64,7 +62,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `shared:storage` | `shared:kernel`, `shared:setting:database` |
 | `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `shared:storage`, `identity-app`, `social-app` |
 | `moderation-infra` | `shared-kernel`, `moderation-app`, `moderation-domain`, `setting:database`, `identity-app`, `studio-app` |
-| `library-infra` | `shared-kernel`, `library-app`, `library-domain`, `setting:database`, `playback-app`, `upload-app` |
+| `library-infra` | `shared-kernel`, `library-app`, `library-domain`, `setting:database`, `playback-app`, `identity-app`, `shared:storage` |
 | `social-infra` | `shared-kernel`, `social-app`, `social-domain`, `setting:database`, `identity-app`, `studio-app`, `moderation-app` |
 | `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
 
@@ -159,27 +157,29 @@ M22 R26 의 `V29__message_reports.sql` 은 `reports.subject_message_id`·`subjec
 
 M6 F3: `playback-app`의 `PerformStages` 포트를 `playback-infra.world.WorldPerformStages`가 world-app `PerformStage`로 연결하며 `MemberId`를 `ParticipantId`로 변환한다. 곡이 PLAYING으로 커밋되면(1.5초 시작 여유 포함, R21) 채널 잠금 아래 현재 청중을 확인해 begin을 큐에 넣고, 곡이 멈추는 모든 경로에서 end를 큐에 넣는다. 122 보고는 `api.realtime.PlaybackRequests`의 bounded 실행기에서 `PerformMarginService`로 전달된다(액터에서 playback 호출 없음). 보고는 현재 perform 곡의 청중만, 한 보고자당 4초에 한 번 받는다. boost는 다음 곡 경계에서만 바뀌고 IDLE이면 0이다. `NowPlaying.delay_ms`는 실제 D, `PlaybackState.listener_delay_ms`는 저장된 설정이다. 서버 perform 플래그가 꺼지면 begin/end·보고·boost는 동작하지 않는다. `PlaybackMetrics`는 같은 실시간 조립 루트의 Micrometer 어댑터로 연결한다.
 
-허용 방향 `playback → studio`, `playback → identity`(표, M5 P5). 호출자의 지금 닉네임 이름(`#tag` 없이 — 설계 §7 이름표 규칙, 추가한 사람 이름 스냅샷 R17)과 저장된 역할(KI-005)은 `playback-app` 의 포트 `port.PlaybackMembers` 를 `playback-infra` 의 `identity.IdentityPlaybackMembers` 가 identity-app(`UserRepository`)으로 구현하고, `service.PlaybackActors` 가 세션의 `ROLE_ADMIN` 과 저장된 역할이 둘 다 관리자일 때만 관리자로 본다(`/api/admin/**` 와 같은 규칙). 작업실 종류·주인은 `playback-app` 의 포트 `port.StudioDirectoryView` 를 `playback-infra` 의 `studio.PlaybackStudioDirectory` 가 studio-app(`StudioQueries.active(StudioId)`)으로 구현하고, 회수·반납(`StudioRevoked`·`StudioReturned`, AFTER_COMMIT)은 `studio.StudioQueueCleanup` 이 받아 `QueueService.clear` 를 부른다(엔진은 자기 트랜잭션 REQUIRES_NEW). 사용자는 playback 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값), 업로드는 `UploadId`(upload BC 의 id 값)로 가리킨다. `playback → world`(M5 P6): 청중은 `playback-infra` 의 `world.WorldChannelAudience`(포트 `ChannelAudience`)가 world-app 의 읽기 포트 `AudienceDirectory`(홀 층 id `hallFloor()` 의 유일한 출처, 월드 액터가 응답을 내보내기 **전에** 게시하는 불변 사본: 작업실 방 = `studio:<id>`, 1층 방 밖 = `hall`, 유예 포함, 살아 있는 연결)로 답하고, 방·홀이 비거나 차는 것은 world-app 의 `OccupancyFeed`(액터가 아닌 `world-occupancy` 스레드)를 `world.OccupancyRelay` 가 받아 `PlaybackEngine.occupancyChanged` 로 넘긴다. 두 포트의 빈은 조립 루트 `api.realtime.WorldAudienceBeans` 가 `WorldRuntime` 에서 꺼내 준다. `playback → upload`(M5 P6): `upload.UploadLibraryLookup`(`UploadLookup`, `UploadQueries.find`), `upload.UploadMediaUrls`(`MediaUrls`, `UploadQueries.media` — 청중 확인 뒤에만), `upload.UploadQueueCleanup`(`UploadDeleted` AFTER_COMMIT → `QueueService.removeUpload`). 상태 발행 `PlaybackPublisher` 는 조립 루트 `api.realtime.PlaybackPushes`(청중의 연결마다 월드 송신 큐에 `PlaybackState`, seq 0 — 채널 잠금 아래라 큐에 넣기만), 기준점(StudioEntered·Snapshot·FloorChanged·StudioExited) 뒤 상태와 `RequestPlayback` 답은 `api.realtime.PlaybackRequests`(`playback-push` 스레드에서 `stateOf`, 못 답하면 빈 상태 R19).
+허용 방향 `playback → studio`, `playback → identity`(표, M5 P5). 호출자의 지금 닉네임 이름(`#tag` 없이 — 설계 §7 이름표 규칙, 추가한 사람 이름 스냅샷 R17)과 저장된 역할(KI-005)은 `playback-app` 의 포트 `port.PlaybackMembers` 를 `playback-infra` 의 `identity.IdentityPlaybackMembers` 가 identity-app(`UserRepository`)으로 구현하고, `service.PlaybackActors` 가 세션의 `ROLE_ADMIN` 과 저장된 역할이 둘 다 관리자일 때만 관리자로 본다(`/api/admin/**` 와 같은 규칙). 작업실 종류·주인은 `playback-app` 의 포트 `port.StudioDirectoryView` 를 `playback-infra` 의 `studio.PlaybackStudioDirectory` 가 studio-app(`StudioQueries.active(StudioId)`)으로 구현하고, 회수·반납(`StudioRevoked`·`StudioReturned`, AFTER_COMMIT)은 `studio.StudioQueueCleanup` 이 받아 `QueueService.clear` 를 부른다(엔진은 자기 트랜잭션 REQUIRES_NEW). 사용자는 playback 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값), 업로드는 `UploadId`(library Track의 id 값)로 가리킨다. `playback → world`(M5 P6): 청중은 `playback-infra` 의 `world.WorldChannelAudience`(포트 `ChannelAudience`)가 world-app 의 읽기 포트 `AudienceDirectory`(홀 층 id `hallFloor()` 의 유일한 출처, 월드 액터가 응답을 내보내기 **전에** 게시하는 불변 사본: 작업실 방 = `studio:<id>`, 1층 방 밖 = `hall`, 유예 포함, 살아 있는 연결)로 답하고, 방·홀이 비거나 차는 것은 world-app 의 `OccupancyFeed`(액터가 아닌 `world-occupancy` 스레드)를 `world.OccupancyRelay` 가 받아 `PlaybackEngine.occupancyChanged` 로 넘긴다. 두 포트의 빈은 조립 루트 `api.realtime.WorldAudienceBeans` 가 `WorldRuntime` 에서 꺼내 준다. `playback → library`(M5 P6): `library.LibraryTrackLookup`(`UploadLookup`, `TrackQueries.find`), `library.LibraryMediaUrls`(`MediaUrls`, `TrackQueries.media` — 청중 확인 뒤에만), `library.LibraryQueueCleanup`(`TrackDeleted` AFTER_COMMIT → `QueueService.removeUpload`). 상태 발행 `PlaybackPublisher` 는 조립 루트 `api.realtime.PlaybackPushes`(청중의 연결마다 월드 송신 큐에 `PlaybackState`, seq 0 — 채널 잠금 아래라 큐에 넣기만), 기준점(StudioEntered·Snapshot·FloorChanged·StudioExited) 뒤 상태와 `RequestPlayback` 답은 `api.realtime.PlaybackRequests`(`playback-push` 스레드에서 `stateOf`, 못 답하면 빈 상태 R19).
 
-- **모듈** `:playback:playback-domain`(→ `shared-kernel`), `:playback:playback-app`(→ 자기 domain, `shared-kernel`, `spring-tx`), `:playback:playback-infra`(→ 자기 app·domain, `setting:database`, `studio-app`, `identity-app`, `world-app`, `upload-app`, Jackson), `:playback:playback-api`(HTTP, M5 P5: `PlaybackApi`·`AdminHallPlaylistApi`, `runtimeOnly(playback-infra)`). `runnable:server → playback-api`, `→ playback-app`(실시간 어댑터, M5 P6).
+- **모듈** `:playback:playback-domain`(→ `shared-kernel`), `:playback:playback-app`(→ 자기 domain, `shared-kernel`, `spring-tx`), `:playback:playback-infra`(→ 자기 app·domain, `setting:database`, `studio-app`, `identity-app`, `world-app`, `library-app`, Jackson), `:playback:playback-api`(HTTP, M5 P5: `PlaybackApi`·`AdminHallPlaylistApi`, `runtimeOnly(playback-infra)`). `runnable:server → playback-api`, `→ playback-app`(실시간 어댑터, M5 P6).
 - **domain** `playback.domain`(불변 record, `@CheckReturnValue`): `ChannelId`(`studio:<id>`·`hall`), `ChannelKind`(`QUEUE`·`PLAYLIST`), `PlaybackChannel`(애그리거트: `ListenerDelay` + 곡 목록, 한도 대기 50·사람당 5, 옮기기), `QueueItem`, `SongDuration`, `SoundCloudUrl.parse`, `Timeline`(메모리 타임라인: 시작 여유 1500ms, `startedAt = max(now+1500, prevEnd + max(0, prevD − nextD))`, 빈 채널 = 지금 곡 끝남, 낡은 건너뛰기 `PLY-007`, 플레이리스트 커서), 도메인 서비스 `PlaybackPermissions`(권한 표), `PlaybackErrorCode`(`PLY-003`–`015`(retired 번호는 NAMING 참고)).
-- **application** `playback.application`: 포트 `repository.PlaybackChannelRepository`(채널 행 `FOR UPDATE` 잠금 + 곡), `port.ChannelAudience`, `port.StudioDirectoryView`, `port.UploadLookup`, `port.PlaybackPublisher`(채널 잠금 아래 버전 순서로 불림: 큐에 넣고 바로 돌아간다), `port.PlaybackScheduler`(곡 끝 타이머), `port.SoundCloudMetadata`, `port.PlaybackMembers`(호출자 이름·역할, M5 P5), `port.MediaUrls`(업로드 곡의 짧게 사는 읽기 URL, `playback-infra` 의 `upload.UploadMediaUrls` 가 upload-app `UploadQueries.media` 로 구현, M5 P6). 유스케이스 `service.PlaybackEngine`(채널마다 잠금 + 메모리 `Timeline`, 변경마다 자기 트랜잭션, 커밋 뒤 실패하지 않는 상태 만들기(업로드 정보 조회 실패는 빼고 보냄)·타이머 다시 걸기·버전·발행. 곡 끝 타이머만 믿지 않는다: 모든 변경 뒤 다시 걸고, 1초마다 "끝났는데 재생 중"인 채널을 넘기는 점검(실패하면 30초까지 지수 백오프). 점유도 알림만 믿지 않는다(M5 P6 판정 R37): 같은 점검이 아는 채널마다 타임라인의 점유와 `ChannelAudience.isOccupied` 를 비교해 다르면 청중 쪽을 적용하고, 실패한 점유 변경은 같은 백오프로 다시 맞춘다. 낡은 점유로 곡 끝이 오면 넘기지 않고 비운다. 첫 조회는 저장소를 읽기만 한다. 닫힌(회수·반납) 채널은 그 실행 동안 `PLY-010`), `service.QueueService`(작업실 큐), `service.HallPlaylistService`(홀, 관리자), `service.PlaybackActors`(HTTP 호출자 → `Actor`), `service.PlaybackMediaService`(미디어 URL: 그 채널 청중·관리자만, R9). 결과 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터).
-- **infrastructure** `playback.infrastructure`: 테이블 `playback_channel`·`playback_item`(Flyway `V8__playback.sql`, `(channel_id, position)` 유니크는 deferrable), `persistence.PlaybackJpaConfig`, JPA 엔티티·손 매퍼·`PlaybackChannelRepositoryImpl`, `soundcloud.SoundCloudConfig`(공개 oEmbed, API 키 없음, 연결·본문 전체 3초, PLY-014/015), `scheduler.ExecutorPlaybackScheduler`(타이머 스레드 하나 → 가상 스레드), `studio.*`, `world.*`, `upload.*`(M5 P6).
+- **application** `playback.application`: 포트 `repository.PlaybackChannelRepository`(채널 행 `FOR UPDATE` 잠금 + 곡), `port.ChannelAudience`, `port.StudioDirectoryView`, `port.UploadLookup`, `port.PlaybackPublisher`(채널 잠금 아래 버전 순서로 불림: 큐에 넣고 바로 돌아간다), `port.PlaybackScheduler`(곡 끝 타이머), `port.SoundCloudMetadata`, `port.PlaybackMembers`(호출자 이름·역할, M5 P5), `port.MediaUrls`(업로드 곡의 짧게 사는 읽기 URL, `playback-infra` 의 `library.LibraryMediaUrls` 가 library-app `TrackQueries.media` 로 구현, M5 P6). 유스케이스 `service.PlaybackEngine`(채널마다 잠금 + 메모리 `Timeline`, 변경마다 자기 트랜잭션, 커밋 뒤 실패하지 않는 상태 만들기(업로드 정보 조회 실패는 빼고 보냄)·타이머 다시 걸기·버전·발행. 곡 끝 타이머만 믿지 않는다: 모든 변경 뒤 다시 걸고, 1초마다 "끝났는데 재생 중"인 채널을 넘기는 점검(실패하면 30초까지 지수 백오프). 점유도 알림만 믿지 않는다(M5 P6 판정 R37): 같은 점검이 아는 채널마다 타임라인의 점유와 `ChannelAudience.isOccupied` 를 비교해 다르면 청중 쪽을 적용하고, 실패한 점유 변경은 같은 백오프로 다시 맞춘다. 낡은 점유로 곡 끝이 오면 넘기지 않고 비운다. 첫 조회는 저장소를 읽기만 한다. 닫힌(회수·반납) 채널은 그 실행 동안 `PLY-010`), `service.QueueService`(작업실 큐), `service.HallPlaylistService`(홀, 관리자), `service.PlaybackActors`(HTTP 호출자 → `Actor`), `service.PlaybackMediaService`(미디어 URL: 그 채널 청중·관리자만, R9). 결과 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터).
+- **infrastructure** `playback.infrastructure`: 테이블 `playback_channel`·`playback_item`(Flyway `V8__playback.sql`, `(channel_id, position)` 유니크는 deferrable), `persistence.PlaybackJpaConfig`, JPA 엔티티·손 매퍼·`PlaybackChannelRepositoryImpl`, `soundcloud.SoundCloudConfig`(공개 oEmbed, API 키 없음, 연결·본문 전체 3초, PLY-014/015), `scheduler.ExecutorPlaybackScheduler`(타이머 스레드 하나 → 가상 스레드), `studio.*`, `world.*`, `library.*`(M5 P6).
 
 M12 K2Q의 `QueuePolicy`는 studio가 아닌 **playback** 소유다. `V16__playback_queue_policy.sql`은 `playback_channel.queue_policy NOT NULL DEFAULT 'ANYONE'` 및 `ANYONE`/`OWNER_AND_REGULARS` 체크를 추가한다. `StudioDirectoryView` → `PlaybackStudioDirectory` → studio-app `StudioRegularsService.isRegular`로 현재 단골 여부를 읽는다(기존 `playback → studio`). `PlaybackPermissions`는 제한 정책에서 남의 곡 삭제·건너뛰기와 모든 순서 변경을 방 안 주인·단골로 제한하고, 자기 곡 삭제·건너뛰기 및 공개 작업실 규칙은 유지한다. 주인 전용 `PUT /api/studios/{id}/playback/queue-policy`는 204, HTTP 상태 `queuePolicy`와 실시간 `PlaybackState.queue_policy`(필드 6)에 정책을 싣는다.
 
-## upload (M5 P2 에서 구현)
+## library — Track과 가방 (ADR-0035)
 
-허용 방향 `upload → identity`: 주인은 upload 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. identity 에서 쓰는 것은 탈퇴 이벤트 하나다. `playback → upload`(M5 P4–P6): playback-infra 가 upload-app 의 `UploadQueries`(`find`, `media`)와 `UploadDeleted` 를 쓴다. upload 는 playback 을 모른다.
+허용 방향 `library → identity`: 주인은 library 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. identity 에서 쓰는 것은 탈퇴 이벤트 하나다. `playback → library`(M5 P4–P6): playback-infra 가 library-app 의 `TrackQueries`(`find`, `media`)와 `TrackDeleted` 를 쓴다. library-infra는 playback-app을 호출한다. 양방향 파트너십이지만 Gradle 모듈과 Spring bean 그래프는 비순환이다.
 
-- **모듈** `:upload:upload-domain`(→ `shared-kernel`), `:upload:upload-app`(→ 자기 domain, `shared-kernel`. `java-test-fixtures`: 코드로 만드는 작은 mp3 `Mp3Fixtures`, `InMemoryUploadRepository`, `FakeObjectStore`), `:upload:upload-infra`(→ 자기 app·domain, `setting:database`, `shared:storage`, `identity-app`, ID3 라이브러리 jaudiotagger), `:upload:upload-api`(컨트롤러·OpenAPI, `runtimeOnly(upload-infra)`). `runnable:server → upload-api`(테스트만 `→ upload-app` 과 그 test fixtures).
-- **domain** `upload.domain`(불변 record): `Upload`(애그리거트, `UploadId` UUID v7, 주인 `MemberId`, `UploadTitle` 1–100 코드 포인트 `UPL-006`, `Cover` jpg/png/webp 2MB `UPL-007`, `AudioFacts` 길이·LAME 인코더 지연/패딩, 객체 키), `StorageQuota`(mp3 + 커버 합 200MB `UPL-003`), `UploadLimits`, `UploadErrorCode`(`UPL-001`–`008` 중 `UPL-005`는 폐기).
-- **application** `upload.application`: 포트 `repository.UploadRepository`(쓰기·조회 + 주인별 잠금 `lockOwner` + 객체 삭제 대기열), `port.ObjectStore`(`put`·`delete`·`readUrl` → `ReadUrl`(URL, 만료 시각)), `port.ObjectWriteJournal`(업로드 쓰기 의도), `port.ObjectRemovals`(커밋 후 삭제·재시도), `port.Mp3Probe`(프레임·길이·ID3). 유스케이스 `service.UploadService`(`upload`·`update`·`replaceCover`·`delete`·`deleteAllOf`·`removeQueuedObjects`. 쓰기는 `REQUIRES_NEW` 트랜잭션), `service.UploadQueries`(`mine`·`find`·`coverUrl`·`media`, 읽기 URL 1시간). 이벤트 `event.UploadDeleted(uploadId, ownerId)`(지우는 트랜잭션 안에서 발행, 받는 쪽은 AFTER_COMMIT).
-- **infrastructure** `upload.infrastructure`: `uploads` 테이블(Flyway `V9__upload.sql`), `persistence.UploadRepositoryImpl`(잠금 = PostgreSQL advisory lock `UPL\1` + 주인 해시, 삭제 대기열 메서드는 공유 `ObjectRemovalQueue`로 위임), `mp3.FileMp3Probe`·`MpegFrameScanner`(mp3 검사·ID3), `storage.StorageUploadObjects`·`StorageUploadWriteJournal`·`StorageUploadRemovals`(업로드 포트를 shared:storage로 구현), `UploadStoredObjectReferences`(현재 upload 행이 가리키는 키인지 확인하는 공유 SPI 구현), `identity.UploadAccountDeletionCleanup`(`UserDeletedEvent` AFTER_COMMIT → `deleteAllOf`).
-- **api** `upload.api`: `UploadApi` ← `UploadController`(`POST /api/uploads` multipart, `GET /api/me/uploads`, `PATCH /api/uploads/{id}`, `PUT /api/uploads/{id}/cover`, `DELETE /api/uploads/{id}`. 업로드 10/시간, 수정·커버·삭제 합쳐 30/분), `LocalStorageController`(`GET /api/storage/local/**`, 서명만으로 허용 — 보안 체인의 `permitAll`, `Range` → 206, OpenAPI 밖). 업로드 API는 항상 등록되고 로컬 저장소 컨트롤러는 `loft.storage.kind=local`일 때 등록된다.
-- **업로드 흐름(판정 R8)**: 서버를 거친다. 서블릿 컨테이너가 multipart 본문을 먼저 디스크에 받고(파일 21MiB·요청 24MiB, 넘으면 `COM-413`), 유스케이스가 mp3 를 임시 파일로 복사하며 20MiB + 1 바이트에서 멈추고(`UPL-002`), mp3 검사·태그·용량 사전 검사 → 객체 쓰기 의도(`ObjectWriteJournal`) 독립 커밋 → 객체 저장 → 짧은 트랜잭션(주인 잠금 `lockOwner` → 용량 재검사 → 행 추가·flush → 의도 `claim`; 커버 교체도 update·삭제 예약 뒤 claim). 저장소 실패는 `UPL-008` 이고 행이 없다. 정리(스위퍼)가 의도를 먼저 가져갔으면 `claim` 이 모자라 `UPL-008`(TD-024). 실패한 업로드가 이미 저장한 객체는 바로 지우고, 못 지우면 대기열에 넣는다. 객체 키는 재사용하지 않는다(커버 키에 매번 새 `token`). 지운 업로드·바꾼 커버의 객체는 같은 트랜잭션에서 대기열에 들어가고 커밋 직후 그 요청의 키만 지운다. 남은 대기열은 스위퍼가 지우며, 살아 있는 행이 아직 가리키는 키는 지우지 않고 대기열에서만 뺀다.
+- **모듈** `:library:library-domain`(→ `shared-kernel`), `:library:library-app`(→ 자기 domain, `shared-kernel`. `java-test-fixtures`: 코드로 만드는 작은 mp3 `Mp3Fixtures`, `InMemoryTrackRepository`, `FakeTrackFiles`), `:library:library-infra`(→ 자기 app·domain, `setting:database`, `shared:storage`, `identity-app`, ID3 라이브러리 jaudiotagger), `:library:library-api`(컨트롤러·OpenAPI, `runtimeOnly(library-infra)`). `runnable:server → library-api`(테스트만 `→ library-app` 과 그 test fixtures).
+- **domain** `library.domain`(불변 record): `Track`(애그리거트, `TrackId` UUID v7, 주인 `MemberId`, `TrackTitle` 1–100 코드 포인트 `UPL-006`, `Cover` jpg/png/webp 2MB `UPL-007`, `AudioFacts` 길이·LAME 인코더 지연/패딩, 객체 키), `StorageQuota`(mp3 + 커버 합 200MB `UPL-003`), `TrackLimits`, `TrackErrorCode`(`UPL-001`–`008` 중 `UPL-005`는 폐기).
+- **application** `library.application`: 포트 `repository.TrackRepository`(쓰기·조회 + 주인별 잠금 `lockOwner` + 객체 삭제 대기열), `port.TrackFiles`(`put`·`delete`·`readUrl` → `TrackReadUrl`(URL, 만료 시각)), `port.TrackWriteJournal`(업로드 쓰기 의도), `port.TrackObjectRemovals`(커밋 후 삭제·재시도), `port.Mp3Probe`(프레임·길이·ID3). 유스케이스 `service.TrackService`(`upload`·`update`·`replaceCover`·`delete`·`deleteAllOf`·`removeQueuedObjects`. 쓰기는 `REQUIRES_NEW` 트랜잭션), `service.TrackQueries`(`mine`·`find`·`coverUrl`·`media`, 읽기 URL 1시간). 이벤트 `event.TrackDeleted(uploadId, ownerId)`(지우는 트랜잭션 안에서 발행, 받는 쪽은 AFTER_COMMIT).
+- **infrastructure** `library.infrastructure`: `library_tracks` 테이블(V9에서 생성, V35에서 표·인덱스·제약 이름 변경), `persistence.TrackRepositoryImpl`(잠금 = PostgreSQL advisory lock `UPL\1` + 주인 해시, 삭제 대기열 메서드는 공유 `ObjectRemovalQueue`로 위임), `mp3.FileMp3Probe`·`MpegFrameScanner`(mp3 검사·ID3), `storage.StorageTrackFiles`·`StorageTrackWriteJournal`·`StorageTrackRemovals`(업로드 포트를 shared:storage로 구현), `TrackStoredObjectReferences`(현재 Track 행이 가리키는 키인지 확인하는 공유 SPI 구현), `identity.TrackAccountDeletionCleanup`(`UserDeletedEvent` AFTER_COMMIT → `deleteAllOf`).
+- **api** `library.api`: `UploadApi` ← `UploadController`(`POST /api/uploads` multipart, `GET /api/me/uploads`, `PATCH /api/uploads/{id}`, `PUT /api/uploads/{id}/cover`, `DELETE /api/uploads/{id}`. 업로드 10/시간, 수정·커버·삭제 합쳐 30/분). 업로드 API는 항상 등록된다. 공유 저장소의 `LocalStorageController`는 `loft.storage.kind=local`일 때 등록되며 `/api/storage/local/**`는 서명만으로 permitAll·Range 206·OpenAPI 밖을 유지한다.
+- **업로드 흐름(판정 R8)**: 서버를 거친다. 서블릿 컨테이너가 multipart 본문을 먼저 디스크에 받고(파일 21MiB·요청 24MiB, 넘으면 `COM-413`), 유스케이스가 mp3 를 임시 파일로 복사하며 20MiB + 1 바이트에서 멈추고(`UPL-002`), mp3 검사·태그·용량 사전 검사 → 객체 쓰기 의도(`TrackWriteJournal`) 독립 커밋 → 객체 저장 → 짧은 트랜잭션(주인 잠금 `lockOwner` → 용량 재검사 → 행 추가·flush → 의도 `claim`; 커버 교체도 update·삭제 예약 뒤 claim). 저장소 실패는 `UPL-008` 이고 행이 없다. 정리(스위퍼)가 의도를 먼저 가져갔으면 `claim` 이 모자라 `UPL-008`(TD-024). 실패한 업로드가 이미 저장한 객체는 바로 지우고, 못 지우면 대기열에 넣는다. 객체 키는 재사용하지 않는다(커버 키에 매번 새 `token`). 지운 업로드·바꾼 커버의 객체는 같은 트랜잭션에서 대기열에 들어가고 커밋 직후 그 요청의 키만 지운다. 남은 대기열은 스위퍼가 지우며, 살아 있는 행이 아직 가리키는 키는 지우지 않고 대기열에서만 뺀다.
 
-M12 K1의 작은 이미지 객체와 객체 저장소는 `shared:storage`로 추출했다(PR A). upload BC와 `uploads` 테이블, 업로드 HTTP/API·오류 코드는 유지한다. PR B에서 나머지 upload BC를 library의 Track으로 옮긴다.
+가방은 기존 library 모델·폴더·소속·SoundCloud 항목을 유지한다. `LibraryService`는 같은 app의 `TrackQueries`를 직접 호출하며 `LibraryUploads`/`UploadLibrary` 브리지는 없다. `TrackLibraryCleanup`은 `TrackDeleted`를 AFTER_COMMIT(fallbackExecution=true)에 받아 `LibraryService.uploadDeleted`의 REQUIRES_NEW 트랜잭션으로 가방 항목을 지운다. 기존 커밋 경계를 그대로 유지한다.
+
+객체 저장소는 `shared:storage` 소유다. `/api/storage/local/**`는 library-api가 아닌 shared storage의 숨긴 컨트롤러가 제공한다. `UploadApi`·요청/응답 타입은 고정 HTTP·OpenAPI 계약 이름으로 유지하며 UPL- 오류는 `TrackErrorCode`의 wire 예외다.
 
 ## 공유 커널 (`shared`)
 
@@ -193,13 +193,13 @@ M12 K1의 작은 이미지 객체와 객체 저장소는 `shared:storage`로 추
 
 - 위치: `apps/server/shared/storage`, jar `loft-storage`, 패키지 `com.jeeklee.loft.shared.storage..`. BC가 아닌 Spring 인프라 모듈이며 `shared:kernel`·`shared:setting:database`에만 의존한다. `<bc>-infra`와 `runnable:server`에서만 사용한다(Gradle `loft.module-boundaries`, ArchUnit `STORAGE_IS_INFRASTRUCTURE`; domain/app/api/커널은 참조 금지).
 - 담는 것: `ObjectStore`·local/OCI 어댑터·설정, `SignedLocalObjects`·`LocalStorageController`, `ObjectWriteJournal`, `ObjectRemovalQueue`, `ImageObjects`, `ObjectRemovals`·`ObjectRemovalSweeper`, OCI instance-principal builder·PAR cleanup. BC의 형식 검사·quota·참조 정책은 담지 않는다.
-- `StoredObjectReferences.inUse(key)` SPI는 0개 이상 구현 빈을 받는다. 하나라도 true면 객체를 지우지 않고 대기열에서만 뺀다. upload-infra는 기존 `Upload.uploadOf(key)` → 행 조회 → `objectKeys().contains(key)`를 그대로 구현한다. 문 사진 키는 재사용하지 않으므로 studio 구현은 필요 없다.
-- V34는 `upload_object_removals` → `storage_object_removals`, `image_write_intents` → `storage_write_intents`와 PK·인덱스 이름만 바꾼다. `uploads`는 유지한다. 기록 → PUT → 참조 트랜잭션 claim, 실패 정리, 1시간 유예·100개 배치·`FOR UPDATE SKIP LOCKED`는 유지한다. 문 사진은 독립 기록 뒤 저널 행 잠금을 잡고 참조 커밋 때 confirm한다.
+- `StoredObjectReferences.inUse(key)` SPI는 0개 이상 구현 빈을 받는다. 하나라도 true면 객체를 지우지 않고 대기열에서만 뺀다. library-infra는 `Track.trackOf(key)` → 행 조회 → `objectKeys().contains(key)`를 그대로 구현한다. 문 사진 키는 재사용하지 않으므로 studio 구현은 필요 없다.
+- V34는 `upload_object_removals` → `storage_object_removals`, `image_write_intents` → `storage_write_intents`와 PK·인덱스 이름만 바꾼다. V35는 별도로 `uploads`를 `library_tracks`로 바꾼다. 기록 → PUT → 참조 트랜잭션 claim, 실패 정리, 1시간 유예·100개 배치·`FOR UPDATE SKIP LOCKED`는 유지한다. 문 사진은 독립 기록 뒤 저널 행 잠금을 잡고 참조 커밋 때 confirm한다.
 - 경로 `/api/storage/local/**`(서명만으로 permitAll, Range 206, OpenAPI 밖), `loft.storage.*`·환경 변수, `loft.upload.removal-sweep-interval`(기본 10분), 키 `uploads/<owner>/<id>.mp3`·`covers/<id>-<token>.<ext>`·`door-photos/<studioId>/<version>.png`와 잠금 키는 그대로다.
 
 ## BC 가 아닌 최상위 패키지
 
-BC 슬라이스는 위 **11개 BC 패키지 + `admin` + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
+BC 슬라이스는 위 **10개 BC 패키지 + `admin` + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
 아래 두 패키지는 BC 가 아니며 BC 슬라이스 규칙(`BC_SLICES_RESPECT_CONTEXT_MAP`) 밖에 있다. 여기에 BC 코드를 두지 않는다.
 
 | 패키지 | 무엇 | 이 패키지가 의존할 수 있는 것 | 이 패키지를 의존할 수 있는 것 |
@@ -222,7 +222,7 @@ graph LR
   admin --> playback
   studio --> identity
   playback --> studio
-  playback --> upload
+  playback --> library
   playback --> identity
   playback --> world
   voice --> world
@@ -231,10 +231,9 @@ graph LR
   moderation --> studio
   world --> identity
   world --> studio
-  upload --> identity
+  library --> identity
   bulletin --> identity
   library --> playback
-  library --> upload
   social --> identity
   social --> studio
   social --> moderation

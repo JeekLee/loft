@@ -3,10 +3,10 @@ package com.jeeklee.loft.library;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
+import com.jeeklee.loft.library.application.service.*;
 import com.jeeklee.loft.library.application.service.LibraryService;
+import com.jeeklee.loft.library.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.support.*;
-import com.jeeklee.loft.upload.application.service.*;
-import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
 import java.io.ByteArrayInputStream;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -28,7 +28,7 @@ class LibraryPersistenceIT {
     UserRepository users;
 
     @Autowired
-    UploadService uploads;
+    TrackService uploads;
 
     @LocalServerPort
     int port;
@@ -65,10 +65,10 @@ class LibraryPersistenceIT {
         assertThat(countVersion("library_item", itemsVersion)).isEqualTo(1000);
         assertThat(countVersion("library_membership", membershipsVersion)).isEqualTo(200000);
         var upload = uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.common.MemberId(owner.toString()),
+                new com.jeeklee.loft.library.domain.model.common.MemberId(owner.toString()),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(100)),
                 "new.mp3",
-                new UploadMeta("new upload"),
+                new TrackMeta("new upload"),
                 null);
         UUID second = jdbc.queryForObject("SELECT id FROM loft.library_folder WHERE name='folder-2'", UUID.class);
         var unused = library.rename(owner, second, "after upload");
