@@ -7,7 +7,7 @@ import com.jeeklee.loft.studio.application.event.StudioLockChanged;
 import com.jeeklee.loft.studio.application.event.StudioRenamed;
 import com.jeeklee.loft.studio.application.event.StudioReturned;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
-import com.jeeklee.loft.studio.domain.model.StudioId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
 import com.jeeklee.loft.world.domain.model.FloorId;

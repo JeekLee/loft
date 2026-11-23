@@ -2,7 +2,7 @@ package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
-import com.jeeklee.loft.studio.domain.model.DoorPhoto;
+import com.jeeklee.loft.studio.domain.model.studio.DoorPhoto;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;

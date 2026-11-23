@@ -1,6 +1,6 @@
 package com.jeeklee.loft.studio.application.repository;
 
-import com.jeeklee.loft.studio.domain.model.FloorNumber;
+import com.jeeklee.loft.studio.domain.model.studio.FloorNumber;
 import java.time.Instant;
 import java.util.List;
 

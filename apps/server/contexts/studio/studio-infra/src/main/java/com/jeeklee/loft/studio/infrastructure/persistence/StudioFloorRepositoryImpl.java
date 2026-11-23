@@ -1,7 +1,7 @@
 package com.jeeklee.loft.studio.infrastructure.persistence;
 
 import com.jeeklee.loft.studio.application.repository.StudioFloorRepository;
-import com.jeeklee.loft.studio.domain.model.FloorNumber;
+import com.jeeklee.loft.studio.domain.model.studio.FloorNumber;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Repository;

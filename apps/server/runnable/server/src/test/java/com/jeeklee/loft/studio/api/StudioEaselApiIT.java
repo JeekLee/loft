@@ -116,7 +116,7 @@ class StudioEaselApiIT {
         for (String missing : new String[] {"public-1", "unknown"})
             assertThat(http.get("/api/studios/" + missing + "/easel", outsider).statusCode())
                     .isEqualTo(404);
-        var studio = queries.active(new com.jeeklee.loft.studio.domain.model.StudioId(id))
+        var studio = queries.active(new com.jeeklee.loft.studio.domain.model.studio.StudioId(id))
                 .orElseThrow();
         allocation.returnStudio(java.util.Objects.requireNonNull(studio.ownerId()));
         assertThat(http.get(path, outsider).statusCode()).isEqualTo(404);

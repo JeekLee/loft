@@ -1,6 +1,9 @@
 package com.jeeklee.loft.studio.application.repository;
 
-import com.jeeklee.loft.studio.domain.model.*;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.regulars.StudioRegulars;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+
 
 public interface StudioRegularsRepository {
     /** Serializes changes with other writers for this studio until transaction commit. */

@@ -3,8 +3,8 @@ package com.jeeklee.loft.studio.domain.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.studio.domain.model.FloorNumber;
-import com.jeeklee.loft.studio.domain.model.FloorSlot;
+import com.jeeklee.loft.studio.domain.model.studio.FloorNumber;
+import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;

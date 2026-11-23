@@ -1,10 +1,17 @@
 package com.jeeklee.loft.studio.application.service;
 
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
+import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
+import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
+import com.jeeklee.loft.studio.domain.model.studio.Studio;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.studio.application.port.DoorPhotoStore;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
-import com.jeeklee.loft.studio.domain.model.*;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;

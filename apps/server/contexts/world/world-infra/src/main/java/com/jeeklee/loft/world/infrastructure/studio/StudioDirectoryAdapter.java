@@ -4,8 +4,8 @@ import com.jeeklee.loft.studio.application.service.PasswordCheck;
 import com.jeeklee.loft.studio.application.service.StudioAccessService;
 import com.jeeklee.loft.studio.application.service.StudioQueries;
 import com.jeeklee.loft.studio.application.service.StudioView;
-import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.StudioId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.world.application.command.EntryGrant;
 import com.jeeklee.loft.world.application.port.OwnStudios;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
@@ -55,7 +55,7 @@ public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords,
     @Override
     public Optional<String> allocatedTo(ParticipantId owner) {
         return queries.ownedActive(new MemberId(owner.value()))
-                .filter(view -> view.kind() == com.jeeklee.loft.studio.domain.model.StudioKind.ALLOCATED)
+                .filter(view -> view.kind() == com.jeeklee.loft.studio.domain.model.studio.StudioKind.ALLOCATED)
                 .map(view -> view.studioId().value());
     }
 

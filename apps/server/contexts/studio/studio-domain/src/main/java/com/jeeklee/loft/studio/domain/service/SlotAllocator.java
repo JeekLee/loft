@@ -1,8 +1,8 @@
 package com.jeeklee.loft.studio.domain.service;
 
-import com.jeeklee.loft.studio.domain.model.FloorNumber;
-import com.jeeklee.loft.studio.domain.model.FloorSlot;
-import com.jeeklee.loft.studio.domain.model.SlotNumber;
+import com.jeeklee.loft.studio.domain.model.studio.FloorNumber;
+import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
+import com.jeeklee.loft.studio.domain.model.studio.SlotNumber;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;

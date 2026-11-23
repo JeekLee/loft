@@ -1,9 +1,9 @@
 package com.jeeklee.loft.studio.infrastructure.persistence;
 
-import com.jeeklee.loft.studio.domain.model.DoorPlateColor;
-import com.jeeklee.loft.studio.domain.model.StudioDesign;
-import com.jeeklee.loft.studio.domain.model.StudioKind;
-import com.jeeklee.loft.studio.domain.model.StudioStatus;
+import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
+import com.jeeklee.loft.studio.domain.model.studio.StudioDesign;
+import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
+import com.jeeklee.loft.studio.domain.model.studio.StudioStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

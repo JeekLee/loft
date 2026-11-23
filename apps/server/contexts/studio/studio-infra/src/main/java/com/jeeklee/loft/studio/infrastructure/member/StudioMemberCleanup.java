@@ -3,7 +3,7 @@ package com.jeeklee.loft.studio.infrastructure.member;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.studio.application.service.StudioBanService;
 import com.jeeklee.loft.studio.application.service.StudioRegularsService;
-import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;

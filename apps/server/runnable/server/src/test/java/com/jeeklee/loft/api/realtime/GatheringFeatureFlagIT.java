@@ -44,7 +44,7 @@ class GatheringFeatureFlagIT {
     void everyRouteIsAbsentNoPushAndVisitIsUnknownCommand() throws Exception {
         var http = new LoftHttp(port);
         var user = new MessageItSupport(http).login("owner@example.com", "사장님");
-        var member = new com.jeeklee.loft.studio.domain.model.MemberId(user.id().toString());
+        var member = new com.jeeklee.loft.studio.domain.model.common.MemberId(user.id().toString());
         var studio = allocations.approve(applications.submit(member, "이젤", ""), member);
         assertThat(http.get("/api/studios/" + studio.studioId().value() + "/easel", user.cookie())
                         .statusCode())

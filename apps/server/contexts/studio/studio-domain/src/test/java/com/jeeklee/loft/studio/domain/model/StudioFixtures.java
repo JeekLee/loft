@@ -1,5 +1,12 @@
 package com.jeeklee.loft.studio.domain.model;
 
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
+import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
+import com.jeeklee.loft.studio.domain.model.studio.Studio;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+
 import java.time.Instant;
 
 final class StudioFixtures {

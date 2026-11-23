@@ -4,7 +4,7 @@ import com.jeeklee.loft.playback.application.service.QueueService;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.studio.application.event.StudioReturned;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
-import com.jeeklee.loft.studio.domain.model.StudioId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;

@@ -9,7 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
-import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.support.PlaybackAudienceTestConfig;

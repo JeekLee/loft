@@ -1,10 +1,10 @@
 package com.jeeklee.loft.studio.application.event;
 
-import com.jeeklee.loft.studio.domain.model.ApplicationId;
-import com.jeeklee.loft.studio.domain.model.FloorSlot;
-import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.StudioId;
-import com.jeeklee.loft.studio.domain.model.StudioName;
+import com.jeeklee.loft.studio.domain.model.application.ApplicationId;
+import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
 
 /** A studio decision; notification storage consumes BEFORE_COMMIT, external side effects AFTER_COMMIT. */
 public record StudioApplicationApproved(

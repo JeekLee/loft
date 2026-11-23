@@ -1,7 +1,7 @@
 package com.jeeklee.loft.studio.api.response;
 
 import com.jeeklee.loft.studio.application.service.StudioView;
-import com.jeeklee.loft.studio.domain.model.DoorPlateColor;
+import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** The viewer's own active studio ({@code MyStudio} in the web). */

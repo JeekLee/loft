@@ -1,4 +1,4 @@
-package com.jeeklee.loft.studio.domain.model;
+package com.jeeklee.loft.studio.domain.model.common;
 
 import com.jeeklee.loft.shared.id.Uuids;
 

@@ -10,7 +10,7 @@ import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.studio.application.port.MemberName;
-import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;

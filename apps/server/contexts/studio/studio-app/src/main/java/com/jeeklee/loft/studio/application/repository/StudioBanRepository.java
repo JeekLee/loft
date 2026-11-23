@@ -1,6 +1,8 @@
 package com.jeeklee.loft.studio.application.repository;
 
-import com.jeeklee.loft.studio.domain.model.*;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+
 import java.time.Instant;
 import java.util.Optional;
 

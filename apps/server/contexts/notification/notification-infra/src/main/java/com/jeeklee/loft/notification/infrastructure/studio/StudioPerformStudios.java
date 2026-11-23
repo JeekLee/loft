@@ -2,8 +2,8 @@ package com.jeeklee.loft.notification.infrastructure.studio;
 
 import com.jeeklee.loft.notification.application.port.PerformStudios;
 import com.jeeklee.loft.studio.application.service.StudioQueries;
-import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.StudioKind;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;

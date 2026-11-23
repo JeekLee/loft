@@ -1,7 +1,9 @@
 package com.jeeklee.loft.studio.infrastructure.persistence;
 
+import com.jeeklee.loft.studio.domain.model.announcement.StudioAnnouncement;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+
 import com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository;
-import com.jeeklee.loft.studio.domain.model.*;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Repository;

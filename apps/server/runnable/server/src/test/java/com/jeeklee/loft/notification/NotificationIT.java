@@ -1,5 +1,12 @@
 package com.jeeklee.loft.notification;
 
+import com.jeeklee.loft.studio.domain.model.application.ApplicationId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.Reason;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
+import com.jeeklee.loft.studio.domain.model.studio.Studio;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+
 import com.jeeklee.loft.notification.domain.model.common.UserId;
 import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
@@ -16,7 +23,6 @@ import com.jeeklee.loft.notification.application.port.NotificationPusher;
 import com.jeeklee.loft.notification.application.service.*;
 import com.jeeklee.loft.studio.application.event.*;
 import com.jeeklee.loft.studio.application.service.*;
-import com.jeeklee.loft.studio.domain.model.*;
 import com.jeeklee.loft.support.*;
 import java.sql.Timestamp;
 import java.time.*;

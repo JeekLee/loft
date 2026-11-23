@@ -333,7 +333,7 @@ class PlaybackRealtimeIT {
     void queuePolicyPersistsBroadcastsAndUsesRealRegularLookup() throws Exception {
         StudioTestClient ownerClient = inHall("policy-owner@example.com", "주인");
         StudioTestClient guest = inHall("policy-guest@example.com", "손님");
-        var owner = new com.jeeklee.loft.studio.domain.model.MemberId(ownerClient.selfId);
+        var owner = new com.jeeklee.loft.studio.domain.model.common.MemberId(ownerClient.selfId);
         var studio = allocation.approve(applications.submit(owner, "권한방", ""), ADMIN);
         var channel = ChannelId.studio(studio.studioId().value());
         ownerClient.rideTo("2");
@@ -364,7 +364,7 @@ class PlaybackRealtimeIT {
         queue.skip(visitor, channel, playing.id());
         assertThat(latestUntil(guest, state -> !state.hasNowPlaying()).getQueuePolicy())
                 .isEqualTo("OWNER_AND_REGULARS");
-        regulars.remove(owner, new com.jeeklee.loft.studio.domain.model.MemberId(guest.selfId));
+        regulars.remove(owner, new com.jeeklee.loft.studio.domain.model.common.MemberId(guest.selfId));
         var next = add(ownerClient, channel, "다음곡");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> queue.skip(visitor, channel, next.id()))
                 .isInstanceOf(com.jeeklee.loft.shared.exception.ForbiddenException.class);
@@ -377,8 +377,8 @@ class PlaybackRealtimeIT {
         StudioTestClient luna = inHall("luna@example.com", "루나");
         luna.rideTo("2");
         Thread.sleep(300);
-        com.jeeklee.loft.studio.domain.model.MemberId owner =
-                new com.jeeklee.loft.studio.domain.model.MemberId(luna.selfId);
+        com.jeeklee.loft.studio.domain.model.common.MemberId owner =
+                new com.jeeklee.loft.studio.domain.model.common.MemberId(luna.selfId);
         AllocatedStudio studio = allocation.approve(applications.submit(owner, "루나의 방", ""), ADMIN);
         String studioId = studio.studioId().value();
         ChannelId channel = ChannelId.studio(studioId);
@@ -435,8 +435,8 @@ class PlaybackRealtimeIT {
         assertThat(out.get(out.size() - 1).getScope().getFloorId()).isEqualTo("1");
     }
 
-    private static final com.jeeklee.loft.studio.domain.model.MemberId ADMIN =
-            new com.jeeklee.loft.studio.domain.model.MemberId(UUID.randomUUID().toString());
+    private static final com.jeeklee.loft.studio.domain.model.common.MemberId ADMIN =
+            new com.jeeklee.loft.studio.domain.model.common.MemberId(UUID.randomUUID().toString());
 
     // --- helpers
 

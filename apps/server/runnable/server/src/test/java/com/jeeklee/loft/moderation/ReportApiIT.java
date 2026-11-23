@@ -202,10 +202,10 @@ class ReportApiIT {
         assertThat(report(reporter, photoBody(studio)).statusCode()).isEqualTo(201);
         if (revoke)
             allocation.revoke(
-                    new com.jeeklee.loft.studio.domain.model.StudioId(studio),
-                    new com.jeeklee.loft.studio.domain.model.MemberId(admin.id()),
+                    new com.jeeklee.loft.studio.domain.model.studio.StudioId(studio),
+                    new com.jeeklee.loft.studio.domain.model.common.MemberId(admin.id()),
                     "회수");
-        else allocation.returnStudio(new com.jeeklee.loft.studio.domain.model.MemberId(owner.id()));
+        else allocation.returnStudio(new com.jeeklee.loft.studio.domain.model.common.MemberId(owner.id()));
         JsonNode subject = JSON.readTree(
                         http.get("/api/admin/reports", admin.session()).body())
                 .get("items")

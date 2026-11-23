@@ -1,12 +1,23 @@
 package com.jeeklee.loft.studio.application.service;
 
+import com.jeeklee.loft.studio.domain.model.announcement.AnnouncementBody;
+import com.jeeklee.loft.studio.domain.model.announcement.AnnouncementTitle;
+import com.jeeklee.loft.studio.domain.model.announcement.StudioAnnouncement;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
+import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
+import com.jeeklee.loft.studio.domain.model.studio.Studio;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
+import com.jeeklee.loft.studio.domain.model.studio.StudioStatus;
+
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged;
 import com.jeeklee.loft.studio.application.port.*;
 import com.jeeklee.loft.studio.application.repository.*;
-import com.jeeklee.loft.studio.domain.model.*;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;

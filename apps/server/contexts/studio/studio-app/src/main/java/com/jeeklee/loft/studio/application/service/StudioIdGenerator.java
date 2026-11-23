@@ -1,8 +1,8 @@
 package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.studio.application.port.StudioRandomPort;
-import com.jeeklee.loft.studio.domain.model.ApplicationId;
-import com.jeeklee.loft.studio.domain.model.StudioId;
+import com.jeeklee.loft.studio.domain.model.application.ApplicationId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
