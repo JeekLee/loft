@@ -3,7 +3,7 @@ package com.jeeklee.loft.voice.infrastructure.livekit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
-import com.jeeklee.loft.voice.domain.model.VoiceRoom;
+import com.jeeklee.loft.voice.domain.model.room.VoiceRoom;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.time.Duration;

@@ -1,8 +1,8 @@
 package com.jeeklee.loft.voice.application.port;
 
 import com.jeeklee.loft.voice.application.dto.VoiceToken;
-import com.jeeklee.loft.voice.domain.model.VoiceParticipant;
-import com.jeeklee.loft.voice.domain.model.VoiceRoom;
+import com.jeeklee.loft.voice.domain.model.room.VoiceParticipant;
+import com.jeeklee.loft.voice.domain.model.room.VoiceRoom;
 
 /**
  * Signs LiveKit join tokens. The grants are fixed: join this room, subscribe, publish the microphone only; no data,

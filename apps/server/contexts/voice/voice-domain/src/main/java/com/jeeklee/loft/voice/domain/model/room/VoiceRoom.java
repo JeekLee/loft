@@ -1,4 +1,4 @@
-package com.jeeklee.loft.voice.domain.model;
+package com.jeeklee.loft.voice.domain.model.room;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 

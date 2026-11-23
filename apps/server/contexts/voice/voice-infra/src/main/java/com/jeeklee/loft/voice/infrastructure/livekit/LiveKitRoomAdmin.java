@@ -1,7 +1,7 @@
 package com.jeeklee.loft.voice.infrastructure.livekit;
 
 import com.jeeklee.loft.voice.application.port.VoiceRoomAdmin;
-import com.jeeklee.loft.voice.domain.model.VoiceRoom;
+import com.jeeklee.loft.voice.domain.model.room.VoiceRoom;
 import io.livekit.server.RoomServiceClient;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
