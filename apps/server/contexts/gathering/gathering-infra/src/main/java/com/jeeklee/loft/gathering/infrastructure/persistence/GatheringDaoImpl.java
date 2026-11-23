@@ -21,7 +21,7 @@ class GatheringDaoImpl implements GatheringDao {
 
     @Override
     public List<StudioGathering> venue(String key) {
-        return jpa.findByVenueKey(key).stream()
+        return jpa.findByStudioId(key).stream()
                 .map(GatheringEntityMapper::toDomain)
                 .toList();
     }

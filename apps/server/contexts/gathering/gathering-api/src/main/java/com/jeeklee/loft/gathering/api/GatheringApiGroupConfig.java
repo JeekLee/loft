@@ -43,7 +43,7 @@ public class GatheringApiGroupConfig {
             required(schemas.get("GatheringVersion"), "version");
             var venue = schemas.get("VenueItem");
             if (venue != null) {
-                venue.addProperty("kind", new Schema<String>().type("string")._enum(List.of("STUDIO", "HALL")));
+                venue.addProperty("kind", new Schema<String>().type("string")._enum(List.of("STUDIO")));
                 venue.addProperty(
                         "studioKind", new Schema<String>().type("string")._enum(List.of("ALLOCATED", "PUBLIC")));
             }

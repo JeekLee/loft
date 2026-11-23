@@ -110,7 +110,7 @@ test('a disconnected owner form receives the real sixth scheduled refusal inline
   } finally { await releaseSocket(a.page); }
 });
 
-test('admin hall UI creation and allocated studio moderation push to an open hall board', async ({ browser, baseURL }) => {
+test('admin public studio UI creation and allocated studio moderation push to an open hall board', async ({ browser, baseURL }) => {
   const admin = await ApiSession.admin(), run = randomUUID().slice(0, 5);
   const a = await person(browser, baseURL, `관리${run}`, 'moderated-owner');
   const b = await person(browser, baseURL, `구경${run}`, 'moderated-guest');
@@ -123,16 +123,16 @@ test('admin hall UI creation and allocated studio moderation push to an open hal
   const page = track(await newPage(browser, baseURL));
   await devLogin(page, E2E_ADMIN_EMAIL); await page.goto('/admin');
   await page.getByRole('tab', { name: ko.admin.tabs.gatherings, exact: true }).click();
-  await page.getByRole('button', { name: /^1층 홀/u }).click();
+  await page.getByRole('button', { name: /^공개 작업실 1/u }).click();
   await page.getByRole('button', { name: ko.gathering.create, exact: true }).click();
-  const form = await fillGathering(page, gatheringForm(`홀 모임 ${run}`, await gatheringNow(a.page)));
+  const form = await fillGathering(page, gatheringForm(`공개 작업실 모임 ${run}`, await gatheringNow(a.page)));
   const created = page.waitForResponse(r => new URL(r.url()).pathname === '/api/admin/gatherings' && r.request().method() === 'POST');
   await form.getByRole('button', { name: ko.gathering.submit, exact: true }).click();
   const response = await created;
   expect(response.status()).toBe(201);
-  const hall = (await response.json()).gathering as { id: string; version: number };
+  const publicEvent = (await response.json()).gathering as { id: string; version: number };
   try {
-    await expect(row(board, hall.id)).toContainText(ko.gathering.here);
+    await expect(row(board, publicEvent.id).getByRole('button', { name: ko.gathering.visit })).toBeVisible();
     await page.getByRole('tab', { name: ko.admin.tabs.studios, exact: true }).click();
     await page.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: '이벤트 1개', exact: true }).click();
     const moderation = page.getByRole('dialog', { name: `${name} 이벤트`, exact: true });
@@ -140,7 +140,7 @@ test('admin hall UI creation and allocated studio moderation push to an open hal
     await page.getByRole('dialog', { name: ko.gathering.confirmTitle.takedown, exact: true }).getByRole('button', { name: ko.gathering.takedown, exact: true }).click();
     await expect(row(board, event.id)).toHaveCount(0);
     expect(b.navigations()).toBe(0);
-  } finally { await admin.ok('POST', `/api/admin/gatherings/${hall.id}/takedown`, { version: hall.version }); }
+  } finally { await admin.ok('POST', `/api/admin/gatherings/${publicEvent.id}/takedown`, { version: publicEvent.version }); }
 });
 
 test('stale editor refetches after a competing edit from another session tab via HTTP', async ({ browser, baseURL }) => {

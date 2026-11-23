@@ -37,6 +37,9 @@ class GatheringServiceTest {
         when(venues.owned(OWNER))
                 .thenReturn(Optional.of(new GatheringVenues.Studio(STUDIO, "ALLOCATED", 2, 1, "방", OWNER, true)));
         when(venues.owned(ADMIN)).thenReturn(Optional.empty());
+        when(venues.recorded("public-2"))
+                .thenReturn(
+                        Optional.of(new GatheringVenues.Studio("public-2", "PUBLIC", 1, 2, "공개 작업실 2", null, true)));
         when(venues.recorded(STUDIO))
                 .thenReturn(Optional.of(new GatheringVenues.Studio(STUDIO, "ALLOCATED", 2, 1, "방", OWNER, true)));
         when(members.exists(OWNER)).thenReturn(true);
@@ -159,13 +162,16 @@ class GatheringServiceTest {
 
     @Test
     void ownerCannotMutateAnothersVenueAndAdminOnlyManagesFixedVenues() {
+        error(
+                () -> service.create(ADMIN, "hall", true, command("22:00", "23:00")),
+                GatheringErrorCode.VENUE_NOT_MANAGEABLE);
         error(() -> service.create(OWNER, "other", false, command("22:00", "23:00")), GatheringErrorCode.NOT_ALLOWED);
         error(
                 () -> service.create(ADMIN, STUDIO, true, command("22:00", "23:00")),
                 GatheringErrorCode.VENUE_NOT_MANAGEABLE);
-        var hall = service.create(ADMIN, "hall", true, command("22:00", "23:00"));
-        assertThat(hall.ownerId()).isNull();
-        assertThat(hall.notifyFriends()).isFalse();
+        var publicEvent = service.create(ADMIN, "public-2", true, command("22:00", "23:00"));
+        assertThat(publicEvent.ownerId()).isNull();
+        assertThat(publicEvent.notifyFriends()).isFalse();
     }
 
     @Test
@@ -196,10 +202,11 @@ class GatheringServiceTest {
     @Test
     void ownerDeletionLeavesAdminGatheringsAndFinishedHistory() {
         var live = create("21:00", "21:30");
-        var hall = service.create(ADMIN, "hall", true, command("22:00", "23:00"));
+        var publicEvent = service.create(ADMIN, "public-2", true, command("22:00", "23:00"));
         service.deleteOwner(OWNER);
         assertThat(memory.find(live.id().value()).orElseThrow().cancelReason()).isEqualTo(CancelReason.OWNER_DELETED);
-        assertThat(memory.find(hall.id().value()).orElseThrow().cancelReason()).isNull();
+        assertThat(memory.find(publicEvent.id().value()).orElseThrow().cancelReason())
+                .isNull();
     }
 
     @Test
@@ -211,8 +218,6 @@ class GatheringServiceTest {
         service.end(OWNER, g.id().value(), false, 0);
         assertThat(service.studioToVisit(g.id().value())).isEmpty();
         assertThat(service.studioToVisit("missing")).isEmpty();
-        var hall = service.create(ADMIN, "hall", true, command("22:00", "23:00"));
-        assertThat(service.studioToVisit(hall.id().value())).isEmpty();
     }
 
     @Test
@@ -247,17 +252,17 @@ class GatheringServiceTest {
     }
 
     @Test
-    void adminVenueClockSpansAllThreeVenues() {
+    void adminVenueClockSpansBothPublicStudios() {
         when(venues.recorded("public-1"))
                 .thenReturn(
                         Optional.of(new GatheringVenues.Studio("public-1", "PUBLIC", 1, 1, "공개 작업실 1", null, true)));
-        service.create(ADMIN, "hall", true, command("23:00", "23:30"));
+        service.create(ADMIN, "public-2", true, command("23:00", "23:30"));
         var first = service.create(ADMIN, "public-1", true, command("22:00", "22:30"));
         var queries = new GatheringQueries(memory, venues, friends, service, clock);
         var result = queries.venues(ADMIN);
         assertThat(result.items())
                 .extracting(GatheringQueries.VenueCount::venue)
-                .containsExactly("hall", "public-1", "public-2");
+                .containsExactly("public-1", "public-2");
         assertThat(result.serverNow()).isEqualTo(NOW);
         assertThat(result.nextChangeAt()).isEqualTo(first.schedule().startsAt());
         service.cancel(ADMIN, first.id().value(), true, 0);

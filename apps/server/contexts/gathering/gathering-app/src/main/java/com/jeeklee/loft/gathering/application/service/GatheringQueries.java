@@ -4,9 +4,7 @@ import com.jeeklee.loft.gathering.application.dao.GatheringDao;
 import com.jeeklee.loft.gathering.application.port.*;
 import com.jeeklee.loft.gathering.domain.exception.GatheringErrorCode;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringState;
-import com.jeeklee.loft.gathering.domain.model.gathering.HallVenue;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
-import com.jeeklee.loft.gathering.domain.model.gathering.StudioVenue;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.*;
 import java.util.*;
@@ -66,7 +64,7 @@ public class GatheringQueries {
 
     public Page admin(UUID user, String key, boolean past) {
         service.requireAdmin(user);
-        if (!Set.of("hall", "public-1", "public-2").contains(key))
+        if (!Set.of("public-1", "public-2").contains(key))
             throw ExceptionCreator.create(GatheringErrorCode.VENUE_NOT_MANAGEABLE);
         return managed(user, key, past, true, false);
     }
@@ -139,13 +137,9 @@ public class GatheringQueries {
     }
 
     public GatheringItem item(UUID user, StudioGathering g, boolean privateView, boolean owner, Instant now) {
-        GatheringItem.VenueItem venue;
-        if (g.venue() instanceof HallVenue) venue = new GatheringItem.VenueItem("HALL", null, null, null, null, null);
-        else {
-            var s = venues.recorded(g.venue().key())
-                    .orElseThrow(() -> ExceptionCreator.create(GatheringErrorCode.NOT_FOUND));
-            venue = new GatheringItem.VenueItem("STUDIO", s.id(), s.kind(), s.floor(), s.slot(), s.name());
-        }
+        var s = venues.recorded(g.venue().key())
+                .orElseThrow(() -> ExceptionCreator.create(GatheringErrorCode.NOT_FOUND));
+        var venue = new GatheringItem.VenueItem("STUDIO", s.id(), s.kind(), s.floor(), s.slot(), s.name());
         return new GatheringItem(
                 g.id().value(),
                 venue,
@@ -176,7 +170,7 @@ public class GatheringQueries {
         service.requireAdmin(user);
         var now = clock.instant();
         List<StudioGathering> all = new ArrayList<>();
-        var items = List.of("hall", "public-1", "public-2").stream()
+        var items = List.of("public-1", "public-2").stream()
                 .map(key -> {
                     var gs = dao.venue(key);
                     all.addAll(gs);
@@ -202,8 +196,7 @@ public class GatheringQueries {
     public Map<String, Long> counts(UUID user) {
         service.requireAdmin(user);
         Map<String, Long> counts = new TreeMap<>();
-        for (var g : dao.visible(clock.instant()))
-            if (g.venue() instanceof StudioVenue) counts.merge(g.venue().key(), 1L, Long::sum);
+        for (var g : dao.visible(clock.instant())) counts.merge(g.venue().key(), 1L, Long::sum);
         return counts;
     }
 

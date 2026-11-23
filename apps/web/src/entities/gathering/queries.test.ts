@@ -6,7 +6,7 @@ import { bindGatheringsSession, isGatheringQuery } from './queries';
 import { gatheringKeys } from './api';
 it('invalidates all gathering query families on push and reconnect, cleans up subscriptions', async () => {
   const client = new QueryClient();
-  const keys = [gatheringKeys.all, gatheringKeys.studio('s'), gatheringKeys.detail('id'), gatheringKeys.owner, [...gatheringKeys.owner, 'past'], gatheringKeys.admin('hall'), gatheringKeys.venues, gatheringKeys.counts, gatheringKeys.moderation('s')];
+  const keys = [gatheringKeys.all, gatheringKeys.studio('s'), gatheringKeys.detail('id'), gatheringKeys.owner, [...gatheringKeys.owner, 'past'], gatheringKeys.admin('public-1'), gatheringKeys.venues, gatheringKeys.counts, gatheringKeys.moderation('s')];
   for (const key of [...keys, ['other']]) client.setQueryData(key, {});
   let onMessage: Parameters<SocketClient['onMessage']>[0] = () => {};
   let onStatus: Parameters<SocketClient['onStatus']>[0] = () => {};

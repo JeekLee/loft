@@ -5,7 +5,6 @@ import com.jeeklee.loft.gathering.domain.model.gathering.GatheringDescription;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringId;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
 import com.jeeklee.loft.gathering.domain.model.gathering.GatheringTitle;
-import com.jeeklee.loft.gathering.domain.model.gathering.HallVenue;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioVenue;
 
@@ -15,7 +14,7 @@ final class GatheringEntityMapper {
     static StudioGathering toDomain(GatheringJpaEntity e) {
         return new StudioGathering(
                 new GatheringId(e.id()),
-                e.venueKind().equals("HALL") ? new HallVenue() : new StudioVenue(e.venueKey()),
+                new StudioVenue(e.studioId()),
                 e.ownerId() == null ? null : new MemberId(e.ownerId()),
                 new MemberId(e.createdBy()),
                 e.kind(),
@@ -35,9 +34,7 @@ final class GatheringEntityMapper {
     static GatheringJpaEntity toEntity(StudioGathering g) {
         return new GatheringJpaEntity(
                 g.id().value(),
-                g.venue() instanceof HallVenue ? "HALL" : "STUDIO",
                 g.venue().key(),
-                g.venue() instanceof StudioVenue ? g.venue().key() : null,
                 g.ownerId() == null ? null : g.ownerId().value(),
                 g.createdBy().value(),
                 g.kind(),

@@ -18,7 +18,7 @@ export function GatheringsPanel({ items, offset, focusId }: { items: Gathering[]
     <p className="text-sm leading-relaxed text-text-muted">{t('gathering.caption')}</p>
     {failed ? <p role="alert" className="text-danger">{t('world.offline')}</p> : null}
     <ul ref={list}>{sorted.map(item => <GatheringRow key={item.id} item={item} now={now} offset={offset} venue focused={focusId === item.id}>
-      {deriveGatheringState(item, now, offset) === 'LIVE' ? item.venue.kind === 'HALL' ? <p className="text-xs text-text-muted">{t('gathering.here')}</p> : <button type="button" className={`${buttonClass('primary')} min-h-11`} onClick={() => setFailed(!world.visitGatheringStudio(item.id))}>{t('gathering.visit')}</button> : null}
+      {deriveGatheringState(item, now, offset) === 'LIVE' ? <button type="button" className={`${buttonClass('primary')} min-h-11`} onClick={() => setFailed(!world.visitGatheringStudio(item.id))}>{t('gathering.visit')}</button> : null}
     </GatheringRow>)}</ul>
     {!sorted.length ? <p className="text-sm text-text-muted">{t('gathering.empty')}</p> : null}
   </section>;

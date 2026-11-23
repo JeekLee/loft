@@ -49,9 +49,9 @@ class GatheringCreationTest {
         when(service.createResult(actor, "studio", false, command))
                 .thenReturn(new GatheringService.Created(gathering, false));
         creation.create(actor, "studio", false, command);
-        when(service.createResult(actor, "hall", true, command))
+        when(service.createResult(actor, "public-2", true, command))
                 .thenReturn(new GatheringService.Created(gathering, true));
-        creation.create(actor, "hall", true, command);
+        creation.create(actor, "public-2", true, command);
         verifyNoInteractions(fanout);
     }
 

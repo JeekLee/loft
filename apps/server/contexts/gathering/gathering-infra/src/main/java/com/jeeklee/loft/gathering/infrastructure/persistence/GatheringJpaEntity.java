@@ -14,14 +14,8 @@ class GatheringJpaEntity {
     @Column(name = "id", nullable = false, length = 36)
     private String id;
 
-    @Column(name = "venue_kind", nullable = false, length = 8)
-    private String venueKind;
-
-    @Column(name = "venue_key", nullable = false, length = 64)
-    private String venueKey;
-
-    @Column(name = "studio_id", nullable = true, length = 36)
-    private @Nullable String studioId;
+    @Column(name = "studio_id", nullable = false, length = 36)
+    private String studioId;
 
     @Column(name = "owner_id", nullable = true)
     private @Nullable UUID ownerId;
@@ -78,9 +72,7 @@ class GatheringJpaEntity {
 
     GatheringJpaEntity(
             String id,
-            String venueKind,
-            String venueKey,
-            @Nullable String studioId,
+            String studioId,
             @Nullable UUID ownerId,
             UUID createdBy,
             GatheringKind kind,
@@ -98,8 +90,6 @@ class GatheringJpaEntity {
             Instant createdAt,
             Instant updatedAt) {
         this.id = id;
-        this.venueKind = venueKind;
-        this.venueKey = venueKey;
         this.studioId = studioId;
         this.ownerId = ownerId;
         this.createdBy = createdBy;
@@ -123,15 +113,6 @@ class GatheringJpaEntity {
         return id;
     }
 
-    String venueKind() {
-        return venueKind;
-    }
-
-    String venueKey() {
-        return venueKey;
-    }
-
-    @Nullable
     String studioId() {
         return studioId;
     }

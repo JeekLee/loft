@@ -116,10 +116,10 @@ for (const width of [1920, 412]) {
       await expect(page.getByText(base.title, { exact: false })).toHaveCount(0);
       await capture(page, `takedown-${width}`); expect(server.state.unexpected).toEqual([]);
     });
-    test('live hall routes to highlighted board row', async ({ page }) => {
-      const server = backend(); Object.assign(server.state.gathering, { startsAt: '2026-11-19T12:00:00Z', endsAt: '2026-11-19T14:00:00Z', state: 'LIVE', venue: { ...base.venue, kind: 'HALL' } });
-      const { world } = await setup(page, server); await openCard(page); await expect(page.locator('[data-invite-state="LIVE"]')).toBeVisible(); await capture(page, `live-hall-${width}`);
-      await page.getByRole('button', { name: '이벤트 보기 ›' }).click(); await expect(page.locator('[data-gathering-id][data-focused="true"]')).toBeVisible(); expect(world.cases()).not.toContain('visitGatheringStudio'); expect(server.state.unexpected).toEqual([]);
+    test('live public studio visits by protocol', async ({ page }) => {
+      const server = backend(); Object.assign(server.state.gathering, { startsAt: '2026-11-19T12:00:00Z', endsAt: '2026-11-19T14:00:00Z', state: 'LIVE', venue: { ...base.venue, studioId: 'public-1', studioKind: 'PUBLIC', floor: 1, slot: 1, name: '공개 작업실 1' } });
+      const { world } = await setup(page, server); await openCard(page); await expect(page.locator('[data-invite-state="LIVE"]')).toBeVisible(); await capture(page, `live-public-${width}`);
+      await page.getByRole('button', { name: '이벤트 보기 ›' }).click(); await expect.poll(() => world.cases()).toContain('visitGatheringStudio'); expect(server.state.unexpected).toEqual([]);
     });
     for (const state of ['ended', '404', 'error', 'redacted'] as const) test(`${state} neutral card`, async ({ page }) => {
       const server = backend();

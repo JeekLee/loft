@@ -32,7 +32,7 @@ it('counts code points and validates before issuing a request', () => {
 });
 
 it('makes a formerly scheduled start read-only as its instant becomes live', () => {
-  const item: Gathering = { id: 'one', title: '시작한 모임', description: '', kind: 'MEETUP', startsAt: '2026-11-19T11:00:00Z', endsAt: '2026-11-19T13:00:00Z', scheduledEndsAt: '2026-11-19T13:00:00Z', state: 'SCHEDULED', version: 0, cancelReason: null, ownerIsFriend: false, venue: { kind: 'HALL', studioId: null, studioKind: null, floor: null, slot: null, name: null } };
+  const item: Gathering = { id: 'one', title: '시작한 모임', description: '', kind: 'MEETUP', startsAt: '2026-11-19T11:00:00Z', endsAt: '2026-11-19T13:00:00Z', scheduledEndsAt: '2026-11-19T13:00:00Z', state: 'SCHEDULED', version: 0, cancelReason: null, ownerIsFriend: false, venue: { kind: 'STUDIO', studioId: 'public-1', studioKind: 'PUBLIC', floor: 1, slot: 1, name: '공개 작업실 1' } };
   setup(12, false, item);
   expect((screen.getByLabelText('시작') as HTMLInputElement).readOnly).toBe(true);
   expect((screen.getByLabelText('날짜') as HTMLInputElement).readOnly).toBe(true);

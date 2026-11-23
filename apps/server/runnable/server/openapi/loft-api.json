@@ -13203,7 +13203,7 @@
             } ]
           },
           "kind" : {
-            "enum" : [ "STUDIO", "HALL" ]
+            "enum" : [ "STUDIO" ]
           },
           "name" : {
             "oneOf" : [ {
