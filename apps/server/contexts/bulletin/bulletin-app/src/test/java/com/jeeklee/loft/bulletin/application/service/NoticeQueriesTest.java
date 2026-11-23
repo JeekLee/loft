@@ -3,12 +3,12 @@ package com.jeeklee.loft.bulletin.application.service;
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.bulletin.application.dao.NoticeDao;
-import com.jeeklee.loft.bulletin.domain.model.AuthorId;
-import com.jeeklee.loft.bulletin.domain.model.Notice;
-import com.jeeklee.loft.bulletin.domain.model.NoticeBody;
-import com.jeeklee.loft.bulletin.domain.model.NoticeId;
-import com.jeeklee.loft.bulletin.domain.model.NoticeReader;
-import com.jeeklee.loft.bulletin.domain.model.NoticeTitle;
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.notice.Notice;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeBody;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeId;
+import com.jeeklee.loft.bulletin.domain.model.reader.NoticeReader;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeTitle;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;

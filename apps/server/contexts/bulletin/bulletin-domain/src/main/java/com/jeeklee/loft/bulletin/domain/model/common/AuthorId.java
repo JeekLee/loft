@@ -1,4 +1,4 @@
-package com.jeeklee.loft.bulletin.domain.model;
+package com.jeeklee.loft.bulletin.domain.model.common;
 
 import com.jeeklee.loft.shared.id.Uuids;
 import java.util.UUID;

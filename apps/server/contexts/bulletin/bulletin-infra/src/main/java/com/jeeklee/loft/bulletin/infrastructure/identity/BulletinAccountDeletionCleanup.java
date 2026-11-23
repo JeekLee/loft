@@ -1,7 +1,7 @@
 package com.jeeklee.loft.bulletin.infrastructure.identity;
 
 import com.jeeklee.loft.bulletin.application.service.BulletinAccountService;
-import com.jeeklee.loft.bulletin.domain.model.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;

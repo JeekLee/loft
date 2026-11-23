@@ -1,8 +1,8 @@
 package com.jeeklee.loft.bulletin.application.repository;
 
-import com.jeeklee.loft.bulletin.domain.model.AuthorId;
-import com.jeeklee.loft.bulletin.domain.model.Notice;
-import com.jeeklee.loft.bulletin.domain.model.NoticeId;
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.notice.Notice;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeId;
 import java.util.Optional;
 
 public interface NoticeRepository {

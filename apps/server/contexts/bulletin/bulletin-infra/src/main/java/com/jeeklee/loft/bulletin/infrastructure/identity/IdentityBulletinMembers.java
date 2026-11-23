@@ -1,7 +1,7 @@
 package com.jeeklee.loft.bulletin.infrastructure.identity;
 
 import com.jeeklee.loft.bulletin.application.port.BulletinMembers;
-import com.jeeklee.loft.bulletin.domain.model.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.user.Role;
 import com.jeeklee.loft.identity.domain.model.user.User;
