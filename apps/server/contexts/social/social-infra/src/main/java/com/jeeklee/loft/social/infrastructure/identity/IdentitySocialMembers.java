@@ -1,13 +1,11 @@
 package com.jeeklee.loft.social.infrastructure.identity;
 
-import com.jeeklee.loft.identity.domain.model.user.NicknameName;
-import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
-import com.jeeklee.loft.identity.domain.model.user.User;
-import com.jeeklee.loft.identity.domain.model.user.UserId;
-
 import com.jeeklee.loft.identity.application.dao.UserLookupDao;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AvatarService;
+import com.jeeklee.loft.identity.domain.model.user.NicknameName;
+import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
+import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.shared.exception.*;
 import com.jeeklee.loft.social.application.port.SocialMembers;
 import com.jeeklee.loft.social.domain.exception.SocialErrorCode;

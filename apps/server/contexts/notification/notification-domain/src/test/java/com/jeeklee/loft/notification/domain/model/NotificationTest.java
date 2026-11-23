@@ -1,13 +1,12 @@
 package com.jeeklee.loft.notification.domain.model;
 
+import static org.assertj.core.api.Assertions.*;
+
 import com.jeeklee.loft.notification.domain.model.common.UserId;
 import com.jeeklee.loft.notification.domain.model.notification.Notification;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationId;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
-
-import static org.assertj.core.api.Assertions.*;
-
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

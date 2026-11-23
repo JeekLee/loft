@@ -1,9 +1,9 @@
 package com.jeeklee.loft.upload.infrastructure.persistence;
 
+import com.jeeklee.loft.upload.domain.model.common.MemberId;
 import com.jeeklee.loft.upload.domain.model.upload.AudioFacts;
 import com.jeeklee.loft.upload.domain.model.upload.Cover;
 import com.jeeklee.loft.upload.domain.model.upload.CoverFormat;
-import com.jeeklee.loft.upload.domain.model.common.MemberId;
 import com.jeeklee.loft.upload.domain.model.upload.Upload;
 import com.jeeklee.loft.upload.domain.model.upload.UploadId;
 import com.jeeklee.loft.upload.domain.model.upload.UploadTitle;

@@ -4,7 +4,6 @@ import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.regulars.StudioRegulars;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 
-
 public interface StudioRegularsRepository {
     /** Serializes changes with other writers for this studio until transaction commit. */
     StudioRegulars lock(StudioId id);

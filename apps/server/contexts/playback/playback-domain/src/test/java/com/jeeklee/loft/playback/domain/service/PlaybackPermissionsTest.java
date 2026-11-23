@@ -8,10 +8,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.Items;
-import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.playback.domain.model.common.StudioKindView;
 import com.jeeklee.loft.playback.domain.service.PlaybackPermissions.Action;
 import org.jspecify.annotations.Nullable;
@@ -131,7 +131,7 @@ class PlaybackPermissionsTest {
                                                         ? own
                                                         : policy
                                                                         == com.jeeklee.loft.playback.domain.model
-                                                                                .QueuePolicy.ANYONE
+                                                                                .channel.QueuePolicy.ANYONE
                                                                 || privileged);
                                 assertThat(PlaybackPermissions.canModify(
                                                 action, kind, member, alicesItem, inside, admin, policy, privileged))

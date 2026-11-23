@@ -1,7 +1,6 @@
 package com.jeeklee.loft.message.domain.model.conversation;
 
 import com.jeeklee.loft.message.domain.model.common.UserId;
-
 import java.util.Objects;
 
 /**

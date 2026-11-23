@@ -1,11 +1,5 @@
 package com.jeeklee.loft.moderation.domain.model;
 
-import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
-import com.jeeklee.loft.moderation.domain.model.report.Report;
-import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
-import com.jeeklee.loft.moderation.domain.model.report.ReportId;
-import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
-
 import static com.jeeklee.loft.moderation.domain.model.BlockTest.ALICE;
 import static com.jeeklee.loft.moderation.domain.model.BlockTest.BOB;
 import static com.jeeklee.loft.moderation.domain.model.BlockTest.NOW;
@@ -13,6 +7,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
+import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
+import com.jeeklee.loft.moderation.domain.model.report.Report;
+import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
+import com.jeeklee.loft.moderation.domain.model.report.ReportId;
+import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import java.util.function.Supplier;

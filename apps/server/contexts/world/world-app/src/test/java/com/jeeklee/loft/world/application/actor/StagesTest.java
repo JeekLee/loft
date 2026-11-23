@@ -1,13 +1,12 @@
 package com.jeeklee.loft.world.application.actor;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import com.jeeklee.loft.world.domain.model.floor.Area;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
 import com.jeeklee.loft.world.domain.model.floor.FloorMap;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

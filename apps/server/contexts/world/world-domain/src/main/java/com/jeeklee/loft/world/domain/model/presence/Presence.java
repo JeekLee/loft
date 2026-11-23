@@ -1,11 +1,10 @@
 package com.jeeklee.loft.world.domain.model.presence;
 
+import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.world.domain.model.common.Facing;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.common.Seat;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
-
-import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import org.jspecify.annotations.Nullable;
 
 /**

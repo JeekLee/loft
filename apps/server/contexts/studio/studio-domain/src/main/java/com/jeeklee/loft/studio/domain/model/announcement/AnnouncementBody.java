@@ -1,10 +1,9 @@
 package com.jeeklee.loft.studio.domain.model.announcement;
 
-import com.jeeklee.loft.studio.domain.support.Text;
-
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
+import com.jeeklee.loft.studio.domain.support.Text;
 
 @CheckReturnValue
 public record AnnouncementBody(String value) {

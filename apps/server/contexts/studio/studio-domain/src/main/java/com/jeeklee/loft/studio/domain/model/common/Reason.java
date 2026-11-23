@@ -1,9 +1,8 @@
 package com.jeeklee.loft.studio.domain.model.common;
 
-import com.jeeklee.loft.studio.domain.support.Text;
-
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
+import com.jeeklee.loft.studio.domain.support.Text;
 
 /** An admin's reason for a rejection or a revoke, shown to the user: NFC, trimmed, 1-200 code points. */
 public record Reason(String value) {

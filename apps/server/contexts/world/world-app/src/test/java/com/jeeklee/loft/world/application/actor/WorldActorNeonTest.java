@@ -1,13 +1,12 @@
 package com.jeeklee.loft.world.application.actor;
 
-import com.jeeklee.loft.world.domain.model.studio.NeonSign;
-import com.jeeklee.loft.world.domain.model.studio.StudioNeon;
-
 import static com.jeeklee.loft.world.application.support.WorldFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
+import com.jeeklee.loft.world.domain.model.studio.NeonSign;
+import com.jeeklee.loft.world.domain.model.studio.StudioNeon;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

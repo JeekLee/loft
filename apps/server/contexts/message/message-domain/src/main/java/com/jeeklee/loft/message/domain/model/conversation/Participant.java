@@ -2,7 +2,6 @@ package com.jeeklee.loft.message.domain.model.conversation;
 
 import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.message.domain.model.message.MessageId;
-
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 

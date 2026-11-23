@@ -1,7 +1,6 @@
 package com.jeeklee.loft.gathering.application.dao;
 
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
-
 import java.time.Instant;
 import java.util.*;
 

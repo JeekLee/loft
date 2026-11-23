@@ -265,7 +265,8 @@ class QueueServiceTest {
         var waiting = f.add(ALICE, ALLOCATED, 60_000);
         f.queue.move(BOB, ALLOCATED, waiting.id(), 0);
         assertThat(f.studios.regularLookups).isZero();
-        f.queue.setQueuePolicy(OWNER, ALLOCATED, com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.OWNER_AND_REGULARS);
+        f.queue.setQueuePolicy(
+                OWNER, ALLOCATED, com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.OWNER_AND_REGULARS);
         f.queue.move(OWNER, ALLOCATED, waiting.id(), 0);
         assertThat(f.studios.regularLookups).isZero();
         f.audience.leave(BOB.id(), ALLOCATED);

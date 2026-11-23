@@ -1,9 +1,9 @@
 package com.jeeklee.loft.world.domain.event;
 
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.ChatText;
 import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
 import com.jeeklee.loft.world.domain.model.presence.LeaveReason;
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.PositionUpdate;
 import com.jeeklee.loft.world.domain.model.presence.Presence;
 import com.jeeklee.loft.world.domain.model.presence.Profile;

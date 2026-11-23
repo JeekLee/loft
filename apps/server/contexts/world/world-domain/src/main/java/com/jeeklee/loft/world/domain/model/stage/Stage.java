@@ -1,10 +1,9 @@
 package com.jeeklee.loft.world.domain.model.stage;
 
+import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.world.domain.model.common.Facing;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
-
-import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;

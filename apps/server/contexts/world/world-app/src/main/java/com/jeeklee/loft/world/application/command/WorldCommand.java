@@ -1,14 +1,14 @@
 package com.jeeklee.loft.world.application.command;
 
 import com.jeeklee.loft.world.application.port.Whereabouts;
+import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
-import com.jeeklee.loft.world.domain.model.common.Facing;
-import com.jeeklee.loft.world.domain.model.floor.FloorId;
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
 import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
-import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -169,7 +169,8 @@ public sealed interface WorldCommand {
 
     record BeginStage(String studioId, String itemId, ParticipantId performer) implements WorldCommand {}
 
-    record SetStudioSign(String studioId, com.jeeklee.loft.world.domain.model.studio.NeonSign sign) implements WorldCommand {}
+    record SetStudioSign(String studioId, com.jeeklee.loft.world.domain.model.studio.NeonSign sign)
+            implements WorldCommand {}
 
     record EndStage(String studioId, String itemId) implements WorldCommand {}
 

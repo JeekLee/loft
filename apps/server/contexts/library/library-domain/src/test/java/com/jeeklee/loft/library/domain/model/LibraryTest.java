@@ -1,11 +1,10 @@
 package com.jeeklee.loft.library.domain.model;
 
+import static org.assertj.core.api.Assertions.*;
+
 import com.jeeklee.loft.library.domain.model.library.Library;
 import com.jeeklee.loft.library.domain.model.library.LibraryFolder;
 import com.jeeklee.loft.library.domain.model.library.LibraryItem;
-
-import static org.assertj.core.api.Assertions.*;
-
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;

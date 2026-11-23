@@ -1,12 +1,10 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.gathering.domain.model.common.MemberId;
-import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
-import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
-
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.gathering.application.service.*;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
 import com.jeeklee.loft.message.MessageItSupport;
 import com.jeeklee.loft.protocol.v1.*;
 import com.jeeklee.loft.support.*;
@@ -44,7 +42,8 @@ class GatheringFeatureFlagIT {
     void everyRouteIsAbsentNoPushAndVisitIsUnknownCommand() throws Exception {
         var http = new LoftHttp(port);
         var user = new MessageItSupport(http).login("owner@example.com", "사장님");
-        var member = new com.jeeklee.loft.studio.domain.model.common.MemberId(user.id().toString());
+        var member = new com.jeeklee.loft.studio.domain.model.common.MemberId(
+                user.id().toString());
         var studio = allocations.approve(applications.submit(member, "이젤", ""), member);
         assertThat(http.get("/api/studios/" + studio.studioId().value() + "/easel", user.cookie())
                         .statusCode())

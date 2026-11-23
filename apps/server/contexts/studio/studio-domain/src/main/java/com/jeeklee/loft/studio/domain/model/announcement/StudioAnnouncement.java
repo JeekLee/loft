@@ -1,10 +1,9 @@
 package com.jeeklee.loft.studio.domain.model.announcement;
 
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
-
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.time.*;
 import java.util.*;
 import org.jspecify.annotations.Nullable;

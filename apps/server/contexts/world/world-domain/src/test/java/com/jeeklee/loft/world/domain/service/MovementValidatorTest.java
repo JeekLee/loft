@@ -2,9 +2,9 @@ package com.jeeklee.loft.world.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import com.jeeklee.loft.world.domain.model.TestFloorMaps;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
+import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 

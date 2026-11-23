@@ -1,10 +1,9 @@
 package com.jeeklee.loft.notification.api;
 
-import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
-import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
-
 import com.jeeklee.loft.notification.application.service.NotificationItem;
 import com.jeeklee.loft.notification.application.service.NotificationService;
+import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
+import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.*;

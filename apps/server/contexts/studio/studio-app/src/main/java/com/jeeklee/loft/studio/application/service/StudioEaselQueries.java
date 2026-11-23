@@ -1,9 +1,8 @@
 package com.jeeklee.loft.studio.application.service;
 
+import com.jeeklee.loft.shared.exception.*;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
-
-import com.jeeklee.loft.shared.exception.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 

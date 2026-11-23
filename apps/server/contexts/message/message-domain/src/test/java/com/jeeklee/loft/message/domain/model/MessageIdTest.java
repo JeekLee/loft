@@ -1,10 +1,9 @@
 package com.jeeklee.loft.message.domain.model;
 
-import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
-import com.jeeklee.loft.message.domain.model.message.MessageId;
-
 import static org.assertj.core.api.Assertions.*;
 
+import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
+import com.jeeklee.loft.message.domain.model.message.MessageId;
 import org.junit.jupiter.api.Test;
 
 class MessageIdTest {

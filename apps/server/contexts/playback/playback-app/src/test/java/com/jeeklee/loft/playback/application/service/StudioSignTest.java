@@ -1,15 +1,14 @@
 package com.jeeklee.loft.playback.application.service;
 
-import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
-import com.jeeklee.loft.playback.domain.model.channel.ItemId;
-import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
-import com.jeeklee.loft.playback.domain.model.common.MemberId;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
 import com.jeeklee.loft.playback.application.support.MutableClock;
 import com.jeeklee.loft.playback.application.support.VirtualPlaybackScheduler;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;

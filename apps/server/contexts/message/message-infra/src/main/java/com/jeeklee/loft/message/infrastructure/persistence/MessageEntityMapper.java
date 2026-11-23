@@ -9,7 +9,6 @@ import com.jeeklee.loft.message.domain.model.message.Message;
 import com.jeeklee.loft.message.domain.model.message.MessageBody;
 import com.jeeklee.loft.message.domain.model.message.MessageId;
 
-
 final class MessageEntityMapper {
     private MessageEntityMapper() {}
 

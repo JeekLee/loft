@@ -1,12 +1,11 @@
 package com.jeeklee.loft.moderation.domain.model;
 
-import com.jeeklee.loft.moderation.domain.model.block.Block;
-import com.jeeklee.loft.moderation.domain.model.common.MemberId;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
+import com.jeeklee.loft.moderation.domain.model.block.Block;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.BadRequestException;
 import com.jeeklee.loft.shared.exception.ConflictException;

@@ -7,7 +7,6 @@ import com.jeeklee.loft.message.domain.model.conversation.ConversationPair;
 import com.jeeklee.loft.message.domain.model.conversation.Participant;
 import com.jeeklee.loft.message.domain.model.message.Message;
 import com.jeeklee.loft.message.domain.model.message.MessageId;
-
 import java.time.Instant;
 import java.util.*;
 

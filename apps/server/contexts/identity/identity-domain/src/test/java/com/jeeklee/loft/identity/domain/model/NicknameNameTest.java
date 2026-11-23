@@ -1,11 +1,10 @@
 package com.jeeklee.loft.identity.domain.model;
 
-import com.jeeklee.loft.identity.domain.model.user.NicknameName;
-
 import static com.jeeklee.loft.identity.domain.IdentityAssertions.assertFailsWith;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
+import com.jeeklee.loft.identity.domain.model.user.NicknameName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;

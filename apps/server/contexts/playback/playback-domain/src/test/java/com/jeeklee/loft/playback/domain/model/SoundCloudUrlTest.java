@@ -1,11 +1,10 @@
 package com.jeeklee.loft.playback.domain.model;
 
-import com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl;
-
 import static com.jeeklee.loft.playback.domain.PlaybackAssertions.assertFails;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
+import com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.stream.Stream;

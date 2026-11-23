@@ -1,12 +1,11 @@
 package com.jeeklee.loft.identity.domain.model;
 
-import com.jeeklee.loft.identity.domain.model.user.Nickname;
-import com.jeeklee.loft.identity.domain.model.user.NicknameName;
-import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.jeeklee.loft.identity.domain.model.user.Nickname;
+import com.jeeklee.loft.identity.domain.model.user.NicknameName;
+import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 

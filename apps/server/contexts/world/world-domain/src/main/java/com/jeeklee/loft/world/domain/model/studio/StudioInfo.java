@@ -1,9 +1,8 @@
 package com.jeeklee.loft.world.domain.model.studio;
 
+import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
-
-import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import org.jspecify.annotations.Nullable;
 
 /**

@@ -1,11 +1,10 @@
 package com.jeeklee.loft.studio.domain.model.regulars;
 
-import com.jeeklee.loft.studio.domain.model.common.MemberId;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
-
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;

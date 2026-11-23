@@ -2,7 +2,6 @@ package com.jeeklee.loft.message.application.service;
 
 import com.jeeklee.loft.message.domain.model.conversation.ConversationId;
 import com.jeeklee.loft.message.domain.model.message.MessageId;
-
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;

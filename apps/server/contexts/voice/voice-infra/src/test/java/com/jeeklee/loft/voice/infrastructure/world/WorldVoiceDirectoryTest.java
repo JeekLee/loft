@@ -2,8 +2,8 @@ package com.jeeklee.loft.voice.infrastructure.world;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.world.domain.model.presence.Appearance;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.presence.Appearance;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
 import java.util.Map;
 import java.util.Optional;

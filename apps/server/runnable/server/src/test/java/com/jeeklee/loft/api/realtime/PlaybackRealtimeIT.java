@@ -436,7 +436,8 @@ class PlaybackRealtimeIT {
     }
 
     private static final com.jeeklee.loft.studio.domain.model.common.MemberId ADMIN =
-            new com.jeeklee.loft.studio.domain.model.common.MemberId(UUID.randomUUID().toString());
+            new com.jeeklee.loft.studio.domain.model.common.MemberId(
+                    UUID.randomUUID().toString());
 
     // --- helpers
 

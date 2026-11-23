@@ -141,7 +141,8 @@ class PlaybackApiIT {
     void schedulerReadCannotRedirectAudienceGrant() throws Exception {
         Runnable pendingGrant = () -> audienceInside(true);
         var scheduler = Thread.ofPlatform()
-                .start(() -> audience.isOccupied(com.jeeklee.loft.playback.domain.model.channel.ChannelId.studio("public-2")));
+                .start(() -> audience.isOccupied(
+                        com.jeeklee.loft.playback.domain.model.channel.ChannelId.studio("public-2")));
         scheduler.join();
         pendingGrant.run();
         assertSoundCloudQueueAndHallContract("Listen to 산책\r\nhttps://soundcloud.com/artist/track\r\n뒤의 설명");

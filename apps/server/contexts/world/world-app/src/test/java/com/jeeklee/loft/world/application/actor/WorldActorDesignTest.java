@@ -1,16 +1,5 @@
 package com.jeeklee.loft.world.application.actor;
 
-import com.jeeklee.loft.world.domain.model.common.Facing;
-import com.jeeklee.loft.world.domain.model.common.Seat;
-import com.jeeklee.loft.world.domain.model.common.WorldPoint;
-import com.jeeklee.loft.world.domain.model.floor.Area;
-import com.jeeklee.loft.world.domain.model.floor.FloorId;
-import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
-import com.jeeklee.loft.world.domain.model.floor.FloorMap;
-import com.jeeklee.loft.world.domain.model.floor.FloorSnapshot;
-import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
-import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
-
 import static com.jeeklee.loft.world.application.support.WorldFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,6 +11,16 @@ import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.support.RecordingOutbox;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
+import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.common.Seat;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
+import com.jeeklee.loft.world.domain.model.floor.Area;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
+import com.jeeklee.loft.world.domain.model.floor.FloorMap;
+import com.jeeklee.loft.world.domain.model.floor.FloorSnapshot;
+import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
+import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.List;

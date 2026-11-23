@@ -34,24 +34,24 @@ import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
-import com.jeeklee.loft.world.domain.model.presence.Appearance;
-import com.jeeklee.loft.world.domain.model.presence.ChatText;
-import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
-import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
 import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
 import com.jeeklee.loft.world.domain.model.floor.FloorSnapshot;
 import com.jeeklee.loft.world.domain.model.floor.FloorSummary;
 import com.jeeklee.loft.world.domain.model.hearing.HearingRange;
+import com.jeeklee.loft.world.domain.model.presence.Appearance;
+import com.jeeklee.loft.world.domain.model.presence.ChatText;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
 import com.jeeklee.loft.world.domain.model.presence.LeaveReason;
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.PositionUpdate;
 import com.jeeklee.loft.world.domain.model.presence.Presence;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
 import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
 import com.jeeklee.loft.world.domain.model.studio.StudioSlot;
-import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -272,7 +272,8 @@ public final class WorldMessages {
                 .build();
     }
 
-    private static com.jeeklee.loft.protocol.v1.StudioNeon neon(com.jeeklee.loft.world.domain.model.studio.StudioNeon neon) {
+    private static com.jeeklee.loft.protocol.v1.StudioNeon neon(
+            com.jeeklee.loft.world.domain.model.studio.StudioNeon neon) {
         return com.jeeklee.loft.protocol.v1.StudioNeon.newBuilder()
                 .setStudioId(neon.studioId())
                 .setSign(

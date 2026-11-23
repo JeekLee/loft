@@ -1,7 +1,6 @@
 package com.jeeklee.loft.bulletin.domain.model.reader;
 
 import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
-
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;

@@ -1,13 +1,12 @@
 package com.jeeklee.loft.message.application.service;
 
-import com.jeeklee.loft.message.domain.model.common.UserId;
-import com.jeeklee.loft.message.domain.model.message.MessageKind;
-import com.jeeklee.loft.message.domain.model.setting.ReceiveSetting;
-
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.message.application.event.MessageSent;
+import com.jeeklee.loft.message.domain.model.common.UserId;
+import com.jeeklee.loft.message.domain.model.message.MessageKind;
+import com.jeeklee.loft.message.domain.model.setting.ReceiveSetting;
 import java.time.Duration;
 import java.util.*;
 import org.junit.jupiter.api.Test;
