@@ -4,7 +4,7 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.upload.application.port.Mp3Probe;
 import com.jeeklee.loft.upload.application.port.ProbedMp3;
 import com.jeeklee.loft.upload.domain.exception.UploadErrorCode;
-import com.jeeklee.loft.upload.domain.model.AudioFacts;
+import com.jeeklee.loft.upload.domain.model.upload.AudioFacts;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;

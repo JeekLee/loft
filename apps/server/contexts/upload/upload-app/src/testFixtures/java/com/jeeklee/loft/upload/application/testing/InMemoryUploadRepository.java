@@ -1,9 +1,9 @@
 package com.jeeklee.loft.upload.application.testing;
 
 import com.jeeklee.loft.upload.application.repository.UploadRepository;
-import com.jeeklee.loft.upload.domain.model.MemberId;
-import com.jeeklee.loft.upload.domain.model.Upload;
-import com.jeeklee.loft.upload.domain.model.UploadId;
+import com.jeeklee.loft.upload.domain.model.common.MemberId;
+import com.jeeklee.loft.upload.domain.model.upload.Upload;
+import com.jeeklee.loft.upload.domain.model.upload.UploadId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;

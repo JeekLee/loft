@@ -1,4 +1,4 @@
-package com.jeeklee.loft.upload.domain.model;
+package com.jeeklee.loft.upload.domain.model.upload;
 
 /** The upload limits of the M5 plan ("내 업로드 목록", ruling R14). Sizes are binary megabytes. */
 public final class UploadLimits {

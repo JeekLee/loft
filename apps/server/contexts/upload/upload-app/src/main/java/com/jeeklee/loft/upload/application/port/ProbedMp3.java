@@ -1,6 +1,6 @@
 package com.jeeklee.loft.upload.application.port;
 
-import com.jeeklee.loft.upload.domain.model.AudioFacts;
+import com.jeeklee.loft.upload.domain.model.upload.AudioFacts;
 import java.util.Objects;
 import java.util.Optional;
 

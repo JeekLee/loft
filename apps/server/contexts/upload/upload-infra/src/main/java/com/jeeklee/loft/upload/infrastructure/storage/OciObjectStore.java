@@ -3,7 +3,7 @@ package com.jeeklee.loft.upload.infrastructure.storage;
 import com.jeeklee.loft.upload.application.port.ObjectStore;
 import com.jeeklee.loft.upload.application.port.ObjectStoreException;
 import com.jeeklee.loft.upload.application.port.ReadUrl;
-import com.jeeklee.loft.upload.domain.model.Upload;
+import com.jeeklee.loft.upload.domain.model.upload.Upload;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Clock;

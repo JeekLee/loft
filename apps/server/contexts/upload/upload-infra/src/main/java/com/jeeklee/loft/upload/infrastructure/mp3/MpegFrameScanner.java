@@ -2,7 +2,7 @@ package com.jeeklee.loft.upload.infrastructure.mp3;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.upload.domain.exception.UploadErrorCode;
-import com.jeeklee.loft.upload.domain.model.AudioFacts;
+import com.jeeklee.loft.upload.domain.model.upload.AudioFacts;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.Nullable;

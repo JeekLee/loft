@@ -1,6 +1,6 @@
 package com.jeeklee.loft.upload.application.service;
 
-import com.jeeklee.loft.upload.domain.model.UploadId;
+import com.jeeklee.loft.upload.domain.model.upload.UploadId;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.UUID;

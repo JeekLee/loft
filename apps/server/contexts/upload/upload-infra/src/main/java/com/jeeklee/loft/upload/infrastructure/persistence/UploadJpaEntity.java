@@ -1,6 +1,6 @@
 package com.jeeklee.loft.upload.infrastructure.persistence;
 
-import com.jeeklee.loft.upload.domain.model.CoverFormat;
+import com.jeeklee.loft.upload.domain.model.upload.CoverFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

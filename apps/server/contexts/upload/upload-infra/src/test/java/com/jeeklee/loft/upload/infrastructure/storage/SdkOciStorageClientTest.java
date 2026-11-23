@@ -10,7 +10,7 @@ import com.jeeklee.loft.upload.application.service.UploadService;
 import com.jeeklee.loft.upload.application.testing.InMemoryUploadRepository;
 import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.upload.application.testing.StubMp3Probe;
-import com.jeeklee.loft.upload.domain.model.MemberId;
+import com.jeeklee.loft.upload.domain.model.common.MemberId;
 import com.oracle.bmc.ClientConfiguration;
 import com.oracle.bmc.objectstorage.model.CreatePreauthenticatedRequestDetails;
 import com.oracle.bmc.objectstorage.model.PreauthenticatedRequest;

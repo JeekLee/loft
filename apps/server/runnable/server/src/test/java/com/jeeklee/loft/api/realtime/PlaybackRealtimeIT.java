@@ -173,7 +173,7 @@ class PlaybackRealtimeIT {
         assertThat(state.getPlaylistNextList())
                 .extracting(value -> value.getItemId())
                 .containsExactly(second.id().value());
-        uploads.delete(new com.jeeklee.loft.upload.domain.model.MemberId(admin.selfId), firstUpload.uploadId());
+        uploads.delete(new com.jeeklee.loft.upload.domain.model.common.MemberId(admin.selfId), firstUpload.uploadId());
         PlaybackState advanced = latestUntil(admin, value -> value.getPlaylistSize() == 1 && value.hasNowPlaying());
         assertThat(advanced.getNowPlaying().getItem().getItemId())
                 .isEqualTo(second.id().value());
@@ -251,7 +251,7 @@ class PlaybackRealtimeIT {
         assertThat(outside.statusCode()).isEqualTo(403);
 
         UploadView tagged = uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.MemberId(luna.selfId),
+                new com.jeeklee.loft.upload.domain.model.common.MemberId(luna.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.vbr(MINUTE_FRAMES, 576, 1000)),
                 "tagged.mp3",
                 new UploadMeta("Tagged"),
@@ -316,7 +316,7 @@ class PlaybackRealtimeIT {
         ItemView next = add(luna, PUBLIC_1, "다음 곡");
         latestUntil(luna, s -> s.getUpcomingCount() == 1);
 
-        uploads.delete(new com.jeeklee.loft.upload.domain.model.MemberId(luna.selfId), doomed.uploadId());
+        uploads.delete(new com.jeeklee.loft.upload.domain.model.common.MemberId(luna.selfId), doomed.uploadId());
 
         PlaybackState after = latestUntil(
                 luna,
@@ -473,7 +473,7 @@ class PlaybackRealtimeIT {
 
     private UploadView upload(StudioTestClient client, String title) {
         return uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.MemberId(client.selfId),
+                new com.jeeklee.loft.upload.domain.model.common.MemberId(client.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(MINUTE_FRAMES)),
                 title + ".mp3",
                 new UploadMeta(title),

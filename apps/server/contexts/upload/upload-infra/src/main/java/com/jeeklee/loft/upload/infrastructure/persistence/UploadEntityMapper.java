@@ -1,12 +1,12 @@
 package com.jeeklee.loft.upload.infrastructure.persistence;
 
-import com.jeeklee.loft.upload.domain.model.AudioFacts;
-import com.jeeklee.loft.upload.domain.model.Cover;
-import com.jeeklee.loft.upload.domain.model.CoverFormat;
-import com.jeeklee.loft.upload.domain.model.MemberId;
-import com.jeeklee.loft.upload.domain.model.Upload;
-import com.jeeklee.loft.upload.domain.model.UploadId;
-import com.jeeklee.loft.upload.domain.model.UploadTitle;
+import com.jeeklee.loft.upload.domain.model.upload.AudioFacts;
+import com.jeeklee.loft.upload.domain.model.upload.Cover;
+import com.jeeklee.loft.upload.domain.model.upload.CoverFormat;
+import com.jeeklee.loft.upload.domain.model.common.MemberId;
+import com.jeeklee.loft.upload.domain.model.upload.Upload;
+import com.jeeklee.loft.upload.domain.model.upload.UploadId;
+import com.jeeklee.loft.upload.domain.model.upload.UploadTitle;
 import org.jspecify.annotations.Nullable;
 
 /** {@link Upload} ↔ {@link UploadJpaEntity}. */

@@ -22,7 +22,7 @@ public class UploadMediaUrls implements MediaUrls {
 
     @Override
     public Optional<ItemMedia> forUpload(UploadId uploadId) {
-        return queries.media(new com.jeeklee.loft.upload.domain.model.UploadId(uploadId.value()))
+        return queries.media(new com.jeeklee.loft.upload.domain.model.upload.UploadId(uploadId.value()))
                 .map(media -> new ItemMedia(
                         media.audioUrl().toString(),
                         media.coverUrl().map(URI::toString).orElse(null),

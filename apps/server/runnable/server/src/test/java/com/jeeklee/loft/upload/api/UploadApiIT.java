@@ -11,7 +11,7 @@ import com.jeeklee.loft.upload.application.event.UploadDeleted;
 import com.jeeklee.loft.upload.application.service.UploadMedia;
 import com.jeeklee.loft.upload.application.service.UploadQueries;
 import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
-import com.jeeklee.loft.upload.domain.model.UploadId;
+import com.jeeklee.loft.upload.domain.model.upload.UploadId;
 import java.net.http.HttpResponse;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;

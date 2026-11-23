@@ -2,7 +2,7 @@ package com.jeeklee.loft.upload.infrastructure.identity;
 
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.upload.application.service.UploadService;
-import com.jeeklee.loft.upload.domain.model.MemberId;
+import com.jeeklee.loft.upload.domain.model.common.MemberId;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;

@@ -1,7 +1,7 @@
 package com.jeeklee.loft.upload.application.event;
 
-import com.jeeklee.loft.upload.domain.model.MemberId;
-import com.jeeklee.loft.upload.domain.model.UploadId;
+import com.jeeklee.loft.upload.domain.model.common.MemberId;
+import com.jeeklee.loft.upload.domain.model.upload.UploadId;
 
 /**
  * An upload is gone (its owner deleted it, or the owner's account was deleted). Published inside the deleting
