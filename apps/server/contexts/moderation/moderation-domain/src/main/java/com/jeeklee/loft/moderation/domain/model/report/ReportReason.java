@@ -1,4 +1,4 @@
-package com.jeeklee.loft.moderation.domain.model;
+package com.jeeklee.loft.moderation.domain.model.report;
 
 /** Why someone was reported (ruling R12). Stored by name. */
 public enum ReportReason {

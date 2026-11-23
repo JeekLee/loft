@@ -1,6 +1,6 @@
 package com.jeeklee.loft.moderation.application.service;
 
-import com.jeeklee.loft.moderation.domain.model.ReportId;
+import com.jeeklee.loft.moderation.domain.model.report.ReportId;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.UUID;

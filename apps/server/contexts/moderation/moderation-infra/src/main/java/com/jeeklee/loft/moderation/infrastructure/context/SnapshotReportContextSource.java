@@ -3,8 +3,8 @@ package com.jeeklee.loft.moderation.infrastructure.context;
 import com.jeeklee.loft.moderation.application.port.Member;
 import com.jeeklee.loft.moderation.application.port.MemberNickname;
 import com.jeeklee.loft.moderation.application.port.ReportContextSource;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
-import com.jeeklee.loft.moderation.domain.model.ReportContext;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
 import java.time.Clock;
 import org.springframework.stereotype.Component;
 

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.moderation.api;
 
-import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.security.Principal;

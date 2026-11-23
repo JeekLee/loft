@@ -1,6 +1,6 @@
 package com.jeeklee.loft.moderation.api.response;
 
-import com.jeeklee.loft.moderation.domain.model.ContextPosition;
+import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 

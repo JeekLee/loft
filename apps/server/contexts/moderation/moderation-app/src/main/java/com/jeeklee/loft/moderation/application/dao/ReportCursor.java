@@ -1,8 +1,8 @@
 package com.jeeklee.loft.moderation.application.dao;
 
 import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
-import com.jeeklee.loft.moderation.domain.model.Report;
-import com.jeeklee.loft.moderation.domain.model.ReportId;
+import com.jeeklee.loft.moderation.domain.model.report.Report;
+import com.jeeklee.loft.moderation.domain.model.report.ReportId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;

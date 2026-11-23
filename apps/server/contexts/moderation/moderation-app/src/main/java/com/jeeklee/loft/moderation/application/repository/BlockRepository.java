@@ -1,7 +1,7 @@
 package com.jeeklee.loft.moderation.application.repository;
 
-import com.jeeklee.loft.moderation.domain.model.Block;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.block.Block;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 
 /** Port for the {@link Block} aggregate (one row per (blocker, blocked)). Reads for screens: {@code BlockDao}. */
 public interface BlockRepository {

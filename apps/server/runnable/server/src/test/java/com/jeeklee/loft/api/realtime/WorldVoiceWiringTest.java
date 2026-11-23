@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.moderation.application.event.UserBlocked;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.JoinWorld;
 import com.jeeklee.loft.protocol.v1.RequestSnapshot;

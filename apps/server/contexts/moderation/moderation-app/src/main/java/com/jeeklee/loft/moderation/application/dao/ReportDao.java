@@ -1,6 +1,6 @@
 package com.jeeklee.loft.moderation.application.dao;
 
-import com.jeeklee.loft.moderation.domain.model.Report;
+import com.jeeklee.loft.moderation.domain.model.report.Report;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 

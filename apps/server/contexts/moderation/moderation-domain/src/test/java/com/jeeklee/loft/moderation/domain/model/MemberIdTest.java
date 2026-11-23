@@ -1,5 +1,7 @@
 package com.jeeklee.loft.moderation.domain.model;
 
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

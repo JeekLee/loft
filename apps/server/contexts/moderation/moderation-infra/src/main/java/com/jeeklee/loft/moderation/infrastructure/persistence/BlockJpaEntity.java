@@ -1,7 +1,7 @@
 package com.jeeklee.loft.moderation.infrastructure.persistence;
 
-import com.jeeklee.loft.moderation.domain.model.Block;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.block.Block;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;

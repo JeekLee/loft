@@ -1,7 +1,7 @@
 package com.jeeklee.loft.moderation.application.port;
 
-import com.jeeklee.loft.moderation.domain.model.MemberId;
-import com.jeeklee.loft.moderation.domain.model.ReportContext;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
 
 /**
  * Builds the context stored with a report, server-side (ruling R12). The moderation-infra implementation captures the

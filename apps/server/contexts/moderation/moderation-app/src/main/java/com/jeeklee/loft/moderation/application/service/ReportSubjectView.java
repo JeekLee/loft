@@ -1,7 +1,7 @@
 package com.jeeklee.loft.moderation.application.service;
 
-import com.jeeklee.loft.moderation.domain.model.ReportSubject;
-import com.jeeklee.loft.moderation.domain.model.ReportedMessage;
+import com.jeeklee.loft.moderation.domain.model.report.ReportSubject;
+import com.jeeklee.loft.moderation.domain.model.report.ReportedMessage;
 import org.jspecify.annotations.Nullable;
 
 /**

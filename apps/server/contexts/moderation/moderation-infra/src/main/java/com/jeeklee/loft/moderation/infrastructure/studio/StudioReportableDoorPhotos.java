@@ -1,7 +1,7 @@
 package com.jeeklee.loft.moderation.infrastructure.studio;
 
 import com.jeeklee.loft.moderation.application.port.ReportableDoorPhotos;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.application.service.StudioQueries;
 import com.jeeklee.loft.studio.application.service.StudioView;
 import com.jeeklee.loft.studio.domain.model.StudioId;

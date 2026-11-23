@@ -3,9 +3,9 @@ package com.jeeklee.loft.message.infrastructure.moderation;
 import com.jeeklee.loft.message.application.port.MessageReports;
 import com.jeeklee.loft.message.domain.model.UserId;
 import com.jeeklee.loft.moderation.application.service.ReportService;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
-import com.jeeklee.loft.moderation.domain.model.ReportReason;
-import com.jeeklee.loft.moderation.domain.model.ReportedMessage;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
+import com.jeeklee.loft.moderation.domain.model.report.ReportedMessage;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 

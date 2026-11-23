@@ -1,6 +1,6 @@
 package com.jeeklee.loft.moderation.application.port;
 
-import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import java.util.Optional;
 
 /** Active allocated studios in moderation's terms. Version zero means the photo was removed. */
