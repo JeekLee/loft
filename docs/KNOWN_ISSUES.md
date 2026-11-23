@@ -32,7 +32,7 @@
 
 - 상태: Open
 - 영역: infra
-- 근거 파일: Google Cloud 콘솔(OAuth 동의 화면), `apps/web/src/pages/login/`(`?error=access_denied` 문구), `apps/server/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoginFailureHandler.java`
+- 근거 파일: Google Cloud 콘솔(OAuth 동의 화면), `apps/web/src/pages/login/`(`?error=access_denied` 문구), `apps/server/contexts/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoginFailureHandler.java`
 - 증상: 콘솔의 "테스트 사용자" 목록에 없는 Google 계정은 동의 화면에서 막히고 `/login?error=access_denied` 로 돌아온다. 사용자가 취소해도 같은 코드다.
 - 원인: 동의 화면의 게시 상태가 Testing(사용자 결정, 2026-11-04). 설계상 가입 제한은 없지만(§7) Google 이 먼저 막는다.
 - 피하는 법: 가입을 열려면 콘솔에서 동의 화면을 **게시(In production)** 한다(`openid email profile` 만 쓰므로 민감 범위 심사 없음). 그 전에는 새 사용자를 테스트 사용자로 추가한다. 로그인 화면은 이 경우를 "초대받은 Google 계정만" 문구로 설명한다.
@@ -50,16 +50,16 @@
 
 - 상태: Open
 - 영역: backend
-- 근거 파일: `apps/server/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoftOidcUser.java:27`, `apps/server/runnable/server/src/main/resources/application.yml:43`(`loft.spring_session`), ADR-0009
+- 근거 파일: `apps/server/contexts/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoftOidcUser.java:27`, `apps/server/runnable/server/src/main/resources/application.yml:43`(`loft.spring_session`), ADR-0009
 - 증상: Spring Security(또는 Spring Session)를 올려 배포한 뒤, 기존 세션을 가진 사용자가 요청할 때 역직렬화 오류(500)나 이유 없는 로그아웃이 생길 수 있다.
 - 원인: Spring Session JDBC 는 `SecurityContext`(`LoftOidcUser` 와 그 안의 Spring 클래스)를 JDK 직렬화로 `loft.spring_session_attributes` 에 저장한다. Spring Security 클래스의 `serialVersionUID` 는 마이너 버전마다 바뀐다.
-- 피하는 법: 세션을 깨는 변경(Spring Security/Spring Session 버전 올림, `LoftOidcUser` 필드나 **패키지·클래스 이름** 변경)은 같은 PR 에 `DELETE FROM spring_session;`(속성 행은 `ON DELETE CASCADE` 로 함께 지워짐) 한 줄짜리 Flyway 마이그레이션을 넣는다. Flyway 가 서버가 요청을 받기 전에 돌므로 손으로 할 일이 없고 빈 틈도 없다. 사용자는 한 번 다시 로그인한다. 예: ADR-0011 의 패키지 루트 변경 → `apps/server/setting/database/src/main/resources/db/migration/V4__clear_sessions_after_package_rename.sql`, 검증 `SessionWipeMigrationIT`.
+- 피하는 법: 세션을 깨는 변경(Spring Security/Spring Session 버전 올림, `LoftOidcUser` 필드나 **패키지·클래스 이름** 변경)은 같은 PR 에 `DELETE FROM spring_session;`(속성 행은 `ON DELETE CASCADE` 로 함께 지워짐) 한 줄짜리 Flyway 마이그레이션을 넣는다. Flyway 가 서버가 요청을 받기 전에 돌므로 손으로 할 일이 없고 빈 틈도 없다. 사용자는 한 번 다시 로그인한다. 예: ADR-0011 의 패키지 루트 변경 → `apps/server/shared/setting/database/src/main/resources/db/migration/V4__clear_sessions_after_package_rename.sql`, 검증 `SessionWipeMigrationIT`.
 
 ### KI-005: 역할(ADMIN)은 로그인 시점의 스냅샷이다
 
 - 상태: Open
 - 영역: backend
-- 근거 파일: `apps/server/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoftOidcUser.java:49`, `apps/server/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/OnboardingGuardFilter.java`
+- 근거 파일: `apps/server/contexts/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoftOidcUser.java:49`, `apps/server/contexts/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/OnboardingGuardFilter.java`
 - 증상: 관리자 권한을 주거나 뺏어도 그 사용자의 세션 권한(`ROLE_ADMIN`)은 다음 로그인 때까지 그대로다.
 - 원인: 권한은 로그인할 때 `LoftOidcUser` 에 담겨 세션에 저장된다. 온보딩 가드는 매 요청 사용자 존재와 온보딩만 DB 에서 다시 읽는다(R5).
 - 피하는 법: 관리자 기능(M5 `admin`)의 권한 검사는 `@PreAuthorize("hasRole('ADMIN')")` 만 믿지 말고 유스케이스에서 `UserRepository` 로 현재 역할을 읽는다. 강등을 즉시 반영하려면 그 사용자의 세션을 지운다(`FindByIndexNameSessionRepository.findByPrincipalName`, `AccountSessionsRevoker` 참고).
@@ -78,7 +78,7 @@
 
 - 상태: Open
 - 영역: backend
-- 근거 파일: `apps/server/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoftOidcUserService.java:49`, `apps/server/identity/identity-infra/src/main/java/com/jeeklee/loft/identity/infrastructure/persistence/UserRepositoryImpl.java:62`, `apps/server/setting/database/src/main/resources/db/migration/V2__identity_users.sql:16`
+- 근거 파일: `apps/server/contexts/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoftOidcUserService.java:49`, `apps/server/contexts/identity/identity-infra/src/main/java/com/jeeklee/loft/identity/infrastructure/persistence/UserRepositoryImpl.java:62`, `apps/server/shared/setting/database/src/main/resources/db/migration/V2__identity_users.sql:16`
 - 증상: (1) 같은 사용자가 로그인하는 동안 다른 요청이 같은 `User` 를 저장하면(낙관적 잠금 `@Version` 충돌, `COM-409`) 로그인이 `/login?error=server_error` 로 끝난다. (2) **처음** 로그인하는 같은 Google 계정의 콜백이 거의 동시에 두 번 오면(두 탭, 더블 클릭) 늦은 쪽이 `users_google_subject_uk` 위반으로 실패하고, 역시 `/login?error=server_error` 로 끝난다.
 - 원인: (1) 로그인은 `GoogleLoginService.login` 이 사용자 전체를 저장한다. (2) 가입은 "없으면 만든다"라서 동시에 둘 다 "없음"을 본다. 유니크 제약이 최종 방어다. `UserRepositoryImpl.save` 가 이 위반을 `COM-409` 로 바꾸고(`UserRepositoryIT.sameGoogleSubjectTwiceIsConflict`), `LoftOidcUserService` 가 그것을 OAuth2 실패로 감싼다(M1 final fix m1, 이전에는 콜백이 500 이었다).
 - 피하는 법: 다시 로그인하면 된다(먼저 가입한 계정이 남는다). 드물고 보안 영향이 없어 재시도 대신 실패 화면으로 둔다.
@@ -115,7 +115,7 @@
 
 - 상태: Open (완화됨: R32)
 - 영역: realtime, frontend
-- 근거 파일: `apps/web/src/widgets/world-map/model/move-sender.ts`, `walk.ts`, `apps/server/world/world-domain/src/main/java/com/jeeklee/loft/world/domain/service/MovementValidator.java`
+- 근거 파일: `apps/web/src/widgets/world-map/model/move-sender.ts`, `walk.ts`, `apps/server/contexts/world/world-domain/src/main/java/com/jeeklee/loft/world/domain/service/MovementValidator.java`
 - 증상: Move 는 20Hz 로 표본을 보내므로 서버는 클라이언트가 프레임마다 지난 꺾인 선이 아니라 **보낸 두 위치 사이 선분**을 검사한다. 50ms 안에 모서리를 돌면 그 선분이 충돌 사각형 모서리를 스칠 수 있고, 그러면 서버가 몇 px 교정한다(장벽 규칙 덕에 해는 없지만 아바타가 튄다).
 - 원인: 서버 검증은 연속 이동의 선분 검사다(R22). 클라이언트 예측은 프레임 단위다.
 - 피하는 법: 보내는 쪽은 방향이 바뀌는 점을 바로 보내고, 보낼 선분이 `walk.canMove` 를 통과하지 못하면 통과하는 마지막 점으로 물러난다(R32). `walk.ts` 는 `MovementValidator` 의 정확한 포트이고 Java 벡터를 그대로 TS 테스트로 옮겨 두었다: 둘 중 하나를 바꾸면 다른 쪽과 그 벡터도 함께 바꾼다. 라이브 e2e(`e2e/live/world.spec.ts`)는 키보드·클릭·엘리베이터 걸음에서 진짜 서버의 교정이 0건인지(`world_position_corrected` 없음) 확인한다.
@@ -263,7 +263,7 @@
 
 - 상태: Resolved (2026-11-05, 음성을 켠 첫 운영 배포 `dc095cd3`: 서버 컨테이너에서 `https://lk.loft.jeeklee.com/` 이 200, OCI 가 헤어핀을 넘긴다. 대안 경로는 필요 없다)
 - 영역: infra
-- 근거 파일: `infra/compose.prod.yml`(`server` 의 `LOFT_VOICE_LIVEKIT_API_URL`), `infra/livekit/livekit.yaml`(`bind_addresses: 127.0.0.1`), `apps/server/voice/voice-infra/.../LiveKitProperties.java`(`serverApiUrl()`)
+- 근거 파일: `infra/compose.prod.yml`(`server` 의 `LOFT_VOICE_LIVEKIT_API_URL`), `infra/livekit/livekit.yaml`(`bind_addresses: 127.0.0.1`), `apps/server/contexts/voice/voice-infra/.../LiveKitProperties.java`(`serverApiUrl()`)
 - 증상: 없음(확인 결과 헤어핀이 된다). 확인 전 걱정: 서버는 LiveKit API 를 `LOFT_VOICE_LIVEKIT_API_URL` 이 비어 있으면 `https://lk.loft.jeeklee.com` 으로 부른다. 서버 컨테이너(브리지 네트워크)에서 이 이름은 VM 자신의 고정 공인 IP `140.245.68.250` 이다. OCI 가 그 주소로 나갔다 돌아오는 연결(헤어핀)을 넘겨주는지 확인하지 않았다. 안 되면 계정 삭제 때의 `RemoveParticipant` 만 실패한다(토큰 발급은 서버 안에서 서명할 뿐이라 LiveKit 을 부르지 않는다, 판정 R18).
 - 원인: LiveKit 시그널링(7880)은 VM 루프백에만 있고(호스트 네트워크) Caddy 만 `:443` 에서 받는다. 브리지 컨테이너에서 루프백은 보이지 않는다.
 - 피하는 법: 플래그를 켠 첫 배포의 확인 목록(`infra/livekit/README.md` "음성 플래그를 처음 켤 때" 3번)대로 `ssh prod-app-01 'docker exec loft-server-1 curl -sS -o /dev/null -w "%{http_code}\n" https://lk.loft.jeeklee.com/'` 이 200 인지 본다. 안 되면 `.env.prod` 에 `LOFT_VOICE_LIVEKIT_API_URL` 을 두고 `server` 에 `extra_hosts: ["lk.loft.jeeklee.com:host-gateway"]` 를 더해 Caddy 의 `:443`(모든 주소)으로 보내거나(인증서 이름이 맞는다), 다른 경로를 고른다. 7880 을 루프백 밖으로 열지 않는다.
@@ -272,7 +272,7 @@
 
 - 상태: Open
 - 영역: backend
-- 근거 파일: `apps/server/studio/studio-app/src/main/java/com/jeeklee/loft/studio/application/service/StudioAccessService.java`
+- 근거 파일: `apps/server/contexts/studio/studio-app/src/main/java/com/jeeklee/loft/studio/application/service/StudioAccessService.java`
 - 증상: 서버를 다시 띄우면 (작업실, 사용자)당 "10분에 5번 실패" 카운터가 비어, 막혀 있던 사람이 곧바로 다시 5번 시도할 수 있다.
 - 원인: 카운터는 단일 인스턴스 메모리 상태다(판정 R4, ADR-0002, ADR-0013).
 - 피하는 법: 재시작은 드물고 BCrypt 확인은 bounded 풀(소켓마다 한 번에 하나)을 지나므로 받아들인다. 다중 인스턴스로 가면 공유 저장소로 옮긴다.
@@ -281,7 +281,7 @@
 
 - 상태: Open
 - 영역: realtime
-- 근거 파일: `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/WorldNotificationPusher.java`, `apps/server/world/world-infra/src/main/java/com/jeeklee/loft/world/infrastructure/studio/StudioEventRelay.java`
+- 근거 파일: `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/WorldNotificationPusher.java`, `apps/server/contexts/world/world-infra/src/main/java/com/jeeklee/loft/world/infrastructure/studio/StudioEventRelay.java`
 - 증상: 작업실 안에 있던 주인이 회수되면 홈의 "작업실이 회수됐어요" 카드가 맵이 복도로 바뀌기 전에 보일 수 있다.
 - 원인: 알림함의 `NotificationsChanged`는 액터를 거치지 않고 사용자 소켓에 직접 가고, 내보내기(`StudioClosed` → `StudioExited`)는 액터 명령으로 간다(ADR-0013).
 - 피하는 법: 웹은 두 메시지의 순서를 가정하지 않는다. 테스트도 둘을 따로 기다린다(`apps/web/e2e/live/studio.spec.ts`).
@@ -290,7 +290,7 @@
 
 - 상태: Resolved (2026-11-16, PR #555) — TD-015 상환으로 닫힘([#538](https://github.com/JeekLee/loft/issues/538)): 탈퇴한 주인의 작업실은 탈퇴 트랜잭션에서 반납되고, 대기 중인 신청은 탈퇴 커밋 뒤 삭제되며, 남은 신청의 승인은 `STU-040` 으로 거절된다. 아래 증상·피하는 법은 그 전의 기록이다.
 - 영역: backend
-- 근거 파일: `apps/server/studio/`(어떤 리스너도 `UserDeletedEvent` 를 받지 않는다), 관리자 화면 `apps/web/src/pages/admin/`(판정 R23: 이름·태그 null → "탈퇴한 사용자")
+- 근거 파일: `apps/server/contexts/studio/`(어떤 리스너도 `UserDeletedEvent` 를 받지 않는다), 관리자 화면 `apps/web/src/pages/admin/`(판정 R23: 이름·태그 null → "탈퇴한 사용자")
 - 증상: 작업실 주인이 탈퇴해도 작업실은 ALLOCATED 로 남는다(칸을 차지하고, 문에 이름과 잠금이 그대로). 탈퇴한 사람의 PENDING 신청도 대기열에 남고, 그것을 승인하면 없는 계정에 작업실이 분양된다.
 - 원인: studio BC 가 계정 삭제를 듣지 않는다(M4 최종 리뷰 M2).
 - 피하는 법(관리자 런북, 최종 리뷰 M3): `/admin` 의 "분양된 작업실" 탭에 주인이 **"탈퇴한 사용자"** 로 보이면 사유("탈퇴한 계정")를 적어 **회수**한다. "신청" 탭에서 신청자가 "탈퇴한 사용자"면 **승인하지 말고 거절**한다.
@@ -324,7 +324,7 @@
 
 - 상태: Open
 - 영역: backend
-- 근거 파일: `apps/server/playback/playback-app/src/main/java/com/jeeklee/loft/playback/application/service/PlaybackEngine.java`(끝난 곡만 지움), `docs/adr/0015-playback-timeline-in-playback-bc.md`
+- 근거 파일: `apps/server/contexts/playback/playback-app/src/main/java/com/jeeklee/loft/playback/application/service/PlaybackEngine.java`(끝난 곡만 지움), `docs/adr/0015-playback-timeline-in-playback-bc.md`
 - 증상: 배포·재시작 뒤 사람들이 다시 붙으면 그때 틀던 큐 레인 곡이 그 자리에서 이어지지 않고 처음부터 나온다. 홀 플레이리스트도 커서가 맨 앞에서 다시 시작한다. 버전은 재시작 뒤에도 앞선 값보다 크므로(부팅 ms × 1000 + 카운터) 클라이언트가 새 상태를 버리지는 않는다.
 - M17 예외: 작업실 기본 재생목록은 마지막으로 시작한 곡의 id·위치를 DB에 저장한다. 재시작·빈 방 뒤에는 그 커서 **다음 곡**부터 시작하며 중단된 재생목록 곡을 다시 틀지 않는다. 큐 곡은 이 커서를 움직이지 않는다(ADR-0025).
 - 원인: 큐·홀의 타임라인(지금 곡, 시작 시각, D)은 메모리에만 있고(ADR-0015, 판정 R2), 큐에서 곡을 지우는 것은 그 곡이 **끝날 때**다. 재시작하면 지금 곡이 큐 맨 앞에 남은 채 `IDLE` 이다.
@@ -334,7 +334,7 @@
 
 - 상태: Open
 - 영역: frontend
-- 근거 파일: `apps/web/src/features/playback-player/lib/audio-element-player.ts`, upload 메타 `encoder_delay_samples`·`encoder_padding_samples`(`apps/server/upload/`)
+- 근거 파일: `apps/web/src/features/playback-player/lib/audio-element-player.ts`, upload 메타 `encoder_delay_samples`·`encoder_padding_samples`(`apps/server/contexts/upload/`)
 - 증상: 같은 곡을 Chrome 과 Firefox·Safari 가 같은 `currentTime` 으로 틀어도 들리는 소리가 수십 ms(LAME 인코더 지연 576 + 디코더 지연 529 샘플 ≈ 25ms@44.1kHz, 브라우저가 Xing/LAME 태그의 gapless 정보를 쓰는지에 따라 0–50ms) 어긋날 수 있다. 같은 브라우저끼리는 같다(라이브 e2e 는 Chromium 둘·셋).
 - 원인: 판정 R13. M5 는 큰 파일을 AudioBuffer 로 디코딩하지 않고 `<audio>` + `MediaElementAudioSourceNode` 를 쓴다. 브라우저마다 mp3 앞부분 처리가 다르다. 서버는 정규화용 값(LAME 지연·패딩)을 저장만 한다.
 - 피하는 법: 드리프트 임계값(200ms) 아래라 보정 루프는 이것을 고치지 않는다(고치려고 하면 seek 이 반복된다). M6 의 perform 곡처럼 정확해야 하는 경로는 저장된 지연·패딩으로 시작점을 맞춘다(설계 §6.2, S1).
@@ -345,7 +345,7 @@
 
 - 상태: Open
 - 영역: infra
-- 근거 파일: `apps/server/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/storage/OciObjectStore.java`, `apps/server/playback/playback-app/src/main/java/com/jeeklee/loft/playback/application/service/PlaybackMediaService.java`, `apps/web/nginx/security-headers.conf`
+- 근거 파일: `apps/server/contexts/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/storage/OciObjectStore.java`, `apps/server/contexts/playback/playback-app/src/main/java/com/jeeklee/loft/playback/application/service/PlaybackMediaService.java`, `apps/web/nginx/security-headers.conf`
 - 증상: (1) 작업실을 나간 사람도 이미 받은 `audioUrl` 로 그 파일을 만료(발급 뒤 1시간, 같은 객체의 URL 은 15분 이상 남았으면 재사용하므로 실제로는 받은 때부터 15–60분)까지 내려받을 수 있다. 다른 사람에게 넘기면 그 사람도 된다. (2) 응답에 `Access-Control-Allow-Origin: *` 가 붙는다(OCI 가 정함, M5 P3 실측): 어느 사이트의 스크립트든 URL 만 알면 읽는다. (3) 서버를 재시작하면 PAR 캐시가 비어 같은 곡에 새 PAR 이 생기고, 옛 것은 만료까지 남는다(하루 한 번 정리, TD-025). (4) 개발·e2e 의 로컬 저장소는 서명 키가 부팅마다 새로(`loft.storage.local.secret` 비움) 재시작하면 옛 URL 이 403 이다 — 웹 엔진은 다시 받는다.
 - 원인: 판정 R8/R9. 객체 한정 ObjectRead PAR 은 bearer 링크다(소유자 확인 없음). 방송(`PlaybackState`)에는 URL 을 넣지 않고 청중 확인(`GET /api/playback/items/{id}/media`) 뒤에만 주므로 처음 받는 것은 막지만, 받은 뒤는 막을 수 없다. 버킷은 비공개이고 목록 권한은 없다(`BucketListingAction.Deny`).
 - 피하는 법: 받아들인다(올린 곡은 그 작업실 사람에게 들려주려고 올린 것). URL 을 로그·방송·오류 메시지에 넣지 않는다. 더 좁히려면 TTL 을 곡 길이 + 여유로 줄이거나, 같은 출처 프록시(`/media/`, P3 의 대안)로 세션을 확인한다(VM 대역폭 비용).
@@ -448,7 +448,7 @@
 
 - 상태: Resolved (2026-11-06, `ed1d7adf`) — 서버 해석으로 우회했다. 문서 형식은 #547에서 정리한다.
 - 영역: frontend / playback / backend
-- 근거 파일: `apps/server/playback/playback-api/src/main/java/com/jeeklee/loft/playback/api/PlaybackApi.java:65`, `apps/server/playback/playback-api/src/main/java/com/jeeklee/loft/playback/api/AdminHallPlaylistApi.java:53`, `apps/server/playback/playback-api/src/main/java/com/jeeklee/loft/playback/api/StudioPlaylistApi.java:32`
+- 근거 파일: `apps/server/contexts/playback/playback-api/src/main/java/com/jeeklee/loft/playback/api/PlaybackApi.java:65`, `apps/server/contexts/playback/playback-api/src/main/java/com/jeeklee/loft/playback/api/AdminHallPlaylistApi.java:53`, `apps/server/contexts/playback/playback-api/src/main/java/com/jeeklee/loft/playback/api/StudioPlaylistApi.java:32`
 - 증상: `on.soundcloud.com` 링크는 위젯 READY가 와도 `getCurrentSound()`가 null이라 곡 추가 미리보기가 대기 상태로 남을 수 있다. 브라우저의 리다이렉트 해석은 CORS에 막힌다.
 - 피하는 법: 짧은 링크와 전체 트랙 URL 모두 미리보기·제출 전에 서버의 기존 SoundCloud 파서·메타데이터 어댑터로 해석한다. 세 API는 `@RateLimited(key = "playback-soundcloud-resolve", permits = 20, windowSeconds = 60)`으로 사용자별 60초당 20회 예산을 공유한다. 추가의 분당 10회 예산과 별개이며 입력은 파서의 2048자 제한을 유지한다.
 
@@ -613,7 +613,7 @@
 
 - 상태: Open — [#564](https://github.com/JeekLee/loft/issues/564)
 - 영역: backend
-- 근거 파일: `apps/server/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/service/UploadService.java`(`discard`), U539 리뷰 M5.
+- 근거 파일: `apps/server/contexts/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/service/UploadService.java`(`discard`), U539 리뷰 M5.
 - 증상: 행 트랜잭션의 커밋이 DB 에서는 성공했는데 응답이 끊겨 예외로 보이면, 업로드는 실패로 처리돼 방금 저장한 객체를 지운다. 행은 남고 그 객체는 없다(재생·커버 읽기 실패).
 - 원인: 커밋 예외가 "커밋 안 됨"인지 "결과 모름"인지 구분하지 않고 실패한 업로드로 정리한다. 의도 저널(TD-024)도 이 경우를 막지 않는다.
 - 피하는 법: 업로드 실패 정리를 바꿀 때 바로 지우지 말고 대기열에 넣는다. 대기열 스위퍼의 `inUse()` 검사가 살아 있는 행이 가리키는 키를 지키므로, 모호한 실패에서는 대기열 경로가 안전하다.

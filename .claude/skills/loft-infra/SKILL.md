@@ -7,7 +7,7 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
 
 출처: 설계 문서 §14.6, §10.4, §10.5 (`docs/superpowers/specs/2026-11-04-loft-design.md`), ADR-0008. `[출처]` 는 규칙의 근거가 된 경험이다.
 
-범위: 레포 루트 `infra/`(compose, env, 배포 스크립트, cloudflared), Dockerfile, `.github/workflows/`. 백엔드 Gradle 모듈 `apps/server/<bc>/<bc>-infra`(JPA 어댑터)와 `apps/server/setting/database`(Flyway)는 이 스킬이 아니라 `loft-backend` 다. 서버 이미지는 `apps/server/Dockerfile` 이 `:runnable:server:bootJar` 로 만든다.
+범위: 레포 루트 `infra/`(compose, env, 배포 스크립트, cloudflared), Dockerfile, `.github/workflows/`. 백엔드 Gradle 모듈 `apps/server/contexts/<bc>/<bc>-infra`(JPA 어댑터)와 `apps/server/shared/setting/database`(Flyway)는 이 스킬이 아니라 `loft-backend` 다. 서버 이미지는 `apps/server/Dockerfile` 이 `:runnable:server:bootJar` 로 만든다.
 
 ## 경로와 명령: 로컬 개발
 
