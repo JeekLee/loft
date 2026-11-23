@@ -1,4 +1,4 @@
-package com.jeeklee.loft.playback.domain.model;
+package com.jeeklee.loft.playback.domain.model.channel;
 
 /** Who inside an allocated studio may reorder or modify other members' items. */
 public enum QueuePolicy {

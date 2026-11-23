@@ -10,9 +10,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.playback.application.support.MutableClock;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.QueueItem;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;

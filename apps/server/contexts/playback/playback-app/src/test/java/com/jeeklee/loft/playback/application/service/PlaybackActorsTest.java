@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.playback.application.port.PlaybackMembers;
 import com.jeeklee.loft.playback.application.port.PlaybackMembers.Member;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import java.util.HashMap;

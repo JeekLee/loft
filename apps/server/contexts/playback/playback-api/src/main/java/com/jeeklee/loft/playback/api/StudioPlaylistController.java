@@ -4,7 +4,7 @@ import com.jeeklee.loft.playback.api.request.PositionRequest;
 import com.jeeklee.loft.playback.api.request.QueueAddRequest;
 import com.jeeklee.loft.playback.api.response.*;
 import com.jeeklee.loft.playback.application.service.StudioPlaylistService;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.List;

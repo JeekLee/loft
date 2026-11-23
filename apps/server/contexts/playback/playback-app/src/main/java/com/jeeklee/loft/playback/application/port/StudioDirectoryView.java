@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.application.port;
 
-import com.jeeklee.loft.playback.domain.model.MemberId;
-import com.jeeklee.loft.playback.domain.model.StudioKindView;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.common.StudioKindView;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;

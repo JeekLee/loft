@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.infrastructure.persistence;
 
-import com.jeeklee.loft.playback.domain.model.ItemSource;
-import com.jeeklee.loft.playback.domain.model.Lane;
+import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
+import com.jeeklee.loft.playback.domain.model.channel.Lane;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

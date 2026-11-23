@@ -1,8 +1,8 @@
 package com.jeeklee.loft.support;
 
 import com.jeeklee.loft.playback.application.port.ChannelAudience;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;

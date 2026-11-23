@@ -1,6 +1,6 @@
 package com.jeeklee.loft.playback.infrastructure.persistence;
 
-import com.jeeklee.loft.playback.domain.model.ItemSource;
+import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;

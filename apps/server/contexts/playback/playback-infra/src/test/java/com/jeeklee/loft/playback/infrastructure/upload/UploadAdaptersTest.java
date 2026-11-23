@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;
 import com.jeeklee.loft.playback.application.port.UploadLookup.UploadRef;
-import com.jeeklee.loft.playback.domain.model.MemberId;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.upload.application.service.UploadQueries;
 import com.jeeklee.loft.upload.application.testing.FakeObjectStore;
 import com.jeeklee.loft.upload.application.testing.InMemoryUploadRepository;

@@ -1,9 +1,9 @@
 package com.jeeklee.loft.playback.api;
 
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 
 /**

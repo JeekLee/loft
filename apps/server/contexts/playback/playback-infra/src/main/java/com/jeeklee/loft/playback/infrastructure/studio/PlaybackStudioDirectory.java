@@ -1,8 +1,8 @@
 package com.jeeklee.loft.playback.infrastructure.studio;
 
 import com.jeeklee.loft.playback.application.port.StudioDirectoryView;
-import com.jeeklee.loft.playback.domain.model.MemberId;
-import com.jeeklee.loft.playback.domain.model.StudioKindView;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.common.StudioKindView;
 import com.jeeklee.loft.studio.application.service.StudioQueries;
 import com.jeeklee.loft.studio.application.service.StudioRegularsService;
 import com.jeeklee.loft.studio.domain.model.StudioId;

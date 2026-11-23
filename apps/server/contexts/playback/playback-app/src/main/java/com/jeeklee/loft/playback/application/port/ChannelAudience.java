@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.application.port;
 
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 
 /**
  * Who is in a channel's audience, from the world (M5 P6 implements it over the world actor's membership copy):

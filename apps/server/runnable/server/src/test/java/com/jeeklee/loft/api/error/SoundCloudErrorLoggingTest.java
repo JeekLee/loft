@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
-import com.jeeklee.loft.playback.domain.model.SoundCloudUrl;
+import com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;

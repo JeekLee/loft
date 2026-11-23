@@ -1,11 +1,11 @@
 package com.jeeklee.loft.playback.application.support;
 
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
-import com.jeeklee.loft.playback.domain.model.QueueItem;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.channel.PlaybackChannel;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -93,7 +93,7 @@ public final class InMemoryChannels implements PlaybackChannelRepository {
     public List<UploadId> referencedUploads() {
         return channels.values().stream()
                 .flatMap(c -> c.items().stream())
-                .filter(i -> i.source() == com.jeeklee.loft.playback.domain.model.ItemSource.UPLOAD)
+                .filter(i -> i.source() == com.jeeklee.loft.playback.domain.model.channel.ItemSource.UPLOAD)
                 .map(i -> new UploadId(i.sourceRef()))
                 .distinct()
                 .toList();

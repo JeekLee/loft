@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.ItemSource;
+import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

@@ -6,9 +6,9 @@ import static com.jeeklee.loft.playback.application.service.PlaybackFixture.ALIC
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.ItemSource;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

@@ -9,7 +9,7 @@ import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.playback.application.port.*;
 import com.jeeklee.loft.playback.application.service.QueueService;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.support.*;
 import com.jeeklee.loft.upload.application.service.*;
@@ -103,7 +103,7 @@ class LibraryApiIT {
     void cleanPublic(String studio) {
         audience.inside(true);
         var actor = new com.jeeklee.loft.playback.application.service.Actor(
-                new com.jeeklee.loft.playback.domain.model.MemberId(owner), "가방", true);
+                new com.jeeklee.loft.playback.domain.model.common.MemberId(owner), "가방", true);
         var channel = ChannelId.studio(studio);
         for (var item : playlists.get(actor, channel).items()) playlists.remove(actor, channel, item.id());
         var state = queues.state(actor, channel);
@@ -180,7 +180,7 @@ class LibraryApiIT {
 
     void distinctMetadata() {
         doAnswer(call -> {
-                    String url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class)
+                    String url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl.class)
                             .value();
                     return new SoundCloudMetadata.TrackInfo(
                             url.substring(url.lastIndexOf('/') + 1), url, "Song", "Artist", null);
@@ -358,7 +358,7 @@ class LibraryApiIT {
         String good = bagSong("good"), bad = bagSong("bad"), unavailable = bagSong("outage");
         String missing = UUID.randomUUID().toString();
         doAnswer(call -> {
-                    String url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class)
+                    String url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl.class)
                             .value();
                     if (url.endsWith("bad")) throw ExceptionCreator.create(PlaybackErrorCode.INVALID_SOUNDCLOUD_URL);
                     if (url.endsWith("outage")) throw ExceptionCreator.create(PlaybackErrorCode.SOUNDCLOUD_UNAVAILABLE);
@@ -391,7 +391,7 @@ class LibraryApiIT {
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         doAnswer(call -> {
-                    String url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class)
+                    String url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl.class)
                             .value();
                     if (url.endsWith("delayed")) {
                         entered.countDown();
@@ -736,7 +736,7 @@ class LibraryApiIT {
         CountDownLatch oldLookupStarted = new CountDownLatch(1);
         CountDownLatch releaseOldLookup = new CountDownLatch(1);
         doAnswer(call -> {
-                    var url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class);
+                    var url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl.class);
                     if (url.value().equals(oldUrl)) {
                         oldLookupStarted.countDown();
                         if (!releaseOldLookup.await(15, TimeUnit.SECONDS))

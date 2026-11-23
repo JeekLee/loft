@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.infrastructure.upload;
 
 import com.jeeklee.loft.playback.application.service.QueueService;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.upload.application.event.UploadDeleted;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;

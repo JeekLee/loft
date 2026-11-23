@@ -1,7 +1,7 @@
 package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.playback.application.port.PlaybackMetrics;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;

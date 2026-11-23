@@ -14,9 +14,9 @@ import com.jeeklee.loft.playback.application.service.ItemView;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
 import com.jeeklee.loft.playback.application.service.PlaybackStateView;
 import com.jeeklee.loft.playback.application.service.QueueService;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.MemberId;
-import com.jeeklee.loft.playback.domain.model.QueueItem;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
 import com.jeeklee.loft.studio.domain.model.FloorSlot;
 import com.jeeklee.loft.studio.domain.model.Reason;
@@ -252,10 +252,10 @@ class QueueServiceIT {
                                 ids.next(),
                                 channel,
                                 0,
-                                com.jeeklee.loft.playback.domain.model.ItemSource.SOUNDCLOUD,
+                                com.jeeklee.loft.playback.domain.model.channel.ItemSource.SOUNDCLOUD,
                                 "dQw4w9WgXcQ",
                                 "song " + i,
-                                new com.jeeklee.loft.playback.domain.model.SongDuration(60_000),
+                                new com.jeeklee.loft.playback.domain.model.channel.SongDuration(60_000),
                                 null,
                                 actor(i).id(),
                                 actor(i).name(),

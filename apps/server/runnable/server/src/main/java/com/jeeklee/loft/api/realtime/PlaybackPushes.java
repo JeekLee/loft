@@ -2,7 +2,7 @@ package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.playback.application.port.PlaybackPublisher;
 import com.jeeklee.loft.playback.application.service.PlaybackStateView;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.world.application.port.AudienceSpace;
 import com.jeeklee.loft.world.application.port.RoomId;

@@ -11,7 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.PlaybackState;
 import com.jeeklee.loft.protocol.v1.RequestPlayback;
@@ -146,7 +146,7 @@ class PlaybackRequestsTest {
         verify(engine)
                 .reportMargin(
                         ChannelId.studio("public-1"),
-                        new com.jeeklee.loft.playback.domain.model.MemberId(LUNA),
+                        new com.jeeklee.loft.playback.domain.model.common.MemberId(LUNA),
                         "item",
                         100,
                         1,

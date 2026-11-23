@@ -1,6 +1,6 @@
 package com.jeeklee.loft.playback.application.service;
 
-import com.jeeklee.loft.playback.domain.model.ItemId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.UUID;

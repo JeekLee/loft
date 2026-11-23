@@ -1,6 +1,6 @@
 package com.jeeklee.loft.playback.application.port;
 
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 
 /** Nonblocking server timing observations, separate from playback's authoritative state. */
 public interface PlaybackMetrics {

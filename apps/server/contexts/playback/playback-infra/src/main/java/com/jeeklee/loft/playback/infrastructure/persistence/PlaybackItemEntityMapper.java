@@ -1,10 +1,10 @@
 package com.jeeklee.loft.playback.infrastructure.persistence;
 
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.MemberId;
-import com.jeeklee.loft.playback.domain.model.QueueItem;
-import com.jeeklee.loft.playback.domain.model.SongDuration;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
+import com.jeeklee.loft.playback.domain.model.channel.SongDuration;
 
 /** {@link QueueItem} ⇄ {@link PlaybackItemJpaEntity}, by hand. */
 final class PlaybackItemEntityMapper {

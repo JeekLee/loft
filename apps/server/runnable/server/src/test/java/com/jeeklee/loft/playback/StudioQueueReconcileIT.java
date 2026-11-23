@@ -6,10 +6,10 @@ import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
 import com.jeeklee.loft.playback.application.service.ItemIdGenerator;
 import com.jeeklee.loft.playback.application.service.StudioChannelReconciler;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.ItemSource;
-import com.jeeklee.loft.playback.domain.model.QueueItem;
-import com.jeeklee.loft.playback.domain.model.SongDuration;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
+import com.jeeklee.loft.playback.domain.model.channel.SongDuration;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
 import com.jeeklee.loft.studio.domain.model.MemberId;
@@ -148,7 +148,7 @@ class StudioQueueReconcileIT {
                                 "song " + i,
                                 new SongDuration(60_000),
                                 null,
-                                new com.jeeklee.loft.playback.domain.model.MemberId(
+                                new com.jeeklee.loft.playback.domain.model.common.MemberId(
                                         String.format("00000000-0000-7000-8000-%012d", i + 1)),
                                 String.format("사람%d#%04d", i + 1, i + 1),
                                 false,

@@ -12,9 +12,9 @@ import static com.jeeklee.loft.playback.application.service.PlaybackFixture.PUBL
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.ItemSource;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import java.time.Duration;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -188,7 +188,7 @@ class QueueServiceTest {
         @Test
         void unknownItemsArePly007() {
             ItemView playing = f.add(ALICE, PUBLIC_1, 60_000);
-            var unknown = com.jeeklee.loft.playback.domain.model.ItemId.of(UUID.randomUUID());
+            var unknown = com.jeeklee.loft.playback.domain.model.channel.ItemId.of(UUID.randomUUID());
 
             assertFails(PlaybackErrorCode.ITEM_NOT_FOUND, () -> f.queue.remove(ALICE, PUBLIC_1, unknown));
             assertFails(PlaybackErrorCode.ITEM_NOT_FOUND, () -> f.queue.move(ALICE, PUBLIC_1, unknown, 0));
@@ -225,9 +225,9 @@ class QueueServiceTest {
 
     @Test
     void queuePolicyIsOwnerOnlyPersistsAndBroadcastsOnEveryChange() {
-        var restricted = com.jeeklee.loft.playback.domain.model.QueuePolicy.OWNER_AND_REGULARS;
+        var restricted = com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.OWNER_AND_REGULARS;
         assertThat(f.state(ALLOCATED).queuePolicy())
-                .isEqualTo(com.jeeklee.loft.playback.domain.model.QueuePolicy.ANYONE);
+                .isEqualTo(com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.ANYONE);
         for (Actor denied : new Actor[] {ALICE, BOB, ADMIN}) {
             assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.queue.setQueuePolicy(denied, ALLOCATED, restricted));
         }
@@ -253,7 +253,7 @@ class QueueServiceTest {
         assertThat(restarted.state(ALLOCATED).queuePolicy()).isEqualTo(restricted);
         f.queue.clear(ALLOCATED);
         assertThat(f.channels.stored(ALLOCATED).queuePolicy())
-                .isEqualTo(com.jeeklee.loft.playback.domain.model.QueuePolicy.ANYONE);
+                .isEqualTo(com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.ANYONE);
     }
 
     @Test
@@ -265,7 +265,7 @@ class QueueServiceTest {
         var waiting = f.add(ALICE, ALLOCATED, 60_000);
         f.queue.move(BOB, ALLOCATED, waiting.id(), 0);
         assertThat(f.studios.regularLookups).isZero();
-        f.queue.setQueuePolicy(OWNER, ALLOCATED, com.jeeklee.loft.playback.domain.model.QueuePolicy.OWNER_AND_REGULARS);
+        f.queue.setQueuePolicy(OWNER, ALLOCATED, com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.OWNER_AND_REGULARS);
         f.queue.move(OWNER, ALLOCATED, waiting.id(), 0);
         assertThat(f.studios.regularLookups).isZero();
         f.audience.leave(BOB.id(), ALLOCATED);

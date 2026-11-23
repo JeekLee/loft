@@ -1,8 +1,8 @@
 package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.SoundCloudUrl;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 

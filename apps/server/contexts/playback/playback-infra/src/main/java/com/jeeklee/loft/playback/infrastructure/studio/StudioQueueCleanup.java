@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.infrastructure.studio;
 
 import com.jeeklee.loft.playback.application.service.QueueService;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.studio.application.event.StudioReturned;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
 import com.jeeklee.loft.studio.domain.model.StudioId;

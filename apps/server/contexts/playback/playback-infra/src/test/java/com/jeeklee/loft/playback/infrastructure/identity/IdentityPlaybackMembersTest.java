@@ -10,7 +10,7 @@ import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.playback.application.port.PlaybackMembers.Member;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;

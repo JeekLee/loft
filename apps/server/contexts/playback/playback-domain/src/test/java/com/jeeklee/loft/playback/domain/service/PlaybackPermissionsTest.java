@@ -8,11 +8,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.Items;
-import com.jeeklee.loft.playback.domain.model.MemberId;
-import com.jeeklee.loft.playback.domain.model.QueueItem;
-import com.jeeklee.loft.playback.domain.model.StudioKindView;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
+import com.jeeklee.loft.playback.domain.model.common.StudioKindView;
 import com.jeeklee.loft.playback.domain.service.PlaybackPermissions.Action;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -115,7 +115,7 @@ class PlaybackPermissionsTest {
 
     @Test
     void policyTable() {
-        for (var policy : com.jeeklee.loft.playback.domain.model.QueuePolicy.values()) {
+        for (var policy : com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.values()) {
             for (var kind : StudioKindView.values()) {
                 for (boolean own : new boolean[] {false, true}) {
                     for (boolean inside : new boolean[] {false, true}) {

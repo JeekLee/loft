@@ -3,7 +3,7 @@ package com.jeeklee.loft.api.realtime;
 import com.jeeklee.loft.playback.application.service.ItemView;
 import com.jeeklee.loft.playback.application.service.NowPlayingView;
 import com.jeeklee.loft.playback.application.service.PlaybackStateView;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.protocol.v1.NowPlaying;
 import com.jeeklee.loft.protocol.v1.PlaybackItem;
 import com.jeeklee.loft.protocol.v1.PlaybackSource;

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.playback.application.port;
 
-import com.jeeklee.loft.playback.domain.model.SoundCloudUrl;
+import com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl;
 import org.jspecify.annotations.Nullable;
 
 /** Public oEmbed metadata, including resolution of one SoundCloud short-link redirect. */

@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.notification.application.service.FriendPerformAlerts;
 import com.jeeklee.loft.playback.application.event.PerformEnded;
-import com.jeeklee.loft.playback.domain.model.ItemId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
