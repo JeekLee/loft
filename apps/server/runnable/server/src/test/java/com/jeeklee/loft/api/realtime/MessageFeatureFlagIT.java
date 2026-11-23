@@ -91,11 +91,11 @@ class MessageFeatureFlagIT {
         var studio = allocation
                 .approve(
                         applications.submit(
-                                new com.jeeklee.loft.studio.domain.model.MemberId(
+                                new com.jeeklee.loft.studio.domain.model.common.MemberId(
                                         owner.id().toString()),
                                 "초대방",
                                 ""),
-                        new com.jeeklee.loft.studio.domain.model.MemberId(
+                        new com.jeeklee.loft.studio.domain.model.common.MemberId(
                                 admin.id().toString()))
                 .studioId()
                 .value();

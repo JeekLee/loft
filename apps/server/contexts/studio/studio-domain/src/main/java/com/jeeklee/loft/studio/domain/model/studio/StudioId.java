@@ -1,4 +1,4 @@
-package com.jeeklee.loft.studio.domain.model;
+package com.jeeklee.loft.studio.domain.model.studio;
 
 /**
  * Identity of a {@link Studio}: a new UUID v7 string for every allocation (a slot allocated again after a revoke

@@ -1,6 +1,10 @@
 package com.jeeklee.loft.studio.infrastructure.persistence;
 
-import com.jeeklee.loft.studio.domain.model.*;
+import com.jeeklee.loft.studio.domain.model.announcement.AnnouncementBody;
+import com.jeeklee.loft.studio.domain.model.announcement.AnnouncementTitle;
+import com.jeeklee.loft.studio.domain.model.announcement.StudioAnnouncement;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+
 
 final class StudioAnnouncementEntityMapper {
     private StudioAnnouncementEntityMapper() {}

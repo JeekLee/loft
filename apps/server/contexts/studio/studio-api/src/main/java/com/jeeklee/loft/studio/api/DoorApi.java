@@ -2,8 +2,8 @@ package com.jeeklee.loft.studio.api;
 
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
 import com.jeeklee.loft.studio.api.response.MyStudioResponse;
-import com.jeeklee.loft.studio.domain.model.DoorPhoto;
-import com.jeeklee.loft.studio.domain.model.DoorPlateColor;
+import com.jeeklee.loft.studio.domain.model.studio.DoorPhoto;
+import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;

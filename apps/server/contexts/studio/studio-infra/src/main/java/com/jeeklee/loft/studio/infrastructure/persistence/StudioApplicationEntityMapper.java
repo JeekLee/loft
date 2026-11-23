@@ -1,12 +1,12 @@
 package com.jeeklee.loft.studio.infrastructure.persistence;
 
-import com.jeeklee.loft.studio.domain.model.ApplicationId;
-import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.Reason;
-import com.jeeklee.loft.studio.domain.model.StudioApplication;
-import com.jeeklee.loft.studio.domain.model.StudioId;
-import com.jeeklee.loft.studio.domain.model.StudioIntro;
-import com.jeeklee.loft.studio.domain.model.StudioName;
+import com.jeeklee.loft.studio.domain.model.application.ApplicationId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.Reason;
+import com.jeeklee.loft.studio.domain.model.application.StudioApplication;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import org.jspecify.annotations.Nullable;
 
 /** Hand-written conversion between {@link StudioApplication} and {@link StudioApplicationJpaEntity}. */

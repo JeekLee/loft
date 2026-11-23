@@ -339,10 +339,10 @@ class LibraryApiIT {
         audience.inside(false);
         code(batch("public-1", "QUEUE", List.of(id)), 403, "PLY-005");
         code(batch("public-1", "PLAYLIST", List.of(id)), 403, "PLY-006");
-        var member = new com.jeeklee.loft.studio.domain.model.MemberId(owner);
+        var member = new com.jeeklee.loft.studio.domain.model.common.MemberId(owner);
         var studio = allocation.approve(
                 applications.submit(member, "내 방", ""),
-                new com.jeeklee.loft.studio.domain.model.MemberId(
+                new com.jeeklee.loft.studio.domain.model.common.MemberId(
                         UUID.randomUUID().toString()));
         var result = batch(studio.studioId().value(), "PLAYLIST", List.of(id));
         assertThat(result.statusCode()).as(result.body()).isEqualTo(200);

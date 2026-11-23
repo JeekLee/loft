@@ -5,7 +5,7 @@ import com.jeeklee.loft.studio.api.request.StudioRegularRequest;
 import com.jeeklee.loft.studio.api.response.StudioRegularsResponse;
 import com.jeeklee.loft.studio.application.service.StudioRegularsService;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
-import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import java.security.Principal;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;

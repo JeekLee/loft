@@ -16,7 +16,7 @@ import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.protocol.v1.*;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
-import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.upload.application.service.UploadMeta;
@@ -52,7 +52,7 @@ import org.springframework.test.context.ActiveProfiles;
 @IntegrationTest
 @ActiveProfiles("e2e")
 class FriendPerformAlertIT {
-    private static final com.jeeklee.loft.studio.domain.model.MemberId ADMIN =
+    private static final com.jeeklee.loft.studio.domain.model.common.MemberId ADMIN =
             new MemberId(UUID.randomUUID().toString());
 
     @LocalServerPort

@@ -1,8 +1,11 @@
 package com.jeeklee.loft.gathering.infrastructure.studio;
 
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.Studio;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+
 import com.jeeklee.loft.gathering.application.port.GatheringVenues;
 import com.jeeklee.loft.studio.application.service.*;
-import com.jeeklee.loft.studio.domain.model.*;
 import java.util.*;
 import org.springframework.stereotype.Component;
 

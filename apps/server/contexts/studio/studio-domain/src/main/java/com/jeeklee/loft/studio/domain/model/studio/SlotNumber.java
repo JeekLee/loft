@@ -1,4 +1,4 @@
-package com.jeeklee.loft.studio.domain.model;
+package com.jeeklee.loft.studio.domain.model.studio;
 
 /** A studio slot on a floor, 1-4: the {@code slot} property of a door in the {@code floor-template} map. */
 public record SlotNumber(int value) implements Comparable<SlotNumber> {

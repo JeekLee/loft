@@ -1,7 +1,7 @@
 package com.jeeklee.loft.studio.infrastructure.crypto;
 
 import com.jeeklee.loft.studio.application.port.PasswordHasher;
-import com.jeeklee.loft.studio.domain.model.StudioPassword;
+import com.jeeklee.loft.studio.domain.model.studio.StudioPassword;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

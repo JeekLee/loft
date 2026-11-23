@@ -1,6 +1,6 @@
 package com.jeeklee.loft.studio.application.port;
 
-import com.jeeklee.loft.studio.domain.model.StudioPassword;
+import com.jeeklee.loft.studio.domain.model.studio.StudioPassword;
 
 /**
  * One-way hashing of studio lock passwords (BCrypt in {@code studio-infra}). Slow on purpose: never call it on the

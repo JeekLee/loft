@@ -1,15 +1,15 @@
 package com.jeeklee.loft.studio.application.service;
 
-import com.jeeklee.loft.studio.domain.model.DoorIntro;
-import com.jeeklee.loft.studio.domain.model.DoorPlateColor;
-import com.jeeklee.loft.studio.domain.model.FloorSlot;
-import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.Studio;
-import com.jeeklee.loft.studio.domain.model.StudioDesign;
-import com.jeeklee.loft.studio.domain.model.StudioId;
-import com.jeeklee.loft.studio.domain.model.StudioIntro;
-import com.jeeklee.loft.studio.domain.model.StudioKind;
-import com.jeeklee.loft.studio.domain.model.StudioName;
+import com.jeeklee.loft.studio.domain.model.studio.DoorIntro;
+import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
+import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.Studio;
+import com.jeeklee.loft.studio.domain.model.studio.StudioDesign;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
+import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 

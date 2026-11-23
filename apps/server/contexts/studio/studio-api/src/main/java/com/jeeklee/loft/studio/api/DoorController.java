@@ -5,7 +5,7 @@ import com.jeeklee.loft.studio.api.response.MyStudioResponse;
 import com.jeeklee.loft.studio.application.service.StudioDoorService;
 import com.jeeklee.loft.studio.application.service.StudioView;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
-import com.jeeklee.loft.studio.domain.model.DoorPhoto;
+import com.jeeklee.loft.studio.domain.model.studio.DoorPhoto;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.security.Principal;

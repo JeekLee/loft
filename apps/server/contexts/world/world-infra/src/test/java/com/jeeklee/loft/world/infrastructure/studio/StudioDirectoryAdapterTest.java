@@ -4,12 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.studio.application.service.PasswordCheck;
 import com.jeeklee.loft.studio.application.service.StudioView;
-import com.jeeklee.loft.studio.domain.model.FloorSlot;
-import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.StudioId;
-import com.jeeklee.loft.studio.domain.model.StudioIntro;
-import com.jeeklee.loft.studio.domain.model.StudioKind;
-import com.jeeklee.loft.studio.domain.model.StudioName;
+import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
+import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import com.jeeklee.loft.world.application.command.EntryGrant;
 import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
@@ -37,7 +37,7 @@ class StudioDirectoryAdapterTest {
                 Instant.EPOCH);
 
         StudioInfo redesigned = StudioDirectoryAdapter.entry(
-                        view.withDesign(com.jeeklee.loft.studio.domain.model.StudioDesign.LIVE))
+                        view.withDesign(com.jeeklee.loft.studio.domain.model.studio.StudioDesign.LIVE))
                 .info();
         assertThat(redesigned.design()).isEqualTo("live");
         assertThat(redesigned).isNotEqualTo(StudioDirectoryAdapter.entry(view).info());

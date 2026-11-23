@@ -2,8 +2,8 @@ package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.studio.application.port.MemberName;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
-import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.StudioApplication;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.application.StudioApplication;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -57,7 +57,7 @@ public class StudioAdminQueries {
                     MemberId owner = studio.ownerId();
                     long count = announcements.findByStudio(studio.studioId()).stream()
                             .filter(a ->
-                                    a.state(now) != com.jeeklee.loft.studio.domain.model.StudioAnnouncement.State.ENDED)
+                                    a.state(now) != com.jeeklee.loft.studio.domain.model.announcement.StudioAnnouncement.State.ENDED)
                             .count();
                     return new ActiveStudio(studio, owner == null ? null : names.get(owner), count);
                 })

@@ -46,11 +46,11 @@ class WorldAnnouncementIT {
         var studio = allocations
                 .approve(
                         applications.submit(
-                                new com.jeeklee.loft.studio.domain.model.MemberId(
+                                new com.jeeklee.loft.studio.domain.model.common.MemberId(
                                         owner.id().toString()),
                                 "공지방",
                                 ""),
-                        new com.jeeklee.loft.studio.domain.model.MemberId(
+                        new com.jeeklee.loft.studio.domain.model.common.MemberId(
                                 admin.id().toString()))
                 .studioId()
                 .value();

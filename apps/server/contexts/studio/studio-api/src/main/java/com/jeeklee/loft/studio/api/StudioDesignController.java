@@ -1,7 +1,7 @@
 package com.jeeklee.loft.studio.api;
 
 import com.jeeklee.loft.studio.application.service.StudioDesignService;
-import com.jeeklee.loft.studio.domain.model.StudioDesign;
+import com.jeeklee.loft.studio.domain.model.studio.StudioDesign;
 import java.security.Principal;
 import org.springframework.web.bind.annotation.RestController;
 

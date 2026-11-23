@@ -1,8 +1,8 @@
 package com.jeeklee.loft.world.infrastructure.studio;
 
 import com.jeeklee.loft.studio.application.service.StudioBanService;
-import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.StudioId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.world.application.port.StudioBans;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.time.Instant;

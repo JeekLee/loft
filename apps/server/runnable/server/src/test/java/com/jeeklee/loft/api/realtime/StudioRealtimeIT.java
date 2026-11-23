@@ -14,7 +14,7 @@ import com.jeeklee.loft.protocol.v1.StudioSlotState;
 import com.jeeklee.loft.studio.application.service.AllocatedStudio;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
-import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.support.TestAccounts;
@@ -66,7 +66,7 @@ class StudioRealtimeIT {
         guest.join();
         guest.rideTo("2");
         String id = approve(member(owner), "공지방").studioId().value();
-        var today = java.time.LocalDate.now(com.jeeklee.loft.studio.domain.model.AnnouncementDates.ZONE);
+        var today = java.time.LocalDate.now(com.jeeklee.loft.studio.domain.model.announcement.AnnouncementDates.ZONE);
         var item = announcements.create(
                 member(owner),
                 new com.jeeklee.loft.studio.application.service.StudioAnnouncementService.Input(
@@ -196,7 +196,7 @@ class StudioRealtimeIT {
         StudioTestClient owner = onFloorTwo("door-owner@example.com", "문주인");
         AllocatedStudio studio = approve(member(owner), "문");
         owner.next(ServerMessage::hasStudioSlotUpdated);
-        doors.plate(member(owner), com.jeeklee.loft.studio.domain.model.DoorPlateColor.SKY);
+        doors.plate(member(owner), com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor.SKY);
         ServerMessage plate = owner.next(m -> m.hasStudioSlotUpdated()
                 && m.getStudioSlotUpdated().getSlot().getPlateColor().equals("SKY"));
         assertThat(plate.getStudioSlotUpdated().getSlot().getPhotoVersion()).isZero();

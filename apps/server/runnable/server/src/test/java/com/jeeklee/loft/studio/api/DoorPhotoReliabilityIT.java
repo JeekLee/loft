@@ -1,11 +1,15 @@
 package com.jeeklee.loft.studio.api;
 
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.DoorPhoto;
+import com.jeeklee.loft.studio.domain.model.studio.Studio;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
 import com.jeeklee.loft.studio.application.service.*;
-import com.jeeklee.loft.studio.domain.model.*;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.upload.application.service.ImageObjects;

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.studio.infrastructure.persistence;
 
-import com.jeeklee.loft.studio.domain.model.ApplicationStatus;
+import com.jeeklee.loft.studio.domain.model.application.ApplicationStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

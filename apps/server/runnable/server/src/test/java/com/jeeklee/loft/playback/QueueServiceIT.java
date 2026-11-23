@@ -18,10 +18,10 @@ import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
-import com.jeeklee.loft.studio.domain.model.FloorSlot;
-import com.jeeklee.loft.studio.domain.model.Reason;
-import com.jeeklee.loft.studio.domain.model.StudioId;
-import com.jeeklee.loft.studio.domain.model.StudioName;
+import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
+import com.jeeklee.loft.studio.domain.model.common.Reason;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import com.jeeklee.loft.support.IntegrationTest;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -212,7 +212,7 @@ class QueueServiceIT {
         new TransactionTemplate(transactionManager)
                 .executeWithoutResult(status -> events.publishEvent(new StudioRevoked(
                         new StudioId(studioId),
-                        new com.jeeklee.loft.studio.domain.model.MemberId(
+                        new com.jeeklee.loft.studio.domain.model.common.MemberId(
                                 UUID.randomUUID().toString()),
                         FloorSlot.of(2, 1),
                         StudioName.of("방"),

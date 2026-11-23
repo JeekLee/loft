@@ -19,7 +19,7 @@ import com.jeeklee.loft.message.MessageItSupport;
 import com.jeeklee.loft.protocol.v1.*;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.studio.application.service.*;
-import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.support.*;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
@@ -928,7 +928,7 @@ class GatheringApiIT {
     void revocationCancelsActiveGatherings() {
         var gathering = future();
         allocation.revoke(
-                new com.jeeklee.loft.studio.domain.model.StudioId(studio),
+                new com.jeeklee.loft.studio.domain.model.studio.StudioId(studio),
                 new MemberId(admin.id().toString()),
                 "회수");
         assertThat(repository.find(gathering.id().value()).orElseThrow().cancelReason())

@@ -1,4 +1,6 @@
-package com.jeeklee.loft.studio.domain.model;
+package com.jeeklee.loft.studio.domain.model.announcement;
+
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;

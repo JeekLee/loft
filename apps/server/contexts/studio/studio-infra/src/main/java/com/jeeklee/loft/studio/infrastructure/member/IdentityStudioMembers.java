@@ -6,7 +6,7 @@ import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.studio.application.port.MemberName;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
-import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;

@@ -60,8 +60,8 @@ class StudioAnnouncementApiIT {
         String admin = http.devLogin("owner@example.com", "사장님");
         String owner = http.devLogin("announcement-return-race@example.com", "주인");
         String id = StudioDesignApiIT.allocate(http, admin, owner);
-        var studioId = new com.jeeklee.loft.studio.domain.model.StudioId(id);
-        var ownerId = new com.jeeklee.loft.studio.domain.model.MemberId(
+        var studioId = new com.jeeklee.loft.studio.domain.model.studio.StudioId(id);
+        var ownerId = new com.jeeklee.loft.studio.domain.model.common.MemberId(
                 jdbc.queryForObject("select owner_id from loft.studio where id=?", String.class, id));
         var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -81,7 +81,7 @@ class StudioAnnouncementApiIT {
     private final ObjectMapper json = new ObjectMapper();
 
     static String payload(boolean pinned) {
-        LocalDate today = LocalDate.now(com.jeeklee.loft.studio.domain.model.AnnouncementDates.ZONE);
+        LocalDate today = LocalDate.now(com.jeeklee.loft.studio.domain.model.announcement.AnnouncementDates.ZONE);
         return "{\"title\":\"공지\",\"body\":\"내용\",\"startDate\":\"" + today + "\",\"endDate\":\"" + today
                 + "\",\"pinned\":" + pinned + "}";
     }
@@ -94,7 +94,7 @@ class StudioAnnouncementApiIT {
         String studio = StudioDesignApiIT.allocate(http, admin, owner);
         var created = http.send("POST", "/api/me/studio/announcements", owner, payload(false), true);
         assertThat(created.statusCode()).isEqualTo(201);
-        var tomorrow = java.time.LocalDate.now(com.jeeklee.loft.studio.domain.model.AnnouncementDates.ZONE)
+        var tomorrow = java.time.LocalDate.now(com.jeeklee.loft.studio.domain.model.announcement.AnnouncementDates.ZONE)
                 .plusDays(1)
                 .toString();
         var scheduled = json.readTree(payload(false));

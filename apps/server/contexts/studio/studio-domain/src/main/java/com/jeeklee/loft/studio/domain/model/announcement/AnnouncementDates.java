@@ -1,4 +1,4 @@
-package com.jeeklee.loft.studio.domain.model;
+package com.jeeklee.loft.studio.domain.model.announcement;
 
 import java.time.*;
 import org.jspecify.annotations.Nullable;

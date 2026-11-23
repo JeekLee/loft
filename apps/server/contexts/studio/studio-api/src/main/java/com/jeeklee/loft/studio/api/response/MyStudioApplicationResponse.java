@@ -1,6 +1,6 @@
 package com.jeeklee.loft.studio.api.response;
 
-import com.jeeklee.loft.studio.domain.model.StudioApplication;
+import com.jeeklee.loft.studio.domain.model.application.StudioApplication;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 

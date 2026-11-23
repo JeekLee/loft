@@ -6,7 +6,7 @@ import static org.mockito.Mockito.*;
 import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged;
-import com.jeeklee.loft.studio.domain.model.StudioId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;

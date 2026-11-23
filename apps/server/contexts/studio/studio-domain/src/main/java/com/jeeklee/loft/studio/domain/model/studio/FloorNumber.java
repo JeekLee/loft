@@ -1,4 +1,4 @@
-package com.jeeklee.loft.studio.domain.model;
+package com.jeeklee.loft.studio.domain.model.studio;
 
 /**
  * A floor of the building, from 1. Floor 1 (the main hall and the two public studios) is static; studios are

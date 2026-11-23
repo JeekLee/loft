@@ -5,8 +5,8 @@ import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.playback.domain.model.common.StudioKindView;
 import com.jeeklee.loft.studio.application.service.StudioQueries;
 import com.jeeklee.loft.studio.application.service.StudioRegularsService;
-import com.jeeklee.loft.studio.domain.model.StudioId;
-import com.jeeklee.loft.studio.domain.model.StudioKind;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -36,7 +36,7 @@ class PlaybackStudioDirectory implements StudioDirectoryView {
     @Override
     public boolean isRegular(String studioId, MemberId member) {
         return regulars.isRegular(
-                new StudioId(studioId), new com.jeeklee.loft.studio.domain.model.MemberId(member.value()));
+                new StudioId(studioId), new com.jeeklee.loft.studio.domain.model.common.MemberId(member.value()));
     }
 
     @Override

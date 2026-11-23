@@ -1,5 +1,9 @@
 package com.jeeklee.loft.studio.domain.model;
 
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.regulars.StudioRegulars;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+
 import static org.assertj.core.api.Assertions.*;
 
 import java.time.Instant;

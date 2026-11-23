@@ -78,8 +78,8 @@ class StudioApiIT {
                         .statusCode())
                 .isEqualTo(200);
         bans.ban(
-                new com.jeeklee.loft.studio.domain.model.StudioId(studioId),
-                new com.jeeklee.loft.studio.domain.model.MemberId(targetId.value()),
+                new com.jeeklee.loft.studio.domain.model.studio.StudioId(studioId),
+                new com.jeeklee.loft.studio.domain.model.common.MemberId(targetId.value()),
                 10);
         assertThat(http.send("DELETE", "/api/me", target, null, true).statusCode())
                 .isEqualTo(204);

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.studio.application.service;
 
-import com.jeeklee.loft.studio.domain.model.StudioApplication;
+import com.jeeklee.loft.studio.domain.model.application.StudioApplication;
 import org.jspecify.annotations.Nullable;
 
 /**

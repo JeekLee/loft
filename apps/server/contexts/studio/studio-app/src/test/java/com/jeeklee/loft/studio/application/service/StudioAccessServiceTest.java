@@ -9,13 +9,13 @@ import com.jeeklee.loft.studio.application.service.PasswordCheck.NotLocked;
 import com.jeeklee.loft.studio.application.service.PasswordCheck.Ok;
 import com.jeeklee.loft.studio.application.service.PasswordCheck.RateLimited;
 import com.jeeklee.loft.studio.application.service.PasswordCheck.Wrong;
-import com.jeeklee.loft.studio.domain.model.FloorSlot;
-import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.Studio;
-import com.jeeklee.loft.studio.domain.model.StudioId;
-import com.jeeklee.loft.studio.domain.model.StudioIntro;
-import com.jeeklee.loft.studio.domain.model.StudioName;
-import com.jeeklee.loft.studio.domain.model.StudioPassword;
+import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
+import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import com.jeeklee.loft.studio.domain.model.studio.Studio;
+import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
+import com.jeeklee.loft.studio.domain.model.common.StudioName;
+import com.jeeklee.loft.studio.domain.model.studio.StudioPassword;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -63,11 +63,11 @@ class StudioAccessServiceTest {
             }
         };
         var regularRepository = new com.jeeklee.loft.studio.application.repository.StudioRegularsRepository() {
-            public com.jeeklee.loft.studio.domain.model.StudioRegulars find(StudioId id) {
-                return new com.jeeklee.loft.studio.domain.model.StudioRegulars(id, Map.of(GUEST, NOW));
+            public com.jeeklee.loft.studio.domain.model.regulars.StudioRegulars find(StudioId id) {
+                return new com.jeeklee.loft.studio.domain.model.regulars.StudioRegulars(id, Map.of(GUEST, NOW));
             }
 
-            public com.jeeklee.loft.studio.domain.model.StudioRegulars lock(StudioId id) {
+            public com.jeeklee.loft.studio.domain.model.regulars.StudioRegulars lock(StudioId id) {
                 return find(id);
             }
 
