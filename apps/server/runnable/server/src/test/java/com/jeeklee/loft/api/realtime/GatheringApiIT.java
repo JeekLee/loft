@@ -12,9 +12,9 @@ import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
 import com.jeeklee.loft.gathering.domain.model.gathering.StudioVenue;
 import com.jeeklee.loft.identity.application.service.AccountService;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
-import com.jeeklee.loft.message.MessageItSupport;
 import com.jeeklee.loft.protocol.v1.*;
 import com.jeeklee.loft.shared.exception.AbstractException;
+import com.jeeklee.loft.social.MessageItSupport;
 import com.jeeklee.loft.studio.application.service.*;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.support.*;
@@ -224,7 +224,7 @@ class GatheringApiIT {
     }
 
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
-    com.jeeklee.loft.message.application.service.GatheringInvitations invitations;
+    com.jeeklee.loft.social.application.service.GatheringInvitations invitations;
 
     @Autowired
     CommittedEventRecorder committed;
@@ -324,7 +324,7 @@ class GatheringApiIT {
                         "select count(*) from loft.message where kind='GATHERING_INVITE'", Integer.class))
                 .isEqualTo(2);
         assertThat(committed.events().stream()
-                        .filter(e -> e instanceof com.jeeklee.loft.message.application.event.MessageSent s
+                        .filter(e -> e instanceof com.jeeklee.loft.social.application.event.MessageSent s
                                 && s.preview().equals("이벤트 초대: 공연")))
                 .hasSize(2);
     }

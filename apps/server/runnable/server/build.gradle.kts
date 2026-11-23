@@ -20,10 +20,9 @@ dependencies {
     implementation(project(":world:world-api"))
     // Studios and allocation (M4); studio-api brings studio-infra at runtime only (ADR-0011).
     implementation(project(":studio:studio-api"))
-    // Blocks, reports and the admin report list (M3 V3); brings moderation-infra at runtime only.
+    // Reports and the admin report list; brings moderation-infra at runtime only.
     implementation(project(":moderation:moderation-api"))
-    // The realtime adapter loads blocks into the world actor, listens to block events and adds the world location to
-    // report contexts (M3 V5).
+    // The realtime adapter adds world location to report contexts (M3 V5).
     implementation(project(":moderation:moderation-app"))
     // Voice (M3): POST /api/voice/token; brings voice-infra (LiveKit adapters) at runtime only.
     implementation(project(":voice:voice-api"))
@@ -42,9 +41,6 @@ dependencies {
     implementation(project(":social:social-app"))
     implementation(project(":notification:notification-api"))
     implementation(project(":notification:notification-app"))
-    // Messages (M22): REST and, for the realtime adapter (api.realtime.WorldMessagePusher), the push port.
-    implementation(project(":message:message-api"))
-    implementation(project(":message:message-app"))
     implementation(project(":gathering:gathering-api"))
     implementation(project(":gathering:gathering-app"))
     // Generated loft.v1 classes for the realtime adapter.

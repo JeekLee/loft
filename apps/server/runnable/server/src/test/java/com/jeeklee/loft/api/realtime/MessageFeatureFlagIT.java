@@ -1,13 +1,13 @@
 package com.jeeklee.loft.api.realtime;
 
-import static com.jeeklee.loft.message.MessageItSupport.assertError;
+import static com.jeeklee.loft.social.MessageItSupport.assertError;
 import static org.assertj.core.api.Assertions.*;
 
-import com.jeeklee.loft.message.MessageItSupport;
-import com.jeeklee.loft.message.MessageItSupport.Login;
-import com.jeeklee.loft.message.application.service.MessageService;
-import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.social.MessageItSupport;
+import com.jeeklee.loft.social.MessageItSupport.Login;
+import com.jeeklee.loft.social.application.service.MessageService;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.support.*;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -52,7 +52,7 @@ class MessageFeatureFlagIT {
     java.time.Clock clock;
 
     @Autowired
-    com.jeeklee.loft.message.application.service.GatheringInvitations invitations;
+    com.jeeklee.loft.social.application.service.GatheringInvitations invitations;
 
     @Test
     void takedownAlsoRedactsRetainedInboxRowsWhileMessagesAreOff() {

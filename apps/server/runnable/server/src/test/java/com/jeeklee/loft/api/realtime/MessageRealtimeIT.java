@@ -2,11 +2,11 @@ package com.jeeklee.loft.api.realtime;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.jeeklee.loft.message.MessageItSupport;
-import com.jeeklee.loft.message.MessageItSupport.Login;
-import com.jeeklee.loft.message.application.service.MessageService;
-import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.social.MessageItSupport;
+import com.jeeklee.loft.social.MessageItSupport.Login;
+import com.jeeklee.loft.social.application.service.MessageService;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.support.*;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -113,7 +113,7 @@ class MessageRealtimeIT {
             lunaTab.assertNothing(ServerMessage::hasMessagesChanged, 150);
             solTab.assertNothing(ServerMessage::hasMessagesChanged, 150);
             assertThat(committed.events())
-                    .noneMatch(e -> e.getClass().getPackageName().startsWith("com.jeeklee.loft.message"));
+                    .noneMatch(e -> e.getClass().getPackageName().startsWith("com.jeeklee.loft.social"));
             assertThat(MessageItSupport.json(api.conversations(sol)).path("items"))
                     .isEmpty();
         } finally {

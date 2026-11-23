@@ -4,14 +4,14 @@ import static org.assertj.core.api.Assertions.*;
 import static org.awaitility.Awaitility.await;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.jeeklee.loft.message.MessageItSupport;
-import com.jeeklee.loft.message.MessageItSupport.Login;
-import com.jeeklee.loft.message.application.service.MessageService;
-import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.notification.application.service.MessageNotifications;
 import com.jeeklee.loft.protocol.v1.NotificationItem;
 import com.jeeklee.loft.protocol.v1.NotificationKind;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.social.MessageItSupport;
+import com.jeeklee.loft.social.MessageItSupport.Login;
+import com.jeeklee.loft.social.application.service.MessageService;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.support.*;
 import java.time.Duration;
 import java.time.Instant;
@@ -53,7 +53,7 @@ class MessageNotificationIT {
     JdbcTemplate jdbc;
 
     @Autowired
-    com.jeeklee.loft.message.application.service.MessageAccountDeletion messageDeletion;
+    com.jeeklee.loft.social.application.service.MessageAccountDeletion messageDeletion;
 
     LoftHttp http;
     MessageItSupport api;
