@@ -1,7 +1,8 @@
 package com.jeeklee.loft.gathering.infrastructure.persistence;
 
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
+
 import com.jeeklee.loft.gathering.application.dao.GatheringDao;
-import com.jeeklee.loft.gathering.domain.model.*;
 import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Repository;

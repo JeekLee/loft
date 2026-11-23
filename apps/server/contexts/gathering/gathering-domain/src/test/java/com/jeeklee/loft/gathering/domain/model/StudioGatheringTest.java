@@ -1,5 +1,15 @@
 package com.jeeklee.loft.gathering.domain.model;
 
+import com.jeeklee.loft.gathering.domain.model.gathering.CancelReason;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringDescription;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringId;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringState;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringTitle;
+import com.jeeklee.loft.gathering.domain.model.gathering.HallVenue;
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
+
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.gathering.domain.exception.GatheringErrorCode;

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.gathering.application.service;
 
-import com.jeeklee.loft.gathering.domain.model.GatheringKind;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
 import java.time.LocalDate;
 import java.util.UUID;
 

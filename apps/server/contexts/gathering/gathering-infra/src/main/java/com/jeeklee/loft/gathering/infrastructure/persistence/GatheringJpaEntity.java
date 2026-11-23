@@ -1,6 +1,8 @@
 package com.jeeklee.loft.gathering.infrastructure.persistence;
 
-import com.jeeklee.loft.gathering.domain.model.*;
+import com.jeeklee.loft.gathering.domain.model.gathering.CancelReason;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
+
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;

@@ -1,5 +1,7 @@
 package com.jeeklee.loft.gathering.domain.model;
 
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
+
 import static org.assertj.core.api.Assertions.*;
 
 import java.time.*;

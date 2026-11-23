@@ -1,6 +1,6 @@
 package com.jeeklee.loft.gathering.application.service;
 
-import com.jeeklee.loft.gathering.domain.model.StudioGathering;
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;

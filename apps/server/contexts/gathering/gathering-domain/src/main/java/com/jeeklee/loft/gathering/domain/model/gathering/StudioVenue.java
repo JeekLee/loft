@@ -1,4 +1,6 @@
-package com.jeeklee.loft.gathering.domain.model;
+package com.jeeklee.loft.gathering.domain.model.gathering;
+
+import com.jeeklee.loft.gathering.domain.model.common.StudioId;
 
 import java.util.Objects;
 

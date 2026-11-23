@@ -1,11 +1,18 @@
 package com.jeeklee.loft.api.realtime;
 
+import com.jeeklee.loft.gathering.domain.model.common.MemberId;
+import com.jeeklee.loft.gathering.domain.model.common.StudioId;
+import com.jeeklee.loft.gathering.domain.model.gathering.CancelReason;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioVenue;
+
 import static org.assertj.core.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.*;
 import com.jeeklee.loft.gathering.application.repository.GatheringRepository;
 import com.jeeklee.loft.gathering.application.service.*;
-import com.jeeklee.loft.gathering.domain.model.*;
 import com.jeeklee.loft.identity.application.service.AccountService;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.message.MessageItSupport;

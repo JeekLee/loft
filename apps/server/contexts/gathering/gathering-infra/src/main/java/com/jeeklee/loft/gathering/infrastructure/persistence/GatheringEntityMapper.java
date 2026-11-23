@@ -1,6 +1,14 @@
 package com.jeeklee.loft.gathering.infrastructure.persistence;
 
-import com.jeeklee.loft.gathering.domain.model.*;
+import com.jeeklee.loft.gathering.domain.model.common.MemberId;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringDescription;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringId;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringTitle;
+import com.jeeklee.loft.gathering.domain.model.gathering.HallVenue;
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioVenue;
+
 
 final class GatheringEntityMapper {
     private GatheringEntityMapper() {}

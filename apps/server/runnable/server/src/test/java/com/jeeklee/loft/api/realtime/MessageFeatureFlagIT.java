@@ -111,7 +111,7 @@ class MessageFeatureFlagIT {
                 false,
                 new com.jeeklee.loft.gathering.application.service.GatheringCommand(
                         "공연",
-                        com.jeeklee.loft.gathering.domain.model.GatheringKind.PERFORMANCE,
+                        com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind.PERFORMANCE,
                         "",
                         java.time.LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Seoul")))
                                 .plusDays(1),

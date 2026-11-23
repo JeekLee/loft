@@ -1,4 +1,6 @@
-package com.jeeklee.loft.gathering.domain.model;
+package com.jeeklee.loft.gathering.domain.model.gathering;
+
+import com.jeeklee.loft.gathering.domain.model.common.MemberId;
 
 import com.jeeklee.loft.gathering.domain.exception.GatheringErrorCode;
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;

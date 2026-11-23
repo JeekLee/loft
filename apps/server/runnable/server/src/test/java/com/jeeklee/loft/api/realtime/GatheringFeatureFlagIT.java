@@ -1,9 +1,12 @@
 package com.jeeklee.loft.api.realtime;
 
+import com.jeeklee.loft.gathering.domain.model.common.MemberId;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
+
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.gathering.application.service.*;
-import com.jeeklee.loft.gathering.domain.model.*;
 import com.jeeklee.loft.message.MessageItSupport;
 import com.jeeklee.loft.protocol.v1.*;
 import com.jeeklee.loft.support.*;
