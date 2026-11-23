@@ -47,7 +47,7 @@ class NotificationPreferencesTest {
         assertThatThrownBy(() -> preferences.update(me, null))
                 .isInstanceOfSatisfying(
                         AbstractException.class,
-                        e -> assertThat(e.errorCode().code()).isEqualTo("NTF-003"));
+                        e -> assertThat(e.errorCode().getCode()).isEqualTo("NTF-003"));
         assertThat(stored).isEmpty();
     }
 }

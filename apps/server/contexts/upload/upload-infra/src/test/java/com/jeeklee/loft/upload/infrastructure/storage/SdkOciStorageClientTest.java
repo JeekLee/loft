@@ -84,7 +84,7 @@ class SdkOciStorageClientTest {
                                     null))
                             .isInstanceOfSatisfying(
                                     AbstractException.class,
-                                    failure -> assertThat(failure.errorCode().code())
+                                    failure -> assertThat(failure.errorCode().getCode())
                                             .isEqualTo("UPL-008")));
             assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(10));
         } finally {

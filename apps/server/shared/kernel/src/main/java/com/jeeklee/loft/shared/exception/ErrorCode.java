@@ -7,10 +7,10 @@ package com.jeeklee.loft.shared.exception;
  */
 public interface ErrorCode {
 
-    String code();
+    String getCode();
 
     /** Client-safe message. Never include internal details. */
-    String message();
+    String getMessage();
 
-    ErrorType type();
+    ErrorType getType();
 }

@@ -158,6 +158,6 @@ class SoundCloudMetadataTest {
         assertThatThrownBy(action::run)
                 .isInstanceOfSatisfying(
                         AbstractException.class,
-                        e -> assertThat(e.errorCode().code()).isEqualTo(code));
+                        e -> assertThat(e.errorCode().getCode()).isEqualTo(code));
     }
 }

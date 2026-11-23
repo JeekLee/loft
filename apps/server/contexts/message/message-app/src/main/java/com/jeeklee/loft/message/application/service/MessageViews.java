@@ -97,7 +97,7 @@ public class MessageViews {
         return new Recipient(
                 counterpart,
                 refusal.isEmpty(),
-                refusal.map(MessageErrorCode::code).orElse(null));
+                refusal.map(MessageErrorCode::getCode).orElse(null));
     }
 
     /** {@code viewer}'s summary of {@code conversation}; {@code viewer} must be a participant. */

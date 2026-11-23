@@ -40,7 +40,7 @@ class VoiceServiceTest {
     void anAccountWithoutAProfileIsUnauthenticated() {
         assertThatThrownBy(() -> service.issueToken("01890a5d-ac96-774b-bcce-b302099a8058"))
                 .isInstanceOf(AbstractException.class)
-                .extracting(e -> ((AbstractException) e).errorCode().code())
+                .extracting(e -> ((AbstractException) e).errorCode().getCode())
                 .isEqualTo("COM-401");
         assertThat(issued).isEmpty();
     }

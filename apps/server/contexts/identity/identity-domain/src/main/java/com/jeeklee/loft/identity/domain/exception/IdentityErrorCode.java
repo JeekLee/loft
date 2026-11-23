@@ -2,8 +2,12 @@ package com.jeeklee.loft.identity.domain.exception;
 
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorType;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 /** Errors of the identity BC ({@code IDN-} prefix). Messages are client-safe. */
+@Getter
+@RequiredArgsConstructor
 public enum IdentityErrorCode implements ErrorCode {
     INVALID_NICKNAME(
             "IDN-001",
@@ -18,25 +22,4 @@ public enum IdentityErrorCode implements ErrorCode {
     private final String code;
     private final String message;
     private final ErrorType type;
-
-    IdentityErrorCode(String code, String message, ErrorType type) {
-        this.code = code;
-        this.message = message;
-        this.type = type;
-    }
-
-    @Override
-    public String code() {
-        return code;
-    }
-
-    @Override
-    public String message() {
-        return message;
-    }
-
-    @Override
-    public ErrorType type() {
-        return type;
-    }
 }

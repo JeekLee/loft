@@ -149,7 +149,7 @@ class LocalObjectStoreTest {
     private static void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
         assertThatThrownBy(call)
                 .isInstanceOf(AbstractException.class)
-                .extracting(e -> ((AbstractException) e).errorCode().code())
+                .extracting(e -> ((AbstractException) e).errorCode().getCode())
                 .isEqualTo("COM-403");
     }
 

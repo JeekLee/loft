@@ -10,12 +10,12 @@ class GatheringErrorCodeTest {
     @Test
     void codesAndKoreanRefusalsAreStable() {
         assertThat(GatheringErrorCode.values())
-                .extracting(GatheringErrorCode::code)
+                .extracting(GatheringErrorCode::getCode)
                 .containsExactlyElementsOf(IntStream.rangeClosed(1, 16)
                         .mapToObj(i -> String.format("GTH-%03d", i))
                         .toList());
         for (var e : GatheringErrorCode.values()) {
-            assertThat(e.message()).isNotBlank();
+            assertThat(e.getMessage()).isNotBlank();
             assertThat(ExceptionCreator.create(e).errorCode()).isSameAs(e);
         }
         assertThat(ExceptionCreator.create(GatheringErrorCode.OVERLAP)).isInstanceOf(ConflictException.class);

@@ -267,8 +267,8 @@ public final class WorldMessages {
 
     private static Error errorBody(ErrorCode code) {
         return Error.newBuilder()
-                .setCode(code.code())
-                .setMessage(code.message())
+                .setCode(code.getCode())
+                .setMessage(code.getMessage())
                 .build();
     }
 

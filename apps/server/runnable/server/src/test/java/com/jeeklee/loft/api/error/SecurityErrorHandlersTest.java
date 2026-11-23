@@ -94,17 +94,17 @@ class SecurityErrorHandlersTest {
         NOT_YET;
 
         @Override
-        public String code() {
+        public String getCode() {
             return "TST-403";
         }
 
         @Override
-        public String message() {
+        public String getMessage() {
             return "Finish setup first";
         }
 
         @Override
-        public ErrorType type() {
+        public ErrorType getType() {
             return ErrorType.FORBIDDEN;
         }
     }

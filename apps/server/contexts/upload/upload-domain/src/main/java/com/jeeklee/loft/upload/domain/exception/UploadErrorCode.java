@@ -2,8 +2,12 @@ package com.jeeklee.loft.upload.domain.exception;
 
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorType;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 /** Errors of the upload BC ({@code UPL-} prefix, M5 plan error table). Messages are client-safe. */
+@Getter
+@RequiredArgsConstructor
 public enum UploadErrorCode implements ErrorCode {
     NOT_MP3("UPL-001", "The file is not an mp3", ErrorType.BAD_REQUEST),
     FILE_TOO_LARGE("UPL-002", "The mp3 must be at most 20 MB", ErrorType.PAYLOAD_TOO_LARGE),
@@ -17,25 +21,4 @@ public enum UploadErrorCode implements ErrorCode {
     private final String code;
     private final String message;
     private final ErrorType type;
-
-    UploadErrorCode(String code, String message, ErrorType type) {
-        this.code = code;
-        this.message = message;
-        this.type = type;
-    }
-
-    @Override
-    public String code() {
-        return code;
-    }
-
-    @Override
-    public String message() {
-        return message;
-    }
-
-    @Override
-    public ErrorType type() {
-        return type;
-    }
 }

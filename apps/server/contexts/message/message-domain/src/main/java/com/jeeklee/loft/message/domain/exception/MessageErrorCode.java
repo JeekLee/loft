@@ -1,8 +1,12 @@
 package com.jeeklee.loft.message.domain.exception;
 
 import com.jeeklee.loft.shared.exception.*;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 /** Message BC errors (ADR-0030). MSG-001…008 are the send refusals in ruling R7's order; copy is user-facing. */
+@Getter
+@RequiredArgsConstructor
 public enum MessageErrorCode implements ErrorCode {
     INVALID_BODY("MSG-001", "쪽지는 1–500자로 써 주세요", ErrorType.BAD_REQUEST),
     RECIPIENT_NOT_FOUND("MSG-002", "찾을 수 없는 사람이에요", ErrorType.NOT_FOUND),
@@ -23,27 +27,7 @@ public enum MessageErrorCode implements ErrorCode {
      * an unknown or purged one. One 404, so nothing about other people's messages is revealed.
      */
     MESSAGE_NOT_FOUND("MSG-011", "쪽지를 찾을 수 없어요", ErrorType.NOT_FOUND);
-    private final String code, message;
+    private final String code;
+    private final String message;
     private final ErrorType type;
-
-    MessageErrorCode(String code, String message, ErrorType type) {
-        this.code = code;
-        this.message = message;
-        this.type = type;
-    }
-
-    @Override
-    public String code() {
-        return code;
-    }
-
-    @Override
-    public String message() {
-        return message;
-    }
-
-    @Override
-    public ErrorType type() {
-        return type;
-    }
 }

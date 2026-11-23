@@ -104,7 +104,7 @@ class UploadValuesTest {
     private static void assertCode(Executable call, String code) {
         assertThatThrownBy(call::execute)
                 .isInstanceOf(AbstractException.class)
-                .extracting(e -> ((AbstractException) e).errorCode().code())
+                .extracting(e -> ((AbstractException) e).errorCode().getCode())
                 .isEqualTo(code);
     }
 }

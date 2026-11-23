@@ -2,8 +2,12 @@ package com.jeeklee.loft.playback.domain.exception;
 
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorType;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 /** Errors of the playback BC ({@code PLY-} prefix, M5 plan "에러 코드"). Messages are client-safe. */
+@Getter
+@RequiredArgsConstructor
 public enum PlaybackErrorCode implements ErrorCode {
     DURATION_OUT_OF_RANGE("PLY-003", "Songs must be between 1 second and 20 minutes long", ErrorType.BAD_REQUEST),
     QUEUE_FULL("PLY-004", "The queue is full or you already have 5 songs waiting", ErrorType.CONFLICT),
@@ -23,25 +27,4 @@ public enum PlaybackErrorCode implements ErrorCode {
     private final String code;
     private final String message;
     private final ErrorType type;
-
-    PlaybackErrorCode(String code, String message, ErrorType type) {
-        this.code = code;
-        this.message = message;
-        this.type = type;
-    }
-
-    @Override
-    public String code() {
-        return code;
-    }
-
-    @Override
-    public String message() {
-        return message;
-    }
-
-    @Override
-    public ErrorType type() {
-        return type;
-    }
 }

@@ -1,7 +1,11 @@
 package com.jeeklee.loft.gathering.domain.exception;
 
 import com.jeeklee.loft.shared.exception.*;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
+@Getter
+@RequiredArgsConstructor
 public enum GatheringErrorCode implements ErrorCode {
     INVALID_TEXT("GTH-001", "제목은 1–40자, 내용은 300자까지 써 주세요", ErrorType.BAD_REQUEST),
     PAST_START("GTH-002", "시작 시간이 지났어요", ErrorType.BAD_REQUEST),
@@ -19,27 +23,7 @@ public enum GatheringErrorCode implements ErrorCode {
     START_FIXED("GTH-014", "진행 중인 이벤트의 시작은 바꿀 수 없어요", ErrorType.BAD_REQUEST),
     END_PAST("GTH-015", "끝나는 시간은 지금보다 뒤여야 해요", ErrorType.BAD_REQUEST),
     NOT_VISITABLE("GTH-016", "지금 찾아갈 수 있는 작업실 이벤트가 아니에요", ErrorType.NOT_FOUND);
-    private final String code, message;
+    private final String code;
+    private final String message;
     private final ErrorType type;
-
-    GatheringErrorCode(String code, String message, ErrorType type) {
-        this.code = code;
-        this.message = message;
-        this.type = type;
-    }
-
-    @Override
-    public String code() {
-        return code;
-    }
-
-    @Override
-    public String message() {
-        return message;
-    }
-
-    @Override
-    public ErrorType type() {
-        return type;
-    }
 }

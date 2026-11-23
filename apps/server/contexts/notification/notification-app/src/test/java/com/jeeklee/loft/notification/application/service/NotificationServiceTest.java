@@ -27,7 +27,7 @@ class NotificationServiceTest {
             assertThatThrownBy(() -> service.list(user, filter, null, null))
                     .isInstanceOfSatisfying(
                             AbstractException.class,
-                            e -> assertThat(e.errorCode().code()).isEqualTo("NTF-002"));
+                            e -> assertThat(e.errorCode().getCode()).isEqualTo("NTF-002"));
         assertThatThrownBy(() -> service.list(user, "unread-studio", "", null)).isInstanceOf(AbstractException.class);
         assertThatThrownBy(() -> service.list(user, "unread-studio", null, "20"))
                 .isInstanceOf(AbstractException.class);
@@ -61,12 +61,12 @@ class NotificationServiceTest {
         assertThatThrownBy(() -> service.page(user, null, 0))
                 .isInstanceOfSatisfying(
                         AbstractException.class,
-                        e -> assertThat(e.errorCode().code()).isEqualTo("NTF-002"));
+                        e -> assertThat(e.errorCode().getCode()).isEqualTo("NTF-002"));
         assertThatThrownBy(() -> service.page(user, "bad", 20)).isInstanceOf(AbstractException.class);
         assertThatThrownBy(() -> service.markRead(user, List.of()))
                 .isInstanceOfSatisfying(
                         AbstractException.class,
-                        e -> assertThat(e.errorCode().code()).isEqualTo("NTF-001"));
+                        e -> assertThat(e.errorCode().getCode()).isEqualTo("NTF-001"));
         assertThatThrownBy(() -> service.markRead(user, Collections.nCopies(101, "x")))
                 .isInstanceOf(AbstractException.class);
         verifyNoInteractions(repository, dao);

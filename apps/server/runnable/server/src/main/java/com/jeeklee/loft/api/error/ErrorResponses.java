@@ -20,16 +20,16 @@ final class ErrorResponses {
     static ErrorResponse logAndBuild(Clock clock, int status, ErrorCode errorCode, Exception e) {
         String message;
         if (status >= 500) {
-            log.error("{} {}", errorCode.code(), e.getMessage(), e);
-            message = CommonErrorCode.INTERNAL.message();
+            log.error("{} {}", errorCode.getCode(), e.getMessage(), e);
+            message = CommonErrorCode.INTERNAL.getMessage();
         } else if (status == 429) {
             // One line per refused call would let an abusive client flood the log (V3 review m6).
-            log.debug("{} {}", errorCode.code(), e.getMessage());
-            message = errorCode.message();
+            log.debug("{} {}", errorCode.getCode(), e.getMessage());
+            message = errorCode.getMessage();
         } else {
-            log.warn("{} {}", errorCode.code(), e.getMessage());
-            message = errorCode.message();
+            log.warn("{} {}", errorCode.getCode(), e.getMessage());
+            message = errorCode.getMessage();
         }
-        return new ErrorResponse(errorCode.code(), message, clock.instant().toString());
+        return new ErrorResponse(errorCode.getCode(), message, clock.instant().toString());
     }
 }

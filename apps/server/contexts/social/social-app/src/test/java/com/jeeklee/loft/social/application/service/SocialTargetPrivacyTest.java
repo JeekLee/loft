@@ -66,7 +66,7 @@ class SocialTargetPrivacyTest {
         assertThatThrownBy(() -> social.send(ME, byHandle ? null : TARGET, byHandle ? "name#0001" : null))
                 .isInstanceOfSatisfying(
                         AbstractException.class,
-                        e -> assertThat(e.errorCode().code()).isEqualTo("SOC-002"));
+                        e -> assertThat(e.errorCode().getCode()).isEqualTo("SOC-002"));
         assertThat(calls)
                 .as("%s selector=%s", scenario, byHandle ? "handle" : "id")
                 .containsExactly("caller-profile", "resolve-target", "pairwise-block");
@@ -107,6 +107,6 @@ class SocialTargetPrivacyTest {
         assertThatThrownBy(() -> social.send(ME, TARGET, null))
                 .isInstanceOfSatisfying(
                         AbstractException.class,
-                        e -> assertThat(e.errorCode().code()).isEqualTo("SOC-008"));
+                        e -> assertThat(e.errorCode().getCode()).isEqualTo("SOC-008"));
     }
 }

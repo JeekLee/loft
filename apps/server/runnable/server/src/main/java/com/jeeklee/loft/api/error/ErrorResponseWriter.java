@@ -23,7 +23,7 @@ public class ErrorResponseWriter {
     private final ObjectMapper objectMapper;
 
     public void write(HttpServletResponse response, ErrorCode errorCode, Exception e) throws IOException {
-        int status = errorCode.type().status();
+        int status = errorCode.getType().status();
         ErrorResponse body = ErrorResponses.logAndBuild(clock, status, errorCode, e);
         response.setStatus(status);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());

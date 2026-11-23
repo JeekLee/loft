@@ -148,7 +148,7 @@ class FileMp3ProbeTest {
         Path file = file(bytes);
         assertThatThrownBy(() -> probe.probe(file))
                 .isInstanceOf(AbstractException.class)
-                .extracting(e -> ((AbstractException) e).errorCode().code())
+                .extracting(e -> ((AbstractException) e).errorCode().getCode())
                 .isEqualTo("UPL-001");
     }
 

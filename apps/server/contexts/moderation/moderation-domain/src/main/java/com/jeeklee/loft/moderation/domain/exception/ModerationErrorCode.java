@@ -2,8 +2,12 @@ package com.jeeklee.loft.moderation.domain.exception;
 
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorType;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 /** Errors of the moderation BC ({@code MOD-} prefix, ruling R7). Messages are client-safe. */
+@Getter
+@RequiredArgsConstructor
 public enum ModerationErrorCode implements ErrorCode {
     CANNOT_BLOCK_SELF("MOD-001", "You cannot block yourself", ErrorType.BAD_REQUEST),
     USER_NOT_FOUND("MOD-002", "User not found", ErrorType.NOT_FOUND),
@@ -18,25 +22,4 @@ public enum ModerationErrorCode implements ErrorCode {
     private final String code;
     private final String message;
     private final ErrorType type;
-
-    ModerationErrorCode(String code, String message, ErrorType type) {
-        this.code = code;
-        this.message = message;
-        this.type = type;
-    }
-
-    @Override
-    public String code() {
-        return code;
-    }
-
-    @Override
-    public String message() {
-        return message;
-    }
-
-    @Override
-    public ErrorType type() {
-        return type;
-    }
 }

@@ -39,7 +39,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AbstractException.class)
     ResponseEntity<ErrorResponse> handleApplication(AbstractException e) {
         ErrorCode errorCode = e.errorCode();
-        return respond(errorCode.type().status(), errorCode, e);
+        return respond(errorCode.getType().status(), errorCode, e);
     }
 
     /** {@code 429} with {@code Retry-After} in whole seconds, rounded up (at least 1) when the wait is known. */
@@ -47,10 +47,11 @@ public class GlobalExceptionHandler {
     ResponseEntity<ErrorResponse> handleTooManyRequests(TooManyRequestsException e) {
         ErrorCode errorCode = e.errorCode();
         ResponseEntity.BodyBuilder response =
-                ResponseEntity.status(errorCode.type().status());
+                ResponseEntity.status(errorCode.getType().status());
         e.retryAfter()
                 .ifPresent(wait -> response.header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds(wait))));
-        return response.body(ErrorResponses.logAndBuild(clock, errorCode.type().status(), errorCode, e));
+        return response.body(
+                ErrorResponses.logAndBuild(clock, errorCode.getType().status(), errorCode, e));
     }
 
     static long retryAfterSeconds(Duration wait) {

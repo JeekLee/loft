@@ -12,14 +12,14 @@ class WorldErrorCodeTest {
     void codesFollowTheWldFormatAndAreUnique() {
         Set<String> seen = new HashSet<>();
         for (WorldErrorCode code : WorldErrorCode.values()) {
-            assertThat(code.code()).matches("WLD-\\d{3}");
-            assertThat(code.message()).isNotBlank();
-            assertThat(seen.add(code.code())).as(code.code()).isTrue();
+            assertThat(code.getCode()).matches("WLD-\\d{3}");
+            assertThat(code.getMessage()).isNotBlank();
+            assertThat(seen.add(code.getCode())).as(code.getCode()).isTrue();
         }
     }
 
     @Test
     void worldFullIsTheFirstCode() {
-        assertThat(WorldErrorCode.WORLD_FULL.code()).isEqualTo("WLD-001");
+        assertThat(WorldErrorCode.WORLD_FULL.getCode()).isEqualTo("WLD-001");
     }
 }

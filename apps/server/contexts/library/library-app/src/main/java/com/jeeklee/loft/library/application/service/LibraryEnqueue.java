@@ -23,7 +23,7 @@ public class LibraryEnqueue {
             return playback.enqueue(owner, admin, studio, item, perform);
         } catch (AbstractException e) {
             if (item.source() == LibraryItem.Source.SOUNDCLOUD
-                    && e.errorCode().code().equals("PLY-014"))
+                    && e.errorCode().getCode().equals("PLY-014"))
                 library.markUnplayable(owner, id, item.refreshRevision());
             throw e;
         }

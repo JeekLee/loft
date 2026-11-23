@@ -788,7 +788,7 @@ class GatheringApiIT {
                         future();
                         return true;
                     } catch (AbstractException e) {
-                        assertThat(e.errorCode().code()).isEqualTo("GTH-007");
+                        assertThat(e.errorCode().getCode()).isEqualTo("GTH-007");
                         return false;
                     }
                 }));
@@ -814,7 +814,7 @@ class GatheringApiIT {
         assertThatThrownBy(() -> new TransactionTemplate(manager).execute(s -> repository.save(bypass)))
                 .isInstanceOfSatisfying(
                         AbstractException.class,
-                        e -> assertThat(e.errorCode().code()).isEqualTo("GTH-007"));
+                        e -> assertThat(e.errorCode().getCode()).isEqualTo("GTH-007"));
         assertThat(jdbc.queryForObject("select count(*) from loft.gathering", Integer.class))
                 .isEqualTo(1);
     }
