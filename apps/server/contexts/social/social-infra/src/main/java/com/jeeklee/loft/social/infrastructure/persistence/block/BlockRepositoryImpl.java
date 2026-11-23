@@ -1,9 +1,9 @@
-package com.jeeklee.loft.moderation.infrastructure.persistence;
+package com.jeeklee.loft.social.infrastructure.persistence.block;
 
-import com.jeeklee.loft.moderation.application.dao.BlockDao;
-import com.jeeklee.loft.moderation.application.repository.BlockRepository;
-import com.jeeklee.loft.moderation.domain.model.block.Block;
-import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+import com.jeeklee.loft.social.application.dao.BlockDao;
+import com.jeeklee.loft.social.application.repository.BlockRepository;
+import com.jeeklee.loft.social.domain.model.block.Block;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.springframework.stereotype.Repository;
@@ -28,22 +28,22 @@ class BlockRepositoryImpl implements BlockRepository, BlockDao {
      * other, so the count they check is the committed one (200 cap). Released at commit or rollback.
      */
     @Override
-    public void lockBlocksOf(MemberId blocker) {
+    public void lockBlocksOf(UserId blocker) {
         entityManager
                 .createNativeQuery("select 1 from pg_advisory_xact_lock(?1, hashtext(?2))")
                 .setParameter(1, BLOCKS_LOCK_SPACE)
-                .setParameter(2, blocker.value())
+                .setParameter(2, blocker.toString())
                 .getSingleResult();
     }
 
     @Override
-    public boolean exists(MemberId blocker, MemberId blocked) {
-        return jpa.existsById(new BlockJpaKey(blocker.uuid(), blocked.uuid()));
+    public boolean exists(UserId blocker, UserId blocked) {
+        return jpa.existsById(new BlockJpaKey(blocker.value(), blocked.value()));
     }
 
     @Override
-    public int countByBlocker(MemberId blocker) {
-        return jpa.countByBlocker(blocker.uuid());
+    public int countByBlocker(UserId blocker) {
+        return jpa.countByBlocker(blocker.value());
     }
 
     @Override
@@ -54,23 +54,23 @@ class BlockRepositoryImpl implements BlockRepository, BlockDao {
     }
 
     @Override
-    public boolean remove(MemberId blocker, MemberId blocked) {
-        return jpa.deletePair(blocker.uuid(), blocked.uuid()) > 0;
+    public boolean remove(UserId blocker, UserId blocked) {
+        return jpa.deletePair(blocker.value(), blocked.value()) > 0;
     }
 
     @Override
-    public int removeAllInvolving(MemberId member) {
-        return jpa.deleteInvolving(member.uuid());
+    public int removeAllInvolving(UserId member) {
+        return jpa.deleteInvolving(member.value());
     }
 
     @Override
-    public boolean existsEitherWay(MemberId a, MemberId b) {
-        return jpa.existsEitherWay(a.uuid(), b.uuid());
+    public boolean existsEitherWay(UserId a, UserId b) {
+        return jpa.existsEitherWay(a.value(), b.value());
     }
 
     @Override
-    public List<Block> blocksBy(MemberId blocker) {
-        return jpa.findByBlockerNewestFirst(blocker.uuid()).stream()
+    public List<Block> blocksBy(UserId blocker) {
+        return jpa.findByBlockerNewestFirst(blocker.value()).stream()
                 .map(BlockJpaEntity::toDomain)
                 .toList();
     }

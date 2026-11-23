@@ -1,4 +1,4 @@
-package com.jeeklee.loft.moderation.infrastructure.persistence;
+package com.jeeklee.loft.social.infrastructure.persistence.block;
 
 import java.util.List;
 import java.util.UUID;

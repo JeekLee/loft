@@ -5,9 +5,8 @@ dependencies {
     implementation(project(":social:social-app"))
     implementation(project(":social:social-domain"))
     implementation(project(":shared:setting:database"))
-    // Cross-BC adapters follow CONTEXT_MAP: social -> identity, studio, moderation.
+    // Cross-BC adapters follow CONTEXT_MAP: social -> identity, studio.
     implementation(project(":identity:identity-app"))
     implementation(project(":studio:studio-app"))
-    implementation(project(":moderation:moderation-app"))
     testImplementation(libs.spring.boot.starter.test)
 }

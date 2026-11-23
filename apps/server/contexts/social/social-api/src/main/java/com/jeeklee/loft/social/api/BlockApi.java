@@ -1,6 +1,5 @@
-package com.jeeklee.loft.moderation.api;
+package com.jeeklee.loft.social.api;
 
-import com.jeeklee.loft.moderation.api.response.BlockedUserResponse;
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

@@ -1,7 +1,7 @@
-package com.jeeklee.loft.moderation.infrastructure.persistence;
+package com.jeeklee.loft.social.infrastructure.persistence.block;
 
-import com.jeeklee.loft.moderation.domain.model.block.Block;
-import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+import com.jeeklee.loft.social.domain.model.block.Block;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
@@ -29,10 +29,10 @@ class BlockJpaEntity {
 
     static BlockJpaEntity of(Block block) {
         return new BlockJpaEntity(
-                new BlockJpaKey(block.blocker().uuid(), block.blocked().uuid()), block.createdAt());
+                new BlockJpaKey(block.blocker().value(), block.blocked().value()), block.createdAt());
     }
 
     Block toDomain() {
-        return Block.restore(MemberId.of(id.blockerId()), MemberId.of(id.blockedId()), createdAt);
+        return Block.restore(new UserId(id.blockerId()), new UserId(id.blockedId()), createdAt);
     }
 }

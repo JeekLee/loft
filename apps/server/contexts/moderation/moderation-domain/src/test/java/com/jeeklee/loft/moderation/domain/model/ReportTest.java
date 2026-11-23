@@ -1,8 +1,5 @@
 package com.jeeklee.loft.moderation.domain.model;
 
-import static com.jeeklee.loft.moderation.domain.model.BlockTest.ALICE;
-import static com.jeeklee.loft.moderation.domain.model.BlockTest.BOB;
-import static com.jeeklee.loft.moderation.domain.model.BlockTest.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -14,11 +11,17 @@ import com.jeeklee.loft.moderation.domain.model.report.ReportId;
 import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.ErrorCode;
+import java.time.Instant;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class ReportTest {
+    static final com.jeeklee.loft.moderation.domain.model.common.MemberId ALICE =
+            new com.jeeklee.loft.moderation.domain.model.common.MemberId("0190f5a0-0000-7000-8000-000000000001");
+    static final com.jeeklee.loft.moderation.domain.model.common.MemberId BOB =
+            new com.jeeklee.loft.moderation.domain.model.common.MemberId("0190f5a0-0000-7000-8000-000000000002");
+    static final Instant NOW = Instant.parse("2026-11-05T10:00:00Z");
 
     static final ReportId ID = new ReportId("0190f5a0-0000-7000-8000-0000000000ff");
     static final ReportContext CONTEXT = ReportContext.snapshot("밥#0001", NOW);

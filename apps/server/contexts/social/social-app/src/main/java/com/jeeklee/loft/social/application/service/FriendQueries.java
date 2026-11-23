@@ -1,7 +1,7 @@
 package com.jeeklee.loft.social.application.service;
 
+import com.jeeklee.loft.social.application.dao.BlockDao;
 import com.jeeklee.loft.social.application.dao.SocialDao;
-import com.jeeklee.loft.social.application.port.SocialBlocks;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -11,9 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class FriendQueries {
     private final SocialDao reads;
-    private final SocialBlocks blocks;
+    private final BlockDao blocks;
 
-    public FriendQueries(SocialDao reads, SocialBlocks blocks) {
+    public FriendQueries(SocialDao reads, BlockDao blocks) {
         this.reads = reads;
         this.blocks = blocks;
     }
@@ -26,6 +26,6 @@ public class FriendQueries {
 
     /** Whether either of them blocked the other. */
     public boolean blockedEitherWay(UserId a, UserId b) {
-        return blocks.eitherWay(a, b);
+        return blocks.existsEitherWay(a, b);
     }
 }

@@ -1,9 +1,9 @@
-package com.jeeklee.loft.moderation.domain.model.block;
+package com.jeeklee.loft.social.domain.model.block;
 
-import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
-import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.social.domain.exception.BlockErrorCode;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
@@ -14,7 +14,7 @@ import java.util.Objects;
  * pair again is a no-op for the use case.
  */
 @CheckReturnValue
-public record Block(MemberId blocker, MemberId blocked, Instant createdAt) {
+public record Block(UserId blocker, UserId blocked, Instant createdAt) {
 
     /** How many people one member may block (plan "차단"). */
     public static final int MAX_PER_BLOCKER = 200;
@@ -33,23 +33,23 @@ public record Block(MemberId blocker, MemberId blocked, Instant createdAt) {
      * @throws com.jeeklee.loft.shared.exception.ConflictException {@code MOD-003} when the blocker already blocks
      *     {@value #MAX_PER_BLOCKER} people
      */
-    public static Block of(MemberId blocker, MemberId blocked, int currentBlocks, Instant now) {
+    public static Block of(UserId blocker, UserId blocked, int currentBlocks, Instant now) {
         if (blocker.equals(blocked)) {
-            throw ExceptionCreator.create(ModerationErrorCode.CANNOT_BLOCK_SELF);
+            throw ExceptionCreator.create(BlockErrorCode.CANNOT_BLOCK_SELF);
         }
         if (currentBlocks >= MAX_PER_BLOCKER) {
-            throw ExceptionCreator.create(ModerationErrorCode.BLOCK_LIMIT_REACHED);
+            throw ExceptionCreator.create(BlockErrorCode.BLOCK_LIMIT_REACHED);
         }
         // timestamptz keeps microseconds; truncating here makes a stored block equal the one created.
         return new Block(blocker, blocked, now.truncatedTo(ChronoUnit.MICROS));
     }
 
     /** Rebuilds a stored block (persistence adapters only). */
-    public static Block restore(MemberId blocker, MemberId blocked, Instant createdAt) {
+    public static Block restore(UserId blocker, UserId blocked, Instant createdAt) {
         return new Block(blocker, blocked, createdAt);
     }
 
-    public boolean involves(MemberId member) {
+    public boolean involves(UserId member) {
         return blocker.equals(member) || blocked.equals(member);
     }
 }

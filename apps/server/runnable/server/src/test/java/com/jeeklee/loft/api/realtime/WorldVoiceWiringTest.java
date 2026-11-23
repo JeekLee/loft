@@ -6,13 +6,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.jeeklee.loft.identity.domain.model.user.UserId;
-import com.jeeklee.loft.moderation.application.event.UserBlocked;
-import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.JoinWorld;
 import com.jeeklee.loft.protocol.v1.RequestSnapshot;
 import com.jeeklee.loft.protocol.v1.SendChat;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.social.application.event.UserBlocked;
 import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
@@ -199,7 +198,9 @@ class WorldVoiceWiringTest {
             }
             if (reads.incrementAndGet() == 1) {
                 // The read returns before the block committed; its after-commit event runs before SetBlocks is told.
-                blocks[0].onUserBlocked(new UserBlocked(new MemberId(LUNA.value()), new MemberId(SOL.value())));
+                blocks[0].onUserBlocked(new UserBlocked(
+                        com.jeeklee.loft.social.domain.model.common.UserId.of(LUNA.value()),
+                        com.jeeklee.loft.social.domain.model.common.UserId.of(SOL.value())));
                 return Set.of();
             }
             return Set.of(SOL_ID);
@@ -227,7 +228,9 @@ class WorldVoiceWiringTest {
         WorldBlocks[] blocks = new WorldBlocks[1];
         blocks[0] = new WorldBlocks(runtime, user -> {
             if (reads.incrementAndGet() == 1) {
-                blocks[0].onUserBlocked(new UserBlocked(new MemberId(LUNA.value()), new MemberId(SOL.value())));
+                blocks[0].onUserBlocked(new UserBlocked(
+                        com.jeeklee.loft.social.domain.model.common.UserId.of(LUNA.value()),
+                        com.jeeklee.loft.social.domain.model.common.UserId.of(SOL.value())));
                 return Set.of();
             }
             throw new IllegalStateException("the block store went away");

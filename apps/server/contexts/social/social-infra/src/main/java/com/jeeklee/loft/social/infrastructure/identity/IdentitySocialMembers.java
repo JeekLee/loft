@@ -33,6 +33,25 @@ class IdentitySocialMembers implements SocialMembers {
     }
 
     @Override
+    public Optional<UserId> account(UserId id) {
+        return users.findById(new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()))
+                .map(user -> UserId.of(user.id().value()));
+    }
+
+    @Override
+    public java.util.Map<UserId, Nickname> nicknames(java.util.Collection<UserId> ids) {
+        var found = users.findAllById(ids.stream()
+                .map(id -> new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()))
+                .toList());
+        java.util.Map<UserId, Nickname> result = new java.util.HashMap<>();
+        found.forEach(user -> user.nickname()
+                .ifPresent(n -> result.put(
+                        UserId.of(user.id().value()),
+                        new Nickname(n.name().value(), n.tag().value()))));
+        return result;
+    }
+
+    @Override
     public Optional<UserId> resolve(@Nullable UserId id, @Nullable String handle) {
         if (id != null)
             return lookup.onboardedId(new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()))

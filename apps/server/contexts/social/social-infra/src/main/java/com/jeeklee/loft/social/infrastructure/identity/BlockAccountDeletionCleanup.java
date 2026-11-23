@@ -1,8 +1,8 @@
-package com.jeeklee.loft.moderation.infrastructure.identity;
+package com.jeeklee.loft.social.infrastructure.identity;
 
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
-import com.jeeklee.loft.moderation.application.service.BlockService;
-import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+import com.jeeklee.loft.social.application.service.BlockService;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -15,18 +15,18 @@ import org.springframework.transaction.event.TransactionalEventListener;
  */
 @Slf4j
 @Component
-class AccountDeletionCleanup {
+class BlockAccountDeletionCleanup {
 
     private final BlockService blocks;
 
-    AccountDeletionCleanup(BlockService blocks) {
+    BlockAccountDeletionCleanup(BlockService blocks) {
         this.blocks = blocks;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {
         try {
-            int removed = blocks.forget(new MemberId(event.userId().value()));
+            int removed = blocks.forget(UserId.of(event.userId().value()));
             log.info("Account deleted, {} block(s) involving it removed", removed);
         } catch (RuntimeException e) {
             // The delete has committed and the client got its answer. Leftover rows only name an id nobody uses again;

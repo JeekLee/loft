@@ -12,5 +12,8 @@ class ModerationErrorCodeTest {
         assertThat(Arrays.stream(ModerationErrorCode.values()).map(ModerationErrorCode::getCode))
                 .allMatch(code -> code.matches("^MOD-\\d{3}$"))
                 .doesNotHaveDuplicates();
+        assertThat(Arrays.stream(ModerationErrorCode.values()).map(ModerationErrorCode::getCode))
+                .doesNotContain("MOD-001", "MOD-003")
+                .contains("MOD-002");
     }
 }

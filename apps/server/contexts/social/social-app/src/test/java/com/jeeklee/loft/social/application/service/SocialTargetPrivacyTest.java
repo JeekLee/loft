@@ -17,6 +17,14 @@ class SocialTargetPrivacyTest {
     String scenario = "visible";
     final SocialServiceTest.Memory repo = new SocialServiceTest.Memory();
     final SocialMembers members = new SocialMembers() {
+        public Optional<UserId> account(UserId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        public Map<UserId, Nickname> nicknames(Collection<UserId> ids) {
+            throw new UnsupportedOperationException();
+        }
+
         public Optional<Member> find(UserId id) {
             calls.add(id.equals(ME) ? "caller-profile" : "target-profile");
             return id.equals(ME) || !scenario.equals("unknown") ? Optional.of(member(id)) : Optional.empty();
@@ -31,16 +39,18 @@ class SocialTargetPrivacyTest {
             repo,
             repo,
             members,
-            (a, b) -> {
-                calls.add("pairwise-block");
-                assertThat(a).isEqualTo(ME);
-                assertThat(b).isEqualTo(scenario.equals("unknown") ? new UserId(new UUID(0, 0)) : TARGET);
-                Set<List<UserId>> directed = switch (scenario) {
-                    case "blocked-by-caller" -> Set.of(List.of(ME, TARGET));
-                    case "blocked-by-target" -> Set.of(List.of(TARGET, ME));
-                    default -> Set.of();
-                };
-                return directed.contains(List.of(a, b)) || directed.contains(List.of(b, a));
+            new com.jeeklee.loft.social.application.support.InMemoryBlocks() {
+                public boolean existsEitherWay(UserId a, UserId b) {
+                    calls.add("pairwise-block");
+                    assertThat(a).isEqualTo(ME);
+                    assertThat(b).isEqualTo(scenario.equals("unknown") ? new UserId(new UUID(0, 0)) : TARGET);
+                    Set<List<UserId>> directed = switch (scenario) {
+                        case "blocked-by-caller" -> Set.of(List.of(ME, TARGET));
+                        case "blocked-by-target" -> Set.of(List.of(TARGET, ME));
+                        default -> Set.of();
+                    };
+                    return directed.contains(List.of(a, b)) || directed.contains(List.of(b, a));
+                }
             },
             new FriendStudios() {
                 public Optional<Studio> allocated(UserId id) {

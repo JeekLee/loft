@@ -22,7 +22,8 @@ class SocialServiceTest {
     Runnable duringLookup = () -> {};
     FriendPresence.Status status = FriendPresence.Status.ONLINE;
     FriendPresence.Performing performing;
-    Set<UserId> blocked = new HashSet<>();
+    final com.jeeklee.loft.social.application.support.InMemoryBlocks blocks =
+            new com.jeeklee.loft.social.application.support.InMemoryBlocks();
     final List<Object> events = new ArrayList<>();
     final List<Notice> notices = new ArrayList<>();
 
@@ -32,6 +33,14 @@ class SocialServiceTest {
             repo,
             repo,
             new SocialMembers() {
+                public Optional<UserId> account(UserId id) {
+                    throw new UnsupportedOperationException();
+                }
+
+                public Map<UserId, Nickname> nicknames(Collection<UserId> ids) {
+                    throw new UnsupportedOperationException();
+                }
+
                 public Optional<Member> find(UserId id) {
                     return Optional.of(new Member(id.toString(), "name", "0001", new Avatar("s", "h", "c", "o", "a")));
                 }
@@ -40,7 +49,7 @@ class SocialServiceTest {
                     return Optional.of(id == null ? B : id);
                 }
             },
-            (a, b) -> blocked.contains(a) || blocked.contains(b),
+            blocks,
             new FriendStudios() {
                 public Optional<Studio> allocated(UserId id) {
                     return Optional.empty();
@@ -137,11 +146,11 @@ class SocialServiceTest {
     @Test
     void friendQueriesListIdsAndBlocksEitherWay() {
         repo.befriend(A, B, clock.instant());
-        var queries = new FriendQueries(repo, (a, b) -> blocked.contains(a) || blocked.contains(b));
+        var queries = new FriendQueries(repo, blocks);
         assertThat(queries.friendsOf(A)).containsExactly(B);
         assertThat(queries.friendsOf(B)).containsExactly(A);
         assertThat(queries.blockedEitherWay(A, B)).isFalse();
-        blocked.add(A);
+        blocks.add(com.jeeklee.loft.social.domain.model.block.Block.restore(A, B, clock.instant()));
         assertThat(queries.blockedEitherWay(B, A)).isTrue();
     }
 
@@ -374,7 +383,7 @@ class SocialServiceTest {
     @Test
     void blockedIdsNeverReachPresence() {
         repo.befriend(A, B, clock.instant());
-        blocked.add(B);
+        blocks.add(com.jeeklee.loft.social.domain.model.block.Block.restore(B, A, clock.instant()));
         assertThat(social.list(A).friends()).isEmpty();
         assertThatThrownBy(() -> run(() -> social.send(A, B, null))).hasMessageContaining("찾을 수");
     }

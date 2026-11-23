@@ -1,9 +1,9 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.moderation.application.event.UserBlocked;
-import com.jeeklee.loft.moderation.application.event.UserUnblocked;
-import com.jeeklee.loft.moderation.application.service.BlockService;
-import com.jeeklee.loft.moderation.domain.model.common.MemberId;
+import com.jeeklee.loft.social.application.event.UserBlocked;
+import com.jeeklee.loft.social.application.event.UserUnblocked;
+import com.jeeklee.loft.social.application.service.BlockService;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Map;
@@ -16,7 +16,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Moderation's blocks → the world actor (Rulings R4, R8; M3 V5). The actor holds blocks directed, as moderation stores
+ * Social's blocks → the world actor (Rulings R4, R8; M3 V5). The actor holds blocks directed, as social stores
  * them, and judges a pair blocked when either side blocked.
  *
  * <ul>
@@ -38,7 +38,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 public class WorldBlocks {
 
-    /** Whom a user blocks (moderation, one direction). May throw if the store is unreachable. */
+    /** Whom a user blocks (social, one direction). May throw if the store is unreachable. */
     @FunctionalInterface
     public interface Source {
         Set<ParticipantId> blockedBy(ParticipantId blocker);
@@ -56,12 +56,12 @@ public class WorldBlocks {
     public WorldBlocks(WorldRuntime world, BlockService blocks) {
         this(
                 world,
-                blocker -> blocks.blockedIdsOf(new MemberId(blocker.value())).stream()
-                        .map(id -> new ParticipantId(id.value()))
+                blocker -> blocks.blockedIdsOf(UserId.of(blocker.value())).stream()
+                        .map(id -> new ParticipantId(id.toString()))
                         .collect(Collectors.toUnmodifiableSet()));
     }
 
-    /** Without moderation (tests). */
+    /** Without persistence (tests). */
     public WorldBlocks(WorldRuntime world, Source source) {
         this.world = world;
         this.source = source;
@@ -101,17 +101,17 @@ public class WorldBlocks {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onUserBlocked(UserBlocked event) {
-        ParticipantId blocker = new ParticipantId(event.blocker().value());
+        ParticipantId blocker = new ParticipantId(event.blocker().toString());
         changed(blocker);
         world.tell(new WorldCommand.AddBlock(
-                blocker, new ParticipantId(event.blocked().value())));
+                blocker, new ParticipantId(event.blocked().toString())));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onUserUnblocked(UserUnblocked event) {
-        ParticipantId blocker = new ParticipantId(event.blocker().value());
+        ParticipantId blocker = new ParticipantId(event.blocker().toString());
         changed(blocker);
         world.tell(new WorldCommand.RemoveBlock(
-                blocker, new ParticipantId(event.blocked().value())));
+                blocker, new ParticipantId(event.blocked().toString())));
     }
 }
