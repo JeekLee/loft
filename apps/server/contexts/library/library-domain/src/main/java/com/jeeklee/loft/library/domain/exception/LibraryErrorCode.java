@@ -2,7 +2,11 @@ package com.jeeklee.loft.library.domain.exception;
 
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorType;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
+@Getter
+@RequiredArgsConstructor
 public enum LibraryErrorCode implements ErrorCode {
     NOT_FOUND("LIB-001", "Library item or folder not found", ErrorType.NOT_FOUND),
     INVALID_NAME("LIB-002", "Folder name must be 1-40 code points without line breaks", ErrorType.BAD_REQUEST),
@@ -18,25 +22,4 @@ public enum LibraryErrorCode implements ErrorCode {
     private final String code;
     private final String message;
     private final ErrorType type;
-
-    LibraryErrorCode(String code, String message, ErrorType type) {
-        this.code = code;
-        this.message = message;
-        this.type = type;
-    }
-
-    @Override
-    public String code() {
-        return code;
-    }
-
-    @Override
-    public String message() {
-        return message;
-    }
-
-    @Override
-    public ErrorType type() {
-        return type;
-    }
 }

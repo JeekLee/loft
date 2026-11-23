@@ -10,7 +10,8 @@ class LibraryErrorCodeTest {
     @Test
     void codesAndStatusesMatchTheContract() {
         var codes = Arrays.stream(LibraryErrorCode.values())
-                .collect(Collectors.toMap(LibraryErrorCode::code, c -> c.type().status()));
+                .collect(Collectors.toMap(
+                        LibraryErrorCode::getCode, c -> c.getType().status()));
         assertThat(codes)
                 .containsExactlyInAnyOrderEntriesOf(Map.ofEntries(
                         Map.entry("LIB-001", 404),

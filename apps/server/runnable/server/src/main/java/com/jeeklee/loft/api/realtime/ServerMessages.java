@@ -27,7 +27,7 @@ public final class ServerMessages {
     public static ServerMessage error(ErrorCode errorCode) {
         return ServerMessage.newBuilder()
                 .setSeq(DIRECT_REPLY_SEQ)
-                .setError(Error.newBuilder().setCode(errorCode.code()).setMessage(errorCode.message()))
+                .setError(Error.newBuilder().setCode(errorCode.getCode()).setMessage(errorCode.getMessage()))
                 .build();
     }
 

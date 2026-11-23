@@ -8,7 +8,7 @@ public final class ExceptionCreator {
     private ExceptionCreator() {}
 
     public static AbstractException create(ErrorCode code) {
-        return switch (code.type()) {
+        return switch (code.getType()) {
             case BAD_REQUEST -> new BadRequestException(code);
             case UNAUTHORIZED -> new UnauthorizedException(code);
             case FORBIDDEN -> new ForbiddenException(code);
@@ -26,15 +26,15 @@ public final class ExceptionCreator {
      * response header).
      */
     public static TooManyRequestsException tooManyRequests(ErrorCode code, Duration retryAfter) {
-        if (code.type() != ErrorType.TOO_MANY_REQUESTS) {
-            throw new IllegalArgumentException(code.code() + " is not a TOO_MANY_REQUESTS code");
+        if (code.getType() != ErrorType.TOO_MANY_REQUESTS) {
+            throw new IllegalArgumentException(code.getCode() + " is not a TOO_MANY_REQUESTS code");
         }
         return new TooManyRequestsException(code, retryAfter);
     }
 
     /** Same as {@link #create(ErrorCode)}, keeping {@code cause} (wrapping an infra failure). */
     public static AbstractException create(ErrorCode code, Throwable cause) {
-        return switch (code.type()) {
+        return switch (code.getType()) {
             case BAD_REQUEST -> new BadRequestException(code, cause);
             case UNAUTHORIZED -> new UnauthorizedException(code, cause);
             case FORBIDDEN -> new ForbiddenException(code, cause);

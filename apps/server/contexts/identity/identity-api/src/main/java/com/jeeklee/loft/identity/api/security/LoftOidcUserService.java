@@ -51,7 +51,7 @@ public class LoftOidcUserService implements OAuth2UserService<OidcUserRequest, O
             // AuthenticationException reaches the failure handler; anything else would be a 500 on the callback.
             throw new OAuth2AuthenticationException(
                     new OAuth2Error(OAuth2ErrorCodes.SERVER_ERROR),
-                    e.errorCode().code(),
+                    e.errorCode().getCode(),
                     e);
         }
         return LoftOidcUser.of(user, google.getIdToken(), google.getUserInfo());

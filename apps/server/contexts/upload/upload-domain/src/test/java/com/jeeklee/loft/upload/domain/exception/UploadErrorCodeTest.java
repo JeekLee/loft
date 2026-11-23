@@ -12,7 +12,8 @@ class UploadErrorCodeTest {
     @Test
     void codesAndStatusesMatchThePlan() {
         Map<String, Integer> byCode = Arrays.stream(UploadErrorCode.values())
-                .collect(Collectors.toMap(UploadErrorCode::code, c -> c.type().status()));
+                .collect(Collectors.toMap(
+                        UploadErrorCode::getCode, c -> c.getType().status()));
 
         assertThat(byCode)
                 .containsExactlyInAnyOrderEntriesOf(Map.of(

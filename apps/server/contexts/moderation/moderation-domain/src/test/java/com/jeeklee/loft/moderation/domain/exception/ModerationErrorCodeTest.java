@@ -9,7 +9,7 @@ class ModerationErrorCodeTest {
 
     @Test
     void codesAreModPrefixedAndUnique() {
-        assertThat(Arrays.stream(ModerationErrorCode.values()).map(ModerationErrorCode::code))
+        assertThat(Arrays.stream(ModerationErrorCode.values()).map(ModerationErrorCode::getCode))
                 .allMatch(code -> code.matches("^MOD-\\d{3}$"))
                 .doesNotHaveDuplicates();
     }

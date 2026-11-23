@@ -2,6 +2,8 @@ package com.jeeklee.loft.world.domain.exception;
 
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorType;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Why the world refused to let someone into or out of a studio ({@code STU-} codes of the M4 plan, docs/NAMING.md).
@@ -9,6 +11,8 @@ import com.jeeklee.loft.shared.exception.ErrorType;
  * {@code STU-} codes. STU-004 is the studio BC's attempt limit, reported by the actor when the password check came
  * back rate limited. On the socket they are direct replies (seq 0). Messages never contain a password.
  */
+@Getter
+@RequiredArgsConstructor
 public enum StudioEntryError implements ErrorCode {
     ENTRY_BANNED("STU-024", "Studio entry is temporarily banned", ErrorType.FORBIDDEN),
     INVALID_KICK("STU-025", "This studio kick is not allowed", ErrorType.FORBIDDEN),
@@ -26,25 +30,4 @@ public enum StudioEntryError implements ErrorCode {
     private final String code;
     private final String message;
     private final ErrorType type;
-
-    StudioEntryError(String code, String message, ErrorType type) {
-        this.code = code;
-        this.message = message;
-        this.type = type;
-    }
-
-    @Override
-    public String code() {
-        return code;
-    }
-
-    @Override
-    public String message() {
-        return message;
-    }
-
-    @Override
-    public ErrorType type() {
-        return type;
-    }
 }

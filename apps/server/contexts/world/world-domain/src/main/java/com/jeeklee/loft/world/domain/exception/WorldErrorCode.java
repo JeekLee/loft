@@ -2,11 +2,15 @@ package com.jeeklee.loft.world.domain.exception;
 
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorType;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Errors of the world BC ({@code WLD-} prefix, docs/NAMING.md). On the socket they are direct replies (seq 0);
  * the HTTP type only categorizes them (rate limiting has no 429 type, so it is BAD_REQUEST).
  */
+@Getter
+@RequiredArgsConstructor
 public enum WorldErrorCode implements ErrorCode {
     WORLD_FULL("WLD-001", "The building is full", ErrorType.CONFLICT),
     NOT_JOINED("WLD-002", "Join the world first", ErrorType.BAD_REQUEST),
@@ -23,25 +27,4 @@ public enum WorldErrorCode implements ErrorCode {
     private final String code;
     private final String message;
     private final ErrorType type;
-
-    WorldErrorCode(String code, String message, ErrorType type) {
-        this.code = code;
-        this.message = message;
-        this.type = type;
-    }
-
-    @Override
-    public String code() {
-        return code;
-    }
-
-    @Override
-    public String message() {
-        return message;
-    }
-
-    @Override
-    public ErrorType type() {
-        return type;
-    }
 }

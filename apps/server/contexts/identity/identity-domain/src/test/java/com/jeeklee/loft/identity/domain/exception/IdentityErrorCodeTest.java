@@ -14,17 +14,17 @@ class IdentityErrorCodeTest {
 
     @Test
     void codesMatchTheContract() {
-        assertThat(IdentityErrorCode.INVALID_NICKNAME.code()).isEqualTo("IDN-001");
-        assertThat(IdentityErrorCode.RESERVED_NICKNAME.code()).isEqualTo("IDN-002");
-        assertThat(IdentityErrorCode.NICKNAME_TAGS_EXHAUSTED.code()).isEqualTo("IDN-003");
-        assertThat(IdentityErrorCode.ONBOARDING_REQUIRED.code()).isEqualTo("IDN-004");
-        assertThat(IdentityErrorCode.USER_NOT_FOUND.code()).isEqualTo("IDN-005");
-        assertThat(IdentityErrorCode.UNKNOWN_AVATAR_OPTION.code()).isEqualTo("IDN-006");
+        assertThat(IdentityErrorCode.INVALID_NICKNAME.getCode()).isEqualTo("IDN-001");
+        assertThat(IdentityErrorCode.RESERVED_NICKNAME.getCode()).isEqualTo("IDN-002");
+        assertThat(IdentityErrorCode.NICKNAME_TAGS_EXHAUSTED.getCode()).isEqualTo("IDN-003");
+        assertThat(IdentityErrorCode.ONBOARDING_REQUIRED.getCode()).isEqualTo("IDN-004");
+        assertThat(IdentityErrorCode.USER_NOT_FOUND.getCode()).isEqualTo("IDN-005");
+        assertThat(IdentityErrorCode.UNKNOWN_AVATAR_OPTION.getCode()).isEqualTo("IDN-006");
     }
 
     @Test
     void typesMapToHttpExceptions() {
-        assertThat(IdentityErrorCode.INVALID_NICKNAME.type()).isEqualTo(ErrorType.BAD_REQUEST);
+        assertThat(IdentityErrorCode.INVALID_NICKNAME.getType()).isEqualTo(ErrorType.BAD_REQUEST);
         assertThat(ExceptionCreator.create(IdentityErrorCode.INVALID_NICKNAME)).isInstanceOf(BadRequestException.class);
         assertThat(ExceptionCreator.create(IdentityErrorCode.RESERVED_NICKNAME))
                 .isInstanceOf(BadRequestException.class);
@@ -40,8 +40,8 @@ class IdentityErrorCodeTest {
     @Test
     void codesFollowTheIdnFormat() {
         for (IdentityErrorCode code : IdentityErrorCode.values()) {
-            assertThat(code.code()).matches("IDN-\\d{3}");
-            assertThat(code.message()).isNotBlank();
+            assertThat(code.getCode()).matches("IDN-\\d{3}");
+            assertThat(code.getMessage()).isNotBlank();
         }
     }
 }

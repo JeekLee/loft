@@ -115,7 +115,7 @@ class StudioEntryRequestsTest {
                 () -> busy++);
         pending.removeFirst().run();
         assertThat(refused)
-                .extracting(com.jeeklee.loft.shared.exception.ErrorCode::code)
+                .extracting(com.jeeklee.loft.shared.exception.ErrorCode::getCode)
                 .containsExactly("SOC-009");
         assertThat(checked).isEmpty();
         assertThat(sent).isEmpty();
@@ -140,7 +140,7 @@ class StudioEntryRequestsTest {
                 () -> busy++);
         pending.removeFirst().run();
         assertThat(refused)
-                .extracting(com.jeeklee.loft.shared.exception.ErrorCode::code)
+                .extracting(com.jeeklee.loft.shared.exception.ErrorCode::getCode)
                 .containsExactly("COM-400");
         assertThat(checked).isEmpty();
         assertThat(sent).isEmpty();
@@ -203,7 +203,7 @@ class StudioEntryRequestsTest {
         requests.visitOwn(LUNA, CONN, owner -> java.util.Optional.empty(), this::send, refused::add, () -> busy++);
         pending.removeFirst().run();
         assertThat(refused)
-                .extracting(com.jeeklee.loft.shared.exception.ErrorCode::code)
+                .extracting(com.jeeklee.loft.shared.exception.ErrorCode::getCode)
                 .containsExactly("STU-005");
         assertThat(sent).isEmpty();
         assertThat(checked).isEmpty();

@@ -10,7 +10,7 @@ class PlaybackErrorCodeTest {
 
     @Test
     void codesAreUniqueAndNeverReuseRetiredNumbers() {
-        assertThat(Arrays.stream(PlaybackErrorCode.values()).map(PlaybackErrorCode::code))
+        assertThat(Arrays.stream(PlaybackErrorCode.values()).map(PlaybackErrorCode::getCode))
                 .allMatch(code -> code.matches("^PLY-\\d{3}$"))
                 .doesNotHaveDuplicates()
                 .containsExactly(
@@ -20,12 +20,12 @@ class PlaybackErrorCodeTest {
 
     @Test
     void statusesFollowThePlanTable() {
-        assertThat(PlaybackErrorCode.QUEUE_FULL.type()).isEqualTo(ErrorType.CONFLICT);
-        assertThat(PlaybackErrorCode.NOT_INSIDE.type()).isEqualTo(ErrorType.FORBIDDEN);
-        assertThat(PlaybackErrorCode.NOT_ALLOWED.type()).isEqualTo(ErrorType.FORBIDDEN);
-        assertThat(PlaybackErrorCode.ITEM_NOT_FOUND.type()).isEqualTo(ErrorType.NOT_FOUND);
-        assertThat(PlaybackErrorCode.CHANNEL_NOT_FOUND.type()).isEqualTo(ErrorType.NOT_FOUND);
-        assertThat(PlaybackErrorCode.UPLOAD_NOT_FOUND.type()).isEqualTo(ErrorType.NOT_FOUND);
-        assertThat(PlaybackErrorCode.SOUNDCLOUD_UNAVAILABLE.type().status()).isEqualTo(503);
+        assertThat(PlaybackErrorCode.QUEUE_FULL.getType()).isEqualTo(ErrorType.CONFLICT);
+        assertThat(PlaybackErrorCode.NOT_INSIDE.getType()).isEqualTo(ErrorType.FORBIDDEN);
+        assertThat(PlaybackErrorCode.NOT_ALLOWED.getType()).isEqualTo(ErrorType.FORBIDDEN);
+        assertThat(PlaybackErrorCode.ITEM_NOT_FOUND.getType()).isEqualTo(ErrorType.NOT_FOUND);
+        assertThat(PlaybackErrorCode.CHANNEL_NOT_FOUND.getType()).isEqualTo(ErrorType.NOT_FOUND);
+        assertThat(PlaybackErrorCode.UPLOAD_NOT_FOUND.getType()).isEqualTo(ErrorType.NOT_FOUND);
+        assertThat(PlaybackErrorCode.SOUNDCLOUD_UNAVAILABLE.getType().status()).isEqualTo(503);
     }
 }

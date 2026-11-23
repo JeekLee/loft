@@ -15,7 +15,7 @@ class ErrorCodeTest {
         AbstractException exception = ExceptionCreator.create(CommonErrorCode.NOT_FOUND);
 
         assertThat(exception).isInstanceOf(NotFoundException.class);
-        assertThat(exception.errorCode().code()).isEqualTo("COM-404");
+        assertThat(exception.errorCode().getCode()).isEqualTo("COM-404");
     }
 
     @Test
@@ -44,7 +44,7 @@ class ErrorCodeTest {
         TooManyRequestsException limited =
                 ExceptionCreator.tooManyRequests(CommonErrorCode.TOO_MANY_REQUESTS, Duration.ofMillis(1_200));
 
-        assertThat(limited.errorCode().code()).isEqualTo("COM-429");
+        assertThat(limited.errorCode().getCode()).isEqualTo("COM-429");
         assertThat(limited.retryAfter()).contains(Duration.ofMillis(1_200));
         assertThat(((TooManyRequestsException) ExceptionCreator.create(CommonErrorCode.TOO_MANY_REQUESTS)).retryAfter())
                 .isEmpty();
@@ -66,17 +66,17 @@ class ErrorCodeTest {
     void creatorMapsTooManyRequests() {
         ErrorCode limited = new ErrorCode() {
             @Override
-            public String code() {
+            public String getCode() {
                 return "TST-429";
             }
 
             @Override
-            public String message() {
+            public String getMessage() {
                 return "Slow down";
             }
 
             @Override
-            public ErrorType type() {
+            public ErrorType getType() {
                 return ErrorType.TOO_MANY_REQUESTS;
             }
         };
@@ -91,17 +91,17 @@ class ErrorCodeTest {
     void creatorMapsServiceUnavailable() {
         ErrorCode unreachable = new ErrorCode() {
             @Override
-            public String code() {
+            public String getCode() {
                 return "TST-503";
             }
 
             @Override
-            public String message() {
+            public String getMessage() {
                 return "Try again";
             }
 
             @Override
-            public ErrorType type() {
+            public ErrorType getType() {
                 return ErrorType.SERVICE_UNAVAILABLE;
             }
         };
@@ -116,14 +116,14 @@ class ErrorCodeTest {
     @Test
     void allCodesMatchFormat() {
         for (CommonErrorCode code : CommonErrorCode.values()) {
-            assertThat(code.code()).matches(CODE_FORMAT);
+            assertThat(code.getCode()).matches(CODE_FORMAT);
         }
     }
 
     @Test
     void codeStatusMatchesType() {
         for (CommonErrorCode code : CommonErrorCode.values()) {
-            assertThat(code.code()).isEqualTo("COM-" + code.type().status());
+            assertThat(code.getCode()).isEqualTo("COM-" + code.getType().status());
         }
     }
 }

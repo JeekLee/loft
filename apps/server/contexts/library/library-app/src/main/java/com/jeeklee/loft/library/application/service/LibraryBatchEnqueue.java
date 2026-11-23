@@ -49,18 +49,18 @@ public class LibraryBatchEnqueue {
                     queued = playback.enqueueUnlessPresent(owner, admin, studio, item, target);
                 } catch (AbstractException e) {
                     if (item.source() == LibraryItem.Source.SOUNDCLOUD
-                            && e.errorCode().code().equals("PLY-014"))
+                            && e.errorCode().getCode().equals("PLY-014"))
                         library.markUnplayable(owner, id, item.refreshRevision());
                     throw e;
                 }
                 if (queued == null) skipped.add(new Skipped(id, Reason.DUPLICATE, "PLY-016"));
                 else added.add(new Added(id, queued));
             } catch (AbstractException e) {
-                String code = e.errorCode().code();
+                String code = e.errorCode().getCode();
                 Reason reason = reason(code);
                 if (reason == Reason.FAILED)
                     LOG.log(
-                            e.errorCode().type().status() >= 500
+                            e.errorCode().getType().status() >= 500
                                     ? System.Logger.Level.ERROR
                                     : System.Logger.Level.WARNING,
                             "Batch playback failed for item " + id + " (" + code + ")",

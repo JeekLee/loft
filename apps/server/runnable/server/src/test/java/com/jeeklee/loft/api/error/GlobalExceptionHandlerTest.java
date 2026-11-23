@@ -61,7 +61,7 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.code").value("COM-404"))
-                .andExpect(jsonPath("$.message").value(CommonErrorCode.NOT_FOUND.message()))
+                .andExpect(jsonPath("$.message").value(CommonErrorCode.NOT_FOUND.getMessage()))
                 .andExpect(jsonPath("$.timestamp").value(FIXED_TIME));
         assertWarnWithoutStackTrace("COM-404");
     }
@@ -71,7 +71,7 @@ class GlobalExceptionHandlerTest {
         mvc.perform(get("/test/too-large"))
                 .andExpect(status().isPayloadTooLarge())
                 .andExpect(jsonPath("$.code").value("COM-413"))
-                .andExpect(jsonPath("$.message").value(CommonErrorCode.PAYLOAD_TOO_LARGE.message()));
+                .andExpect(jsonPath("$.message").value(CommonErrorCode.PAYLOAD_TOO_LARGE.getMessage()));
         assertWarnWithoutStackTrace("COM-413");
     }
 
@@ -132,7 +132,7 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.code").value("COM-401"))
-                .andExpect(jsonPath("$.message").value(CommonErrorCode.UNAUTHENTICATED.message()))
+                .andExpect(jsonPath("$.message").value(CommonErrorCode.UNAUTHENTICATED.getMessage()))
                 .andExpect(jsonPath("$.timestamp").value(FIXED_TIME));
         assertWarnWithoutStackTrace("COM-401");
     }
@@ -143,7 +143,7 @@ class GlobalExceptionHandlerTest {
         mvc.perform(get("/test/denied"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("COM-403"))
-                .andExpect(jsonPath("$.message").value(CommonErrorCode.FORBIDDEN.message()))
+                .andExpect(jsonPath("$.message").value(CommonErrorCode.FORBIDDEN.getMessage()))
                 .andExpect(jsonPath("$.timestamp").value(FIXED_TIME));
         assertWarnWithoutStackTrace("COM-403");
     }
@@ -155,7 +155,7 @@ class GlobalExceptionHandlerTest {
         mvc.perform(get("/test/denied"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("COM-401"))
-                .andExpect(jsonPath("$.message").value(CommonErrorCode.UNAUTHENTICATED.message()))
+                .andExpect(jsonPath("$.message").value(CommonErrorCode.UNAUTHENTICATED.getMessage()))
                 .andExpect(jsonPath("$.timestamp").value(FIXED_TIME));
         assertWarnWithoutStackTrace("COM-401");
     }
@@ -216,17 +216,17 @@ class GlobalExceptionHandlerTest {
         }
 
         @Override
-        public String code() {
+        public String getCode() {
             return code;
         }
 
         @Override
-        public String message() {
+        public String getMessage() {
             return message;
         }
 
         @Override
-        public ErrorType type() {
+        public ErrorType getType() {
             return type;
         }
     }

@@ -72,7 +72,7 @@ class UploadQuotaConcurrencyIT {
                         uploads.upload(LUNA, new ByteArrayInputStream(mp3), "a.mp3", UploadMeta.empty(), null);
                         return "stored";
                     } catch (AbstractException e) {
-                        return e.errorCode().code();
+                        return e.errorCode().getCode();
                     }
                 }));
             }

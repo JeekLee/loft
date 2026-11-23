@@ -50,7 +50,7 @@ class SoundCloudErrorLoggingTest {
             AbstractException failure = catchThrowableOfType(
                     AbstractException.class,
                     () -> metadata.lookup(SoundCloudUrl.parse("https://soundcloud.com/artist/" + linkMarker)));
-            assertThat(failure.errorCode().code()).isEqualTo("PLY-015");
+            assertThat(failure.errorCode().getCode()).isEqualTo("PLY-015");
             assertThat(failure.getCause()).isNotNull();
             var mvc = MockMvcBuilders.standaloneSetup(new FailureController(failure))
                     .setControllerAdvice(new GlobalExceptionHandler(Clock.systemUTC()))

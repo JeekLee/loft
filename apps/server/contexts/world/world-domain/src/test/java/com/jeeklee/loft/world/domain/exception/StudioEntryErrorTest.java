@@ -9,26 +9,26 @@ class StudioEntryErrorTest {
 
     @Test
     void codesMatchThePlanTable() {
-        assertThat(StudioEntryError.STUDIO_FULL.code()).isEqualTo("STU-001");
-        assertThat(StudioEntryError.STUDIO_FULL.type()).isEqualTo(ErrorType.CONFLICT);
-        assertThat(StudioEntryError.PASSWORD_REQUIRED.code()).isEqualTo("STU-002");
-        assertThat(StudioEntryError.PASSWORD_REQUIRED.type()).isEqualTo(ErrorType.FORBIDDEN);
-        assertThat(StudioEntryError.WRONG_PASSWORD.code()).isEqualTo("STU-003");
-        assertThat(StudioEntryError.WRONG_PASSWORD.type()).isEqualTo(ErrorType.FORBIDDEN);
-        assertThat(StudioEntryError.TOO_MANY_ATTEMPTS.code()).isEqualTo("STU-004");
-        assertThat(StudioEntryError.TOO_MANY_ATTEMPTS.type()).isEqualTo(ErrorType.TOO_MANY_REQUESTS);
-        assertThat(StudioEntryError.UNKNOWN_STUDIO.code()).isEqualTo("STU-005");
-        assertThat(StudioEntryError.UNKNOWN_STUDIO.type()).isEqualTo(ErrorType.NOT_FOUND);
-        assertThat(StudioEntryError.TOO_FAR_FROM_DOOR.code()).isEqualTo("STU-006");
-        assertThat(StudioEntryError.TOO_FAR_FROM_DOOR.type()).isEqualTo(ErrorType.BAD_REQUEST);
-        assertThat(StudioEntryError.WRONG_PLACE.code()).isEqualTo("STU-007");
-        assertThat(StudioEntryError.WRONG_PLACE.type()).isEqualTo(ErrorType.BAD_REQUEST);
+        assertThat(StudioEntryError.STUDIO_FULL.getCode()).isEqualTo("STU-001");
+        assertThat(StudioEntryError.STUDIO_FULL.getType()).isEqualTo(ErrorType.CONFLICT);
+        assertThat(StudioEntryError.PASSWORD_REQUIRED.getCode()).isEqualTo("STU-002");
+        assertThat(StudioEntryError.PASSWORD_REQUIRED.getType()).isEqualTo(ErrorType.FORBIDDEN);
+        assertThat(StudioEntryError.WRONG_PASSWORD.getCode()).isEqualTo("STU-003");
+        assertThat(StudioEntryError.WRONG_PASSWORD.getType()).isEqualTo(ErrorType.FORBIDDEN);
+        assertThat(StudioEntryError.TOO_MANY_ATTEMPTS.getCode()).isEqualTo("STU-004");
+        assertThat(StudioEntryError.TOO_MANY_ATTEMPTS.getType()).isEqualTo(ErrorType.TOO_MANY_REQUESTS);
+        assertThat(StudioEntryError.UNKNOWN_STUDIO.getCode()).isEqualTo("STU-005");
+        assertThat(StudioEntryError.UNKNOWN_STUDIO.getType()).isEqualTo(ErrorType.NOT_FOUND);
+        assertThat(StudioEntryError.TOO_FAR_FROM_DOOR.getCode()).isEqualTo("STU-006");
+        assertThat(StudioEntryError.TOO_FAR_FROM_DOOR.getType()).isEqualTo(ErrorType.BAD_REQUEST);
+        assertThat(StudioEntryError.WRONG_PLACE.getCode()).isEqualTo("STU-007");
+        assertThat(StudioEntryError.WRONG_PLACE.getType()).isEqualTo(ErrorType.BAD_REQUEST);
     }
 
     @Test
     void messagesAreFixedTexts() {
         for (StudioEntryError error : StudioEntryError.values()) {
-            assertThat(error.message()).isNotBlank().doesNotContain("%");
+            assertThat(error.getMessage()).isNotBlank().doesNotContain("%");
         }
     }
 }

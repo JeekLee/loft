@@ -2,11 +2,15 @@ package com.jeeklee.loft.studio.domain.exception;
 
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorType;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Errors of the studio BC ({@code STU-} prefix, plan table in {@code docs/superpowers/plans/2026-11-05-m4-studios.md}).
  * Later units add their codes (STU-001/002/003/005/006/007). Messages are client-safe and never carry a password.
  */
+@Getter
+@RequiredArgsConstructor
 public enum StudioErrorCode implements ErrorCode {
     PASSWORD_ATTEMPTS_EXCEEDED(
             "STU-004", "Too many wrong passwords for this studio; try again later", ErrorType.TOO_MANY_REQUESTS),
@@ -49,25 +53,4 @@ public enum StudioErrorCode implements ErrorCode {
     private final String code;
     private final String message;
     private final ErrorType type;
-
-    StudioErrorCode(String code, String message, ErrorType type) {
-        this.code = code;
-        this.message = message;
-        this.type = type;
-    }
-
-    @Override
-    public String code() {
-        return code;
-    }
-
-    @Override
-    public String message() {
-        return message;
-    }
-
-    @Override
-    public ErrorType type() {
-        return type;
-    }
 }

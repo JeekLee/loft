@@ -1,6 +1,11 @@
 package com.jeeklee.loft.shared.exception;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
 /** Errors not owned by any bounded context ({@code COM-} prefix). */
+@Getter
+@RequiredArgsConstructor
 public enum CommonErrorCode implements ErrorCode {
     INVALID_REQUEST("COM-400", "Invalid request", ErrorType.BAD_REQUEST),
     UNAUTHENTICATED("COM-401", "Authentication required", ErrorType.UNAUTHORIZED),
@@ -14,25 +19,4 @@ public enum CommonErrorCode implements ErrorCode {
     private final String code;
     private final String message;
     private final ErrorType type;
-
-    CommonErrorCode(String code, String message, ErrorType type) {
-        this.code = code;
-        this.message = message;
-        this.type = type;
-    }
-
-    @Override
-    public String code() {
-        return code;
-    }
-
-    @Override
-    public String message() {
-        return message;
-    }
-
-    @Override
-    public ErrorType type() {
-        return type;
-    }
 }
