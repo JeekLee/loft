@@ -2,8 +2,8 @@ package com.jeeklee.loft.voice.infrastructure.livekit;
 
 import com.jeeklee.loft.voice.application.dto.VoiceToken;
 import com.jeeklee.loft.voice.application.port.VoiceTokenIssuer;
-import com.jeeklee.loft.voice.domain.model.VoiceParticipant;
-import com.jeeklee.loft.voice.domain.model.VoiceRoom;
+import com.jeeklee.loft.voice.domain.model.room.VoiceParticipant;
+import com.jeeklee.loft.voice.domain.model.room.VoiceRoom;
 import io.livekit.server.AccessToken;
 import io.livekit.server.CanPublish;
 import io.livekit.server.CanPublishData;

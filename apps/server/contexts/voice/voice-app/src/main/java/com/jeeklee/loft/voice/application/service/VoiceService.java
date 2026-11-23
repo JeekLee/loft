@@ -6,8 +6,8 @@ import com.jeeklee.loft.voice.application.dto.VoiceToken;
 import com.jeeklee.loft.voice.application.port.VoiceDirectory;
 import com.jeeklee.loft.voice.application.port.VoiceRoomAdmin;
 import com.jeeklee.loft.voice.application.port.VoiceTokenIssuer;
-import com.jeeklee.loft.voice.domain.model.VoiceParticipant;
-import com.jeeklee.loft.voice.domain.model.VoiceRoom;
+import com.jeeklee.loft.voice.domain.model.room.VoiceParticipant;
+import com.jeeklee.loft.voice.domain.model.room.VoiceRoom;
 
 /**
  * Voice use cases: a join token for the building's room, and removing a deleted account from it.
