@@ -65,6 +65,13 @@ class ArchitectureTest {
     }
 
     @Test
+    void storageIsInfrastructure() {
+        assertThat(PRODUCTION_CLASSES.contain("com.jeeklee.loft.shared.storage.ObjectStore"))
+                .isTrue();
+        ArchitectureRules.STORAGE_IS_INFRASTRUCTURE.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
     void importsTheSharedKernelModule() {
         // The shared kernel lives in its own module; make sure its classes are on the test classpath and imported,
         // otherwise SHARED_KERNEL_IS_INDEPENDENT would pass vacuously.
@@ -73,16 +80,16 @@ class ArchitectureTest {
     }
 
     @Test
-    void sharedPackageLivesOnlyInTheSharedKernelModule() {
+    void sharedPackageLivesInItsSharedModule() {
         // A com.jeeklee.loft.shared class compiled in a layer module would dodge the shared kernel's Gradle guard.
         assertThat(PRODUCTION_CLASSES.stream()
                         .filter(c -> c.getPackageName().startsWith(ArchitectureRules.ROOT_PACKAGE + ".shared"))
                         .filter(c -> !c.getSource()
                                 .map(source -> source.getUri().toString())
                                 .orElse("")
-                                .contains("/shared/kernel/"))
+                                .contains(expectedModuleDirectory(c.getPackageName())))
                         .map(JavaClass::getName))
-                .as("shared classes outside apps/server/shared/kernel")
+                .as("shared classes outside their kernel or storage module")
                 .isEmpty();
     }
 
@@ -121,6 +128,7 @@ class ArchitectureTest {
         assertThat(expectedModuleDirectory("com.jeeklee.loft.api.realtime")).isEqualTo("/runnable/server/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.protocol.v1")).isEqualTo("/shared/protocol/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.shared.exception")).isEqualTo("/shared/kernel/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.shared.storage")).isEqualTo("/shared/storage/");
         // A BC class outside the four layer packages belongs to no module.
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity")).isEqualTo("<no module>");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.util")).isEqualTo("<no module>");
@@ -137,7 +145,7 @@ class ArchitectureTest {
             case "protocol":
                 return "/shared/protocol/";
             case "shared":
-                return "/shared/kernel/";
+                return parts.length > 1 && parts[1].equals("storage") ? "/shared/storage/" : "/shared/kernel/";
             default:
                 break;
         }

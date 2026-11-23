@@ -5,6 +5,7 @@ import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.upload.application.event.UploadDeleted;
 import com.jeeklee.loft.upload.application.port.Mp3Probe;
+import com.jeeklee.loft.upload.application.port.ObjectRemovals;
 import com.jeeklee.loft.upload.application.port.ObjectStore;
 import com.jeeklee.loft.upload.application.port.ObjectStoreException;
 import com.jeeklee.loft.upload.application.port.ObjectWriteJournal;
@@ -52,13 +53,13 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Every object is journaled ({@link ObjectWriteJournal}, committed on its own) before it is written, and the row's
  * transaction claims those intents (TD-024). A process that dies between the write and the commit, or a failed
- * commit whose cleanup also fails, leaves intents behind; {@link ImageObjects#reconcile()} hands them to the removal
- * queue after {@link ImageObjects#ORPHAN_GRACE}. A row commits only if all its intents are still there, so the
+ * commit whose cleanup also fails, leaves intents behind; storage reconciliation hands them to the removal
+ * queue after the one-hour orphan grace period. A row commits only if all its intents are still there, so the
  * sweep never removes an object a committed row names. Lock order: the owner's lock, then the intents.
  *
  * <p>Object keys are never reused (a cover key carries a fresh token). Objects of deleted uploads and replaced covers
  * are queued in the same transaction as the change and removed right after it commits (only that change's keys); a removal that fails stays queued for {@link #removeQueuedObjects()}, which
- * upload-infra also runs periodically.
+ * shared storage also runs periodically.
  *
  * <p>Writes run in their own transaction ({@code REQUIRES_NEW}): {@link #deleteAllOf} is called from an after-commit
  * listener (KNOWN_ISSUES D-1).
@@ -68,8 +69,8 @@ public class UploadService {
 
     static final String MP3_CONTENT_TYPE = "audio/mpeg";
     private static final int BUFFER = 64 * 1024;
-    private static final int REMOVAL_BATCH = 100;
 
+    private final ObjectRemovals removals;
     private final UploadRepository uploads;
     private final ObjectStore objects;
     private final ObjectWriteJournal journal;
@@ -83,6 +84,7 @@ public class UploadService {
     @Autowired
     public UploadService(
             UploadRepository uploads,
+            ObjectRemovals removals,
             ObjectStore objects,
             ObjectWriteJournal journal,
             Mp3Probe probe,
@@ -92,6 +94,7 @@ public class UploadService {
             PlatformTransactionManager transactionManager) {
         this(
                 uploads,
+                removals,
                 objects,
                 journal,
                 probe,
@@ -104,6 +107,7 @@ public class UploadService {
 
     public UploadService(
             UploadRepository uploads,
+            ObjectRemovals removals,
             ObjectStore objects,
             ObjectWriteJournal journal,
             Mp3Probe probe,
@@ -112,6 +116,7 @@ public class UploadService {
             Clock clock,
             TransactionOperations transaction,
             Path staging) {
+        this.removals = removals;
         this.uploads = uploads;
         this.objects = objects;
         this.journal = journal;
@@ -276,55 +281,17 @@ public class UploadService {
     }
 
     /**
-     * Works through the whole removal queue (the sweeper calls this): removes each queued object from the store,
+     * Delegates whole-queue cleanup to storage: removes each queued object from the store,
      * except one a live upload still references, which is only dequeued. One the store refuses stays queued.
      *
      * @return how many objects were removed from the store
      */
     public int removeQueuedObjects() {
-        int removed = 0;
-        while (true) {
-            List<String> keys = transaction.execute(status -> uploads.queuedObjectRemovals(REMOVAL_BATCH));
-            if (keys == null || keys.isEmpty()) {
-                return removed;
-            }
-            Removal batch = removeObjects(keys);
-            removed += batch.removed();
-            if (batch.failed() > 0) {
-                return removed; // the store is failing; keep the rest for the next run
-            }
-        }
+        return removals.removeQueuedObjects();
     }
 
-    /** Removes the queued {@code keys} now, best effort (what fails stays queued). */
-    private Removal removeObjects(List<String> keys) {
-        int removed = 0;
-        int failed = 0;
-        for (String key : keys) {
-            if (!inUse(key)) {
-                try {
-                    objects.delete(key);
-                    removed++;
-                } catch (ObjectStoreException e) {
-                    failed++;
-                    continue;
-                }
-            }
-            try {
-                transaction.executeWithoutResult(status -> uploads.dequeueObjectRemoval(key));
-            } catch (RuntimeException e) {
-                failed++; // still queued: the next run removes it again (deleting a missing key succeeds)
-            }
-        }
-        return new Removal(removed, failed);
-    }
-
-    /** Whether a stored upload still points at {@code key} (then it must not be removed, whatever was queued). */
-    private boolean inUse(String key) {
-        return Upload.uploadOf(key)
-                .flatMap(uploads::find)
-                .map(upload -> upload.objectKeys().contains(key))
-                .orElse(false);
+    private void removeObjects(List<String> keys) {
+        removals.removeObjects(keys);
     }
 
     /** Removes the row, queues its objects and publishes {@link UploadDeleted}; returns the queued keys. */
@@ -357,7 +324,7 @@ public class UploadService {
 
     /**
      * In the row's transaction: forgets the intents of {@code keys}. One already gone means the sweep took it (the
-     * write outlived {@link ImageObjects#ORPHAN_GRACE}) and its object is queued for removal: refuse the row.
+     * write outlived the one-hour orphan grace period) and its object is queued for removal: refuse the row.
      */
     private void claim(List<String> keys) {
         if (journal.claim(keys) != keys.size()) {
@@ -475,8 +442,6 @@ public class UploadService {
         template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         return template;
     }
-
-    private record Removal(int removed, int failed) {}
 
     private record StagedCover(Path file, Cover cover) {
         CoverFormat format() {

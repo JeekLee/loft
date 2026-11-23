@@ -198,6 +198,62 @@ class ArchitectureRulesSelfTest {
     }
 
     @Nested
+    class StorageIsInfrastructure {
+        @Test
+        void flagsApplicationDomainApiAndKernelCallers() {
+            for (Class<?> caller : new Class<?>[] {
+                com.jeeklee.loft.archfixture.studio.application.AppUsesStorage.class,
+                com.jeeklee.loft.archfixture.studio.domain.DomainUsesStorage.class,
+                com.jeeklee.loft.archfixture.studio.api.ApiUsesStorage.class,
+                com.jeeklee.loft.archfixture.shared.KernelUsesStorage.class
+            }) {
+                assertThat(evaluate(
+                                        RULES.storageIsInfrastructure(),
+                                        caller,
+                                        com.jeeklee.loft.archfixture.shared.storage.FixtureStorage.class)
+                                .hasViolation())
+                        .isTrue();
+            }
+        }
+
+        @Test
+        void allowsInfrastructureCompositionRootAndSpringInStorage() {
+            assertThat(evaluate(
+                                    RULES.storageIsInfrastructure(),
+                                    com.jeeklee.loft.archfixture.studio.infrastructure.InfraUsesStorage.class,
+                                    com.jeeklee.loft.archfixture.api.FixtureWiresStorage.class,
+                                    com.jeeklee.loft.archfixture.shared.storage.FixtureStorage.class)
+                            .hasViolation())
+                    .isFalse();
+            assertThat(evaluate(
+                                    RULES.sharedKernelIsIndependent(),
+                                    com.jeeklee.loft.archfixture.shared.storage.FixtureStorage.class)
+                            .hasViolation())
+                    .isFalse();
+        }
+
+        @Test
+        void flagsStorageDependingOnABoundedContext() {
+            assertThat(evaluate(
+                                    RULES.storageIsInfrastructure(),
+                                    com.jeeklee.loft.archfixture.shared.storage.StorageUsesStudio.class,
+                                    StudioId.class)
+                            .hasViolation())
+                    .isTrue();
+        }
+
+        @Test
+        void kernelCannotDependOnStorage() {
+            assertThat(evaluate(
+                                    RULES.sharedKernelIsIndependent(),
+                                    com.jeeklee.loft.archfixture.shared.KernelUsesStorage.class,
+                                    com.jeeklee.loft.archfixture.shared.storage.FixtureStorage.class)
+                            .hasViolation())
+                    .isTrue();
+        }
+    }
+
+    @Nested
     class DomainIsFrameworkFree {
 
         @Test

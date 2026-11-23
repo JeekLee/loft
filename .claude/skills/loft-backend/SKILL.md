@@ -31,11 +31,12 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   | `:shared:kernel` | 모든 BC 가 쓰는 원시 타입(`com.jeeklee.loft.shared..`) | JDK, Lombok, JSpecify(널 어노테이션, `loft.java-conventions` 가 모든 모듈에 넣는다) 뿐. loft 모듈 금지 | `loft.shared-kernel` |
   | `:shared:setting:database` | JPA·Flyway 의존성 묶음 + 모든 Flyway 마이그레이션 | starter-data-jpa, flyway(`api`), PostgreSQL 드라이버(`runtimeOnly`). loft 모듈 금지 | `loft.setting` |
   | `:shared:protocol` | `packages/protocol/proto` 생성 코드(`com.jeeklee.loft.protocol.v1`) | protobuf-java. `runnable:server` 만 의존 | (모듈 빌드 파일) |
+  | `:shared:storage` | 객체 저장소·서명 URL·쓰기 저널·삭제 대기열·스위퍼 (`shared.storage..`) | `shared:kernel`, `shared:setting:database`, Spring, OCI SDK. `<bc>-infra`·`runnable:server`만 참조 | `loft.java-conventions` |
   | `:<bc>:<bc>-domain` | 순수 도메인 모델 | `shared-kernel`(`api`), JDK, Lombok, `spring-context` | `loft.domain` |
   | `:<bc>:<bc>-app` | 유스케이스, 포트(`repository`, `dao`, `port`) | 자기 `-domain`·`shared-kernel`(`api`), `spring-context`, `spring-tx`, Lombok | `loft.app` |
-  | `:<bc>:<bc>-infra` | 포트 구현(JPA, 외부 연동) | 자기 `-app`·`-domain`, `shared-kernel`, `setting:*`, CONTEXT_MAP 이 허용한 BC 의 `-app` | `loft.infra` |
+  | `:<bc>:<bc>-infra` | 포트 구현(JPA, 외부 연동) | 자기 `-app`·`-domain`, `shared-kernel`, `setting:*`, `shared:storage`, CONTEXT_MAP 이 허용한 BC 의 `-app` | `loft.infra` |
   | `:<bc>:<bc>-api` | BC 의 웹 진입점(컨트롤러, 보안, OpenAPI). 라이브러리 | 자기 `-app`·`-domain`, `shared-kernel`, 웹·보안. 자기 `-infra` 는 `runtimeOnly` | `loft.bc-api` |
-  | `:runnable:server` | Boot 앱: `LoftApplication`, 전역 설정(`Clock`), `api.error`, 실시간 어댑터 `api.realtime`, IT 하네스, ArchUnit | 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터), `protocol`, `shared-kernel` | `loft.boot` |
+  | `:runnable:server` | Boot 앱: `LoftApplication`, 전역 설정(`Clock`), `api.error`, 실시간 어댑터 `api.realtime`, IT 하네스, ArchUnit | 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터), `protocol`, `shared-kernel`, `shared:storage` | `loft.boot` |
 
   - 새 BC 는 모듈 4개를 만들고 `settings.gradle.kts` 에 넣고 `runnable:server` 에 `implementation(project(":<bc>:<bc>-api"))` 한 줄. BC 간 호출은 **호출하는 BC 의 `-infra` → 호출받는 BC 의 `-app`** 간선 하나뿐이다(포트는 호출하는 BC 의 app 에, 구현은 그 BC 의 infra 에).
   - `shared-kernel` 허용 의존성: JDK, Lombok, JSpecify. Spring(`spring-context` 포함), `jakarta.*`, Jackson, 다른 loft 모듈 금지.
@@ -46,11 +47,11 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - Flyway 마이그레이션은 BC 모듈이 아니라 `shared/setting/database` 한 곳(전역 버전 순서).
   - 이유: 문서로만 둔 레이어 규칙은 지켜지지 않았다. 의존성을 Gradle 에서 막으면 위반이 빌드 오류가 된다. (`docs/adr/0011-per-bc-modules-connectors-pattern.md`, ADR-0001 대체)
 - M23 studio 이벤트(ADR-0034): `studio.domain.model.event.StudioEvent`. 홀 이벤트는 제거했다. studio-infra → social-app(친구 조회·초대 전달·TAKEDOWN 트랜잭션의 본문 지우기), social-infra → studio-app의 양방향 파트너십이며 Gradle 모듈·Spring bean 그래프는 비순환이다. 쪽지는 social 소유이며 별도 message BC/모듈은 없다(ADR-0033).
-- BC 패키지: `identity`, `world`(건물, 층, 위치), `studio`(작업실, 분양, 잠금, 이벤트), `playback`, `upload`(업로드·커버, 객체 저장소), `voice`(LiveKit), `moderation`(신고·관리자 신고 검토), `social`(친구·쪽지·사용자 간 차단), `notification`(알림함), `bulletin`(게시판 공지), `library`(가방), `admin`(관리자 화면용 유스케이스). BC 간 의존은 ArchUnit **일반 규칙**(`slices().should().notDependOnEachOther()` + 허용 목록)으로 강제한다. BC 마다 규칙을 손으로 나열하지 않는다. `[pfplay-platform: 수동 나열로 누락]`
-  - 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. 공통은 `com.jeeklee.loft.shared..`(모든 BC 가 써도 된다).
+- BC 패키지: `identity`, `world`(건물, 층, 위치), `studio`(작업실, 분양, 잠금, 이벤트), `playback`, `upload`(업로드·커버), `voice`(LiveKit), `moderation`(신고·관리자 신고 검토), `social`(친구·쪽지·사용자 간 차단), `notification`(알림함), `bulletin`(게시판 공지), `library`(가방), `admin`(관리자 화면용 유스케이스). BC 간 의존은 ArchUnit **일반 규칙**(`slices().should().notDependOnEachOther()` + 허용 목록)으로 강제한다. BC 마다 규칙을 손으로 나열하지 않는다. `[pfplay-platform: 수동 나열로 누락]`
+  - 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. 공통 커널은 `com.jeeklee.loft.shared..`(모든 BC가 사용), `shared.storage..`는 `<bc>-infra`·`runnable:server`만 사용한다.
   - 도메인 모델 패키지: `<bc>.domain.model.<aggregate>`(애그리거트 루트, 자기 id, 그 애그리거트만 쓰는 값·enum), `<bc>.domain.model.common`(다른 BC 를 가리키는 id, 같은 BC 의 애그리거트 둘 이상이 쓰는 값), `<bc>.domain.support`(도메인 개념이 아닌 도우미). 애그리거트끼리는 id 로만 가리키고, 애그리거트가 하나뿐인 BC 도 같은 모양을 쓴다. UUID id 의 정식 표기 검사는 `com.jeeklee.loft.shared.id.Uuids`.
   - BC 가 아닌 최상위 패키지 `com.jeeklee.loft.api..`(조립 루트, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(생성 코드)은 BC 슬라이스 밖이다. 의존 규칙은 `docs/CONTEXT_MAP.md` 의 "BC 가 아닌 최상위 패키지" 절. 새 최상위 패키지는 BC 로 추가하거나 그 표에 넣는다(`TOP_LEVEL_PACKAGES_ARE_KNOWN`).
-- **공유 커널은 BC 를 가로지르는 원시 타입만 담는다: 에러 모델, ID·값 객체 기반 타입. 비즈니스 로직은 넣지 않는다.** `shared` 코드는 `shared-kernel` 모듈에만 두고(다른 모듈 안에 `shared` 패키지를 만들지 않는다), 어떤 BC·`api`·`protocol`·Spring·Jakarta·Jackson 에도 의존하지 않는다. Gradle 컨벤션 `loft.shared-kernel`, `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 가 강제한다. 한 BC 만 쓰는 타입은 그 BC 에 둔다. `[playground: 공유 커널 별도 모듈]`
+- **공유 커널은 BC 를 가로지르는 원시 타입만 담는다: 에러 모델, ID·값 객체 기반 타입. 비즈니스 로직은 넣지 않는다.** `shared.storage..`는 `shared:storage` 인프라 모듈(`<bc>-infra`·`runnable:server`만 사용)에 두며, 나머지 `shared` 코드는 `shared-kernel` 모듈에만 두고(다른 모듈 안에 `shared` 패키지를 만들지 않는다), 어떤 BC·`api`·`protocol`·Spring·Jakarta·Jackson 에도 의존하지 않는다. Gradle 컨벤션 `loft.shared-kernel`, `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 가 강제한다. 한 BC 만 쓰는 타입은 그 BC 에 둔다. `[playground: 공유 커널 별도 모듈]`
   - 허용 의존 방향의 출처는 `docs/CONTEXT_MAP.md` 의 표다. BC 간 의존을 새로 만들려면 그 표를 먼저 고치고 이유를 남긴다.
 - BC 간 호출은 **호출하는 쪽 BC 가 자기 용어로 정의한 포트**를 통한다. `[pfplay-platform ADR-005]`
 - 애그리거트 간 참조는 **ID 값 객체로만**. BC 를 넘는 FK 없음. ID 는 BC 별 값 객체(`StudioId`, `UserId`…)이고, JSON 에서는 **문자열**로 직렬화한다(JS 정밀도 손실 방지). `[pfplay-platform ADR-003, KNOWN_ISSUES C-4]`
@@ -79,7 +80,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - `StudioChannelReconciler`(TD-024)는 studio BC 가 "활성 아님"이라고 답한 작업실의 채널만 지운다. 조회 오류, studio BC 가 거부하는 id, 채널 id 가 아닌 저장값은 경고 후 건너뛰고 지우지 않는다.
   - 탈퇴한 주인의 작업실 반납(`returnStudioOfDeletedAccount`)은 작업실을 찾기 **전에** 분양 잠금(`lockForAllocation`)을 잡는다(TD-015). 순서: 사용자 행 → 분양 잠금 → 작업실 행. 그 사이 회수된 작업실은 아무것도 하지 않는다. 끝나는 작업실의 문 사진·공지·단골·차단은 끝내는 유스케이스가 같은 트랜잭션에서 지운다(`BEFORE_COMMIT` 리스너 안에서 낸 이벤트의 `BEFORE_COMMIT` 리스너는 돌지 않는다).
   - `playback` 의 타임라인은 `PlaybackEngine` 의 채널 잠금 아래에서만 바뀐다(ADR-0015). 잠금 아래에서는 저장(자기 트랜잭션)과 메모리 전이만 하고, 외부 I/O(SoundCloud oEmbed 정보, 추가할 업로드 조회)는 채널 잠금 밖·앞에서 한다. 업로드 추가와 삭제 정리는 업로드별 잠금을 조회부터 채널 커밋까지 공유하고 업로드 → 채널 순서를 지킨다(R40). `PlaybackPublisher` 구현은 큐에 넣고 바로 돌아가며 던지지 않는다(R24). 곡 끝은 `PlaybackScheduler` 포트, 시간은 주입한 `Clock` 만 — 테스트는 가상 시계·가상 스케줄러로 돈다. 큐는 끝난 곡을 끝날 때 지운다(재시작하면 지금 곡이 처음부터, KI-033).
-  - `upload` 는 검사(형식·길이·용량, 사용자 잠금)를 마친 뒤 객체를 먼저 저장하고 행을 커밋한다. upload BC 의 객체 쓰기(mp3, 커버, 문 사진, 새 종류도)는 모두 PUT **전에** `ObjectWriteJournal` 의도를 독립 커밋하고, 행 트랜잭션이 `lockOwner` 다음 `claim` 으로 가져간다. 정리가 이미 가져갔으면 `UPL-008`(TD-024). 의도 없이 PUT 하지 않는다. 객체 삭제는 커밋 뒤 대기열(`upload_object_removals`)로, 실패하면 다음 정리에서 다시. OCI 호출은 짧은 제한(연결·읽기 타임아웃, ~10초 안 최대 3번, 넘으면 `UPL-008`, R34)을 둔다 — SDK 기본 재시도(~600초)는 Cloudflare 제한을 넘긴다. 읽기 URL(PAR)은 응답의 `GET …/media` 에서만 주고 로그·이벤트·방송에 넣지 않는다(KI-035).
+  - `upload` 는 검사(형식·길이·용량, 사용자 잠금)를 마친 뒤 객체를 먼저 저장하고 행을 커밋한다. 객체 쓰기(mp3, 커버, 문 사진, 새 종류도)는 모두 PUT **전에** `ObjectWriteJournal` 의도를 독립 커밋하고, 업로드 행 트랜잭션이 `lockOwner` → quota 재검사 → add/flush → `claim` 순서로 가져간다(커버 교체는 update·삭제 예약 뒤 claim). 공유 구현은 `shared:storage`, upload-app은 자기 포트를 upload-infra 어댑터로 연결한다. 정리가 이미 가져갔으면 `UPL-008`(TD-024). 의도 없이 PUT 하지 않는다. 객체 삭제는 커밋 뒤 대기열(`storage_object_removals`)로, 실패하면 다음 정리에서 다시. OCI 호출은 짧은 제한(연결·읽기 타임아웃, ~10초 안 최대 3번, 넘으면 `UPL-008`, R34)을 둔다 — SDK 기본 재시도(~600초)는 Cloudflare 제한을 넘긴다. 읽기 URL(PAR)은 응답의 `GET …/media` 에서만 주고 로그·이벤트·방송에 넣지 않는다(KI-035).
 
 ## 예외와 API
 

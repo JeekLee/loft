@@ -3,10 +3,10 @@ package com.jeeklee.loft.upload.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jeeklee.loft.shared.storage.ImageObjects;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.upload.application.port.ObjectStore;
-import com.jeeklee.loft.upload.application.service.ImageObjects;
 import com.jeeklee.loft.upload.application.service.UploadService;
 import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
 import java.net.http.HttpResponse;
@@ -65,7 +65,7 @@ class UploadOrphanRecoveryIT {
     void dropTriggers() {
         jdbc.execute("drop trigger if exists td024_upload_insert on loft.uploads");
         jdbc.execute("drop function if exists loft.td024_upload_insert()");
-        jdbc.execute("drop trigger if exists td024_intent_delete on loft.image_write_intents");
+        jdbc.execute("drop trigger if exists td024_intent_delete on loft.storage_write_intents");
         jdbc.execute("drop function if exists loft.td024_intent_delete()");
     }
 
@@ -94,7 +94,7 @@ class UploadOrphanRecoveryIT {
             assertThat(images.reconcile())
                     .as("young intents wait for the grace")
                     .isZero();
-            jdbc.update("update loft.image_write_intents set started_at = started_at - interval '2 hours'");
+            jdbc.update("update loft.storage_write_intents set started_at = started_at - interval '2 hours'");
             assertThat(images.reconcile()).isEqualTo(1);
             assertThat(uploads.removeQueuedObjects()).isEqualTo(1);
             assertThat(status(key)).as("swept").isEqualTo(404);
@@ -139,7 +139,7 @@ class UploadOrphanRecoveryIT {
             assertThat(failed.statusCode()).as(failed.body()).isEqualTo(500);
             assertThat(count("uploads")).isZero();
             assertThat(intents()).isEmpty();
-            assertThat(count("upload_object_removals")).isZero();
+            assertThat(count("storage_object_removals")).isZero();
             for (String key : written) {
                 assertThat(status(key)).as(key).isEqualTo(404);
             }
@@ -157,7 +157,7 @@ class UploadOrphanRecoveryIT {
         jdbc.execute("create function loft.td024_intent_delete() returns trigger language plpgsql as $$ begin perform"
                 + " pg_advisory_lock(" + CLAIM_KEY + "); perform pg_advisory_unlock(" + CLAIM_KEY + "); return old;"
                 + " end $$");
-        jdbc.execute("create trigger td024_intent_delete after delete on loft.image_write_intents for each row"
+        jdbc.execute("create trigger td024_intent_delete after delete on loft.storage_write_intents for each row"
                 + " execute function loft.td024_intent_delete()");
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try (Connection holder = dataSource.getConnection();
@@ -171,14 +171,14 @@ class UploadOrphanRecoveryIT {
                 await("the row's insert waits", () -> waitingOn(BLOCK_KEY) > 0);
                 List<String> keys = intents();
                 assertThat(keys).hasSize(2);
-                jdbc.update("update loft.image_write_intents set started_at = started_at - interval '2 hours'");
+                jdbc.update("update loft.storage_write_intents set started_at = started_at - interval '2 hours'");
                 lock.execute("select pg_advisory_unlock(" + BLOCK_KEY + ")");
                 await("the claim holds the intents", () -> waitingOn(CLAIM_KEY) > 0);
 
                 // Aged intents, but claimed by an uncommitted row: the sweep skips them (SKIP LOCKED), never waits.
                 Future<Integer> sweep = executor.submit(images::reconcile);
                 assertThat(sweep.get(5, TimeUnit.SECONDS)).isZero();
-                assertThat(count("upload_object_removals")).isZero();
+                assertThat(count("storage_object_removals")).isZero();
 
                 lock.execute("select pg_advisory_unlock(" + CLAIM_KEY + ")");
                 HttpResponse<String> created = upload.get(20, TimeUnit.SECONDS);
@@ -215,7 +215,7 @@ class UploadOrphanRecoveryIT {
     }
 
     private List<String> intents() {
-        return jdbc.queryForList("select object_key from loft.image_write_intents order by object_key", String.class);
+        return jdbc.queryForList("select object_key from loft.storage_write_intents order by object_key", String.class);
     }
 
     private int count(String table) {
