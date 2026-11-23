@@ -1,14 +1,18 @@
-package com.jeeklee.loft.studio.domain.model;
+package com.jeeklee.loft.shared.id;
 
 import java.util.Locale;
 import java.util.UUID;
 
-/** Canonical lowercase UUID check shared by the studio's UUID-valued ids. */
-final class Uuids {
+/** UUID-valued ids: one check for the lowercase canonical spelling every BC stores. */
+public final class Uuids {
 
     private Uuids() {}
 
-    static String canonical(String value, String what) {
+    /**
+     * The lowercase canonical form of {@code value}. Upper-case input is accepted and lowered; anything else that
+     * is not a UUID in canonical form is rejected with a message naming {@code what}.
+     */
+    public static String canonical(String value, String what) {
         String canonical;
         try {
             canonical = UUID.fromString(value).toString();
