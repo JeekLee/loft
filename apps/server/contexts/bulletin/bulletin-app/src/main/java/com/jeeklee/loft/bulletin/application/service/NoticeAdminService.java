@@ -2,11 +2,11 @@ package com.jeeklee.loft.bulletin.application.service;
 
 import com.jeeklee.loft.bulletin.application.port.BulletinMembers;
 import com.jeeklee.loft.bulletin.application.repository.NoticeRepository;
-import com.jeeklee.loft.bulletin.domain.model.AuthorId;
-import com.jeeklee.loft.bulletin.domain.model.Notice;
-import com.jeeklee.loft.bulletin.domain.model.NoticeBody;
-import com.jeeklee.loft.bulletin.domain.model.NoticeId;
-import com.jeeklee.loft.bulletin.domain.model.NoticeTitle;
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.notice.Notice;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeBody;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeId;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeTitle;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;

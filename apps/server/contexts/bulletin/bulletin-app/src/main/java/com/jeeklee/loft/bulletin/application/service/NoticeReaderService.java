@@ -1,8 +1,8 @@
 package com.jeeklee.loft.bulletin.application.service;
 
 import com.jeeklee.loft.bulletin.application.repository.NoticeReaderRepository;
-import com.jeeklee.loft.bulletin.domain.model.AuthorId;
-import com.jeeklee.loft.bulletin.domain.model.NoticeReader;
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.reader.NoticeReader;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import org.springframework.stereotype.Service;

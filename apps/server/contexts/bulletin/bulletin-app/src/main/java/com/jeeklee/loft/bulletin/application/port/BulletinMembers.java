@@ -1,6 +1,6 @@
 package com.jeeklee.loft.bulletin.application.port;
 
-import com.jeeklee.loft.bulletin.domain.model.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import java.util.Collection;
 import java.util.Map;
 

@@ -1,5 +1,12 @@
 package com.jeeklee.loft.bulletin.domain.model;
 
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.notice.Notice;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeBody;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeId;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeTitle;
+import com.jeeklee.loft.bulletin.domain.model.reader.NoticeReader;
+
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.shared.exception.BadRequestException;

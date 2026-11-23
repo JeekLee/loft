@@ -1,4 +1,6 @@
-package com.jeeklee.loft.bulletin.domain.model;
+package com.jeeklee.loft.bulletin.domain.model.notice;
+
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.time.Instant;

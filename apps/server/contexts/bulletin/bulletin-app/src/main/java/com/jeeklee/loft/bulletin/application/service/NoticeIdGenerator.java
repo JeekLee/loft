@@ -1,6 +1,6 @@
 package com.jeeklee.loft.bulletin.application.service;
 
-import com.jeeklee.loft.bulletin.domain.model.NoticeId;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeId;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.UUID;

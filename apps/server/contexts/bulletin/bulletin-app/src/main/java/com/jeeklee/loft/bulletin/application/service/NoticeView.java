@@ -1,7 +1,7 @@
 package com.jeeklee.loft.bulletin.application.service;
 
-import com.jeeklee.loft.bulletin.domain.model.AuthorId;
-import com.jeeklee.loft.bulletin.domain.model.Notice;
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.notice.Notice;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 

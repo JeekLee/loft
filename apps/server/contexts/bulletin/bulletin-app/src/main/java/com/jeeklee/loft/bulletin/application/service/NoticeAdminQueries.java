@@ -3,7 +3,7 @@ package com.jeeklee.loft.bulletin.application.service;
 import com.jeeklee.loft.bulletin.application.dao.NoticeDao;
 import com.jeeklee.loft.bulletin.application.port.BulletinMembers;
 import com.jeeklee.loft.bulletin.application.port.BulletinMembers.Author;
-import com.jeeklee.loft.bulletin.domain.model.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.List;

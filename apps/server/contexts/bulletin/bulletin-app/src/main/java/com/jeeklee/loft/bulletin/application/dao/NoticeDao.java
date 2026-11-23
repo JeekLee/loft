@@ -1,8 +1,8 @@
 package com.jeeklee.loft.bulletin.application.dao;
 
 import com.jeeklee.loft.bulletin.application.service.NoticeView;
-import com.jeeklee.loft.bulletin.domain.model.AuthorId;
-import com.jeeklee.loft.bulletin.domain.model.NoticeReader;
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.reader.NoticeReader;
 import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;

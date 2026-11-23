@@ -1,10 +1,10 @@
 package com.jeeklee.loft.bulletin.infrastructure.persistence;
 
-import com.jeeklee.loft.bulletin.domain.model.AuthorId;
-import com.jeeklee.loft.bulletin.domain.model.Notice;
-import com.jeeklee.loft.bulletin.domain.model.NoticeBody;
-import com.jeeklee.loft.bulletin.domain.model.NoticeId;
-import com.jeeklee.loft.bulletin.domain.model.NoticeTitle;
+import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
+import com.jeeklee.loft.bulletin.domain.model.notice.Notice;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeBody;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeId;
+import com.jeeklee.loft.bulletin.domain.model.notice.NoticeTitle;
 
 final class NoticeEntityMapper {
     private NoticeEntityMapper() {}
