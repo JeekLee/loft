@@ -43,8 +43,7 @@ Remove `SocialBlocks`, `ModerationSocialBlocks` and `SocialBlockCleanup`; replac
 `MessageFriendships`, `SocialMessageBlocks` and `SocialMessageFriendships` with local `BlockDao` and
 `FriendshipQueries` calls. The directional block reads stay separate so MSG-006 (I blocked them) remains
 distinct from MSG-004 (they blocked me or receive from nobody). Merge the mirror user ID and duplicate JPA/OpenAPI
-configuration. Keep `MessageMembers` and `IdentityMessageMembers` separate from SocialMembers for now: their
-invalid-handle errors differ, so merging them needs a separate decision that preserves each caller's code.
+configuration. The PR4 follow-up consolidates message identity reads into `SocialMembers`: an onboarded-only nickname read avoids avatar resolution, and port-level `InvalidHandle` is mapped by each service to its existing MSG-010 or social error code.
 
 ### Transactions and events
 

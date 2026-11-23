@@ -116,6 +116,15 @@ class FriendsApiIT {
     }
 
     @Test
+    void malformedHandlesKeepSocialErrorCodeAndMessage() {
+        for (String handle : List.of("bad", "name#123", "name#abcd", "name#1234#5678", "admin#1234")) {
+            var response = send(a, "POST", "/api/friends/requests", "{\"handle\":\"" + handle + "\"}");
+            code(response, 400, "SOC-001");
+            assertThat(tree(response).path("message").asText()).isEqualTo("닉네임#태그 형식이 올바르지 않아요");
+        }
+    }
+
+    @Test
     void mutualIgnoresToggleAndUnfriendRemovesBothSides() {
         assertThat(list(a).path("acceptsRequests").asBoolean()).isTrue();
         send(b, "PUT", "/api/me/friend-settings", "{\"acceptsRequests\":false}");

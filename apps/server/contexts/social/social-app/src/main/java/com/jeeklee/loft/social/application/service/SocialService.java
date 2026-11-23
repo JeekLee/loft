@@ -110,7 +110,12 @@ public class SocialService implements FriendVisits {
     private static final UserId MISSING_TARGET = new UserId(new UUID(0, 0));
 
     private UserId visibleTarget(UserId me, @Nullable UserId id, @Nullable String handle) {
-        Optional<UserId> resolved = members.resolve(id, handle);
+        Optional<UserId> resolved;
+        try {
+            resolved = members.resolve(id, handle);
+        } catch (SocialMembers.InvalidHandle e) {
+            throw ExceptionCreator.create(INVALID_HANDLE);
+        }
         UserId target = resolved.orElse(MISSING_TARGET);
         boolean blocked = blocks.existsEitherWay(me, target);
         if (resolved.isEmpty() || blocked) throw ExceptionCreator.create(USER_NOT_FOUND);

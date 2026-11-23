@@ -8,7 +8,6 @@ import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.shared.exception.*;
 import com.jeeklee.loft.social.application.port.SocialMembers;
-import com.jeeklee.loft.social.domain.exception.SocialErrorCode;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -30,6 +29,14 @@ class IdentitySocialMembers implements SocialMembers {
         return users.findById(new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()))
                 .filter(User::onboarded)
                 .map(this::member);
+    }
+
+    @Override
+    public Optional<Nickname> onboardedNickname(UserId id) {
+        return users.findById(new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()))
+                .filter(User::onboarded)
+                .flatMap(User::nickname)
+                .map(n -> new Nickname(n.name().value(), n.tag().value()));
     }
 
     @Override
@@ -57,13 +64,13 @@ class IdentitySocialMembers implements SocialMembers {
             return lookup.onboardedId(new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()))
                     .map(found -> UserId.of(found.value()));
         String[] parts = java.util.Objects.requireNonNull(handle).split("#", -1);
-        if (parts.length != 2) throw ExceptionCreator.create(SocialErrorCode.INVALID_HANDLE);
+        if (parts.length != 2) throw new InvalidHandle();
         String name, tag;
         try {
             name = NicknameName.of(parts[0]).value();
             tag = NicknameTag.parse(parts[1]).value();
         } catch (AbstractException | IllegalArgumentException e) {
-            throw ExceptionCreator.create(SocialErrorCode.INVALID_HANDLE);
+            throw new InvalidHandle();
         }
         return lookup.exactOnboardedId(name, tag).map(found -> UserId.of(found.value()));
     }

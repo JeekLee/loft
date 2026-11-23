@@ -25,6 +25,10 @@ class SocialTargetPrivacyTest {
             throw new UnsupportedOperationException();
         }
 
+        public Optional<Nickname> onboardedNickname(UserId id) {
+            throw new UnsupportedOperationException();
+        }
+
         public Optional<Member> find(UserId id) {
             calls.add(id.equals(ME) ? "caller-profile" : "target-profile");
             return id.equals(ME) || !scenario.equals("unknown") ? Optional.of(member(id)) : Optional.empty();

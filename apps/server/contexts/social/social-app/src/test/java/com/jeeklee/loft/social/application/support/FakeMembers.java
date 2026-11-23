@@ -40,6 +40,10 @@ public final class FakeMembers implements SocialMembers {
         return result;
     }
 
+    public Optional<Nickname> onboardedNickname(UserId id) {
+        return Optional.ofNullable(names.get(id));
+    }
+
     public Optional<Member> find(UserId id) {
         return Optional.empty();
     }
