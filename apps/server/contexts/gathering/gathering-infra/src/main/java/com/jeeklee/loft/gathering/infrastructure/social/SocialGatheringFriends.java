@@ -2,7 +2,7 @@ package com.jeeklee.loft.gathering.infrastructure.social;
 
 import com.jeeklee.loft.gathering.application.port.GatheringFriends;
 import com.jeeklee.loft.social.application.service.*;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;

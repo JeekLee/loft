@@ -1,7 +1,7 @@
 package com.jeeklee.loft.social.infrastructure.studio;
 
 import com.jeeklee.loft.social.application.port.FriendStudios;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.studio.application.service.*;
 import com.jeeklee.loft.studio.domain.model.*;
 import java.util.Optional;

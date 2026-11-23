@@ -1,6 +1,6 @@
 package com.jeeklee.loft.social.application.port;
 
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.Set;
 
 /** Invoked only after the mutation commits. Declines notify only the decliner. */

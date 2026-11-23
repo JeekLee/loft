@@ -2,7 +2,7 @@ package com.jeeklee.loft.social.infrastructure.moderation;
 
 import com.jeeklee.loft.moderation.application.event.UserBlocked;
 import com.jeeklee.loft.social.application.service.SocialService;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 

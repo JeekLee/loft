@@ -1,4 +1,4 @@
-package com.jeeklee.loft.social.domain.model;
+package com.jeeklee.loft.social.domain.model.request;
 
 import static com.jeeklee.loft.social.domain.exception.SocialErrorCode.*;
 

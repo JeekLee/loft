@@ -2,7 +2,7 @@ package com.jeeklee.loft.notification.infrastructure.social;
 
 import com.jeeklee.loft.notification.application.port.NotificationFriends;
 import com.jeeklee.loft.social.application.service.FriendQueries;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;

@@ -5,7 +5,7 @@ import com.jeeklee.loft.protocol.v1.VisitFriendStudio;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.social.application.port.FriendVisits;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.OwnStudios;
 import com.jeeklee.loft.world.application.port.StudioPasswords;

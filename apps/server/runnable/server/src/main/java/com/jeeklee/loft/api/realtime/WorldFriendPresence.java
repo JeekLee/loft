@@ -1,7 +1,7 @@
 package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.social.application.port.FriendPresence;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.Whereabouts;
 import com.jeeklee.loft.world.domain.model.ParticipantId;

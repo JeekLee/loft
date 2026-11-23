@@ -1,4 +1,4 @@
-package com.jeeklee.loft.social.domain.model;
+package com.jeeklee.loft.social.domain.model.common;
 
 import java.util.UUID;
 

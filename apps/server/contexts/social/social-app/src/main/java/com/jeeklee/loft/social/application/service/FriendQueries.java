@@ -2,7 +2,7 @@ package com.jeeklee.loft.social.application.service;
 
 import com.jeeklee.loft.social.application.dao.SocialDao;
 import com.jeeklee.loft.social.application.port.SocialBlocks;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

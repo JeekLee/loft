@@ -2,7 +2,7 @@ package com.jeeklee.loft.social.application.service;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 

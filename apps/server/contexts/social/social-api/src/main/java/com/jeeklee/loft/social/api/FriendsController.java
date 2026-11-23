@@ -2,7 +2,7 @@ package com.jeeklee.loft.social.api;
 
 import com.jeeklee.loft.shared.exception.*;
 import com.jeeklee.loft.social.application.service.*;
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;

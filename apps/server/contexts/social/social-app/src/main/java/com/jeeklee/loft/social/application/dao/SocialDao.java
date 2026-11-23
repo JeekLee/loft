@@ -1,6 +1,8 @@
 package com.jeeklee.loft.social.application.dao;
 
-import com.jeeklee.loft.social.domain.model.*;
+import com.jeeklee.loft.social.domain.model.common.UserId;
+import com.jeeklee.loft.social.domain.model.request.FriendRequest;
+
 import java.util.*;
 
 /** Current relationship and setting reads; implemented by the social persistence adapter. */

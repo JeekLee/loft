@@ -1,6 +1,6 @@
 package com.jeeklee.loft.social.application.event;
 
-import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 
 /**
  * The friendship between {@code a} and {@code b} ended (unfriend, or a block in either direction), published inside
