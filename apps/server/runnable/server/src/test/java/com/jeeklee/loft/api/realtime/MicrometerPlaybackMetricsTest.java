@@ -2,7 +2,7 @@ package com.jeeklee.loft.api.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;

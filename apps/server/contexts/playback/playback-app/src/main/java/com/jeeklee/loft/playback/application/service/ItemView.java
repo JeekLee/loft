@@ -1,10 +1,10 @@
 package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.application.port.UploadLookup.UploadRef;
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.ItemSource;
-import com.jeeklee.loft.playback.domain.model.MemberId;
-import com.jeeklee.loft.playback.domain.model.QueueItem;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
 import org.jspecify.annotations.Nullable;
 
 /**

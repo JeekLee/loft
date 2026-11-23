@@ -1,8 +1,8 @@
 package com.jeeklee.loft.playback.infrastructure.world;
 
 import com.jeeklee.loft.playback.application.port.ChannelAudience;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
 import com.jeeklee.loft.world.application.port.AudienceSpace;
 import com.jeeklee.loft.world.application.port.RoomId;

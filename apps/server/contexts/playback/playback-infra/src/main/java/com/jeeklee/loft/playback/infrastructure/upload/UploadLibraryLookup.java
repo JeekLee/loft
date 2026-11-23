@@ -1,8 +1,8 @@
 package com.jeeklee.loft.playback.infrastructure.upload;
 
 import com.jeeklee.loft.playback.application.port.UploadLookup;
-import com.jeeklee.loft.playback.domain.model.MemberId;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.upload.application.service.UploadQueries;
 import com.jeeklee.loft.upload.application.service.UploadView;
 import java.util.Optional;

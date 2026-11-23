@@ -2,7 +2,7 @@ package com.jeeklee.loft.playback.infrastructure.soundcloud;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
-import com.jeeklee.loft.playback.domain.model.SoundCloudUrl;
+import com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.net.URLEncoder;

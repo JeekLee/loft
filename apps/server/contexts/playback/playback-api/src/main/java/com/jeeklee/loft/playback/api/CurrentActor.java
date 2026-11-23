@@ -2,7 +2,7 @@ package com.jeeklee.loft.playback.api;
 
 import com.jeeklee.loft.playback.application.service.Actor;
 import com.jeeklee.loft.playback.application.service.PlaybackActors;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;

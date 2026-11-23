@@ -1,9 +1,9 @@
 package com.jeeklee.loft.playback.infrastructure.world;
 
 import com.jeeklee.loft.playback.application.port.PerformStages;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.world.application.port.PerformStage;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import org.springframework.beans.factory.annotation.Value;

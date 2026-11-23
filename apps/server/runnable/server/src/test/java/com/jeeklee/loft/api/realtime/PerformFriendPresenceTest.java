@@ -7,8 +7,8 @@ import static org.mockito.Mockito.mock;
 
 import com.jeeklee.loft.playback.application.event.PerformEnded;
 import com.jeeklee.loft.playback.application.event.PerformStarted;
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.social.application.service.SocialService;
 import java.time.Instant;
 import java.util.List;

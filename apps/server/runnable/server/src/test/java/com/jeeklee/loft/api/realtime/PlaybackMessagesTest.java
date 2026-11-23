@@ -5,10 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jeeklee.loft.playback.application.service.ItemView;
 import com.jeeklee.loft.playback.application.service.NowPlayingView;
 import com.jeeklee.loft.playback.application.service.PlaybackStateView;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.ItemSource;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.protocol.v1.PlaybackItem;
 import com.jeeklee.loft.protocol.v1.PlaybackSource;
 import com.jeeklee.loft.protocol.v1.PlaybackState;
@@ -43,7 +43,7 @@ class PlaybackMessagesTest {
                 new NowPlayingView(song, 1500, 500, true),
                 List.of(),
                 500,
-                com.jeeklee.loft.playback.domain.model.QueuePolicy.ANYONE,
+                com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.ANYONE,
                 List.of(song),
                 4,
                 2);
@@ -120,7 +120,7 @@ class PlaybackMessagesTest {
 
     @Test
     void broadcastsBothQueuePolicies() throws Exception {
-        for (var policy : com.jeeklee.loft.playback.domain.model.QueuePolicy.values()) {
+        for (var policy : com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.values()) {
             var view = new PlaybackStateView(ChannelId.studio("allocated"), 3, null, List.of(), 500, policy);
             var wire = ServerMessage.parseFrom(messages.state(view).toByteArray());
             assertThat(wire.getPlaybackState().getQueuePolicy()).isEqualTo(policy.name());

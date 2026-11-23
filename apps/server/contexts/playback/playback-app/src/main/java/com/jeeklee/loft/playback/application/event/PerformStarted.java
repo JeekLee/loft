@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.application.event;
 
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import java.time.Instant;
 import java.util.Objects;
 

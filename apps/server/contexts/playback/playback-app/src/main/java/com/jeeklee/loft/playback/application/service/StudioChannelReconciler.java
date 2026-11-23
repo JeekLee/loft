@@ -2,7 +2,7 @@ package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.application.port.StudioDirectoryView;
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;

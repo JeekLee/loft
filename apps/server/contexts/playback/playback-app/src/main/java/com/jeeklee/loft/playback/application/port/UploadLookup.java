@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.application.port;
 
-import com.jeeklee.loft.playback.domain.model.MemberId;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;

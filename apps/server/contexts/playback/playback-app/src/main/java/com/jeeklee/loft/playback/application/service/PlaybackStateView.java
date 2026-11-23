@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.application.service;
 
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.QueuePolicy;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.QueuePolicy;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 

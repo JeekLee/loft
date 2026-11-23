@@ -21,13 +21,13 @@ class SoundCloudResolveTest {
                     PlaybackErrorCode.NOT_ALLOWED,
                     () -> service.resolve(
                             ALICE,
-                            com.jeeklee.loft.playback.domain.model.ChannelId.HALL,
+                            com.jeeklee.loft.playback.domain.model.channel.ChannelId.HALL,
                             "https://soundcloud.com/a/b"));
             assertFails(
                     code,
                     () -> service.resolve(
                             ADMIN,
-                            com.jeeklee.loft.playback.domain.model.ChannelId.HALL,
+                            com.jeeklee.loft.playback.domain.model.channel.ChannelId.HALL,
                             "https://soundcloud.com/a/b"));
         }
     }

@@ -5,10 +5,10 @@ import com.jeeklee.loft.playback.application.port.MediaUrls;
 import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.ItemSource;
-import com.jeeklee.loft.playback.domain.model.QueueItem;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import org.springframework.stereotype.Service;
 

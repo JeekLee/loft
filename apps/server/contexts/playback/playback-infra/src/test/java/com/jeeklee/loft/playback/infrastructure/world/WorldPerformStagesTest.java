@@ -2,9 +2,9 @@ package com.jeeklee.loft.playback.infrastructure.world;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.world.application.port.PerformStage;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.List;

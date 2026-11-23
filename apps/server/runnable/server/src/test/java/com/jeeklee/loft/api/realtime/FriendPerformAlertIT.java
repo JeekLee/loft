@@ -11,8 +11,8 @@ import com.jeeklee.loft.playback.application.service.Actor;
 import com.jeeklee.loft.playback.application.service.ItemView;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
 import com.jeeklee.loft.playback.application.service.QueueService;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.protocol.v1.*;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
@@ -149,7 +149,7 @@ class FriendPerformAlertIT {
                 new UploadMeta("song"),
                 null);
         var item = queue.addUpload(
-                new Actor(new com.jeeklee.loft.playback.domain.model.MemberId(singer.selfId), "singer", false),
+                new Actor(new com.jeeklee.loft.playback.domain.model.common.MemberId(singer.selfId), "singer", false),
                 channel,
                 new UploadId(upload.uploadId().value()),
                 true);
@@ -160,7 +160,7 @@ class FriendPerformAlertIT {
 
     void stop(ItemView item) throws Exception {
         queue.skip(
-                new Actor(new com.jeeklee.loft.playback.domain.model.MemberId(singer.selfId), "singer", false),
+                new Actor(new com.jeeklee.loft.playback.domain.model.common.MemberId(singer.selfId), "singer", false),
                 channel,
                 item.id());
         singer.next(m -> m.hasPerformState() && m.getPerformState().getItemId().isEmpty());
@@ -373,9 +373,9 @@ class FriendPerformAlertIT {
         // Published directly, as PerformStageEvents would for a stage in somebody else's studio.
         context.publishEvent(new PerformStarted(
                 otherStudio,
-                new com.jeeklee.loft.playback.domain.model.ItemId(
+                new com.jeeklee.loft.playback.domain.model.channel.ItemId(
                         UUID.randomUUID().toString()),
-                new com.jeeklee.loft.playback.domain.model.MemberId(singer.selfId),
+                new com.jeeklee.loft.playback.domain.model.common.MemberId(singer.selfId),
                 java.time.Instant.now()));
         assertThat(inbox(friend)).isEmpty();
     }

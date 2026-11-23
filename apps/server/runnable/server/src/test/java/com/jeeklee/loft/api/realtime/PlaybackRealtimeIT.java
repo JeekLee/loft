@@ -8,7 +8,7 @@ import com.jeeklee.loft.playback.application.service.HallPlaylistService;
 import com.jeeklee.loft.playback.application.service.ItemView;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
 import com.jeeklee.loft.playback.application.service.QueueService;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.protocol.v1.PlaybackState;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.studio.application.service.AllocatedStudio;
@@ -346,7 +346,7 @@ class PlaybackRealtimeIT {
         var visitor = new Actor(member(guest), "손님", false);
         var playing = add(ownerClient, channel, "첫곡");
         var waiting = add(ownerClient, channel, "둘째곡");
-        var policy = com.jeeklee.loft.playback.domain.model.QueuePolicy.OWNER_AND_REGULARS;
+        var policy = com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.OWNER_AND_REGULARS;
         queue.setQueuePolicy(actor, channel, policy);
         var toOwner = latestUntil(ownerClient, state -> state.getQueuePolicy().equals("OWNER_AND_REGULARS"));
         var toGuest = latestUntil(guest, state -> state.getQueuePolicy().equals("OWNER_AND_REGULARS"));
@@ -480,13 +480,13 @@ class PlaybackRealtimeIT {
                 null);
     }
 
-    private static com.jeeklee.loft.playback.domain.model.UploadId uploadId(UploadView upload) {
-        return new com.jeeklee.loft.playback.domain.model.UploadId(
+    private static com.jeeklee.loft.playback.domain.model.common.UploadId uploadId(UploadView upload) {
+        return new com.jeeklee.loft.playback.domain.model.common.UploadId(
                 upload.uploadId().value());
     }
 
-    private static com.jeeklee.loft.playback.domain.model.MemberId member(StudioTestClient client) {
-        return new com.jeeklee.loft.playback.domain.model.MemberId(client.selfId);
+    private static com.jeeklee.loft.playback.domain.model.common.MemberId member(StudioTestClient client) {
+        return new com.jeeklee.loft.playback.domain.model.common.MemberId(client.selfId);
     }
 
     private static Actor actor(StudioTestClient client, String name) {

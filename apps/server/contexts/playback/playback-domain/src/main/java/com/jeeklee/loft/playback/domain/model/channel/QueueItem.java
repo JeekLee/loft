@@ -1,4 +1,7 @@
-package com.jeeklee.loft.playback.domain.model;
+package com.jeeklee.loft.playback.domain.model.channel;
+
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;

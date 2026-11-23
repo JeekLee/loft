@@ -1,5 +1,7 @@
 package com.jeeklee.loft.playback.domain.model;
 
+import com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl;
+
 import static com.jeeklee.loft.playback.domain.PlaybackAssertions.assertFails;
 import static org.assertj.core.api.Assertions.assertThat;
 

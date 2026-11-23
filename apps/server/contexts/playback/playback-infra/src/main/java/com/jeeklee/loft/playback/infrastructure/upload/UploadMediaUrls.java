@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.infrastructure.upload;
 
 import com.jeeklee.loft.playback.application.port.MediaUrls;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.upload.application.service.UploadQueries;
 import java.net.URI;
 import java.util.Optional;

@@ -1,4 +1,4 @@
-package com.jeeklee.loft.playback.domain.model;
+package com.jeeklee.loft.playback.domain.model.common;
 
 /** A studio's kind as playback's permissions see it (the studio BC's {@code StudioKind}, converted by value). */
 public enum StudioKindView {

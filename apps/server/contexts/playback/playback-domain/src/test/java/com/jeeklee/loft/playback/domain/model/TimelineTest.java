@@ -1,5 +1,13 @@
 package com.jeeklee.loft.playback.domain.model;
 
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelKind;
+import com.jeeklee.loft.playback.domain.model.channel.ListenerDelay;
+import com.jeeklee.loft.playback.domain.model.channel.NowPlaying;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
+import com.jeeklee.loft.playback.domain.model.channel.Timeline;
+import com.jeeklee.loft.playback.domain.model.channel.Transition;
+
 import static com.jeeklee.loft.playback.domain.PlaybackAssertions.assertFails;
 import static com.jeeklee.loft.playback.domain.model.Items.song;
 import static org.assertj.core.api.Assertions.assertThat;

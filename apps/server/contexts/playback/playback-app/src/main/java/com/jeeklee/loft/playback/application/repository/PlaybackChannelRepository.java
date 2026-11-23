@@ -1,10 +1,10 @@
 package com.jeeklee.loft.playback.application.repository;
 
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
-import com.jeeklee.loft.playback.domain.model.QueueItem;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.channel.PlaybackChannel;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import java.util.List;
 import java.util.Optional;
 

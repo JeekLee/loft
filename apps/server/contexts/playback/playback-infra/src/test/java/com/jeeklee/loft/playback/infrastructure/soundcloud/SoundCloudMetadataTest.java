@@ -3,7 +3,7 @@ package com.jeeklee.loft.playback.infrastructure.soundcloud;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.playback.domain.model.SoundCloudUrl;
+import com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;

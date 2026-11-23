@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.application.port;
 
 import com.jeeklee.loft.playback.application.service.PlaybackStateView;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 
 /**
  * Sends a channel's new state to its audience (M5 P6: the realtime adapter's {@code PlaybackState}, seq 0). Called

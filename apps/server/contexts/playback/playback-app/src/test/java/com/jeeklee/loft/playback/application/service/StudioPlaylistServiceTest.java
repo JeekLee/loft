@@ -5,7 +5,7 @@ import static com.jeeklee.loft.playback.application.service.PlaybackFixture.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.QueueItem;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 

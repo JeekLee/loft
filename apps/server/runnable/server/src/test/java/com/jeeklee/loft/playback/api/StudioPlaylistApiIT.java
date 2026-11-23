@@ -68,7 +68,7 @@ class StudioPlaylistApiIT {
         http = new LoftHttp(port);
         admin = http.devLogin("owner@example.com", "사장님");
         when(soundcloud.lookup(any())).thenAnswer(call -> {
-            var url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class);
+            var url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl.class);
             return new SoundCloudMetadata.TrackInfo(
                     url.value().endsWith("second") ? "2" : "1", url.value(), "Song", "Artist", null);
         });
@@ -99,7 +99,7 @@ class StudioPlaylistApiIT {
         assertThat(second.statusCode()).as(second.body()).isEqualTo(201);
         // Feed the same authoritative occupancy transition the world adapter emits.
         audience.occupied(true);
-        engine.occupancyChanged(com.jeeklee.loft.playback.domain.model.ChannelId.studio("public-1"), true);
+        engine.occupancyChanged(com.jeeklee.loft.playback.domain.model.channel.ChannelId.studio("public-1"), true);
         send("PUT", path + "/" + id + "/position", admin, "{\"index\":0}");
         JsonNode playback =
                 json.readTree(http.get("/api/studios/public-1/playback", admin).body());

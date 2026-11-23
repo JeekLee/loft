@@ -1,9 +1,9 @@
 package com.jeeklee.loft.playback.infrastructure.persistence;
 
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.QueuePolicy;
-import com.jeeklee.loft.playback.domain.model.Timeline;
-import com.jeeklee.loft.playback.domain.model.Timeline.Cursor;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.channel.QueuePolicy;
+import com.jeeklee.loft.playback.domain.model.channel.Timeline;
+import com.jeeklee.loft.playback.domain.model.channel.Timeline.Cursor;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

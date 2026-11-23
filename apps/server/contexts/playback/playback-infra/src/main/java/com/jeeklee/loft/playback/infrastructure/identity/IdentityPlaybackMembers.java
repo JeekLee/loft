@@ -4,7 +4,7 @@ import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.user.Role;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.playback.application.port.PlaybackMembers;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 

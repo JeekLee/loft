@@ -141,7 +141,7 @@ class PlaybackApiIT {
     void schedulerReadCannotRedirectAudienceGrant() throws Exception {
         Runnable pendingGrant = () -> audienceInside(true);
         var scheduler = Thread.ofPlatform()
-                .start(() -> audience.isOccupied(com.jeeklee.loft.playback.domain.model.ChannelId.studio("public-2")));
+                .start(() -> audience.isOccupied(com.jeeklee.loft.playback.domain.model.channel.ChannelId.studio("public-2")));
         scheduler.join();
         pendingGrant.run();
         assertSoundCloudQueueAndHallContract("Listen to 산책\r\nhttps://soundcloud.com/artist/track\r\n뒤의 설명");
@@ -150,7 +150,7 @@ class PlaybackApiIT {
     private void assertSoundCloudQueueAndHallContract(String share) {
         org.mockito.Mockito.when(soundcloud.lookup(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> {
-                    var url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class);
+                    var url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl.class);
                     return new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
                             "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg");
                 });

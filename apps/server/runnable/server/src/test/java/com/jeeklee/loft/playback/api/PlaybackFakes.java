@@ -18,13 +18,13 @@ import com.jeeklee.loft.playback.application.service.PlaybackEngine;
 import com.jeeklee.loft.playback.application.service.PlaybackMediaService;
 import com.jeeklee.loft.playback.application.service.QueueService;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.MemberId;
-import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
-import com.jeeklee.loft.playback.domain.model.QueueItem;
-import com.jeeklee.loft.playback.domain.model.StudioKindView;
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.PlaybackChannel;
+import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
+import com.jeeklee.loft.playback.domain.model.common.StudioKindView;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.time.Duration;
@@ -52,7 +52,7 @@ class PlaybackFakes {
     boolean metadataDown;
 
     private com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo metadata(
-            com.jeeklee.loft.playback.domain.model.SoundCloudUrl url) {
+            com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl url) {
         if (metadataDown) throw ExceptionCreator.create(PlaybackErrorCode.SOUNDCLOUD_UNAVAILABLE);
         if (url.value().endsWith("/bbbbbbbbbbb") || url.value().endsWith("/abcdefghijk")) {
             throw ExceptionCreator.create(PlaybackErrorCode.INVALID_SOUNDCLOUD_URL);
@@ -216,7 +216,7 @@ class PlaybackFakes {
         public List<UploadId> referencedUploads() {
             return channels.values().stream()
                     .flatMap(c -> c.items().stream())
-                    .filter(i -> i.source() == com.jeeklee.loft.playback.domain.model.ItemSource.UPLOAD)
+                    .filter(i -> i.source() == com.jeeklee.loft.playback.domain.model.channel.ItemSource.UPLOAD)
                     .map(i -> new UploadId(i.sourceRef()))
                     .distinct()
                     .toList();

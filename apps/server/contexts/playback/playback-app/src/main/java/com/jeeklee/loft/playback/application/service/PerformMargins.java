@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.application.service;
 
-import com.jeeklee.loft.playback.domain.model.ListenerDelay;
-import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.channel.ListenerDelay;
+import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import java.util.Map;
 
 /** One item's untrusted listener reports, confined to its channel lock and discarded at the boundary. */

@@ -14,7 +14,7 @@ import com.jeeklee.loft.playback.application.service.PlaybackMediaService;
 import com.jeeklee.loft.playback.application.service.QueueService;
 import com.jeeklee.loft.playback.application.service.SoundCloudResolveService;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
-import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.Objects;

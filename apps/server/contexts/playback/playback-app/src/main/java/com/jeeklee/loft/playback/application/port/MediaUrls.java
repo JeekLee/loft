@@ -1,6 +1,6 @@
 package com.jeeklee.loft.playback.application.port;
 
-import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import java.time.Instant;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;

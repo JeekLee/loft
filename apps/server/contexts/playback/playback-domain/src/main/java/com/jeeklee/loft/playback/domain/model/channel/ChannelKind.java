@@ -1,4 +1,4 @@
-package com.jeeklee.loft.playback.domain.model;
+package com.jeeklee.loft.playback.domain.model.channel;
 
 /** How a channel uses its items: a studio's queue drops what it played, the hall's playlist loops. */
 public enum ChannelKind {
