@@ -1,4 +1,4 @@
-package com.jeeklee.loft.identity.domain.model;
+package com.jeeklee.loft.identity.domain.model.user;
 
 /**
  * One customizable axis of the layered avatar. {@link #id()} is the axis id in M2a's {@code avatar-manifest.json}

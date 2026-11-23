@@ -1,6 +1,6 @@
 package com.jeeklee.loft.identity.api.response;
 
-import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
+import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**

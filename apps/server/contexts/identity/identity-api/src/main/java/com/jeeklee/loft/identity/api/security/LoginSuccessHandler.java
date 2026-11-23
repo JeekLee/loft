@@ -1,8 +1,8 @@
 package com.jeeklee.loft.identity.api.security;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.model.User;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;

@@ -1,5 +1,8 @@
 package com.jeeklee.loft.identity.domain.model;
 
+import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
+import com.jeeklee.loft.identity.domain.model.user.AvatarAxis;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

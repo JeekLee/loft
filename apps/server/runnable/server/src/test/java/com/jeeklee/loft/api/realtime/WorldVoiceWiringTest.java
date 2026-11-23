@@ -5,7 +5,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.moderation.application.event.UserBlocked;
 import com.jeeklee.loft.moderation.domain.model.MemberId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;

@@ -1,7 +1,7 @@
 package com.jeeklee.loft.identity.application.event;
 
-import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 
 /**
  * Published when a user's avatar look changes (the first one included); not when the same look is set again or the

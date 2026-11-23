@@ -1,9 +1,9 @@
 package com.jeeklee.loft.identity.api.response;
 
-import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
-import com.jeeklee.loft.identity.domain.model.OnboardingStep;
-import com.jeeklee.loft.identity.domain.model.Role;
-import com.jeeklee.loft.identity.domain.model.User;
+import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
+import com.jeeklee.loft.identity.domain.model.user.OnboardingStep;
+import com.jeeklee.loft.identity.domain.model.user.Role;
+import com.jeeklee.loft.identity.domain.model.user.User;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 

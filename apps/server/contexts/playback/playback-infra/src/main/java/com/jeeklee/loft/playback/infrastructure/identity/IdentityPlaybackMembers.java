@@ -1,8 +1,8 @@
 package com.jeeklee.loft.playback.infrastructure.identity;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.model.Role;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.Role;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.playback.application.port.PlaybackMembers;
 import com.jeeklee.loft.playback.domain.model.MemberId;
 import java.util.Optional;

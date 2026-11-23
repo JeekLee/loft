@@ -1,4 +1,4 @@
-package com.jeeklee.loft.identity.domain.model;
+package com.jeeklee.loft.identity.domain.model.user;
 
 import java.util.Locale;
 import java.util.regex.Pattern;

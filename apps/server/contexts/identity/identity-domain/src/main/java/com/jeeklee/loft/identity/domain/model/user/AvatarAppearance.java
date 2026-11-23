@@ -1,4 +1,4 @@
-package com.jeeklee.loft.identity.domain.model;
+package com.jeeklee.loft.identity.domain.model.user;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.util.Objects;

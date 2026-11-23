@@ -1,5 +1,7 @@
 package com.jeeklee.loft.identity.domain.model;
 
+import com.jeeklee.loft.identity.domain.model.user.NicknameName;
+
 import static com.jeeklee.loft.identity.domain.IdentityAssertions.assertFailsWith;
 import static org.assertj.core.api.Assertions.assertThat;
 

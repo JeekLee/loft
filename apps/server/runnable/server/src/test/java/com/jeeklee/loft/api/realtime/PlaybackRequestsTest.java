@@ -9,7 +9,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.identity.application.event;
 
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 
 /**
  * Published after an account is deleted. Listeners drop what still points at the user (other sessions, open

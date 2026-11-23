@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.NicknameService;
-import com.jeeklee.loft.identity.domain.model.NicknameTag;
-import com.jeeklee.loft.identity.domain.model.User;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.support.IntegrationTest;
 import java.util.ArrayList;
 import java.util.List;

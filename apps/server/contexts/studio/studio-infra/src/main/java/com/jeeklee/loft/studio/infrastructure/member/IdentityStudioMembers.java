@@ -1,9 +1,9 @@
 package com.jeeklee.loft.studio.infrastructure.member;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.model.Nickname;
-import com.jeeklee.loft.identity.domain.model.User;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.Nickname;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.studio.application.port.MemberName;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
 import com.jeeklee.loft.studio.domain.model.MemberId;
@@ -37,7 +37,7 @@ public class IdentityStudioMembers implements StudioMembers {
     @Override
     public boolean isAdmin(MemberId member) {
         return users.findById(new UserId(member.value()))
-                .map(user -> user.role() == com.jeeklee.loft.identity.domain.model.Role.ADMIN)
+                .map(user -> user.role() == com.jeeklee.loft.identity.domain.model.user.Role.ADMIN)
                 .orElse(false);
     }
 

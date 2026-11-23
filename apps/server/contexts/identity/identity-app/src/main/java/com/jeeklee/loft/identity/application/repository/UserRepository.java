@@ -1,8 +1,8 @@
 package com.jeeklee.loft.identity.application.repository;
 
-import com.jeeklee.loft.identity.domain.model.NicknameTag;
-import com.jeeklee.loft.identity.domain.model.User;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
+import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;

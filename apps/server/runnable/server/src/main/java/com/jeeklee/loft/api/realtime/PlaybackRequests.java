@@ -1,6 +1,6 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.playback.application.port.PlaybackMetrics;
 import com.jeeklee.loft.playback.application.service.PerformMarginService;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;

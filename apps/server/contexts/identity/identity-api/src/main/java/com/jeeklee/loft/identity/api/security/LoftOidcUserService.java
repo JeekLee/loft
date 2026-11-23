@@ -1,8 +1,8 @@
 package com.jeeklee.loft.identity.api.security;
 
 import com.jeeklee.loft.identity.application.service.GoogleLoginService;
-import com.jeeklee.loft.identity.domain.model.GoogleAccount;
-import com.jeeklee.loft.identity.domain.model.User;
+import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
+import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
@@ -14,7 +14,7 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 /**
  * Google OIDC login → Loft account: signs up or updates the user through {@link GoogleLoginService} (which
  * applies the admin bootstrap rule) and returns a {@link LoftOidcUser} whose name is the {@link
- * com.jeeklee.loft.identity.domain.model.UserId}. A missing email ({@code missing_email}) or a use-case error
+ * com.jeeklee.loft.identity.domain.model.user.UserId}. A missing email ({@code missing_email}) or a use-case error
  * such as a COM-409 save conflict ({@code server_error}) fails the login: {@code /login?error=<code>}.
  */
 public class LoftOidcUserService implements OAuth2UserService<OidcUserRequest, OidcUser> {

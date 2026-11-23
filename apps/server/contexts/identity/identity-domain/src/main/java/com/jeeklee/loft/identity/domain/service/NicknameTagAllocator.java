@@ -1,7 +1,7 @@
 package com.jeeklee.loft.identity.domain.service;
 
 import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
-import com.jeeklee.loft.identity.domain.model.NicknameTag;
+import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.Set;
 import java.util.function.IntUnaryOperator;

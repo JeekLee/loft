@@ -7,7 +7,7 @@ import com.jeeklee.loft.gathering.application.repository.GatheringRepository;
 import com.jeeklee.loft.gathering.application.service.*;
 import com.jeeklee.loft.gathering.domain.model.*;
 import com.jeeklee.loft.identity.application.service.AccountService;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.message.MessageItSupport;
 import com.jeeklee.loft.protocol.v1.*;
 import com.jeeklee.loft.shared.exception.AbstractException;

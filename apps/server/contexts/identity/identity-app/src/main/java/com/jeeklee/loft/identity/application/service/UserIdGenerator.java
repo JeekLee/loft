@@ -1,7 +1,7 @@
 package com.jeeklee.loft.identity.application.service;
 
 import com.jeeklee.loft.identity.application.port.RandomPort;
-import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.identity.domain.model.user.UserId;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
