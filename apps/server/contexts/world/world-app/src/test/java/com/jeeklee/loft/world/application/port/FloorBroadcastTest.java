@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.world.domain.event.FloorEvent;
-import com.jeeklee.loft.world.domain.model.EmoteKind;
+import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;

@@ -11,12 +11,12 @@ import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
-import com.jeeklee.loft.world.domain.model.ConnectionId;
-import com.jeeklee.loft.world.domain.model.EmoteKind;
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.FloorInfo;
-import com.jeeklee.loft.world.domain.model.FloorSnapshot;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
+import com.jeeklee.loft.world.domain.model.floor.FloorSnapshot;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -439,7 +439,7 @@ class WorldOutboundTest {
         outbound.broadcast(new FloorBroadcast(
                 FLOOR,
                 10,
-                new FloorEvent.PresenceLeft(SLOW_USER, com.jeeklee.loft.world.domain.model.LeaveReason.FLOOR_CHANGED),
+                new FloorEvent.PresenceLeft(SLOW_USER, com.jeeklee.loft.world.domain.model.presence.LeaveReason.FLOOR_CHANGED),
                 List.of(slow),
                 java.util.Set.of(),
                 new com.jeeklee.loft.world.application.port.RoomId("public-1")));
@@ -566,13 +566,13 @@ class WorldOutboundTest {
 
     static final ParticipantId BLOCKED_USER = new ParticipantId("0190f0f0-0000-7000-8000-000000000003");
 
-    private static final com.jeeklee.loft.world.domain.model.StudioInfo STUDIO =
-            new com.jeeklee.loft.world.domain.model.StudioInfo(
+    private static final com.jeeklee.loft.world.domain.model.studio.StudioInfo STUDIO =
+            new com.jeeklee.loft.world.domain.model.studio.StudioInfo(
                     "public-1",
                     "공개 작업실 1",
                     null,
                     false,
                     FLOOR,
                     1,
-                    com.jeeklee.loft.world.domain.model.StudioKind.PUBLIC);
+                    com.jeeklee.loft.world.domain.model.studio.StudioKind.PUBLIC);
 }

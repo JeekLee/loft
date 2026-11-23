@@ -15,7 +15,7 @@ import com.jeeklee.loft.protocol.v1.VoiceAudibleSet;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;

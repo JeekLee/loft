@@ -1,7 +1,7 @@
 package com.jeeklee.loft.world.application.port;
 
 import com.jeeklee.loft.world.application.command.EntryGrant;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 
 /**
  * Checks a studio password for someone at the door (M4 S5, Ruling R4). Implemented in {@code world-infra} against

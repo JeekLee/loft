@@ -1,7 +1,7 @@
 package com.jeeklee.loft.world.application.support;
 
 import com.jeeklee.loft.world.application.port.WorldConnections;
-import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import java.util.HashSet;
 import java.util.Set;
 

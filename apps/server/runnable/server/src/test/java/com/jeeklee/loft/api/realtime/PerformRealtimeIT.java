@@ -8,7 +8,7 @@ import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.PerformStage;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -44,7 +44,7 @@ class PerformRealtimeIT {
         var loaded = directory.load();
         world.tell(new WorldCommand.LoadDirectory(loaded.studios(), loaded.floors()));
         studio = loaded.studios().stream()
-                .filter(s -> s.info().kind() == com.jeeklee.loft.world.domain.model.StudioKind.PUBLIC)
+                .filter(s -> s.info().kind() == com.jeeklee.loft.world.domain.model.studio.StudioKind.PUBLIC)
                 .filter(s -> s.info().slot() == 1)
                 .findFirst()
                 .orElseThrow()

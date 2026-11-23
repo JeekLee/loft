@@ -1,10 +1,10 @@
 package com.jeeklee.loft.world.application.actor;
 
-import com.jeeklee.loft.world.domain.model.Area;
-import com.jeeklee.loft.world.domain.model.Cell;
-import com.jeeklee.loft.world.domain.model.FloorMap;
-import com.jeeklee.loft.world.domain.model.Stage;
-import com.jeeklee.loft.world.domain.model.WorldPoint;
+import com.jeeklee.loft.world.domain.model.floor.Area;
+import com.jeeklee.loft.world.domain.model.floor.Cell;
+import com.jeeklee.loft.world.domain.model.floor.FloorMap;
+import com.jeeklee.loft.world.domain.model.stage.Stage;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;

@@ -10,7 +10,7 @@ import com.jeeklee.loft.studio.application.event.StudioRevoked;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
-import com.jeeklee.loft.world.domain.model.FloorId;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Executors;

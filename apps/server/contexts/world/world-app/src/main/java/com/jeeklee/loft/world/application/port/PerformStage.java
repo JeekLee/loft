@@ -1,6 +1,6 @@
 package com.jeeklee.loft.world.application.port;
 
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 
 /** World-owned inbound port. Implementations only enqueue; no waits, I/O or playback calls. */
 public interface PerformStage {

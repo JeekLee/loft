@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.application.port.RoomMembership;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

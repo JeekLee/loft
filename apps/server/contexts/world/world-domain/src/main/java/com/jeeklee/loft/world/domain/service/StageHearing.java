@@ -1,7 +1,7 @@
 package com.jeeklee.loft.world.domain.service;
 
-import com.jeeklee.loft.world.domain.model.ParticipantId;
-import com.jeeklee.loft.world.domain.model.Stage;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.stage.Stage;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;

@@ -1,14 +1,14 @@
 package com.jeeklee.loft.world.domain.event;
 
-import com.jeeklee.loft.world.domain.model.ChatText;
-import com.jeeklee.loft.world.domain.model.EmoteKind;
-import com.jeeklee.loft.world.domain.model.LeaveReason;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
-import com.jeeklee.loft.world.domain.model.PositionUpdate;
-import com.jeeklee.loft.world.domain.model.Presence;
-import com.jeeklee.loft.world.domain.model.Profile;
-import com.jeeklee.loft.world.domain.model.StudioInfo;
-import com.jeeklee.loft.world.domain.model.StudioSlot;
+import com.jeeklee.loft.world.domain.model.presence.ChatText;
+import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
+import com.jeeklee.loft.world.domain.model.presence.LeaveReason;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.presence.PositionUpdate;
+import com.jeeklee.loft.world.domain.model.presence.Presence;
+import com.jeeklee.loft.world.domain.model.presence.Profile;
+import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
+import com.jeeklee.loft.world.domain.model.studio.StudioSlot;
 import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -67,7 +67,7 @@ public sealed interface FloorEvent {
     /** A studio door on the floor changed state, name or head count (floor scope only). */
     record SlotUpdated(StudioSlot slot) implements FloorEvent {}
 
-    record StudioNeonChanged(com.jeeklee.loft.world.domain.model.StudioNeon neon) implements FloorEvent {}
+    record StudioNeonChanged(com.jeeklee.loft.world.domain.model.studio.StudioNeon neon) implements FloorEvent {}
 
     /** The studio's name or lock changed (room scope only). */
     record StudioUpdated(StudioInfo studio) implements FloorEvent {}

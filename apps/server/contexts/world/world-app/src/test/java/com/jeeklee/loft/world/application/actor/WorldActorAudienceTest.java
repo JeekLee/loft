@@ -17,7 +17,7 @@ import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
 import com.jeeklee.loft.world.application.support.WorldFixtures;
 import com.jeeklee.loft.world.domain.event.WorldReply;
-import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;

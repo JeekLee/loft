@@ -1,5 +1,10 @@
 package com.jeeklee.loft.world.application.actor;
 
+import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
+import com.jeeklee.loft.world.domain.model.presence.Presence;
+
 import static com.jeeklee.loft.world.application.support.WorldFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,7 +13,6 @@ import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.AudibleSet;
 import com.jeeklee.loft.world.application.port.PerformState;
 import com.jeeklee.loft.world.domain.event.WorldReply;
-import com.jeeklee.loft.world.domain.model.*;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;

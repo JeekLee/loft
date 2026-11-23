@@ -11,8 +11,8 @@ import com.jeeklee.loft.world.application.port.RoomMembership;
 import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.port.WorldScheduler;
-import com.jeeklee.loft.world.domain.model.ConnectionId;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -261,7 +261,7 @@ public class WorldRuntime
     }
 
     @Override
-    public void set(String studioId, com.jeeklee.loft.world.domain.model.NeonSign sign) {
+    public void set(String studioId, com.jeeklee.loft.world.domain.model.studio.NeonSign sign) {
         tell(new WorldCommand.SetStudioSign(studioId, sign));
     }
 

@@ -1,7 +1,7 @@
 package com.jeeklee.loft.world.application.port;
 
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.StudioEntry;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
 import java.util.List;
 import java.util.Optional;
 

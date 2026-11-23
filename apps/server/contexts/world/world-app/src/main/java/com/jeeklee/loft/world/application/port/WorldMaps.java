@@ -1,6 +1,6 @@
 package com.jeeklee.loft.world.application.port;
 
-import com.jeeklee.loft.world.domain.model.FloorMap;
+import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import java.util.Map;
 import java.util.Objects;
 

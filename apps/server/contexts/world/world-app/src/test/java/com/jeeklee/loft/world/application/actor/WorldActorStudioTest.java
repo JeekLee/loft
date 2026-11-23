@@ -20,19 +20,19 @@ import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.StudioEntryError;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
-import com.jeeklee.loft.world.domain.model.EmoteKind;
-import com.jeeklee.loft.world.domain.model.Facing;
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.FloorSnapshot;
-import com.jeeklee.loft.world.domain.model.FloorSummary;
-import com.jeeklee.loft.world.domain.model.LeaveReason;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
-import com.jeeklee.loft.world.domain.model.Presence;
-import com.jeeklee.loft.world.domain.model.StudioEntry;
-import com.jeeklee.loft.world.domain.model.StudioExitReason;
-import com.jeeklee.loft.world.domain.model.StudioSlot;
-import com.jeeklee.loft.world.domain.model.StudioSlotState;
-import com.jeeklee.loft.world.domain.model.WorldPoint;
+import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
+import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.floor.FloorSnapshot;
+import com.jeeklee.loft.world.domain.model.floor.FloorSummary;
+import com.jeeklee.loft.world.domain.model.presence.LeaveReason;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.presence.Presence;
+import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
+import com.jeeklee.loft.world.domain.model.studio.StudioExitReason;
+import com.jeeklee.loft.world.domain.model.studio.StudioSlot;
+import com.jeeklee.loft.world.domain.model.studio.StudioSlotState;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -51,7 +51,7 @@ class WorldActorStudioTest extends WorldActorTestBase {
         enter(1, "a", entry.studioId());
         var before = freshSnapshot(1, "a");
         var i = entry.info();
-        var revised = new com.jeeklee.loft.world.domain.model.StudioInfo(
+        var revised = new com.jeeklee.loft.world.domain.model.studio.StudioInfo(
                 i.studioId(),
                 i.name(),
                 i.owner(),
@@ -877,7 +877,7 @@ class WorldActorStudioTest extends WorldActorTestBase {
                 com.jeeklee.loft.world.application.support.WorldFixtures.maps(),
                 new com.jeeklee.loft.world.application.port.WorldOutbox() {
                     @Override
-                    public void reply(com.jeeklee.loft.world.domain.model.ConnectionId to, WorldReply reply) {
+                    public void reply(com.jeeklee.loft.world.domain.model.presence.ConnectionId to, WorldReply reply) {
                         if (reply instanceof WorldReply.StudioEntered) {
                             throw new IllegalStateException("outbox broke");
                         }

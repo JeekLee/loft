@@ -2,9 +2,9 @@ package com.jeeklee.loft.world.infrastructure.map;
 
 import com.jeeklee.loft.world.application.port.FloorMaps;
 import com.jeeklee.loft.world.application.port.WorldMaps;
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.FloorInfo;
-import com.jeeklee.loft.world.domain.model.FloorMap;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
+import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;

@@ -1,10 +1,10 @@
 package com.jeeklee.loft.world.domain.service;
 
-import com.jeeklee.loft.world.domain.model.BlockedPairs;
-import com.jeeklee.loft.world.domain.model.Hearer;
-import com.jeeklee.loft.world.domain.model.HearingPair;
-import com.jeeklee.loft.world.domain.model.HearingRange;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.hearing.BlockedPairs;
+import com.jeeklee.loft.world.domain.model.hearing.Hearer;
+import com.jeeklee.loft.world.domain.model.hearing.HearingPair;
+import com.jeeklee.loft.world.domain.model.hearing.HearingRange;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;

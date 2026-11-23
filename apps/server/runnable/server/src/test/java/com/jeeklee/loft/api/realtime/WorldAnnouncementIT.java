@@ -102,7 +102,7 @@ class WorldAnnouncementIT {
         } finally {
             tab.close();
             world.tell(new com.jeeklee.loft.world.application.command.WorldCommand.Leave(
-                    new com.jeeklee.loft.world.domain.model.ParticipantId(
+                    new com.jeeklee.loft.world.domain.model.common.ParticipantId(
                             other.id().toString())));
         }
     }

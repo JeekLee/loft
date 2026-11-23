@@ -4,7 +4,7 @@ import com.jeeklee.loft.studio.application.service.StudioBanService;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.world.application.port.StudioBans;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.time.Instant;
 import java.util.concurrent.*;
 import org.springframework.stereotype.Component;

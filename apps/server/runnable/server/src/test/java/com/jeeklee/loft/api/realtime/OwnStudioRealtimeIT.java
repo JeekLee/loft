@@ -11,7 +11,7 @@ import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -93,7 +93,7 @@ class OwnStudioRealtimeIT {
         StudioDesignRealtimeIT.walkNear(
                 owner,
                 hall,
-                new com.jeeklee.loft.world.domain.model.WorldPoint(
+                new com.jeeklee.loft.world.domain.model.common.WorldPoint(
                         door.x() + door.width() / 2, door.y() + door.height() / 2));
         owner.entered("public-1", "");
         assertThat(visit(owner).getStudioEntered().getStudio().getStudioId()).isEqualTo(studio);

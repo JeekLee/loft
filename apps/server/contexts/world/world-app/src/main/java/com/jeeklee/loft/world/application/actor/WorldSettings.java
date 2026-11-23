@@ -1,7 +1,7 @@
 package com.jeeklee.loft.world.application.actor;
 
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.HearingRange;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.hearing.HearingRange;
 import com.jeeklee.loft.world.domain.service.MovementRules;
 import java.time.Duration;
 

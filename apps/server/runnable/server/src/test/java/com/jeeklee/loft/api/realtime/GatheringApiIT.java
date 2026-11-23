@@ -23,7 +23,7 @@ import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.support.*;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.net.http.HttpResponse;
 import java.sql.Timestamp;
 import java.time.*;

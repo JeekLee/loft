@@ -19,33 +19,33 @@ import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.StudioEntryError;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
-import com.jeeklee.loft.world.domain.model.BlockedPairs;
-import com.jeeklee.loft.world.domain.model.ChatText;
-import com.jeeklee.loft.world.domain.model.ConnectionId;
-import com.jeeklee.loft.world.domain.model.Door;
-import com.jeeklee.loft.world.domain.model.Facing;
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.FloorInfo;
-import com.jeeklee.loft.world.domain.model.FloorMap;
-import com.jeeklee.loft.world.domain.model.FloorSnapshot;
-import com.jeeklee.loft.world.domain.model.FloorSummary;
-import com.jeeklee.loft.world.domain.model.Hearer;
-import com.jeeklee.loft.world.domain.model.HearingPair;
-import com.jeeklee.loft.world.domain.model.LeaveReason;
-import com.jeeklee.loft.world.domain.model.NeonSign;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
-import com.jeeklee.loft.world.domain.model.PositionUpdate;
-import com.jeeklee.loft.world.domain.model.Presence;
-import com.jeeklee.loft.world.domain.model.Seat;
-import com.jeeklee.loft.world.domain.model.Stage;
-import com.jeeklee.loft.world.domain.model.StudioEntry;
-import com.jeeklee.loft.world.domain.model.StudioExitReason;
-import com.jeeklee.loft.world.domain.model.StudioInfo;
-import com.jeeklee.loft.world.domain.model.StudioKind;
-import com.jeeklee.loft.world.domain.model.StudioNeon;
-import com.jeeklee.loft.world.domain.model.StudioSlot;
-import com.jeeklee.loft.world.domain.model.StudioSlotState;
-import com.jeeklee.loft.world.domain.model.WorldPoint;
+import com.jeeklee.loft.world.domain.model.hearing.BlockedPairs;
+import com.jeeklee.loft.world.domain.model.presence.ChatText;
+import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.domain.model.floor.Door;
+import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
+import com.jeeklee.loft.world.domain.model.floor.FloorMap;
+import com.jeeklee.loft.world.domain.model.floor.FloorSnapshot;
+import com.jeeklee.loft.world.domain.model.floor.FloorSummary;
+import com.jeeklee.loft.world.domain.model.hearing.Hearer;
+import com.jeeklee.loft.world.domain.model.hearing.HearingPair;
+import com.jeeklee.loft.world.domain.model.presence.LeaveReason;
+import com.jeeklee.loft.world.domain.model.studio.NeonSign;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.presence.PositionUpdate;
+import com.jeeklee.loft.world.domain.model.presence.Presence;
+import com.jeeklee.loft.world.domain.model.common.Seat;
+import com.jeeklee.loft.world.domain.model.stage.Stage;
+import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
+import com.jeeklee.loft.world.domain.model.studio.StudioExitReason;
+import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
+import com.jeeklee.loft.world.domain.model.studio.StudioKind;
+import com.jeeklee.loft.world.domain.model.studio.StudioNeon;
+import com.jeeklee.loft.world.domain.model.studio.StudioSlot;
+import com.jeeklee.loft.world.domain.model.studio.StudioSlotState;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import com.jeeklee.loft.world.domain.service.HearingRule;
 import com.jeeklee.loft.world.domain.service.MoveBudget;
 import com.jeeklee.loft.world.domain.service.MoveVerdict;
@@ -1138,7 +1138,7 @@ public final class WorldActor {
         StudioEntry studio = studioOf(room);
         Member target = members.get(c.target());
         if (studio == null
-                || studio.info().kind() != com.jeeklee.loft.world.domain.model.StudioKind.ALLOCATED
+                || studio.info().kind() != com.jeeklee.loft.world.domain.model.studio.StudioKind.ALLOCATED
                 || !studio.info().ownedBy(c.userId())
                 || c.userId().equals(c.target())
                 || target == null

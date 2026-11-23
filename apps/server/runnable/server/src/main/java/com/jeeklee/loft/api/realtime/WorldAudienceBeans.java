@@ -22,7 +22,7 @@ class WorldAudienceBeans {
     com.jeeklee.loft.studio.application.port.StudioAnnouncementAudience studioAnnouncementAudience(
             AudienceDirectory directory) {
         return (member, studio) -> directory
-                .spaceOf(new com.jeeklee.loft.world.domain.model.ParticipantId(member.value()))
+                .spaceOf(new com.jeeklee.loft.world.domain.model.common.ParticipantId(member.value()))
                 .map(space -> space.equals(new com.jeeklee.loft.world.application.port.AudienceSpace.Room(
                         new com.jeeklee.loft.world.application.port.RoomId(studio.value()))))
                 .orElse(false);

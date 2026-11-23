@@ -1,5 +1,7 @@
 package com.jeeklee.loft.world.domain.model;
 
+import com.jeeklee.loft.world.domain.model.presence.ChatText;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;

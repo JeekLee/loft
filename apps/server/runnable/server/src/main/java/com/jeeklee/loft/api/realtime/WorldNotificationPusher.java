@@ -3,7 +3,7 @@ package com.jeeklee.loft.api.realtime;
 import com.jeeklee.loft.notification.application.port.NotificationPusher;
 import com.jeeklee.loft.notification.application.service.NotificationItem;
 import com.jeeklee.loft.protocol.v1.*;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.*;
 import org.springframework.stereotype.Component;
 

@@ -7,7 +7,7 @@ import com.jeeklee.loft.protocol.v1.FriendsChanged;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.social.application.port.FriendNotifier;
 import com.jeeklee.loft.social.domain.model.common.UserId;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 

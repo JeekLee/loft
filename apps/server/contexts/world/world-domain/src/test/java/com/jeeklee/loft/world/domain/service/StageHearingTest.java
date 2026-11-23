@@ -1,8 +1,12 @@
 package com.jeeklee.loft.world.domain.service;
 
+import com.jeeklee.loft.world.domain.model.common.Facing;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
+import com.jeeklee.loft.world.domain.model.stage.Stage;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.world.domain.model.*;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;

@@ -2,9 +2,9 @@ package com.jeeklee.loft.world.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.world.domain.model.FloorMap;
+import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import com.jeeklee.loft.world.domain.model.TestFloorMaps;
-import com.jeeklee.loft.world.domain.model.WorldPoint;
+import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
@@ -106,7 +106,7 @@ class MovementValidatorTest {
     @Test
     void aBoothIsClosedToWalking() {
         // A booth over cells (0..1, 3..4) of the test hall: walkable cells, but nobody may stand in them (M4).
-        FloorMap booth = TestFloorMaps.withBooth(new com.jeeklee.loft.world.domain.model.Area(0, 96, 64, 64));
+        FloorMap booth = TestFloorMaps.withBooth(new com.jeeklee.loft.world.domain.model.floor.Area(0, 96, 64, 64));
         assertThat(validator.check(booth, new WorldPoint(48, 48), new WorldPoint(48, 112), PLENTY, false))
                 .isEqualTo(MoveVerdict.BLOCKED);
         // Passing through the booth is refused too, and the cells around it stay open.

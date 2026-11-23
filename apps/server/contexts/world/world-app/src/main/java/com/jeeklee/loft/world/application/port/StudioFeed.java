@@ -1,7 +1,7 @@
 package com.jeeklee.loft.world.application.port;
 
-import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.StudioEntry;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
 
 /**
  * Where studio changes enter the world (M4 S5). {@code world-infra} turns the studio BC's committed events into these

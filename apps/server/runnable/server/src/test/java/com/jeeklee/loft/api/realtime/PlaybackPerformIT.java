@@ -18,7 +18,7 @@ import com.jeeklee.loft.upload.application.service.UploadService;
 import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.io.ByteArrayInputStream;
 import java.time.Duration;
 import java.util.ArrayList;

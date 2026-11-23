@@ -1,5 +1,9 @@
 package com.jeeklee.loft.world.application.actor;
 
+import com.jeeklee.loft.world.domain.model.presence.LeaveReason;
+import com.jeeklee.loft.world.domain.model.presence.Presence;
+import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
+
 import static com.jeeklee.loft.world.application.support.WorldFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -9,7 +13,6 @@ import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.StudioEntryError;
-import com.jeeklee.loft.world.domain.model.*;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
