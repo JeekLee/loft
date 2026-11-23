@@ -13,7 +13,7 @@ apps/web           React + Vite + Phaser 3 SPA (@loft/web)
 apps/server        Java 21 + Spring Boot 3, Gradle 멀티모듈, BC 별 모듈 (ADR-0011):
                    contexts/<bc>/<bc>-{domain,app,api,infra} (BC 13개), shared/kernel, shared/setting/database (JPA·Flyway·마이그레이션),
                    shared/protocol (생성 코드), runnable/server (Boot 앱, 실시간 어댑터, IT·ArchUnit).
-                   Gradle 프로젝트 경로는 폴더와 무관하게 그대로(:studio:studio-app, :shared-kernel) — settings.gradle.kts 가 매핑
+                   Gradle 경로: BC 는 :studio:studio-app 처럼 contexts/ 를 빼고 짧게(settings.gradle.kts 가 매핑), 공용은 :shared:kernel 처럼 폴더 그대로
 packages/protocol  WebSocket 메시지 Protobuf → Java, TS 코드 생성 (@loft/protocol)
 packages/art       픽셀아트 생성 스크립트 → 스프라이트 시트, 타일셋 (M2 에서 생김)
 maps/              Tiled 맵 (.tmj) (M2 에서 생김)

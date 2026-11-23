@@ -1,10 +1,10 @@
 plugins { id("loft.infra") }
 
 dependencies {
-    implementation(project(":shared-kernel"))
+    implementation(project(":shared:kernel"))
     implementation(project(":moderation:moderation-app"))
     implementation(project(":moderation:moderation-domain"))
-    implementation(project(":setting:database"))
+    implementation(project(":shared:setting:database"))
     // Members and the account-deletion cleanup go through identity's application layer (CONTEXT_MAP:
     // moderation -> identity).
     implementation(project(":identity:identity-app"))

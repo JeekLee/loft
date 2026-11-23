@@ -1,7 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
-    implementation(project(":shared-kernel"))
+    implementation(project(":shared:kernel"))
     implementation(project(":world:world-app"))
     implementation(project(":world:world-domain"))
     // ParticipantProfiles reads names and tags through identity's application layer (CONTEXT_MAP: world -> identity).

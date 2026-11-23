@@ -1,12 +1,12 @@
 // Which loft modules a module may depend on (ADR-0011). Applied to every module by loft.java-conventions, checked
 // when the build is configured, so a forbidden edge fails before anything compiles.
 //
-//   <bc>-domain -> shared-kernel
-//   <bc>-app    -> shared-kernel, own domain
-//   <bc>-infra  -> shared-kernel, own app/domain, setting:*, and the app of a BC it may call (docs/CONTEXT_MAP.md)
-//   <bc>-api    -> shared-kernel, own app/domain; own infra only as runtimeOnly/testRuntimeOnly
-//   runnable:*  -> shared-kernel, protocol, every <bc>-api, <bc>-app (the realtime adapter)
-//   shared-kernel, setting:*, protocol -> nothing
+//   <bc>-domain -> shared:kernel
+//   <bc>-app    -> shared:kernel, own domain
+//   <bc>-infra  -> shared:kernel, own app/domain, shared:setting:*, and the app of a BC it may call (docs/CONTEXT_MAP.md)
+//   <bc>-api    -> shared:kernel, own app/domain; own infra only as runtimeOnly/testRuntimeOnly
+//   runnable:*  -> shared:kernel, shared:protocol, every <bc>-api, <bc>-app (the realtime adapter)
+//   shared:* -> nothing
 //
 // gathering-infra -> identity-app, studio-app, social-app, message-app (invitation delivery/redaction).
 // library-infra -> playback-app, upload-app (the CONTEXT_MAP allow-list below is authoritative).
@@ -53,14 +53,14 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
     val other = bcModule.matchEntire(target)
     if (me != null) {
         val (bc, layer) = me.destructured
-        if (target == ":shared-kernel") return true
+        if (target == ":shared:kernel") return true
         val sameBc = other != null && other.groupValues[1] == bc
         val otherLayer = other?.groupValues?.get(2)
         return when (layer) {
             "domain" -> false
             "app" -> sameBc && otherLayer == "domain"
             "infra" -> (sameBc && otherLayer in setOf("app", "domain")) ||
-                target.startsWith(":setting:") ||
+                target.startsWith(":shared:setting:") ||
                 (other != null && !sameBc && otherLayer == "app" &&
                     (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty()))
             // Controllers must not compile against JPA adapters: infra reaches an api module only at runtime.
@@ -70,10 +70,10 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
         }
     }
     if (self.startsWith(":runnable:")) {
-        return target == ":shared-kernel" || target == ":protocol" ||
+        return target == ":shared:kernel" || target == ":shared:protocol" ||
             (other != null && other.groupValues[2] in setOf("api", "app"))
     }
-    // shared-kernel (also guarded by loft.shared-kernel), setting:*, protocol: no loft module dependencies.
+    // shared:* (kernel also guarded by loft.shared-kernel): no loft module dependencies.
     return false
 }
 

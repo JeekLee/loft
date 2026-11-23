@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    api(project(":shared-kernel"))
+    api(project(":shared:kernel"))
     api(project(":upload:upload-domain"))
     implementation(libs.spring.context)
     // Writes run in TransactionTemplate blocks (the object store is called between the file checks and the commit).
