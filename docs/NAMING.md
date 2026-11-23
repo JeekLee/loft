@@ -67,7 +67,7 @@
 
 **백엔드**
 - Java 패키지 루트 `com.jeeklee.loft`, Gradle group `com.jeeklee.loft`.
-- 모듈(ADR-0011): BC 마다 `:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`. 그 밖에 `:shared-kernel`, `:setting:database`(JPA·Flyway·마이그레이션), `:protocol`(생성 코드), `:runnable:server`(Boot 앱). jar 이름은 `loft-<모듈 이름>`(예: `loft-identity-app`, `loft-server`).
+- 모듈(ADR-0011): BC 마다 `:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`. 그 밖에 `:shared:kernel`, `:shared:setting:database`(JPA·Flyway·마이그레이션), `:shared:protocol`(생성 코드), `:runnable:server`(Boot 앱). 폴더는 `contexts/<bc>/`, `shared/`, `runnable/`. jar 이름은 `loft-<모듈 이름>`(예: `loft-identity-app`, `loft-kernel`, `loft-server`).
 - 앱 포트 패키지: `<bc>.application.repository`(애그리거트 영속, 애그리거트당 하나), `<bc>.application.dao`(읽기 전용 조회, 앱 DTO 반환), `<bc>.application.port`(외부 호출).
 - 클래스 이름: Spring Data `JpaXxxRepository`, 포트 구현 `XxxRepositoryImpl`·`XxxDaoImpl`, 매퍼 `XxxEntityMapper`, JPA 엔티티 `XxxJpaEntity`, BC 의 JPA 설정 `XxxJpaConfig`(예: `IdentityJpaConfig`), Swagger 인터페이스 `XxxApi` ← `XxxController`(예: `MeApi` ← `MeController`), BC 의 OpenAPI 설정 `XxxApiGroupConfig`.
 - 도메인 모델은 불변 record. 상태 변경 메서드는 동사 이름에 새 인스턴스를 돌려준다(`User.recordLogin`, `promoteToAdmin`, `changeNickname`). `set*` 이름은 쓰지 않는다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`).

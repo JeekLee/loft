@@ -1,7 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
-    implementation(project(":shared-kernel"))
+    implementation(project(":shared:kernel"))
     implementation(project(":voice:voice-app"))
     implementation(project(":voice:voice-domain"))
     // Display names and the world id come from world's application layer (CONTEXT_MAP: voice -> world).

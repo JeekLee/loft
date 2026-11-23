@@ -1,10 +1,10 @@
 plugins { id("loft.infra") }
 
 dependencies {
-    implementation(project(":shared-kernel"))
+    implementation(project(":shared:kernel"))
     implementation(project(":notification:notification-app"))
     implementation(project(":notification:notification-domain"))
-    implementation(project(":setting:database"))
+    implementation(project(":shared:setting:database"))
     // Cross-BC adapters follow CONTEXT_MAP: notification -> identity, studio, social, playback (M22 perform events),
     // message (M22 MessageSent / ConversationRead).
     implementation(project(":identity:identity-app"))

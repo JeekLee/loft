@@ -7,7 +7,7 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":shared-kernel"))
+    implementation(project(":shared:kernel"))
     // Every bounded context's entry points; each <bc>-api brings its <bc>-infra at runtime.
     implementation(project(":identity:identity-api"))
     // The realtime adapter (api.realtime) re-checks the login against identity's app port and listens to its events.
@@ -48,7 +48,7 @@ dependencies {
     implementation(project(":gathering:gathering-api"))
     implementation(project(":gathering:gathering-app"))
     // Generated loft.v1 classes for the realtime adapter.
-    implementation(project(":protocol"))
+    implementation(project(":shared:protocol"))
 
     // Boot, actuator and the integration test harness (Testcontainers PostgreSQL).
     implementation(libs.spring.boot.starter.web)

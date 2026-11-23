@@ -1,9 +1,9 @@
 rootProject.name = "loft-server"
 
 include(
-    "shared-kernel",
-    "setting:database",
-    "protocol",
+    "shared:kernel",
+    "shared:setting:database",
+    "shared:protocol",
     "identity:identity-domain",
     "identity:identity-app",
     "identity:identity-api",
@@ -59,11 +59,12 @@ include(
     "runnable:server",
 )
 
-// Folders: bounded contexts under contexts/, shared modules under shared/, the boot app under runnable/.
-// Project paths (":studio:studio-app", ":shared-kernel") stay independent of the folders.
-val folders = mapOf("shared-kernel" to "shared/kernel", "protocol" to "shared/protocol", "setting" to "shared/setting", "runnable" to "runnable")
+// Bounded contexts live under contexts/ while their project paths stay short (":studio:studio-app"). shared/ and
+// runnable/ use Gradle's default folders.
 fun relocate(project: ProjectDescriptor, dir: File) {
     project.projectDir = dir
     project.children.forEach { relocate(it, dir.resolve(it.name)) }
 }
-rootProject.children.forEach { relocate(it, settingsDir.resolve(folders[it.name] ?: "contexts/${it.name}")) }
+rootProject.children
+    .filter { it.name !in setOf("shared", "runnable") }
+    .forEach { relocate(it, settingsDir.resolve("contexts/${it.name}")) }

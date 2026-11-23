@@ -1,7 +1,7 @@
 plugins { id("loft.app") }
 
 dependencies {
-    api(project(":shared-kernel"))
+    api(project(":shared:kernel"))
     api(project(":message:message-domain"))
     testImplementation("org.mockito:mockito-core")
     implementation(libs.spring.context)

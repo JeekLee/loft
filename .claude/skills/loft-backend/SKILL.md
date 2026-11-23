@@ -28,9 +28,9 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
   | 모듈(Gradle 경로) | 무엇 | 허용 의존성 | 컨벤션 플러그인 |
   |---|---|---|---|
-  | `:shared-kernel` | 모든 BC 가 쓰는 원시 타입(`com.jeeklee.loft.shared..`) | JDK, Lombok, JSpecify(널 어노테이션, `loft.java-conventions` 가 모든 모듈에 넣는다) 뿐. loft 모듈 금지 | `loft.shared-kernel` |
-  | `:setting:database` | JPA·Flyway 의존성 묶음 + 모든 Flyway 마이그레이션 | starter-data-jpa, flyway(`api`), PostgreSQL 드라이버(`runtimeOnly`). loft 모듈 금지 | `loft.setting` |
-  | `:protocol` | `packages/protocol/proto` 생성 코드(`com.jeeklee.loft.protocol.v1`) | protobuf-java. `runnable:server` 만 의존 | (모듈 빌드 파일) |
+  | `:shared:kernel` | 모든 BC 가 쓰는 원시 타입(`com.jeeklee.loft.shared..`) | JDK, Lombok, JSpecify(널 어노테이션, `loft.java-conventions` 가 모든 모듈에 넣는다) 뿐. loft 모듈 금지 | `loft.shared-kernel` |
+  | `:shared:setting:database` | JPA·Flyway 의존성 묶음 + 모든 Flyway 마이그레이션 | starter-data-jpa, flyway(`api`), PostgreSQL 드라이버(`runtimeOnly`). loft 모듈 금지 | `loft.setting` |
+  | `:shared:protocol` | `packages/protocol/proto` 생성 코드(`com.jeeklee.loft.protocol.v1`) | protobuf-java. `runnable:server` 만 의존 | (모듈 빌드 파일) |
   | `:<bc>:<bc>-domain` | 순수 도메인 모델 | `shared-kernel`(`api`), JDK, Lombok, `spring-context` | `loft.domain` |
   | `:<bc>:<bc>-app` | 유스케이스, 포트(`repository`, `dao`, `port`) | 자기 `-domain`·`shared-kernel`(`api`), `spring-context`, `spring-tx`, Lombok | `loft.app` |
   | `:<bc>:<bc>-infra` | 포트 구현(JPA, 외부 연동) | 자기 `-app`·`-domain`, `shared-kernel`, `setting:*`, CONTEXT_MAP 이 허용한 BC 의 `-app` | `loft.infra` |
@@ -131,7 +131,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 | 설정 | `apps/server/runnable/server/src/main/resources/application.yml` (DB 는 `LOFT_DB_URL/USER/PASSWORD`) |
 | 빌드 + 단위 테스트 + 포맷·정적 검사 | `cd apps/server && ./gradlew build` |
 | 포맷 검사 / 자동 수정 | `./gradlew spotlessCheck` / `./gradlew spotlessApply` |
-| 모듈 단위 테스트 | `./gradlew :shared-kernel:test`, `./gradlew :identity:identity-domain:test`, `./gradlew :identity:identity-api:test`, `./gradlew :runnable:server:test` |
+| 모듈 단위 테스트 | `./gradlew :shared:kernel:test`, `./gradlew :identity:identity-domain:test`, `./gradlew :identity:identity-api:test`, `./gradlew :runnable:server:test` |
 | 통합 테스트 (Docker 필요) | `./gradlew :runnable:server:integrationTest` |
 | 아키텍처 테스트 | `./gradlew :runnable:server:test --tests '*Architecture*'` |
 | merge 전 전체 검사(CI `server` 잡과 같음. CI 는 모든 마일스톤(M6) 이후까지 꺼 둠, `docs/TECH_DEBT.md` TD-002) | `./gradlew build integrationTest` |

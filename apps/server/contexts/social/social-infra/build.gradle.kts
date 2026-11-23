@@ -1,10 +1,10 @@
 plugins { id("loft.infra") }
 
 dependencies {
-    implementation(project(":shared-kernel"))
+    implementation(project(":shared:kernel"))
     implementation(project(":social:social-app"))
     implementation(project(":social:social-domain"))
-    implementation(project(":setting:database"))
+    implementation(project(":shared:setting:database"))
     // Cross-BC adapters follow CONTEXT_MAP: social -> identity, studio, moderation.
     implementation(project(":identity:identity-app"))
     implementation(project(":studio:studio-app"))

@@ -22,7 +22,7 @@ dependencies {
     testImplementation(libs.spring.security.test)
 
     // In-memory identity use cases for unit and web slice tests here and in runnable:server.
-    testFixturesApi(project(":shared-kernel"))
+    testFixturesApi(project(":shared:kernel"))
     testFixturesApi(project(":identity:identity-app"))
     testFixturesApi(project(":identity:identity-domain"))
     testFixturesImplementation(libs.spring.boot.starter.test)
