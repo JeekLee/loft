@@ -11,7 +11,7 @@
 ```
 apps/web           React + Vite + Phaser 3 SPA (@loft/web)
 apps/server        Java 21 + Spring Boot 3, Gradle 멀티모듈, BC 별 모듈 (ADR-0011):
-                   contexts/<bc>/<bc>-{domain,app,api,infra} (BC 11개 + 비모듈 admin 패키지), shared/kernel, shared/setting/database (JPA·Flyway·마이그레이션),
+                   contexts/<bc>/<bc>-{domain,app,api,infra} (BC 10개 + 비모듈 admin 패키지), shared/kernel, shared/setting/database (JPA·Flyway·마이그레이션),
                    shared/storage (객체 저장소·복구 저널·삭제 대기열), shared/protocol (생성 코드), runnable/server (Boot 앱, 실시간 어댑터, IT·ArchUnit).
                    Gradle 경로: BC 는 :studio:studio-app 처럼 contexts/ 를 빼고 짧게(settings.gradle.kts 가 매핑), 공용은 :shared:kernel 처럼 폴더 그대로
 packages/protocol  WebSocket 메시지 Protobuf → Java, TS 코드 생성 (@loft/protocol)
@@ -22,6 +22,8 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 ```
 
 ## 명령
+
+업로드 곡은 library의 `Track` 애그리거트가 소유한다(ADR-0035). 객체 저장소는 `shared:storage` 인프라다. 별도 upload BC/모듈은 없으며 기존 `/api/uploads`·UPL 오류 계약은 유지한다.
 
 - pnpm 10 은 `corepack pnpm` 으로 쓴다(`packageManager` 고정).
 - 루트: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` (`pnpm -r` 로 각 패키지 실행)

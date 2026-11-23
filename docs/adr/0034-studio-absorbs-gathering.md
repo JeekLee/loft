@@ -54,3 +54,7 @@ The established wire vocabulary is an explicit naming exception, like social's M
 
 Generated OpenAPI must match PR1 except possible tag ordering, and generated web types must be byte-identical.
 No web behavior or source change is part of this refactor. Historical Flyway migrations remain immutable.
+
+## ADR-0035 후속 (2026-11-23)
+
+[ADR-0035](0035-upload-dissolved-tracks-and-storage.md)는 upload BC를 제거한다. 현재 10개 모듈 BC + admin이며 곡은 library Track, 객체 저장소는 shared:storage 소유다. library ↔ playback도 infra → 상대 app의 파트너십을 사용하며 Gradle 모듈·Spring bean 그래프는 비순환이다.

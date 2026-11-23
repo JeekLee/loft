@@ -3,6 +3,9 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.jeeklee.loft.library.application.service.TrackMeta;
+import com.jeeklee.loft.library.application.service.TrackService;
+import com.jeeklee.loft.library.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.playback.application.service.Actor;
 import com.jeeklee.loft.playback.application.service.ItemView;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
@@ -13,9 +16,6 @@ import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.protocol.v1.*;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
-import com.jeeklee.loft.upload.application.service.UploadMeta;
-import com.jeeklee.loft.upload.application.service.UploadService;
-import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -55,7 +55,7 @@ class PlaybackPerformIT {
     PlaybackEngine engine;
 
     @Autowired
-    UploadService uploads;
+    TrackService uploads;
 
     @Autowired
     java.time.Clock clock;
@@ -98,10 +98,10 @@ class PlaybackPerformIT {
 
     ItemView song(StudioTestClient c, int frames, boolean perform) {
         var upload = uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.common.MemberId(c.selfId),
+                new com.jeeklee.loft.library.domain.model.common.MemberId(c.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(frames)),
                 "song.mp3",
-                new UploadMeta("song"),
+                new TrackMeta("song"),
                 null);
         return queue.addUpload(actor(c), CHANNEL, new UploadId(upload.uploadId().value()), perform);
     }

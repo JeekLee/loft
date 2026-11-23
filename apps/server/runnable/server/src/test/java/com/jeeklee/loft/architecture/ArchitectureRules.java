@@ -80,19 +80,18 @@ public final class ArchitectureRules {
      * single source of truth — change that table first, then this map, in the same PR. {@link ArchitectureTest}
      * fails if the two drift apart.
      *
-     * <p>Only these 12 BCs and {@code shared} are slices. The non-BC top-level packages ({@code api} composition
+     * <p>Only these 11 BCs and {@code shared} are slices. The non-BC top-level packages ({@code api} composition
      * root, generated {@code protocol}) are outside slicing — see CONTEXT_MAP "BC 가 아닌 최상위 패키지".
      */
     static final Map<String, Set<String>> ALLOWED_BC_DEPENDENCIES = Map.ofEntries(
             Map.entry("admin", Set.of("studio", "identity", "playback")),
             Map.entry("studio", Set.of("identity", "social")),
-            Map.entry("playback", Set.of("studio", "upload", "identity", "world")),
+            Map.entry("playback", Set.of("studio", "library", "identity", "world")),
             Map.entry("voice", Set.of("world", "studio")),
             Map.entry("moderation", Set.of("identity", "studio")),
             Map.entry("world", Set.of("identity", "studio")),
-            Map.entry("upload", Set.of("identity")),
             Map.entry("bulletin", Set.of("identity")),
-            Map.entry("library", Set.of("playback", "upload")),
+            Map.entry("library", Set.of("playback", "identity")),
             Map.entry("notification", Set.of("identity", "studio", "social", "playback")),
             Map.entry("social", Set.of("identity", "studio", "moderation")),
             Map.entry("identity", Set.of()));

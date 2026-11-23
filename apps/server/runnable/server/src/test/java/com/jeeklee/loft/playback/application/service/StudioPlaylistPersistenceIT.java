@@ -77,7 +77,7 @@ class StudioPlaylistPersistenceIT {
         // Real application contexts keep reconciling persisted references in the background. Supply their metadata
         // too, so that cleanup cannot mistake this persistence fixture for a deleted upload mid-assertion.
         jdbc.update(
-                "insert into loft.uploads (id,owner_id,title,duration_ms,size_bytes,cover_bytes,created_at) values (?::uuid,?::uuid,'song',60000,1,0,current_timestamp)",
+                "insert into loft.library_tracks (id,owner_id,title,duration_ms,size_bytes,cover_bytes,created_at) values (?::uuid,?::uuid,'song',60000,1,0,current_timestamp)",
                 source,
                 OWNER.value());
         return new QueueItem(
