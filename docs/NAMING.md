@@ -347,9 +347,9 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 | `StudioNeonChanged` | 문이 있는 층에 보내는 순번 있는 네온 변경 방송. |
 | `StudioSignFeed` / `StudioSigns` | playback 상태를 2초 trailing debounce 뒤 world 액터 명령으로 전달하는 기존 playback → world 간선의 포트. |
 
-## Gathering (M23)
+## StudioEvent (M23, ADR-0034)
 
-사용자 표기는 **이벤트**, BC는 `gathering`, 애그리거트는 `StudioGathering`이다. `GatheringId`는 canonical UUIDv7 문자열이다. `Venue` = `StudioVenue(studioId)` | `HallVenue`. `GatheringKind` = PERFORMANCE(공연), LISTENING(음감회), JAM(합주), MEETUP(그 밖의 모임). `GatheringTitle`(1–40 code points), `GatheringDescription`(0–300, LF), `GatheringSchedule`(UTC startsAt/endsAt/endedEarlyAt), `GatheringState`(SCHEDULED 예정, LIVE 진행 중, ENDED 끝남, CANCELLED 취소됨). `CancelReason` = OWNER, ADMIN, TAKEDOWN, STUDIO_CLOSED, OWNER_DELETED.
+사용자 표기는 **이벤트**, BC는 `studio`, 애그리거트는 `studio.domain.model.event.StudioEvent`이다. `StudioEventId`는 canonical UUIDv7 문자열이다. 장소는 `StudioVenue(studio의 StudioId)`이며 홀 이벤트는 제거했다. `StudioEventKind` = PERFORMANCE(공연), LISTENING(음감회), JAM(합주), MEETUP(그 밖의 모임). `StudioEventTitle`(1–40 code points), `StudioEventDescription`(0–300, LF), `StudioEventSchedule`(UTC startsAt/endsAt/endedEarlyAt), `StudioEventState`(SCHEDULED 예정, LIVE 진행 중, ENDED 끝남, CANCELLED 취소됨). `CancelReason` = OWNER, ADMIN, TAKEDOWN, STUDIO_CLOSED, OWNER_DELETED.
 
 | 코드 | 한국어 문구 |
 |---|---|
@@ -370,12 +370,12 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 | GTH-015 | 끝나는 시간은 지금보다 뒤여야 해요 |
 | GTH-016 | 지금 찾아갈 수 있는 작업실 이벤트가 아니에요 |
 
-GTH-016은 알 수 없음·진행 중 아님·홀 이벤트 방문 거절이다. 잠금·입장 금지·정원은 기존 STU 방문 오류와 한국어 문구를 재사용한다.
+GTH-016은 알 수 없음·진행 중 아님 이벤트 방문 거절이다. ADR-0034의 고정 wire 예외로 studio의 StudioEventErrorCode는 GTH-001…016을 유지하며 HTTP gathering 경로·OpenAPI 이름·JSON·protobuf·메시지 kind/필드·feature flag도 유지한다. 잠금·입장 금지·정원은 기존 STU 방문 오류와 한국어 문구를 재사용한다.
 
 ### M23 invitation messages
 
-- `MessageKind`: `TEXT` | `GATHERING_INVITE`; `Message.gatheringId` is present iff GATHERING_INVITE. The id is opaque to social BC; no gathering dependency or FK.
+- `MessageKind`: `TEXT` | `GATHERING_INVITE`; `Message.gatheringId` is present iff GATHERING_INVITE. The id is opaque to social BC; no event-state dependency or FK.
 - `Message.INVITATION_PREVIEW` = `"이벤트 초대"`. `Message.preview()` appends `": " + title` for a non-redacted invitation; redacted bodies are empty and previews stay the constant. TEXT keeps MessageBody.preview().
-- `GatheringInvitations.send(ownerId, gatheringId, title, recipientIds)` returns deliveredCount; one per owner→recipient per rolling 24 h, idempotent per gathering/conversation, silent refusal, no quota/send budget. `redact(gatheringId)` keeps kind/id while blanking bodies.
+- `StudioEventInvitations.send(ownerId, gatheringId, title, recipientIds)` returns deliveredCount; one per owner→recipient per rolling 24 h, idempotent per gathering/conversation, silent refusal, no quota/send budget. `redact(gatheringId)` keeps kind/id while blanking bodies.
 - `MessagesRedacted(messageIds, recipientIds, preview)` (M23 R28): social-app event inside TAKEDOWN redaction; notification consumes it BEFORE_COMMIT to neutralize only matching lastMessageId previews, preserving counts and read state, including retained rows while messages are off.
 - `MessagesChanged.redacted` (proto tag 5): terminal body replacements, `MessageRedaction.message` (1) + neutral `preview` (2). They replace cached items by id without adding unread or inbox counts; stale deliveries cannot undo them. `MessageItem.kind/gathering_id` stay at 6/7 and ConversationLastMessage.kind stays at 5.

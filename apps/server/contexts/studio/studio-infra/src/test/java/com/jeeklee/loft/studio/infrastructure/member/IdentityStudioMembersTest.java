@@ -54,6 +54,7 @@ class IdentityStudioMembersTest {
                         Map.entry(new MemberId(LUNA), new MemberName("루나", "0427")),
                         Map.entry(new MemberId(SOL), new MemberName("솔라", "0001")));
         assertThat(users.batches).hasSize(1);
+        assertThat(users.singleReads).isZero();
         assertThat(users.batches.get(0))
                 .containsExactly(new UserId(LUNA), new UserId(GONE), new UserId(SOL), new UserId(NO_NICKNAME));
     }
@@ -62,6 +63,16 @@ class IdentityStudioMembersTest {
     void anEmptyListReadsNothing() {
         assertThat(members.namesOf(List.of())).isEmpty();
         assertThat(users.batches).isEmpty();
+    }
+
+    @Test
+    void eventAuthorizationRequiresOnboardingWhileExistenceStillIncludesUnfinishedAccounts() {
+        var member = new MemberId(NO_NICKNAME);
+        users.add(User.register(new UserId(NO_NICKNAME), account(NO_NICKNAME), NOW));
+        assertThat(members.exists(member)).isTrue();
+        assertThat(members.onboarded(member)).isFalse();
+        assertThat(members.exists(new MemberId(GONE))).isFalse();
+        assertThat(members.onboarded(new MemberId(GONE))).isFalse();
     }
 
     private static User named(String id, String name, int tag) {
@@ -78,6 +89,7 @@ class IdentityStudioMembersTest {
 
         private final Map<UserId, User> byId = new HashMap<>();
         final List<List<UserId>> batches = new ArrayList<>();
+        int singleReads;
 
         void add(User user) {
             byId.put(user.id(), user);
@@ -91,7 +103,8 @@ class IdentityStudioMembersTest {
 
         @Override
         public Optional<User> findById(UserId id) {
-            throw new AssertionError("namesOf must read in one batch");
+            singleReads++;
+            return Optional.ofNullable(byId.get(id));
         }
 
         @Override

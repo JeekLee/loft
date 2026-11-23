@@ -41,8 +41,6 @@ dependencies {
     implementation(project(":social:social-app"))
     implementation(project(":notification:notification-api"))
     implementation(project(":notification:notification-app"))
-    implementation(project(":gathering:gathering-api"))
-    implementation(project(":gathering:gathering-app"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":shared:protocol"))
 

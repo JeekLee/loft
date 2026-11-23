@@ -13,6 +13,11 @@ public interface StudioMembers {
         return java.util.Optional.empty();
     }
 
+    /** Whether the account exists and has completed onboarding (event ownership authorization). */
+    default boolean onboarded(MemberId member) {
+        return exists(member);
+    }
+
     default boolean isAdmin(MemberId member) {
         return false;
     }

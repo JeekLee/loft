@@ -8,7 +8,7 @@
 //   runnable:*  -> shared:kernel, shared:protocol, every <bc>-api, <bc>-app (the realtime adapter)
 //   shared:* -> nothing
 //
-// gathering-infra -> identity-app, studio-app, social-app (friends and invitation delivery/redaction).
+// studio-infra -> social-app (event friends and invitation delivery/redaction); social-infra -> studio-app.
 // library-infra -> playback-app, upload-app (the CONTEXT_MAP allow-list below is authoritative).
 // Cross-BC calls go through a port in the caller's app, implemented in the caller's infra against the callee's app.
 

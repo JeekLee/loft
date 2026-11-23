@@ -1,6 +1,5 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.gathering.application.service.GatheringService;
 import com.jeeklee.loft.identity.application.event.AvatarChangedEvent;
 import com.jeeklee.loft.identity.application.event.NicknameChangedEvent;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
@@ -8,6 +7,7 @@ import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.social.application.port.FriendVisits;
+import com.jeeklee.loft.studio.application.service.StudioEventService;
 import com.jeeklee.loft.world.application.command.EntryGrant;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.OwnStudios;
@@ -79,12 +79,12 @@ public class WorldGateway implements DisposableBean {
     private final StudioEntryRequests studioEntries;
     private final FriendVisits friendVisits;
     private final OwnStudios ownStudios;
-    private @Nullable GatheringService gatherings;
+    private @Nullable StudioEventService gatherings;
     private boolean gatheringsEnabled;
 
     @Autowired
     void gatheringVisits(
-            com.jeeklee.loft.gathering.application.service.GatheringService gatherings,
+            com.jeeklee.loft.studio.application.service.StudioEventService gatherings,
             com.jeeklee.loft.api.config.FeatureProperties features) {
         this.gatherings = gatherings;
         this.gatheringsEnabled = features.studioEvents();
