@@ -24,7 +24,6 @@ BC 는 정확히 14개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `social` | 친구 신청·관계·설정 |
 | `notification` | 사용자 알림함·읽음·30일 보관 |
 | `bulletin` | 1층 게시판 공지, 사용자별 공지 확인 시각 |
-| `message` | 쪽지: 두 사람 사이 대화·쪽지·읽음 위치·쪽지 받기 설정·보내기 규칙·90일 보관 |
 
 | `gathering` | 작업실·홀 이벤트, 일정·모더레이션·90일 보관 |
 
@@ -44,10 +43,9 @@ BC 는 정확히 14개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `identity` | (없음) |
 | `bulletin` | `identity` |
 | `library` | `playback`, `upload` |
-| `social` | `identity`, `studio` |
-| `notification` | `identity`, `studio`, `social`, `playback`, `message` |
-| `message` | `identity`, `social`, `moderation` |
-| `gathering` | `identity`, `studio`, `social`, `message` |
+| `social` | `identity`, `studio`, `moderation` |
+| `notification` | `identity`, `studio`, `social`, `playback` |
+| `gathering` | `identity`, `studio`, `social` |
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
@@ -69,10 +67,9 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `identity-app`, `upload-app` |
 | `moderation-infra` | `shared-kernel`, `moderation-app`, `moderation-domain`, `setting:database`, `identity-app`, `studio-app` |
 | `library-infra` | `shared-kernel`, `library-app`, `library-domain`, `setting:database`, `playback-app`, `upload-app` |
-| `social-infra` | `shared-kernel`, `social-app`, `social-domain`, `setting:database`, `identity-app`, `studio-app` |
+| `social-infra` | `shared-kernel`, `social-app`, `social-domain`, `setting:database`, `identity-app`, `studio-app`, `moderation-app` |
 | `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
-| `message-infra` | `shared-kernel`, `message-app`, `message-domain`, `setting:database`, `identity-app`, `social-app`, `moderation-app` |
-| `gathering-infra` | `shared-kernel`, `setting:database`, `gathering-app`, `gathering-domain`, `identity-app`, `studio-app`, `social-app`, `message-app` |
+| `gathering-infra` | `shared-kernel`, `setting:database`, `gathering-app`, `gathering-domain`, `identity-app`, `studio-app`, `social-app` |
 
 ## identity (M1 에서 구현)
 

@@ -1,10 +1,10 @@
 package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.api.config.FeatureProperties;
-import com.jeeklee.loft.message.application.port.MessagePusher;
-import com.jeeklee.loft.message.application.service.*;
-import com.jeeklee.loft.message.domain.model.common.UserId;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.social.application.port.MessagePusher;
+import com.jeeklee.loft.social.application.service.*;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

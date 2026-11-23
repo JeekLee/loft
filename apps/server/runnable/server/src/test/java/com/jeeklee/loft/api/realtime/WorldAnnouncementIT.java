@@ -39,7 +39,7 @@ class WorldAnnouncementIT {
     @Test
     void allocatedNoticeMutationsReachTheCorridorAudienceAfterCommit() throws Exception {
         var http = new LoftHttp(port);
-        var login = new com.jeeklee.loft.message.MessageItSupport(http);
+        var login = new com.jeeklee.loft.social.MessageItSupport(http);
         var admin = login.login("owner@example.com", "사장님");
         var owner = login.login("notice-push-owner@example.com", "공지주인");
         var other = login.login("notice-push-other@example.com", "복도방문자");

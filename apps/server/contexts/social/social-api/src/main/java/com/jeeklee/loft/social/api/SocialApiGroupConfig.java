@@ -20,6 +20,8 @@ public class SocialApiGroupConfig {
                 return;
             }
             Map<String, Schema> schemas = openApi.getComponents().getSchemas();
+            nullableRef(schemas.get("ConversationSummary"), "lastMessage", "ConversationLastMessage");
+            nullableRef(schemas.get("ConversationWithUser"), "conversation", "ConversationSummary");
             nullableRef(schemas.get("Friend"), "studio", "FriendOwnedStudio");
             nullableRef(schemas.get("FriendPresence"), "floor", "FriendPresenceFloor");
             nullableRef(schemas.get("FriendPresence"), "studio", "FriendPresenceStudio");

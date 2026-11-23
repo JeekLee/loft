@@ -9,6 +9,5 @@ dependencies {
     implementation(project(":identity:identity-app"))
     implementation(project(":social:social-app"))
     implementation(project(":studio:studio-app"))
-    implementation(project(":message:message-app"))
     testImplementation(libs.spring.boot.starter.test)
 }
