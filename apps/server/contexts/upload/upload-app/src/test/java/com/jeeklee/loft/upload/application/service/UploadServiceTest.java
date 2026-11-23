@@ -55,6 +55,7 @@ class UploadServiceTest {
     void setUp() {
         service = new UploadService(
                 uploads,
+                new com.jeeklee.loft.upload.application.testing.InMemoryObjectRemovals(uploads, objects),
                 objects,
                 journal,
                 probe,
@@ -334,6 +335,7 @@ class UploadServiceTest {
         };
         UploadService raced = new UploadService(
                 uploads,
+                new com.jeeklee.loft.upload.application.testing.InMemoryObjectRemovals(uploads, racing),
                 racing,
                 journal,
                 probe,
@@ -442,6 +444,7 @@ class UploadServiceTest {
     private UploadService serviceOver(FakeObjectStore store) {
         return new UploadService(
                 uploads,
+                new com.jeeklee.loft.upload.application.testing.InMemoryObjectRemovals(uploads, store),
                 store,
                 journal,
                 probe,

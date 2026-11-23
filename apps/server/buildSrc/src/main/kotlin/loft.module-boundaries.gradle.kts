@@ -3,10 +3,11 @@
 //
 //   <bc>-domain -> shared:kernel
 //   <bc>-app    -> shared:kernel, own domain
-//   <bc>-infra  -> shared:kernel, own app/domain, shared:setting:*, and the app of a BC it may call (docs/CONTEXT_MAP.md)
+//   <bc>-infra  -> shared:kernel, own app/domain, shared:setting:*, shared:storage, and allowed BC apps
 //   <bc>-api    -> shared:kernel, own app/domain; own infra only as runtimeOnly/testRuntimeOnly
 //   runnable:*  -> shared:kernel, shared:protocol, every <bc>-api, <bc>-app (the realtime adapter)
-//   shared:* -> nothing
+//   shared:storage -> shared:kernel, shared:setting:database (only BC infra and runnable:server may use storage)
+//   other shared:* -> nothing
 //
 // studio-infra -> social-app (event friends and invitation delivery/redaction); social-infra -> studio-app.
 // library-infra -> playback-app, upload-app (the CONTEXT_MAP allow-list below is authoritative).
@@ -60,7 +61,7 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
             "domain" -> false
             "app" -> sameBc && otherLayer == "domain"
             "infra" -> (sameBc && otherLayer in setOf("app", "domain")) ||
-                target.startsWith(":shared:setting:") ||
+                target.startsWith(":shared:setting:") || target == ":shared:storage" ||
                 (other != null && !sameBc && otherLayer == "app" &&
                     (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty()))
             // Controllers must not compile against JPA adapters: infra reaches an api module only at runtime.
@@ -71,8 +72,10 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
     }
     if (self.startsWith(":runnable:")) {
         return target == ":shared:kernel" || target == ":shared:protocol" ||
+            (self == ":runnable:server" && target == ":shared:storage") ||
             (other != null && other.groupValues[2] in setOf("api", "app"))
     }
+    if (self == ":shared:storage") return target in setOf(":shared:kernel", ":shared:setting:database")
     // shared:* (kernel also guarded by loft.shared-kernel): no loft module dependencies.
     return false
 }

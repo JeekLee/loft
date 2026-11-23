@@ -85,7 +85,7 @@ public final class ArchitectureRules {
      */
     static final Map<String, Set<String>> ALLOWED_BC_DEPENDENCIES = Map.ofEntries(
             Map.entry("admin", Set.of("studio", "identity", "playback")),
-            Map.entry("studio", Set.of("identity", "upload", "social")),
+            Map.entry("studio", Set.of("identity", "social")),
             Map.entry("playback", Set.of("studio", "upload", "identity", "world")),
             Map.entry("voice", Set.of("world", "studio")),
             Map.entry("moderation", Set.of("identity", "studio")),
@@ -136,11 +136,15 @@ public final class ArchitectureRules {
     public static final ArchRule COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME =
             PRODUCTION.compositionRootUsesBcInternalsOnlyInRealtime();
 
+    /** Shared storage is independent of BCs and usable only by infrastructure and the composition root. */
+    public static final ArchRule STORAGE_IS_INFRASTRUCTURE = PRODUCTION.storageIsInfrastructure();
+
     private ArchitectureRules() {}
 
     public record RuleSet(
             ArchRule bcSlicesRespectContextMap,
             ArchRule sharedKernelIsIndependent,
+            ArchRule storageIsInfrastructure,
             ArchRule domainIsFrameworkFree,
             ArchRule enumsPersistedAsString,
             ArchRule applicationDoesNotDependOnInfrastructure,
@@ -152,6 +156,7 @@ public final class ArchitectureRules {
         return new RuleSet(
                 bcSlicesRespectContextMap(rootPackage),
                 sharedKernelIsIndependent(rootPackage),
+                storageIsInfrastructure(rootPackage),
                 domainIsFrameworkFree(rootPackage),
                 enumsPersistedAsString(rootPackage),
                 applicationDoesNotDependOnInfrastructure(rootPackage),
@@ -181,17 +186,43 @@ public final class ArchitectureRules {
                 .because("BC dependencies must follow docs/CONTEXT_MAP.md");
     }
 
+    private static ArchRule storageIsInfrastructure(String root) {
+        String storage = root + ".shared.storage..";
+        ArchRule callers = noClasses()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .resideOutsideOfPackages(root + ".*.infrastructure..", root + ".api..", storage)
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage(storage);
+        ArchRule independent = noClasses()
+                .that()
+                .resideInAPackage(storage)
+                .should()
+                .dependOnClassesThat(resideInAPackage(root + "..").and(not(resideInAPackage(root + ".shared.."))));
+        return CompositeArchRule.of(callers)
+                .and(independent)
+                .allowEmptyShould(true)
+                .because("shared storage is technical infrastructure, never a domain/application/API dependency");
+    }
+
     private static ArchRule sharedKernelIsIndependent(String root) {
         String shared = root + "." + SHARED + "..";
+        var kernel = resideInAPackage(shared).and(not(resideInAPackage(root + ".shared.storage..")));
         ArchRule noLoftOutsideShared = noClasses()
                 .that()
                 .resideInAPackage(shared)
+                .and()
+                .resideOutsideOfPackage(root + ".shared.storage..")
                 .should()
-                .dependOnClassesThat(resideInAPackage(root + "..").and(not(resideInAPackage(shared))))
+                .dependOnClassesThat(resideInAPackage(root + "..").and(not(kernel)))
                 .as("shared kernel classes should not depend on any BC, api, protocol or other package under " + root);
         ArchRule noFramework = noClasses()
                 .that()
                 .resideInAPackage(shared)
+                .and()
+                .resideOutsideOfPackage(root + ".shared.storage..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(SHARED_KERNEL_FORBIDDEN_FRAMEWORKS);

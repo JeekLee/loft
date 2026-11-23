@@ -3,6 +3,7 @@ package com.jeeklee.loft.studio.api;
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
+import com.jeeklee.loft.shared.storage.ImageObjects;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
 import com.jeeklee.loft.studio.application.service.*;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
@@ -11,7 +12,6 @@ import com.jeeklee.loft.studio.domain.model.studio.Studio;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
-import com.jeeklee.loft.upload.application.service.ImageObjects;
 import com.jeeklee.loft.upload.application.service.UploadService;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -100,7 +100,7 @@ class DoorPhotoReliabilityIT {
                 assertThat(after.status()).as(action).isEqualTo(before.status());
                 assertThat(images.read(key)).as(action).isNotEmpty();
                 assertThat(jdbc.queryForObject(
-                                "select count(*) from loft.upload_object_removals where object_key=?",
+                                "select count(*) from loft.storage_object_removals where object_key=?",
                                 Integer.class,
                                 key))
                         .isZero();
@@ -128,25 +128,25 @@ class DoorPhotoReliabilityIT {
                 status.setRollbackOnly();
             });
             assertThat(studios.findById(id).orElseThrow().doorPhoto()).isNull();
-            key = jdbc.queryForObject("select object_key from loft.image_write_intents", String.class);
+            key = jdbc.queryForObject("select object_key from loft.storage_write_intents", String.class);
             assertThat(key).isNotNull();
             assertThat(images.read(key)).isNotEmpty();
-            assertThat(jdbc.queryForObject("select count(*) from loft.upload_object_removals", Integer.class))
+            assertThat(jdbc.queryForObject("select count(*) from loft.storage_object_removals", Integer.class))
                     .isZero();
             assertThat(images.reconcile()).isZero(); // Young pending writes have a one-hour grace period.
-            jdbc.update("update loft.image_write_intents set started_at = now() - interval '2 hours'");
+            jdbc.update("update loft.storage_write_intents set started_at = now() - interval '2 hours'");
             assertThatThrownBy(images::reconcile).isInstanceOf(RuntimeException.class);
-            assertThat(jdbc.queryForObject("select count(*) from loft.image_write_intents", Integer.class))
+            assertThat(jdbc.queryForObject("select count(*) from loft.storage_write_intents", Integer.class))
                     .isEqualTo(1);
         } finally {
             stopFailing();
         }
         assertThat(images.reconcile()).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from loft.image_write_intents", Integer.class))
+        assertThat(jdbc.queryForObject("select count(*) from loft.storage_write_intents", Integer.class))
                 .isZero();
         uploads.removeQueuedObjects();
         assertThatThrownBy(() -> images.read(key))
-                .isInstanceOf(com.jeeklee.loft.upload.application.port.ObjectStoreException.class);
+                .isInstanceOf(com.jeeklee.loft.shared.storage.ObjectStoreException.class);
     }
 
     @Test
@@ -160,7 +160,7 @@ class DoorPhotoReliabilityIT {
                 allocation.approve(applications.submit(owner, "사진", ""), owner).studioId();
         doors.put(owner, png());
         String key = studios.findById(id).orElseThrow().doorPhoto().key();
-        assertThat(jdbc.queryForObject("select count(*) from loft.image_write_intents", Integer.class))
+        assertThat(jdbc.queryForObject("select count(*) from loft.storage_write_intents", Integer.class))
                 .isZero();
         assertThat(images.reconcile()).isZero();
         uploads.removeQueuedObjects();
@@ -171,7 +171,7 @@ class DoorPhotoReliabilityIT {
     void reconciliationSkipsAnExpiredIntentLockedByAnInFlightWriter() throws Exception {
         String key = "door-photos/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c/999.png";
         jdbc.update(
-                "insert into loft.image_write_intents (object_key,started_at) values (?,now()-interval '2 hours')",
+                "insert into loft.storage_write_intents (object_key,started_at) values (?,now()-interval '2 hours')",
                 key);
         var locked = new java.util.concurrent.CountDownLatch(1);
         var release = new java.util.concurrent.CountDownLatch(1);
@@ -179,7 +179,7 @@ class DoorPhotoReliabilityIT {
         try {
             var writer = executor.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
                 jdbc.queryForObject(
-                        "select object_key from loft.image_write_intents where object_key=? for update",
+                        "select object_key from loft.storage_write_intents where object_key=? for update",
                         String.class,
                         key);
                 locked.countDown();
@@ -206,11 +206,11 @@ class DoorPhotoReliabilityIT {
                 + (key.equals("*") ? "true" : "new.object_key='" + key + "'")
                 + " then raise exception 'injected removal queue failure'; end if; return new; end $$");
         jdbc.execute(
-                "create trigger k1_fail_removal before insert on loft.upload_object_removals for each row execute function loft.k1_fail_removal()");
+                "create trigger k1_fail_removal before insert on loft.storage_object_removals for each row execute function loft.k1_fail_removal()");
     }
 
     private void stopFailing() {
-        jdbc.execute("drop trigger if exists k1_fail_removal on loft.upload_object_removals");
+        jdbc.execute("drop trigger if exists k1_fail_removal on loft.storage_object_removals");
         jdbc.execute("drop function if exists loft.k1_fail_removal()");
     }
 

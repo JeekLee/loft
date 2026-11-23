@@ -59,6 +59,7 @@ class UploadControllerTest {
         ApplicationEventPublisher events = event -> {};
         UploadService service = new UploadService(
                 uploads,
+                new com.jeeklee.loft.upload.application.testing.InMemoryObjectRemovals(uploads, store),
                 store,
                 new com.jeeklee.loft.upload.application.testing.InMemoryObjectWriteJournal(),
                 new StubMp3Probe(),

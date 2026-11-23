@@ -1,5 +1,6 @@
 package com.jeeklee.loft.upload.infrastructure.persistence;
 
+import com.jeeklee.loft.shared.storage.ObjectRemovalQueue;
 import com.jeeklee.loft.upload.application.repository.UploadRepository;
 import com.jeeklee.loft.upload.domain.model.common.MemberId;
 import com.jeeklee.loft.upload.domain.model.upload.Upload;
@@ -10,17 +11,19 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
-/** JPA adapter for {@link UploadRepository} over {@code loft.uploads} and {@code loft.upload_object_removals}. */
+/** JPA adapter for {@link UploadRepository} over {@code loft.uploads} and {@code loft.storage_object_removals}. */
 @Repository
 class UploadRepositoryImpl implements UploadRepository {
 
     /** First key of the two-key advisory lock: "upload owner" (the second is the owner's hash). */
     static final int OWNER_LOCK_SPACE = 0x55504C01; // "UPL\1"
 
+    private final ObjectRemovalQueue removals;
     private final JpaUploadRepository jpa;
     private final EntityManager entityManager;
 
-    UploadRepositoryImpl(JpaUploadRepository jpa, EntityManager entityManager) {
+    UploadRepositoryImpl(JpaUploadRepository jpa, EntityManager entityManager, ObjectRemovalQueue removals) {
+        this.removals = removals;
         this.jpa = jpa;
         this.entityManager = entityManager;
     }
@@ -77,30 +80,16 @@ class UploadRepositoryImpl implements UploadRepository {
 
     @Override
     public void queueObjectRemoval(Collection<String> keys) {
-        for (String key : keys) {
-            entityManager
-                    .createNativeQuery("insert into loft.upload_object_removals (object_key) values (?1)"
-                            + " on conflict (object_key) do nothing")
-                    .setParameter(1, key)
-                    .executeUpdate();
-        }
+        removals.queue(keys);
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public List<String> queuedObjectRemovals(int limit) {
-        return entityManager
-                .createNativeQuery(
-                        "select object_key from loft.upload_object_removals order by queued_at, object_key limit ?1")
-                .setParameter(1, limit)
-                .getResultList();
+        return removals.queued(limit);
     }
 
     @Override
     public void dequeueObjectRemoval(String key) {
-        entityManager
-                .createNativeQuery("delete from loft.upload_object_removals where object_key = ?1")
-                .setParameter(1, key)
-                .executeUpdate();
+        removals.dequeue(key);
     }
 }

@@ -16,7 +16,7 @@ BC 목록은 12개다(모듈을 가진 BC 11개와 관리자 유스케이스 패
 | `world` | 건물, 층, 위치, 작업실 디자인의 지도 선택·원자적 재배치 |
 | `studio` | 작업실, 분양(신청·승인·회수·반납), 잠금, 문 꾸밈, 단골·입장 금지, 디자인 선택·저장·권한, 작업실 이벤트·일정·모더레이션·90일 보관 |
 | `playback` | 큐·큐 권한, 재생 타임라인, perform |
-| `upload` | 사용자별 mp3 업로드(커버·용량), 작은 이미지 객체, 객체 저장소 |
+| `upload` | 사용자별 mp3 업로드(커버·용량) |
 | `voice` | LiveKit 입장 토큰, 참가자 제거(구독 강제는 발화자 브라우저의 발행자 쪽 구독 권한, ADR-0014) |
 | `moderation` | 사람·문 사진·쪽지 신고, 관리자 신고 검토 |
 | `admin` | 관리자 화면용 유스케이스 |
@@ -32,7 +32,7 @@ BC 목록은 12개다(모듈을 가진 BC 11개와 관리자 유스케이스 패
 | BC | 의존할 수 있는 BC |
 |---|---|
 | `admin` | `studio`, `identity`, `playback` |
-| `studio` | `identity`, `upload`, `social` |
+| `studio` | `identity`, `social` |
 | `playback` | `studio`, `upload`, `identity`, `world` |
 | `voice` | `world`, `studio` |
 | `moderation` | `identity`, `studio` |
@@ -46,7 +46,7 @@ BC 목록은 12개다(모듈을 가진 BC 11개와 관리자 유스케이스 패
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
-- `com.jeeklee.loft.shared..` 는 BC 가 아니며 모든 BC 가 의존할 수 있다. 아래 "공유 커널" 절을 본다.
+- `com.jeeklee.loft.shared..`는 BC가 아니다. 커널은 모든 BC가, `shared.storage..`는 `<bc>-infra`와 `runnable:server`만 참조한다. 아래 공유 모듈 절을 본다.
 - BC 간 호출은 호출하는 쪽 BC 가 자기 용어로 정의한 포트를 통한다. 애그리거트 간 참조는 ID 값 객체로만 한다(BC 를 넘는 FK 없음).
 
 ## Gradle 모듈 간선 (ADR-0011)
@@ -57,11 +57,12 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 |---|---|
 | `<bc>-domain` | `shared-kernel` |
 | `<bc>-app` | `shared-kernel`, 자기 `-domain` |
-| `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, 위 표가 허용한 BC 의 `-app` |
+| `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `shared:storage`, 위 표가 허용한 BC 의 `-app` |
 | `<bc>-api` | `shared-kernel`, 자기 `-app`·`-domain`, 자기 `-infra`(`runtimeOnly`/`testRuntimeOnly` 만) |
-| `runnable:server` | `shared-kernel`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
+| `runnable:server` | `shared-kernel`, `shared:storage`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `setting:*`, `protocol` | 없음 |
-| `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `identity-app`, `upload-app`, `social-app` |
+| `shared:storage` | `shared:kernel`, `shared:setting:database` |
+| `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `shared:storage`, `identity-app`, `social-app` |
 | `moderation-infra` | `shared-kernel`, `moderation-app`, `moderation-domain`, `setting:database`, `identity-app`, `studio-app` |
 | `library-infra` | `shared-kernel`, `library-app`, `library-domain`, `setting:database`, `playback-app`, `upload-app` |
 | `social-infra` | `shared-kernel`, `social-app`, `social-domain`, `setting:database`, `identity-app`, `studio-app`, `moderation-app` |
@@ -109,9 +110,9 @@ M18 디자인 적용([ADR-0026](adr/0026-studio-designs.md)): 선택·저장·�
 
 V33은 `gathering` → `studio_event` 및 그 제약/인덱스 이름만 바꾼다. HTTP gathering 경로, OpenAPI schema 이름과 JSON, protobuf, GTH-xxx, feature flags, `GATHERING_INVITE`, `message.gathering_id`는 고정 외부 계약이다. social은 opaque id만 보관하고 이벤트 상태나 테이블에 의존하지 않는다.
 
-허용 방향 `studio → identity`, `studio → upload`, `studio → social`(M12 K1, R5). 문 사진 저장 포트 `DoorPhotoStore`는 studio-infra가 upload-app의 `ImageObjects`로 구현한다. 객체 삭제 의도는 작업실 변경과 같은 트랜잭션에서 upload의 기존 삭제 대기열에 기록한다(R20). upload의 `image_write_intents`는 저장 전 독립 커밋하고 참조 저장과 함께 지워, 롤백 정리 실패도 sweeper가 1시간 유예 뒤 복구한다. 사용자는 studio 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 신청자·주인 이름이 필요해지면(M4 S3) `studio-app` 에 포트를 두고 `studio-infra` 가 `identity-app` 으로 구현한다. 세부는 계획 `docs/superpowers/plans/2026-11-05-m4-studios.md` S2.
+허용 방향 `studio → identity`, `studio → social`(M12 K1, R5). 문 사진 저장 포트 `DoorPhotoStore`는 studio-infra의 `StorageDoorPhotoStore`가 `shared:storage`의 `ImageObjects`로 구현한다. 객체 삭제 의도는 작업실 변경과 같은 트랜잭션에서 공유 삭제 대기열에 기록한다(R20). `storage_write_intents`는 저장 전 독립 커밋하고 참조 저장과 함께 지워, 롤백 정리 실패도 sweeper가 1시간 유예 뒤 복구한다. 사용자는 studio 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 신청자·주인 이름이 필요해지면(M4 S3) `studio-app` 에 포트를 두고 `studio-infra` 가 `identity-app` 으로 구현한다. 세부는 계획 `docs/superpowers/plans/2026-11-05-m4-studios.md` S2.
 
-- **모듈** `:studio:studio-domain`(→ `shared-kernel`), `:studio:studio-app`(→ 자기 domain, `shared-kernel`), `:studio:studio-infra`(→ 자기 app·domain, `setting:database`, `identity-app`, `upload-app`, `social-app`, `spring-security-crypto`), `:studio:studio-api`(S3 가 HTTP 를 채운다. 지금은 `runtimeOnly(studio-infra)` 로 infra 를 실행 클래스패스에 올리는 얇은 모듈). `runnable:server → studio-api`.
+- **모듈** `:studio:studio-domain`(→ `shared-kernel`), `:studio:studio-app`(→ 자기 domain, `shared-kernel`), `:studio:studio-infra`(→ 자기 app·domain, `setting:database`, `shared:storage`, `identity-app`, `social-app`, `spring-security-crypto`), `:studio:studio-api`(S3 가 HTTP 를 채운다. 지금은 `runtimeOnly(studio-infra)` 로 infra 를 실행 클래스패스에 올리는 얇은 모듈). `runnable:server → studio-api`.
 - **domain** `studio.domain`(불변 record, `@CheckReturnValue`): `Studio`(분양 애그리거트: 종류·층·칸·이름·소개·주인 단일 필드·잠금 해시·`lockVersion`·상태), `StudioApplication`(`PENDING`→`APPROVED`|`REJECTED`), 값 객체(`StudioId`, `MemberId`, `ApplicationId`, `FloorNumber`, `SlotNumber`, `FloorSlot`, `StudioName`, `StudioIntro`, `Reason`, `StudioPassword`), 순수 도메인 서비스 `SlotAllocator`(가장 낮은 층의 가장 작은 빈 칸, 다 차면 다음 층; UI의 미분양 칸 표시는 “비어있음”), `StudioErrorCode`(`STU-`).
 - **application** `studio.application`: 포트 `repository.StudioRepository`·`StudioApplicationRepository`·`StudioFloorRepository`(애그리거트마다 하나), `port.PasswordHasher`, `port.StudioRandomPort`. 유스케이스 `StudioApplicationService.submit`, `StudioAllocationService.approve/reject/revoke/returnStudio/rename/lock/unlock`(승인은 `studio_floor` 2층 행 `FOR UPDATE` 로 직렬화), `StudioQueries.directory/floors/mine/pendingApplications/allocated`, `StudioAccessService.checkPassword`(액터 밖 BCrypt, (작업실, 사용자)당 10분에 5번 실패 후 `RateLimited`, 메모리 카운터). 이벤트 `event.*`(`StudioApplicationSubmitted`·`Approved`·`Rejected`, `StudioAllocated`, `StudioRevoked`, `StudioReturned`, `FloorAdded`, `StudioRenamed`, `StudioLockChanged`)는 트랜잭션 안에서 발행하고 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(ADR-0003).
 - **infrastructure** `studio.infrastructure`: 테이블 `studio_floor`(2층 시드), `studio`(공개 작업실 2행 시드, 부분 유니크 `(floor, slot)`·`owner_id` WHERE `status='ALLOCATED'`), `studio_application`(부분 유니크 `applicant_id` WHERE `PENDING`), `StudioJpaConfig`, JPA 엔티티·손 매퍼·`*RepositoryImpl`, `crypto.BCryptPasswordHasher`(SHA-256 → Base64 → BCrypt, 72바이트 한계 때문), `random.StudioSecureRandomAdapter`.
@@ -121,8 +122,8 @@ M12 K1/K2 추가:
 
 - **domain/application:** 문 값 `DoorPlateColor`·`DoorIntro`·`DoorPhoto`, `StudioDoorService`·`DoorPhotoValidator`, 커밋 뒤 `StudioDoorChanged` → 기존 `StudioEventRelay` → 슬롯/층 목록 사진 버전·명판·소개 갱신. `StudioRegulars`(최대 50명), `StudioRegularsService`·`StudioBanService`, `StudioRegularsRepository`·`StudioBanRepository`는 studio 소유다. 단골 exact-name 조회와 현재 관리자 역할은 `StudioMembers` → identity-app으로 읽는다. 목록은 주인만 보며 `GET /api/studios/{id}`에는 단골 전체 목록 대신 호출자의 `viewerIsRegular`를 담는다.
 - **영속:** `V14__studio_regulars_bans.sql`의 `studio_regular(studio_id, member_id, added_at)`·`studio_ban(studio_id, member_id, until)`는 각각 `(studio_id, member_id)` PK, member 인덱스, BC 간 FK 없음. 단골 쓰기는 studio 행 잠금 + 차등 INSERT/DELETE, 탈퇴 cleanup과 경합해 남은 행도 계정 존재 검사로 권한·한도에서 제외하고 다음 쓰기에 정리한다(R21). 반납·회수 이력은 남으며 새 분양 id에는 승계하지 않는다.
-- **문 관련 열:** `V15__studio_door.sql`은 `studio.plate_color`(nullable 8색), `door_intro`(기본 빈 문자열), `door_photo_key`(nullable), `door_photo_version`(기본 0)와 체크 제약을 더한다. `studio_door_photo_versions` 시퀀스는 롤백에도 버전을 재사용하지 않는다. 사진 삭제 후에도 DB 카운터는 유지하되 DTO에 사진 없음은 버전 0으로 노출한다. upload 소유 복구 저널도 같은 V15에 있지만 BC 소유는 upload다.
-- **API:** 주인 문 꾸밈 `/api/me/studio/door-photo`·`door-plate`·`door-intro`, 주인 단골 `/api/me/studio/regulars`, 세션 인증 사진 읽기 `/api/studios/{id}/door-photo?v=`, 관리자 사진 삭제 `/api/admin/studios/{id}/door-photo`. PNG 검증·사진 참조는 studio, 객체 수명주기는 upload가 맡는다.
+- **문 관련 열:** `V15__studio_door.sql`은 `studio.plate_color`(nullable 8색), `door_intro`(기본 빈 문자열), `door_photo_key`(nullable), `door_photo_version`(기본 0)와 체크 제약을 더한다. `studio_door_photo_versions` 시퀀스는 롤백에도 버전을 재사용하지 않는다. 사진 삭제 후에도 DB 카운터는 유지하되 DTO에 사진 없음은 버전 0으로 노출한다. 같은 V15에서 생긴 복구 저널은 V34에서 `storage_write_intents`로 이름을 바꾸고 shared:storage가 소유한다.
+- **API:** 주인 문 꾸밈 `/api/me/studio/door-photo`·`door-plate`·`door-intro`, 주인 단골 `/api/me/studio/regulars`, 세션 인증 사진 읽기 `/api/studios/{id}/door-photo?v=`, 관리자 사진 삭제 `/api/admin/studios/{id}/door-photo`. PNG 검증·사진 참조는 studio, 객체 수명주기는 shared:storage가 맡는다.
 
 ## moderation (M3 V3 에서 구현)
 
@@ -171,22 +172,30 @@ M12 K2Q의 `QueuePolicy`는 studio가 아닌 **playback** 소유다. `V16__playb
 
 허용 방향 `upload → identity`: 주인은 upload 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. identity 에서 쓰는 것은 탈퇴 이벤트 하나다. `playback → upload`(M5 P4–P6): playback-infra 가 upload-app 의 `UploadQueries`(`find`, `media`)와 `UploadDeleted` 를 쓴다. upload 는 playback 을 모른다.
 
-- **모듈** `:upload:upload-domain`(→ `shared-kernel`), `:upload:upload-app`(→ 자기 domain, `shared-kernel`. `java-test-fixtures`: 코드로 만드는 작은 mp3 `Mp3Fixtures`, `InMemoryUploadRepository`, `FakeObjectStore`), `:upload:upload-infra`(→ 자기 app·domain, `setting:database`, `identity-app`, ID3 라이브러리 jaudiotagger), `:upload:upload-api`(컨트롤러·OpenAPI, `runtimeOnly(upload-infra)`). `runnable:server → upload-api`(테스트만 `→ upload-app` 과 그 test fixtures).
+- **모듈** `:upload:upload-domain`(→ `shared-kernel`), `:upload:upload-app`(→ 자기 domain, `shared-kernel`. `java-test-fixtures`: 코드로 만드는 작은 mp3 `Mp3Fixtures`, `InMemoryUploadRepository`, `FakeObjectStore`), `:upload:upload-infra`(→ 자기 app·domain, `setting:database`, `shared:storage`, `identity-app`, ID3 라이브러리 jaudiotagger), `:upload:upload-api`(컨트롤러·OpenAPI, `runtimeOnly(upload-infra)`). `runnable:server → upload-api`(테스트만 `→ upload-app` 과 그 test fixtures).
 - **domain** `upload.domain`(불변 record): `Upload`(애그리거트, `UploadId` UUID v7, 주인 `MemberId`, `UploadTitle` 1–100 코드 포인트 `UPL-006`, `Cover` jpg/png/webp 2MB `UPL-007`, `AudioFacts` 길이·LAME 인코더 지연/패딩, 객체 키), `StorageQuota`(mp3 + 커버 합 200MB `UPL-003`), `UploadLimits`, `UploadErrorCode`(`UPL-001`–`008` 중 `UPL-005`는 폐기).
-- **application** `upload.application`: 포트 `repository.UploadRepository`(쓰기·조회 + 주인별 잠금 `lockOwner` + 객체 삭제 대기열), `port.ObjectStore`(`put`·`delete`·`readUrl` → `ReadUrl`(URL, 만료 시각)), `port.SignedLocalObjects`(로컬 저장소의 서명 읽기), `port.Mp3Probe`(프레임·길이·ID3). 유스케이스 `service.UploadService`(`upload`·`update`·`replaceCover`·`delete`·`deleteAllOf`·`removeQueuedObjects`. 쓰기는 `REQUIRES_NEW` 트랜잭션), `service.UploadQueries`(`mine`·`find`·`coverUrl`·`media`, 읽기 URL 1시간). 이벤트 `event.UploadDeleted(uploadId, ownerId)`(지우는 트랜잭션 안에서 발행, 받는 쪽은 AFTER_COMMIT).
-- **infrastructure** `upload.infrastructure`: `uploads`·`upload_object_removals` 테이블(Flyway `V9__upload.sql`), `persistence.UploadRepositoryImpl`(잠금 = PostgreSQL advisory lock `UPL\1` + 주인 해시), `mp3.FileMp3Probe`(자체 `MpegFrameScanner`: ID3v2 뒤 Layer III 프레임 동기 두 번, Xing/Info·VBRI 프레임 수, LAME 지연/패딩, 없으면 프레임 전체 스캔 + jaudiotagger 의 ID3v2.2–2.4 읽기), `storage.LocalObjectStore`(`loft.storage.kind=local`, 디렉터리 `loft.storage.local.dir`, HMAC-SHA256 서명 URL `/api/storage/local/<key>?exp=&sig=`, 비밀값 `loft.storage.local.secret` 없으면 부팅마다 무작위), `cleanup.ObjectRemovalSweeper`(대기열 재시도, 10분), `identity.UploadAccountDeletionCleanup`(`UserDeletedEvent` AFTER_COMMIT → `deleteAllOf`). OCI 어댑터는 M5 P3.
+- **application** `upload.application`: 포트 `repository.UploadRepository`(쓰기·조회 + 주인별 잠금 `lockOwner` + 객체 삭제 대기열), `port.ObjectStore`(`put`·`delete`·`readUrl` → `ReadUrl`(URL, 만료 시각)), `port.ObjectWriteJournal`(업로드 쓰기 의도), `port.ObjectRemovals`(커밋 후 삭제·재시도), `port.Mp3Probe`(프레임·길이·ID3). 유스케이스 `service.UploadService`(`upload`·`update`·`replaceCover`·`delete`·`deleteAllOf`·`removeQueuedObjects`. 쓰기는 `REQUIRES_NEW` 트랜잭션), `service.UploadQueries`(`mine`·`find`·`coverUrl`·`media`, 읽기 URL 1시간). 이벤트 `event.UploadDeleted(uploadId, ownerId)`(지우는 트랜잭션 안에서 발행, 받는 쪽은 AFTER_COMMIT).
+- **infrastructure** `upload.infrastructure`: `uploads` 테이블(Flyway `V9__upload.sql`), `persistence.UploadRepositoryImpl`(잠금 = PostgreSQL advisory lock `UPL\1` + 주인 해시, 삭제 대기열 메서드는 공유 `ObjectRemovalQueue`로 위임), `mp3.FileMp3Probe`·`MpegFrameScanner`(mp3 검사·ID3), `storage.StorageUploadObjects`·`StorageUploadWriteJournal`·`StorageUploadRemovals`(업로드 포트를 shared:storage로 구현), `UploadStoredObjectReferences`(현재 upload 행이 가리키는 키인지 확인하는 공유 SPI 구현), `identity.UploadAccountDeletionCleanup`(`UserDeletedEvent` AFTER_COMMIT → `deleteAllOf`).
 - **api** `upload.api`: `UploadApi` ← `UploadController`(`POST /api/uploads` multipart, `GET /api/me/uploads`, `PATCH /api/uploads/{id}`, `PUT /api/uploads/{id}/cover`, `DELETE /api/uploads/{id}`. 업로드 10/시간, 수정·커버·삭제 합쳐 30/분), `LocalStorageController`(`GET /api/storage/local/**`, 서명만으로 허용 — 보안 체인의 `permitAll`, `Range` → 206, OpenAPI 밖). 업로드 API는 항상 등록되고 로컬 저장소 컨트롤러는 `loft.storage.kind=local`일 때 등록된다.
-- **업로드 흐름(판정 R8)**: 서버를 거친다. 서블릿 컨테이너가 multipart 본문을 먼저 디스크에 받고(파일 21MiB·요청 24MiB, 넘으면 `COM-413`), 유스케이스가 mp3 를 임시 파일로 복사하며 20MiB + 1 바이트에서 멈추고(`UPL-002`), mp3 검사·태그·용량 사전 검사 → 객체 쓰기 의도(`ObjectWriteJournal`) 독립 커밋 → 객체 저장 → 짧은 트랜잭션(주인 잠금 `lockOwner` 다음 의도 `claim`, 용량 재검사, 행 추가). 저장소 실패는 `UPL-008` 이고 행이 없다. 정리(스위퍼)가 의도를 먼저 가져갔으면 `claim` 이 모자라 `UPL-008`(TD-024). 실패한 업로드가 이미 저장한 객체는 바로 지우고, 못 지우면 대기열에 넣는다. 객체 키는 재사용하지 않는다(커버 키에 매번 새 `token`). 지운 업로드·바꾼 커버의 객체는 같은 트랜잭션에서 대기열에 들어가고 커밋 직후 그 요청의 키만 지운다. 남은 대기열은 스위퍼가 지우며, 살아 있는 행이 아직 가리키는 키는 지우지 않고 대기열에서만 뺀다.
+- **업로드 흐름(판정 R8)**: 서버를 거친다. 서블릿 컨테이너가 multipart 본문을 먼저 디스크에 받고(파일 21MiB·요청 24MiB, 넘으면 `COM-413`), 유스케이스가 mp3 를 임시 파일로 복사하며 20MiB + 1 바이트에서 멈추고(`UPL-002`), mp3 검사·태그·용량 사전 검사 → 객체 쓰기 의도(`ObjectWriteJournal`) 독립 커밋 → 객체 저장 → 짧은 트랜잭션(주인 잠금 `lockOwner` → 용량 재검사 → 행 추가·flush → 의도 `claim`; 커버 교체도 update·삭제 예약 뒤 claim). 저장소 실패는 `UPL-008` 이고 행이 없다. 정리(스위퍼)가 의도를 먼저 가져갔으면 `claim` 이 모자라 `UPL-008`(TD-024). 실패한 업로드가 이미 저장한 객체는 바로 지우고, 못 지우면 대기열에 넣는다. 객체 키는 재사용하지 않는다(커버 키에 매번 새 `token`). 지운 업로드·바꾼 커버의 객체는 같은 트랜잭션에서 대기열에 들어가고 커밋 직후 그 요청의 키만 지운다. 남은 대기열은 스위퍼가 지우며, 살아 있는 행이 아직 가리키는 키는 지우지 않고 대기열에서만 뺀다.
 
-M12 K1의 작은 이미지 객체 유스케이스 `upload-app.ImageObjects`는 `put`·트랜잭션 삭제 예약·bounded byte read를 제공하고 `ObjectStore.read`를 로컬/OCI 저장소가 구현한다. 문 사진 키는 `door-photos/<studioId>/<version>.png`이며 studio-infra가 이 유스케이스를 호출한다(`studio → upload`, 역방향 없음). `image_write_intents(object_key PK, started_at)`(V15, upload 소유, 이름은 롤백 호환으로 유지 TD-044)은 저장 전 독립 커밋하는 `ObjectWriteJournal`의 복구 저널이다. 문 사진만이 아니라 upload BC 가 저장하는 모든 객체(mp3, 커버, 문 사진)가 PUT 전에 의도를 남기고, 행을 커밋하는 트랜잭션이 `lockOwner` 뒤 `claim` 으로 지운다(못 가져오면 `UPL-008`). 성공 시 참조와 함께 원자적으로 지우고, 롤백 정리 실패는 기존 `ObjectRemovalSweeper`가 1시간 유예·`FOR UPDATE SKIP LOCKED`로 삭제 대기열에 옮긴다. 교체·삭제·반납·회수·탈퇴의 기존 객체 삭제 의도는 참조 변경과 같은 DB 트랜잭션에 기록한다(R20).
+M12 K1의 작은 이미지 객체와 객체 저장소는 `shared:storage`로 추출했다(PR A). upload BC와 `uploads` 테이블, 업로드 HTTP/API·오류 코드는 유지한다. PR B에서 나머지 upload BC를 library의 Track으로 옮긴다.
 
 ## 공유 커널 (`shared`)
 
-- 위치: Gradle 모듈 `apps/server/shared-kernel`, 패키지 `com.jeeklee.loft.shared..`. BC 모듈·`runnable:server` 안에는 `shared` 코드를 두지 않는다.
+- 위치: Gradle 모듈 `apps/server/shared/kernel`, 패키지 `com.jeeklee.loft.shared..` 중 `storage..`를 제외한 부분. `storage..`는 아래 공유 저장소 모듈에만 둔다. BC 모듈·`runnable:server` 안에는 `shared` 코드를 두지 않는다.
 - 담는 것: BC 를 가로지르는 원시 타입만 — 에러 모델(`shared.exception`: `ErrorCode`, `ErrorType`, `AbstractException` 과 9개 하위 예외(429 `TooManyRequestsException` 은 M4 S2, 413 `PayloadTooLargeException` 은 M5 P2, 503 `ServiceUnavailableException` 은 M5 P4), `ExceptionCreator`, `CommonErrorCode`), ID·값 객체 기반 타입, HTTP 속도 제한 표시 `shared.ratelimit.RateLimited`(어노테이션만. 집행은 조립 루트 `api.config.RateLimitInterceptor`). 비즈니스 로직은 두지 않는다.
 - 의존할 수 있는 것: JDK(와 컴파일 시 Lombok, 널 어노테이션 JSpecify)뿐. 어떤 BC 에도, `api`·`protocol` 에도, Spring·Jakarta·Jackson 에도 의존하지 않는다.
 - 의존할 수 있는 쪽: 모든 BC 와 `api`.
-- 강제: Gradle 컨벤션 `loft.shared-kernel`(프레임워크 제외, loft 모듈 의존 금지), `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 와 `BC_SLICES_RESPECT_CONTEXT_MAP`, 다른 모듈에 `shared` 클래스가 생기면 `ArchitectureTest.sharedPackageLivesOnlyInTheSharedKernelModule`·`everyClassLivesInTheModuleItsPackageNames`.
+- 강제: Gradle 컨벤션 `loft.shared-kernel`(프레임워크 제외, loft 모듈 의존 금지), `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 와 `BC_SLICES_RESPECT_CONTEXT_MAP`, 다른 모듈에 `shared` 클래스가 생기면 `ArchitectureTest.sharedPackageLivesInItsSharedModule`·`everyClassLivesInTheModuleItsPackageNames`.
+
+## 공유 저장소 (`shared:storage`)
+
+- 위치: `apps/server/shared/storage`, jar `loft-storage`, 패키지 `com.jeeklee.loft.shared.storage..`. BC가 아닌 Spring 인프라 모듈이며 `shared:kernel`·`shared:setting:database`에만 의존한다. `<bc>-infra`와 `runnable:server`에서만 사용한다(Gradle `loft.module-boundaries`, ArchUnit `STORAGE_IS_INFRASTRUCTURE`; domain/app/api/커널은 참조 금지).
+- 담는 것: `ObjectStore`·local/OCI 어댑터·설정, `SignedLocalObjects`·`LocalStorageController`, `ObjectWriteJournal`, `ObjectRemovalQueue`, `ImageObjects`, `ObjectRemovals`·`ObjectRemovalSweeper`, OCI instance-principal builder·PAR cleanup. BC의 형식 검사·quota·참조 정책은 담지 않는다.
+- `StoredObjectReferences.inUse(key)` SPI는 0개 이상 구현 빈을 받는다. 하나라도 true면 객체를 지우지 않고 대기열에서만 뺀다. upload-infra는 기존 `Upload.uploadOf(key)` → 행 조회 → `objectKeys().contains(key)`를 그대로 구현한다. 문 사진 키는 재사용하지 않으므로 studio 구현은 필요 없다.
+- V34는 `upload_object_removals` → `storage_object_removals`, `image_write_intents` → `storage_write_intents`와 PK·인덱스 이름만 바꾼다. `uploads`는 유지한다. 기록 → PUT → 참조 트랜잭션 claim, 실패 정리, 1시간 유예·100개 배치·`FOR UPDATE SKIP LOCKED`는 유지한다. 문 사진은 독립 기록 뒤 저널 행 잠금을 잡고 참조 커밋 때 confirm한다.
+- 경로 `/api/storage/local/**`(서명만으로 permitAll, Range 206, OpenAPI 밖), `loft.storage.*`·환경 변수, `loft.upload.removal-sweep-interval`(기본 10분), 키 `uploads/<owner>/<id>.mp3`·`covers/<id>-<token>.<ext>`·`door-photos/<studioId>/<version>.png`와 잠금 키는 그대로다.
 
 ## BC 가 아닌 최상위 패키지
 
@@ -212,7 +221,6 @@ graph LR
   admin --> identity
   admin --> playback
   studio --> identity
-  studio --> upload
   playback --> studio
   playback --> upload
   playback --> identity

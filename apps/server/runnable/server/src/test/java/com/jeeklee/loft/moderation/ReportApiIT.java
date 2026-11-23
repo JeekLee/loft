@@ -219,7 +219,7 @@ class ReportApiIT {
                 .containsEntry("door_photo_key", null)
                 .containsEntry("door_photo_version", 51L);
         assertThat(jdbc.queryForObject(
-                        "select count(*) from loft.upload_object_removals where object_key=?",
+                        "select count(*) from loft.storage_object_removals where object_key=?",
                         Integer.class,
                         "door-photos/test.png"))
                 .isEqualTo(1);

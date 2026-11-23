@@ -9,7 +9,7 @@ dependencies {
     implementation(libs.spring.security.crypto)
     // StudioMembers reads names and tags through identity's application layer (CONTEXT_MAP: studio -> identity).
     implementation(project(":identity:identity-app"))
-    implementation(project(":upload:upload-app"))
+    implementation(project(":shared:storage"))
     implementation(project(":social:social-app"))
     implementation(libs.jackson.databind)
 }
