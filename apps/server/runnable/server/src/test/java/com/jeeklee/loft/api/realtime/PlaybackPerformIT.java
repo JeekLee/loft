@@ -98,7 +98,7 @@ class PlaybackPerformIT {
 
     ItemView song(StudioTestClient c, int frames, boolean perform) {
         var upload = uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.MemberId(c.selfId),
+                new com.jeeklee.loft.upload.domain.model.common.MemberId(c.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(frames)),
                 "song.mp3",
                 new UploadMeta("song"),

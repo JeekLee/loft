@@ -65,7 +65,7 @@ class LibraryPersistenceIT {
         assertThat(countVersion("library_item", itemsVersion)).isEqualTo(1000);
         assertThat(countVersion("library_membership", membershipsVersion)).isEqualTo(200000);
         var upload = uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.MemberId(owner.toString()),
+                new com.jeeklee.loft.upload.domain.model.common.MemberId(owner.toString()),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(100)),
                 "new.mp3",
                 new UploadMeta("new upload"),

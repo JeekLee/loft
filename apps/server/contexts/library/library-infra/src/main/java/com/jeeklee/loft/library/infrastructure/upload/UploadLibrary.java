@@ -2,7 +2,7 @@ package com.jeeklee.loft.library.infrastructure.upload;
 
 import com.jeeklee.loft.library.application.port.LibraryUploads;
 import com.jeeklee.loft.upload.application.service.UploadQueries;
-import com.jeeklee.loft.upload.domain.model.MemberId;
+import com.jeeklee.loft.upload.domain.model.common.MemberId;
 import java.util.*;
 import org.springframework.stereotype.Component;
 

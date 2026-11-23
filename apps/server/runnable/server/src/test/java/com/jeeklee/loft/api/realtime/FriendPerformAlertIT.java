@@ -143,7 +143,7 @@ class FriendPerformAlertIT {
 
     ItemView perform() throws Exception {
         var upload = uploads.upload(
-                new com.jeeklee.loft.upload.domain.model.MemberId(singer.selfId),
+                new com.jeeklee.loft.upload.domain.model.common.MemberId(singer.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(2300)),
                 "song.mp3",
                 new UploadMeta("song"),

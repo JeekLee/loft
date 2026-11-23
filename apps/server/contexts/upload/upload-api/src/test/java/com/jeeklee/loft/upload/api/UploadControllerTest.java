@@ -82,7 +82,7 @@ class UploadControllerTest {
         assertThat(body).isNotNull();
         assertThat(body.hasCover()).isTrue();
         assertThat(body.coverUrl()).isNull();
-        assertThat(uploads.byOwner(new com.jeeklee.loft.upload.domain.model.MemberId(LUNA.getName())))
+        assertThat(uploads.byOwner(new com.jeeklee.loft.upload.domain.model.common.MemberId(LUNA.getName())))
                 .hasSize(1);
 
         UploadResponse replaced =

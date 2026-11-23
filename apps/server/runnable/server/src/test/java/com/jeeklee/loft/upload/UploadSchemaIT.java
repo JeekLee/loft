@@ -7,7 +7,7 @@ import com.jeeklee.loft.upload.application.repository.UploadRepository;
 import com.jeeklee.loft.upload.application.service.UploadMeta;
 import com.jeeklee.loft.upload.application.service.UploadService;
 import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
-import com.jeeklee.loft.upload.domain.model.MemberId;
+import com.jeeklee.loft.upload.domain.model.common.MemberId;
 import java.io.ByteArrayInputStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

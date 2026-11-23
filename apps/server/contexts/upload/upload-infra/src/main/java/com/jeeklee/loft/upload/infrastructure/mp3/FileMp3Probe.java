@@ -2,7 +2,7 @@ package com.jeeklee.loft.upload.infrastructure.mp3;
 
 import com.jeeklee.loft.upload.application.port.Mp3Probe;
 import com.jeeklee.loft.upload.application.port.ProbedMp3;
-import com.jeeklee.loft.upload.domain.model.AudioFacts;
+import com.jeeklee.loft.upload.domain.model.upload.AudioFacts;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;

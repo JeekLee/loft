@@ -9,11 +9,11 @@ import com.jeeklee.loft.playback.domain.model.UploadId;
 import com.jeeklee.loft.upload.application.service.UploadQueries;
 import com.jeeklee.loft.upload.application.testing.FakeObjectStore;
 import com.jeeklee.loft.upload.application.testing.InMemoryUploadRepository;
-import com.jeeklee.loft.upload.domain.model.AudioFacts;
-import com.jeeklee.loft.upload.domain.model.Cover;
-import com.jeeklee.loft.upload.domain.model.CoverFormat;
-import com.jeeklee.loft.upload.domain.model.Upload;
-import com.jeeklee.loft.upload.domain.model.UploadTitle;
+import com.jeeklee.loft.upload.domain.model.upload.AudioFacts;
+import com.jeeklee.loft.upload.domain.model.upload.Cover;
+import com.jeeklee.loft.upload.domain.model.upload.CoverFormat;
+import com.jeeklee.loft.upload.domain.model.upload.Upload;
+import com.jeeklee.loft.upload.domain.model.upload.UploadTitle;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -65,8 +65,8 @@ class UploadAdaptersTest {
 
     private Upload upload(String id, Cover cover) {
         return Upload.create(
-                new com.jeeklee.loft.upload.domain.model.UploadId(id),
-                new com.jeeklee.loft.upload.domain.model.MemberId(LUNA),
+                new com.jeeklee.loft.upload.domain.model.upload.UploadId(id),
+                new com.jeeklee.loft.upload.domain.model.common.MemberId(LUNA),
                 UploadTitle.of("노래"),
                 new AudioFacts(61_000, 576, 1000),
                 1_000,

@@ -1,8 +1,8 @@
 package com.jeeklee.loft.upload.application.service;
 
-import com.jeeklee.loft.upload.domain.model.MemberId;
-import com.jeeklee.loft.upload.domain.model.Upload;
-import com.jeeklee.loft.upload.domain.model.UploadId;
+import com.jeeklee.loft.upload.domain.model.common.MemberId;
+import com.jeeklee.loft.upload.domain.model.upload.Upload;
+import com.jeeklee.loft.upload.domain.model.upload.UploadId;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 

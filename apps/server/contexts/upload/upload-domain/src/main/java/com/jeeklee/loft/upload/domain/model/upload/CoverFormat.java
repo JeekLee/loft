@@ -1,4 +1,4 @@
-package com.jeeklee.loft.upload.domain.model;
+package com.jeeklee.loft.upload.domain.model.upload;
 
 import java.util.Optional;
 

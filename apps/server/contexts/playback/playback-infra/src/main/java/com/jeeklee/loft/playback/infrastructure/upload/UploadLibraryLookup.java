@@ -20,7 +20,7 @@ public class UploadLibraryLookup implements UploadLookup {
 
     @Override
     public Optional<UploadRef> find(UploadId uploadId) {
-        return queries.find(new com.jeeklee.loft.upload.domain.model.UploadId(uploadId.value()))
+        return queries.find(new com.jeeklee.loft.upload.domain.model.upload.UploadId(uploadId.value()))
                 .map(UploadLibraryLookup::ref);
     }
 

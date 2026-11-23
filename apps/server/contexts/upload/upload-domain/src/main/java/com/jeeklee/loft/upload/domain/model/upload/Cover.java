@@ -1,4 +1,4 @@
-package com.jeeklee.loft.upload.domain.model;
+package com.jeeklee.loft.upload.domain.model.upload;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.upload.domain.exception.UploadErrorCode;
