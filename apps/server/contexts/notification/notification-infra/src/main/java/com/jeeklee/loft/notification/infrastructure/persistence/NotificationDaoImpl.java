@@ -1,7 +1,7 @@
 package com.jeeklee.loft.notification.infrastructure.persistence;
 
 import com.jeeklee.loft.notification.application.dao.NotificationDao;
-import com.jeeklee.loft.notification.domain.model.Notification;
+import com.jeeklee.loft.notification.domain.model.notification.Notification;
 import java.time.Instant;
 import java.util.*;
 import org.jspecify.annotations.Nullable;

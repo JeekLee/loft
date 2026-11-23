@@ -1,4 +1,4 @@
-package com.jeeklee.loft.notification.domain.model;
+package com.jeeklee.loft.notification.domain.model.notification;
 
 public enum NotificationKind {
     STUDIO_APPROVED,
