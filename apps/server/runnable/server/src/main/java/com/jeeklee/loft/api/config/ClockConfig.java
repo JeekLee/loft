@@ -21,10 +21,10 @@ public class ClockConfig {
         return Clock.systemUTC();
     }
 
-    @Bean("gatheringClock")
+    @Bean("studioEventClock")
     @Fallback
     @Profile("!e2e")
-    Clock gatheringClock(ObjectProvider<Clock> clocks) {
+    Clock studioEventClock(ObjectProvider<Clock> clocks) {
         // Resolve on use: Spring test bean replacement can occur after this factory is instantiated.
         return new Clock() {
             @Override

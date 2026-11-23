@@ -1,5 +1,6 @@
 # ADR-0033: Social absorbs messages and user-to-user blocking
 
+- Partly superseded by [ADR-0034](0034-studio-absorbs-gathering.md): hall events removed; studio owns StudioEvent and partners with social through ports. Earlier policy and wire contracts remain in force.
 - Status: Accepted (2026-11-23)
 - References: ADR-0011, ADR-0024, ADR-0028, ADR-0030, ADR-0032
 

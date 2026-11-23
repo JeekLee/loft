@@ -48,10 +48,6 @@ include(
     "notification:notification-app",
     "notification:notification-api",
     "notification:notification-infra",
-    "gathering:gathering-domain",
-    "gathering:gathering-app",
-    "gathering:gathering-infra",
-    "gathering:gathering-api",
     "runnable:server",
 )
 

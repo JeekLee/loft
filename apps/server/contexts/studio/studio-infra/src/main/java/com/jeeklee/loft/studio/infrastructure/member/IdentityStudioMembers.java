@@ -42,6 +42,13 @@ public class IdentityStudioMembers implements StudioMembers {
     }
 
     @Override
+    public boolean onboarded(MemberId member) {
+        return users.findById(new UserId(member.value()))
+                .filter(User::onboarded)
+                .isPresent();
+    }
+
+    @Override
     public boolean exists(MemberId member) {
         return users.findById(new UserId(member.value())).isPresent();
     }

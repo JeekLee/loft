@@ -8,13 +8,13 @@
 
 ## BC 목록
 
-BC 목록은 13개다(모듈을 가진 BC 12개와 관리자 유스케이스 패키지 `admin`; BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
+BC 목록은 12개다(모듈을 가진 BC 11개와 관리자 유스케이스 패키지 `admin`; BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
 
 | BC | 담당 |
 |---|---|
 | `identity` | 계정, Google 로그인, 닉네임(`이름#1234`), 사용자 역할(관리자 권한), 세션·온보딩 게이트 |
 | `world` | 건물, 층, 위치, 작업실 디자인의 지도 선택·원자적 재배치 |
-| `studio` | 작업실, 분양(신청·승인·회수·반납), 잠금, 문 꾸밈, 단골·입장 금지, 디자인 선택·저장·권한 |
+| `studio` | 작업실, 분양(신청·승인·회수·반납), 잠금, 문 꾸밈, 단골·입장 금지, 디자인 선택·저장·권한, 작업실 이벤트·일정·모더레이션·90일 보관 |
 | `playback` | 큐·큐 권한, 재생 타임라인, perform |
 | `upload` | 사용자별 mp3 업로드(커버·용량), 작은 이미지 객체, 객체 저장소 |
 | `voice` | LiveKit 입장 토큰, 참가자 제거(구독 강제는 발화자 브라우저의 발행자 쪽 구독 권한, ADR-0014) |
@@ -24,7 +24,6 @@ BC 목록은 13개다(모듈을 가진 BC 12개와 관리자 유스케이스 패
 | `social` | 친구 신청·관계·설정, 쪽지, 사용자 간 차단, 개인 음소거(클라이언트만) |
 | `notification` | 사용자 알림함·읽음·30일 보관 |
 | `bulletin` | 1층 게시판 공지, 사용자별 공지 확인 시각 |
-| `gathering` | 작업실·홀 이벤트, 일정·모더레이션·90일 보관 |
 
 ## 허용 의존 방향
 
@@ -33,7 +32,7 @@ BC 목록은 13개다(모듈을 가진 BC 12개와 관리자 유스케이스 패
 | BC | 의존할 수 있는 BC |
 |---|---|
 | `admin` | `studio`, `identity`, `playback` |
-| `studio` | `identity`, `upload` |
+| `studio` | `identity`, `upload`, `social` |
 | `playback` | `studio`, `upload`, `identity`, `world` |
 | `voice` | `world`, `studio` |
 | `moderation` | `identity`, `studio` |
@@ -44,7 +43,6 @@ BC 목록은 13개다(모듈을 가진 BC 12개와 관리자 유스케이스 패
 | `library` | `playback`, `upload` |
 | `social` | `identity`, `studio`, `moderation` |
 | `notification` | `identity`, `studio`, `social`, `playback` |
-| `gathering` | `identity`, `studio`, `social` |
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
@@ -63,12 +61,11 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `<bc>-api` | `shared-kernel`, 자기 `-app`·`-domain`, 자기 `-infra`(`runtimeOnly`/`testRuntimeOnly` 만) |
 | `runnable:server` | `shared-kernel`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `setting:*`, `protocol` | 없음 |
-| `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `identity-app`, `upload-app` |
+| `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `identity-app`, `upload-app`, `social-app` |
 | `moderation-infra` | `shared-kernel`, `moderation-app`, `moderation-domain`, `setting:database`, `identity-app`, `studio-app` |
 | `library-infra` | `shared-kernel`, `library-app`, `library-domain`, `setting:database`, `playback-app`, `upload-app` |
 | `social-infra` | `shared-kernel`, `social-app`, `social-domain`, `setting:database`, `identity-app`, `studio-app`, `moderation-app` |
 | `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
-| `gathering-infra` | `shared-kernel`, `setting:database`, `gathering-app`, `gathering-domain`, `identity-app`, `studio-app`, `social-app` |
 
 ## identity (M1 에서 구현)
 
@@ -104,9 +101,17 @@ M18 디자인 적용([ADR-0026](adr/0026-studio-designs.md)): 선택·저장·�
 
 ## studio (M4 S2 에서 구현)
 
-허용 방향 `studio → identity`, `studio → upload`(M12 K1, R5). 문 사진 저장 포트 `DoorPhotoStore`는 studio-infra가 upload-app의 `ImageObjects`로 구현한다. 객체 삭제 의도는 작업실 변경과 같은 트랜잭션에서 upload의 기존 삭제 대기열에 기록한다(R20). upload의 `image_write_intents`는 저장 전 독립 커밋하고 참조 저장과 함께 지워, 롤백 정리 실패도 sweeper가 1시간 유예 뒤 복구한다. 사용자는 studio 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 신청자·주인 이름이 필요해지면(M4 S3) `studio-app` 에 포트를 두고 `studio-infra` 가 `identity-app` 으로 구현한다. 세부는 계획 `docs/superpowers/plans/2026-11-05-m4-studios.md` S2.
+### StudioEvent (ADR-0034)
 
-- **모듈** `:studio:studio-domain`(→ `shared-kernel`), `:studio:studio-app`(→ 자기 domain, `shared-kernel`), `:studio:studio-infra`(→ 자기 app·domain, `setting:database`, `identity-app`, `upload-app`, `spring-security-crypto`), `:studio:studio-api`(S3 가 HTTP 를 채운다. 지금은 `runtimeOnly(studio-infra)` 로 infra 를 실행 클래스패스에 올리는 얇은 모듈). `runnable:server → studio-api`.
+작업실 이벤트는 `studio.domain.model.event.StudioEvent`이며 홀 이벤트는 제거했다. 기존 네 studio 모듈에 도메인·유스케이스·영속성·API를 통합하고 gathering 네 모듈을 삭제했다. 장소/회원 mirror와 `GatheringVenues`·`StudioGatheringVenues`·`GatheringMembers`·`IdentityGatheringMembers`는 제거하고 `StudioQueries`, `StudioId`, `MemberId`, `StudioMembers.onboarded`를 쓴다. 공개 장소 id는 studio의 활성 PUBLIC 디렉터리에서 읽는다.
+
+`studio → social`은 studio-app의 `StudioEventFriends`, `StudioEventInvitationSender`(delivered count), `StudioEventInvitationRedactor` 포트를 studio-infra가 social-app으로 구현한다. `social → studio`는 기존 친구 작업실/쪽지 장소 메타데이터 조회를 유지한다. 각 app은 자기 domain만 의존하므로 양방향 BC 파트너십에도 Gradle 모듈은 비순환이며 Spring 시작과 IT로 bean cycle이 없음을 확인한다. 생성 커밋 뒤 독립 수신자 트랜잭션으로 초대를 보내고 TAKEDOWN은 같은 트랜잭션에서 redact한다. 기존 lock 키·순서·이벤트 시점·AFTER_COMMIT push를 유지한다.
+
+V33은 `gathering` → `studio_event` 및 그 제약/인덱스 이름만 바꾼다. HTTP gathering 경로, OpenAPI schema 이름과 JSON, protobuf, GTH-xxx, feature flags, `GATHERING_INVITE`, `message.gathering_id`는 고정 외부 계약이다. social은 opaque id만 보관하고 이벤트 상태나 테이블에 의존하지 않는다.
+
+허용 방향 `studio → identity`, `studio → upload`, `studio → social`(M12 K1, R5). 문 사진 저장 포트 `DoorPhotoStore`는 studio-infra가 upload-app의 `ImageObjects`로 구현한다. 객체 삭제 의도는 작업실 변경과 같은 트랜잭션에서 upload의 기존 삭제 대기열에 기록한다(R20). upload의 `image_write_intents`는 저장 전 독립 커밋하고 참조 저장과 함께 지워, 롤백 정리 실패도 sweeper가 1시간 유예 뒤 복구한다. 사용자는 studio 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 신청자·주인 이름이 필요해지면(M4 S3) `studio-app` 에 포트를 두고 `studio-infra` 가 `identity-app` 으로 구현한다. 세부는 계획 `docs/superpowers/plans/2026-11-05-m4-studios.md` S2.
+
+- **모듈** `:studio:studio-domain`(→ `shared-kernel`), `:studio:studio-app`(→ 자기 domain, `shared-kernel`), `:studio:studio-infra`(→ 자기 app·domain, `setting:database`, `identity-app`, `upload-app`, `social-app`, `spring-security-crypto`), `:studio:studio-api`(S3 가 HTTP 를 채운다. 지금은 `runtimeOnly(studio-infra)` 로 infra 를 실행 클래스패스에 올리는 얇은 모듈). `runnable:server → studio-api`.
 - **domain** `studio.domain`(불변 record, `@CheckReturnValue`): `Studio`(분양 애그리거트: 종류·층·칸·이름·소개·주인 단일 필드·잠금 해시·`lockVersion`·상태), `StudioApplication`(`PENDING`→`APPROVED`|`REJECTED`), 값 객체(`StudioId`, `MemberId`, `ApplicationId`, `FloorNumber`, `SlotNumber`, `FloorSlot`, `StudioName`, `StudioIntro`, `Reason`, `StudioPassword`), 순수 도메인 서비스 `SlotAllocator`(가장 낮은 층의 가장 작은 빈 칸, 다 차면 다음 층; UI의 미분양 칸 표시는 “비어있음”), `StudioErrorCode`(`STU-`).
 - **application** `studio.application`: 포트 `repository.StudioRepository`·`StudioApplicationRepository`·`StudioFloorRepository`(애그리거트마다 하나), `port.PasswordHasher`, `port.StudioRandomPort`. 유스케이스 `StudioApplicationService.submit`, `StudioAllocationService.approve/reject/revoke/returnStudio/rename/lock/unlock`(승인은 `studio_floor` 2층 행 `FOR UPDATE` 로 직렬화), `StudioQueries.directory/floors/mine/pendingApplications/allocated`, `StudioAccessService.checkPassword`(액터 밖 BCrypt, (작업실, 사용자)당 10분에 5번 실패 후 `RateLimited`, 메모리 카운터). 이벤트 `event.*`(`StudioApplicationSubmitted`·`Approved`·`Rejected`, `StudioAllocated`, `StudioRevoked`, `StudioReturned`, `FloorAdded`, `StudioRenamed`, `StudioLockChanged`)는 트랜잭션 안에서 발행하고 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(ADR-0003).
 - **infrastructure** `studio.infrastructure`: 테이블 `studio_floor`(2층 시드), `studio`(공개 작업실 2행 시드, 부분 유니크 `(floor, slot)`·`owner_id` WHERE `status='ALLOCATED'`), `studio_application`(부분 유니크 `applicant_id` WHERE `PENDING`), `StudioJpaConfig`, JPA 엔티티·손 매퍼·`*RepositoryImpl`, `crypto.BCryptPasswordHasher`(SHA-256 → Base64 → BCrypt, 72바이트 한계 때문), `random.StudioSecureRandomAdapter`.
@@ -185,7 +190,7 @@ M12 K1의 작은 이미지 객체 유스케이스 `upload-app.ImageObjects`는 `
 
 ## BC 가 아닌 최상위 패키지
 
-BC 슬라이스는 위 **12개 BC 패키지 + `admin` + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
+BC 슬라이스는 위 **11개 BC 패키지 + `admin` + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
 아래 두 패키지는 BC 가 아니며 BC 슬라이스 규칙(`BC_SLICES_RESPECT_CONTEXT_MAP`) 밖에 있다. 여기에 BC 코드를 두지 않는다.
 
 | 패키지 | 무엇 | 이 패키지가 의존할 수 있는 것 | 이 패키지를 의존할 수 있는 것 |
@@ -229,9 +234,7 @@ graph LR
   notification --> studio
   notification --> social
   notification --> playback
-  gathering --> identity
-  gathering --> studio
-  gathering --> social
+  studio --> social
 ```
 
 ## M6 웹 오디오와 무대 연결
@@ -294,9 +297,5 @@ M20b WA removes the launched web gates for friends, bag library, studio playlist
 
 M20b WB: 웹 작업실·재생·작업실 관리 화면과 문 꾸밈은 항상 제공한다. 해당 웹 플래그와 OFF 전용 문 스프라이트는 제거했다(TD-037). `ClientFeatures`는 LiveKit 설정 게이트 `voice`와 음성·브라우저 능력 게이트 `perform`만 가진다. SoundCloud 대체 경로와 `/settings?tab=studio` 재지정·`#my-uploads` 앵커는 유지한다.
 
-
-## gathering
-
-ADR-0032. 모듈 `:gathering:gathering-{domain,app,infra,api}`. gathering-infra → identity-app, studio-app, social-app. `gathering → social`은 생성 커밋 뒤 `GatheringInvitations.send`로 초대를 전달하고 TAKEDOWN 트랜잭션에서 `redact`로 본문을 지운다. social의 쪽지는 gathering id만 보관하며 역방향 의존이나 FK가 없다.
 
 M23 R28 uses the existing `notification → social` edge for `MessagesRedacted`: a BEFORE_COMMIT consumer in `notification.infrastructure.social.MessageRedactionSource` neutralizes MESSAGE_RECEIVED previews whose lastMessageId was taken down and pushes their upserts after commit. It creates no item or new notification kind; retained rows are redacted even while the messages flag is off.

@@ -40,7 +40,7 @@ class MessageFeatureFlagIT {
     org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Autowired
-    com.jeeklee.loft.gathering.application.service.GatheringCreation gatheringCreation;
+    com.jeeklee.loft.studio.application.service.StudioEventCreation gatheringCreation;
 
     @Autowired
     com.jeeklee.loft.studio.application.service.StudioApplicationService applications;
@@ -52,7 +52,7 @@ class MessageFeatureFlagIT {
     java.time.Clock clock;
 
     @Autowired
-    com.jeeklee.loft.social.application.service.GatheringInvitations invitations;
+    com.jeeklee.loft.social.application.service.StudioEventInvitations invitations;
 
     @Test
     void takedownAlsoRedactsRetainedInboxRowsWhileMessagesAreOff() {
@@ -109,9 +109,9 @@ class MessageFeatureFlagIT {
                 owner.id(),
                 studio,
                 false,
-                new com.jeeklee.loft.gathering.application.service.GatheringCommand(
+                new com.jeeklee.loft.studio.application.service.StudioEventCommand(
                         "공연",
-                        com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind.PERFORMANCE,
+                        com.jeeklee.loft.studio.domain.model.event.StudioEventKind.PERFORMANCE,
                         "",
                         java.time.LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Seoul")))
                                 .plusDays(1),

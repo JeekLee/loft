@@ -161,7 +161,7 @@ final class StudioEntryRequests {
             ParticipantId user,
             ConnectionId connection,
             String id,
-            com.jeeklee.loft.gathering.application.service.GatheringService gatherings,
+            com.jeeklee.loft.studio.application.service.StudioEventService gatherings,
             Consumer<WorldCommand> send,
             Consumer<ErrorCode> refused,
             Runnable busy) {
@@ -171,7 +171,7 @@ final class StudioEntryRequests {
                 () -> {
                     var target = gatherings.studioToVisit(id);
                     if (target.isEmpty()) {
-                        refused.accept(com.jeeklee.loft.gathering.domain.exception.GatheringErrorCode.NOT_VISITABLE);
+                        refused.accept(com.jeeklee.loft.studio.domain.exception.StudioEventErrorCode.NOT_VISITABLE);
                         return null;
                     }
                     String studio = target.orElseThrow();
