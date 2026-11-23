@@ -1,21 +1,21 @@
-package com.jeeklee.loft.moderation.domain.model;
+package com.jeeklee.loft.social.domain.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
-import com.jeeklee.loft.moderation.domain.model.block.Block;
-import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.BadRequestException;
 import com.jeeklee.loft.shared.exception.ConflictException;
+import com.jeeklee.loft.social.domain.exception.BlockErrorCode;
+import com.jeeklee.loft.social.domain.model.block.Block;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class BlockTest {
 
-    static final MemberId ALICE = new MemberId("0190f5a0-0000-7000-8000-000000000001");
-    static final MemberId BOB = new MemberId("0190f5a0-0000-7000-8000-000000000002");
+    static final UserId ALICE = UserId.of("0190f5a0-0000-7000-8000-000000000001");
+    static final UserId BOB = UserId.of("0190f5a0-0000-7000-8000-000000000002");
     static final Instant NOW = Instant.parse("2026-11-05T10:00:00Z");
 
     @Test
@@ -34,7 +34,7 @@ class BlockTest {
         assertThatThrownBy(() -> Block.of(ALICE, ALICE, 0, NOW))
                 .isInstanceOf(BadRequestException.class)
                 .extracting(e -> ((AbstractException) e).errorCode())
-                .isEqualTo(ModerationErrorCode.CANNOT_BLOCK_SELF);
+                .isEqualTo(BlockErrorCode.CANNOT_BLOCK_SELF);
     }
 
     @Test
@@ -43,7 +43,7 @@ class BlockTest {
         assertThatThrownBy(() -> Block.of(ALICE, BOB, Block.MAX_PER_BLOCKER, NOW))
                 .isInstanceOf(ConflictException.class)
                 .extracting(e -> ((AbstractException) e).errorCode())
-                .isEqualTo(ModerationErrorCode.BLOCK_LIMIT_REACHED);
+                .isEqualTo(BlockErrorCode.BLOCK_LIMIT_REACHED);
         assertThat(Block.MAX_PER_BLOCKER).isEqualTo(200);
     }
 

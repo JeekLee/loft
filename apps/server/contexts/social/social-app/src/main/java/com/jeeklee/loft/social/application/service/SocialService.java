@@ -3,6 +3,7 @@ package com.jeeklee.loft.social.application.service;
 import static com.jeeklee.loft.social.domain.exception.SocialErrorCode.*;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.social.application.dao.BlockDao;
 import com.jeeklee.loft.social.application.event.*;
 import com.jeeklee.loft.social.application.port.*;
 import com.jeeklee.loft.social.application.repository.SocialRepository;
@@ -25,7 +26,7 @@ public class SocialService implements FriendVisits {
     private final SocialRepository repo;
     private final com.jeeklee.loft.social.application.dao.SocialDao reads;
     private final SocialMembers members;
-    private final SocialBlocks blocks;
+    private final BlockDao blocks;
     private final FriendStudios studios;
     private final FriendPresence presence;
     private final FriendNotifier notifier;
@@ -43,7 +44,7 @@ public class SocialService implements FriendVisits {
             SocialRepository repo,
             com.jeeklee.loft.social.application.dao.SocialDao reads,
             SocialMembers members,
-            SocialBlocks blocks,
+            BlockDao blocks,
             FriendStudios studios,
             FriendPresence presence,
             FriendNotifier notifier,
@@ -111,7 +112,7 @@ public class SocialService implements FriendVisits {
     private UserId visibleTarget(UserId me, @Nullable UserId id, @Nullable String handle) {
         Optional<UserId> resolved = members.resolve(id, handle);
         UserId target = resolved.orElse(MISSING_TARGET);
-        boolean blocked = blocks.eitherWay(me, target);
+        boolean blocked = blocks.existsEitherWay(me, target);
         if (resolved.isEmpty() || blocked) throw ExceptionCreator.create(USER_NOT_FOUND);
         return target;
     }
@@ -186,7 +187,7 @@ public class SocialService implements FriendVisits {
         events.publishEvent(new FriendshipEnded(me, other));
         notifyAfter(Set.of(me, other), FriendNotifier.Kind.UNFRIENDED);
     }
-    /** Joins the publishing moderation transaction: a rolled-back block leaves social intact. */
+    /** Joins the block transaction after the block lock: rollback also restores friendships and requests. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void blocked(UserId a, UserId b) {
         repo.lock();
@@ -230,7 +231,7 @@ public class SocialService implements FriendVisits {
         // Privacy: even if a legacy row survives, never query presence for a blocked/nonexistent friend.
         Set<UserId> visible = new LinkedHashSet<>();
         ids.forEach(id -> {
-            if (members.find(id).isPresent() && !blocks.eitherWay(me, id)) visible.add(id);
+            if (members.find(id).isPresent() && !blocks.existsEitherWay(me, id)) visible.add(id);
         });
         Instant now = clock.instant();
         locations.entrySet().removeIf(e -> !e.getValue().at().plusSeconds(5).isAfter(now));
@@ -257,7 +258,7 @@ public class SocialService implements FriendVisits {
         for (var r : reads.requests(me)) {
             boolean outgoing = r.requester().equals(me);
             UserId other = outgoing ? r.addressee() : r.requester();
-            if (blocks.eitherWay(me, other)) continue;
+            if (blocks.existsEitherWay(me, other)) continue;
             members.find(other).ifPresent(user -> {
                 var row = new SocialView.Request(user, r.createdAt());
                 if (outgoing) sent.add(row);
@@ -316,7 +317,7 @@ public class SocialService implements FriendVisits {
     @Transactional(readOnly = true)
     public FriendVisits.Result studioToVisit(UserId me, UserId friendId) {
         if (!reads.friends(me).contains(friendId)
-                || blocks.eitherWay(me, friendId)
+                || blocks.existsEitherWay(me, friendId)
                 || members.find(friendId).isEmpty()) return new FriendVisits.Refused(FriendVisits.Refusal.NOT_FRIEND);
         return studios.allocated(friendId)
                 .<FriendVisits.Result>map(s -> new FriendVisits.Studio(s.id()))

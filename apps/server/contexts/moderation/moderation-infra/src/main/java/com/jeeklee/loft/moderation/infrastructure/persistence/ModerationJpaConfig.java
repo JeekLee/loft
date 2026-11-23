@@ -6,6 +6,6 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 /** Registers moderation's JPA entities and Spring Data repositories (per-BC convention, {@code IdentityJpaConfig}). */
 @Configuration(proxyBeanMethods = false)
-@EntityScan(basePackageClasses = BlockJpaEntity.class)
-@EnableJpaRepositories(basePackageClasses = JpaBlockRepository.class)
+@EntityScan(basePackageClasses = ReportJpaEntity.class)
+@EnableJpaRepositories(basePackageClasses = JpaReportRepository.class)
 class ModerationJpaConfig {}

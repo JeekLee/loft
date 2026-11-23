@@ -94,7 +94,7 @@ public final class ArchitectureRules {
             Map.entry("bulletin", Set.of("identity")),
             Map.entry("library", Set.of("playback", "upload")),
             Map.entry("notification", Set.of("identity", "studio", "social", "playback", "message")),
-            Map.entry("social", Set.of("identity", "studio", "moderation")),
+            Map.entry("social", Set.of("identity", "studio")),
             Map.entry("message", Set.of("identity", "social", "moderation")),
             Map.entry("gathering", Set.of("identity", "studio", "social", "message")),
             Map.entry("identity", Set.of()));

@@ -1,14 +1,14 @@
-package com.jeeklee.loft.moderation;
+package com.jeeklee.loft.social;
 
-import static com.jeeklee.loft.moderation.ModerationItSupport.assertCode;
-import static com.jeeklee.loft.moderation.ModerationItSupport.assertRetryAfterWithin;
+import static com.jeeklee.loft.social.BlockItSupport.assertCode;
+import static com.jeeklee.loft.social.BlockItSupport.assertRetryAfterWithin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.moderation.ModerationItSupport.Login;
-import com.jeeklee.loft.moderation.application.service.BlockService;
+import com.jeeklee.loft.social.BlockItSupport.Login;
+import com.jeeklee.loft.social.application.service.BlockService;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import java.net.http.HttpResponse;
@@ -52,13 +52,19 @@ class BlockApiIT {
     @Autowired
     BlockService blocks;
 
+    @Autowired
+    com.jeeklee.loft.social.application.repository.SocialRepository social;
+
+    @Autowired
+    org.springframework.transaction.PlatformTransactionManager transactions;
+
     LoftHttp http;
-    ModerationItSupport support;
+    BlockItSupport support;
 
     @BeforeEach
     void client() {
         http = new LoftHttp(port);
-        support = new ModerationItSupport(http, users);
+        support = new BlockItSupport(http, users);
     }
 
     @Test
@@ -113,6 +119,49 @@ class BlockApiIT {
         assertThat(delete(alice, UUID.randomUUID().toString()).statusCode()).isEqualTo(204);
         assertThat(JSON.readTree(http.get("/api/me/blocks", alice.session()).body()))
                 .hasSize(1);
+    }
+
+    @Test
+    void rolledBackBlockRestoresFriendshipAndRequests() {
+        Login alice = support.login("alice@example.com", "Alice");
+        Login bob = support.login("bob@example.com", "Bobby");
+        var a = com.jeeklee.loft.social.domain.model.common.UserId.of(alice.id());
+        var b = com.jeeklee.loft.social.domain.model.common.UserId.of(bob.id());
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        tx.executeWithoutResult(status -> {
+            social.lock();
+            social.befriend(a, b, Instant.parse("2026-01-01T00:00:00Z"));
+            social.request(new com.jeeklee.loft.social.domain.model.request.FriendRequest(
+                    a,
+                    b,
+                    com.jeeklee.loft.social.domain.model.request.FriendRequest.Status.PENDING,
+                    Instant.parse("2026-01-01T00:00:00Z")));
+        });
+        tx.executeWithoutResult(status -> {
+            blocks.block(a, b);
+            assertThat(social.friends(a)).isEmpty();
+            assertThat(social.requests(a)).isEmpty();
+            assertThat(blockRows()).isEqualTo(1);
+            status.setRollbackOnly();
+        });
+        assertThat(blockRows()).isZero();
+        assertThat(social.friends(a)).containsExactly(b);
+        assertThat(social.requests(a)).hasSize(1);
+    }
+
+    @Test
+    void uppercaseTargetIdsAreAcceptedAndNormalized() throws Exception {
+        Login alice = support.login("alice@example.com", "Alice");
+        Login bob = support.login("bob@example.com", "Bobby");
+        String uppercase = bob.id().toUpperCase(java.util.Locale.ROOT);
+        assertThat(put(alice, uppercase).statusCode()).isEqualTo(204);
+        assertThat(JSON.readTree(http.get("/api/me/blocks", alice.session()).body())
+                        .get(0)
+                        .get("userId")
+                        .asText())
+                .isEqualTo(bob.id());
+        assertThat(delete(alice, uppercase).statusCode()).isEqualTo(204);
+        assertThat(blockRows()).isZero();
     }
 
     @Test

@@ -1,6 +1,6 @@
-package com.jeeklee.loft.moderation.api.response;
+package com.jeeklee.loft.social.api;
 
-import com.jeeklee.loft.moderation.application.service.BlockedMember;
+import com.jeeklee.loft.social.application.service.BlockedMember;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
@@ -32,7 +32,7 @@ public record BlockedUserResponse(
 
     public static BlockedUserResponse of(BlockedMember member) {
         return new BlockedUserResponse(
-                member.id().value(),
+                member.id().toString(),
                 member.nickname() == null ? null : member.nickname().name(),
                 member.nickname() == null ? null : member.nickname().tag(),
                 member.blockedAt());

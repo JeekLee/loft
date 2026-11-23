@@ -44,7 +44,7 @@ BC 는 정확히 14개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `identity` | (없음) |
 | `bulletin` | `identity` |
 | `library` | `playback`, `upload` |
-| `social` | `identity`, `studio`, `moderation` |
+| `social` | `identity`, `studio` |
 | `notification` | `identity`, `studio`, `social`, `playback`, `message` |
 | `message` | `identity`, `social`, `moderation` |
 | `gathering` | `identity`, `studio`, `social`, `message` |
@@ -69,7 +69,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `identity-app`, `upload-app` |
 | `moderation-infra` | `shared-kernel`, `moderation-app`, `moderation-domain`, `setting:database`, `identity-app`, `studio-app` |
 | `library-infra` | `shared-kernel`, `library-app`, `library-domain`, `setting:database`, `playback-app`, `upload-app` |
-| `social-infra` | `shared-kernel`, `social-app`, `social-domain`, `setting:database`, `identity-app`, `studio-app`, `moderation-app` |
+| `social-infra` | `shared-kernel`, `social-app`, `social-domain`, `setting:database`, `identity-app`, `studio-app` |
 | `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
 | `message-infra` | `shared-kernel`, `message-app`, `message-domain`, `setting:database`, `identity-app`, `social-app`, `moderation-app` |
 | `gathering-infra` | `shared-kernel`, `setting:database`, `gathering-app`, `gathering-domain`, `identity-app`, `studio-app`, `social-app`, `message-app` |

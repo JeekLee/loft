@@ -1,15 +1,15 @@
-package com.jeeklee.loft.moderation.application.service;
+package com.jeeklee.loft.social.application.service;
 
-import com.jeeklee.loft.moderation.application.dao.BlockDao;
-import com.jeeklee.loft.moderation.application.event.UserBlocked;
-import com.jeeklee.loft.moderation.application.event.UserUnblocked;
-import com.jeeklee.loft.moderation.application.port.Member;
-import com.jeeklee.loft.moderation.application.port.Members;
-import com.jeeklee.loft.moderation.application.repository.BlockRepository;
-import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
-import com.jeeklee.loft.moderation.domain.model.block.Block;
-import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.social.application.dao.BlockDao;
+import com.jeeklee.loft.social.application.event.UserBlocked;
+import com.jeeklee.loft.social.application.event.UserUnblocked;
+import com.jeeklee.loft.social.application.port.SocialMembers;
+import com.jeeklee.loft.social.application.port.SocialMembers.Nickname;
+import com.jeeklee.loft.social.application.repository.BlockRepository;
+import com.jeeklee.loft.social.domain.exception.BlockErrorCode;
+import com.jeeklee.loft.social.domain.model.block.Block;
+import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.time.Clock;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -29,21 +29,24 @@ public class BlockService {
 
     private final BlockRepository blocks;
     private final BlockDao blockReads;
-    private final Members members;
+    private final SocialMembers members;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final SocialService social;
 
     public BlockService(
             BlockRepository blocks,
             BlockDao blockReads,
-            Members members,
+            SocialMembers members,
             ApplicationEventPublisher events,
-            Clock clock) {
+            Clock clock,
+            SocialService social) {
         this.blocks = blocks;
         this.blockReads = blockReads;
         this.members = members;
         this.events = events;
         this.clock = clock;
+        this.social = social;
     }
 
     /**
@@ -55,18 +58,19 @@ public class BlockService {
      * @throws com.jeeklee.loft.shared.exception.ConflictException {@code MOD-003} already blocking 200 people
      */
     @Transactional
-    public void block(MemberId blocker, MemberId blocked) {
+    public void block(UserId blocker, UserId blocked) {
         requireOther(blocker, blocked);
         // Not coordinated with account deletion: if the target is deleted (and its blocks forgotten) between this check
         // and the insert, the row names a dead id. Harmless (ids are never reused, DELETE still removes it); accepted.
-        if (members.find(blocked).isEmpty()) {
-            throw ExceptionCreator.create(ModerationErrorCode.USER_NOT_FOUND);
+        if (members.account(blocked).isEmpty()) {
+            throw ExceptionCreator.create(BlockErrorCode.USER_NOT_FOUND);
         }
         blocks.lockBlocksOf(blocker);
         if (blocks.exists(blocker, blocked)) {
             return;
         }
         blocks.add(Block.of(blocker, blocked, blocks.countByBlocker(blocker), clock.instant()));
+        social.blocked(blocker, blocked);
         events.publishEvent(new UserBlocked(blocker, blocked));
     }
 
@@ -76,7 +80,7 @@ public class BlockService {
      * @throws com.jeeklee.loft.shared.exception.BadRequestException {@code MOD-001} self
      */
     @Transactional
-    public void unblock(MemberId blocker, MemberId blocked) {
+    public void unblock(UserId blocker, UserId blocked) {
         requireOther(blocker, blocked);
         blocks.lockBlocksOf(blocker);
         if (blocks.remove(blocker, blocked)) {
@@ -86,16 +90,14 @@ public class BlockService {
 
     /** The people {@code blocker} blocks, newest first, with their current nickname (null once deleted). */
     @Transactional(readOnly = true)
-    public List<BlockedMember> blockedBy(MemberId blocker) {
+    public List<BlockedMember> blockedBy(UserId blocker) {
         List<Block> list = blockReads.blocksBy(blocker);
-        Map<MemberId, Member> found =
-                members.findAll(list.stream().map(Block::blocked).toList());
+        Map<UserId, Nickname> found =
+                members.nicknames(list.stream().map(Block::blocked).toList());
         return list.stream()
                 .map(block -> new BlockedMember(
                         block.blocked(),
-                        found.containsKey(block.blocked())
-                                ? found.get(block.blocked()).nickname()
-                                : null,
+                        found.containsKey(block.blocked()) ? found.get(block.blocked()) : null,
                         block.createdAt()))
                 .toList();
     }
@@ -106,8 +108,8 @@ public class BlockService {
      * pair apart; the other direction is held for whoever made it, from their own join and the block events.
      */
     @Transactional(readOnly = true)
-    public Set<MemberId> blockedIdsOf(MemberId blocker) {
-        Set<MemberId> ids = new LinkedHashSet<>();
+    public Set<UserId> blockedIdsOf(UserId blocker) {
+        Set<UserId> ids = new LinkedHashSet<>();
         for (Block block : blockReads.blocksBy(blocker)) {
             ids.add(block.blocked());
         }
@@ -119,13 +121,13 @@ public class BlockService {
      * from an after-commit listener, where the deleting transaction is already over.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public int forget(MemberId member) {
+    public int forget(UserId member) {
         return blocks.removeAllInvolving(member);
     }
 
-    private static void requireOther(MemberId blocker, MemberId blocked) {
+    private static void requireOther(UserId blocker, UserId blocked) {
         if (blocker.equals(blocked)) {
-            throw ExceptionCreator.create(ModerationErrorCode.CANNOT_BLOCK_SELF);
+            throw ExceptionCreator.create(BlockErrorCode.CANNOT_BLOCK_SELF);
         }
     }
 }

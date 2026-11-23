@@ -9,9 +9,8 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum ModerationErrorCode implements ErrorCode {
-    CANNOT_BLOCK_SELF("MOD-001", "You cannot block yourself", ErrorType.BAD_REQUEST),
+    // MOD-001/003 moved to social BlockErrorCode; number not reused.
     USER_NOT_FOUND("MOD-002", "User not found", ErrorType.NOT_FOUND),
-    BLOCK_LIMIT_REACHED("MOD-003", "You can block at most 200 people", ErrorType.CONFLICT),
     CANNOT_REPORT_SELF("MOD-004", "You cannot report yourself", ErrorType.BAD_REQUEST),
     REPORT_DETAIL_REQUIRED("MOD-005", "Describe the problem when the reason is OTHER", ErrorType.BAD_REQUEST),
     REPORT_DETAIL_TOO_LONG("MOD-006", "Report detail must be at most 500 characters", ErrorType.BAD_REQUEST),
