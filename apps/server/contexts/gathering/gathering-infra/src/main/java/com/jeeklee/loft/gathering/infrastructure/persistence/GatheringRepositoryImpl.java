@@ -1,8 +1,9 @@
 package com.jeeklee.loft.gathering.infrastructure.persistence;
 
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
+
 import com.jeeklee.loft.gathering.application.repository.GatheringRepository;
 import com.jeeklee.loft.gathering.domain.exception.GatheringErrorCode;
-import com.jeeklee.loft.gathering.domain.model.*;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import jakarta.persistence.EntityManager;
 import java.sql.SQLException;

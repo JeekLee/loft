@@ -1,9 +1,17 @@
 package com.jeeklee.loft.gathering.application.service;
 
+import com.jeeklee.loft.gathering.domain.model.common.MemberId;
+import com.jeeklee.loft.gathering.domain.model.gathering.CancelReason;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringSchedule;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringState;
+import com.jeeklee.loft.gathering.domain.model.gathering.HallVenue;
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioGathering;
+import com.jeeklee.loft.gathering.domain.model.gathering.StudioVenue;
+import com.jeeklee.loft.gathering.domain.model.gathering.Venue;
+
 import com.jeeklee.loft.gathering.application.port.*;
 import com.jeeklee.loft.gathering.application.repository.GatheringRepository;
 import com.jeeklee.loft.gathering.domain.exception.GatheringErrorCode;
-import com.jeeklee.loft.gathering.domain.model.*;
 import com.jeeklee.loft.shared.exception.*;
 import java.time.*;
 import java.util.*;

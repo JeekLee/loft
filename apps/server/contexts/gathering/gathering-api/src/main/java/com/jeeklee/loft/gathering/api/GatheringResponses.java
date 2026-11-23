@@ -1,8 +1,11 @@
 package com.jeeklee.loft.gathering.api;
 
+import com.jeeklee.loft.gathering.domain.model.gathering.CancelReason;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringState;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.jeeklee.loft.gathering.application.service.*;
-import com.jeeklee.loft.gathering.domain.model.*;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.*;
 import java.util.*;

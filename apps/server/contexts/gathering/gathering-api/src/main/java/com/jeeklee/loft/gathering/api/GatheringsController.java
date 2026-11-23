@@ -1,7 +1,9 @@
 package com.jeeklee.loft.gathering.api;
 
+import com.jeeklee.loft.gathering.domain.model.gathering.CancelReason;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringState;
+
 import com.jeeklee.loft.gathering.application.service.*;
-import com.jeeklee.loft.gathering.domain.model.*;
 import com.jeeklee.loft.shared.exception.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;

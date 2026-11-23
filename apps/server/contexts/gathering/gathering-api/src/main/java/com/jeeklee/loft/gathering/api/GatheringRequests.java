@@ -2,7 +2,7 @@ package com.jeeklee.loft.gathering.api;
 
 import com.jeeklee.loft.gathering.application.service.GatheringCommand;
 import com.jeeklee.loft.gathering.domain.exception.GatheringErrorCode;
-import com.jeeklee.loft.gathering.domain.model.GatheringKind;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.*;

@@ -1,6 +1,7 @@
 package com.jeeklee.loft.gathering.application.service;
 
-import com.jeeklee.loft.gathering.domain.model.*;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringId;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;

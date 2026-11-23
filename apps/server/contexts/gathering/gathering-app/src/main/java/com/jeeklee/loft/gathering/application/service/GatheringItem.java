@@ -1,6 +1,9 @@
 package com.jeeklee.loft.gathering.application.service;
 
-import com.jeeklee.loft.gathering.domain.model.*;
+import com.jeeklee.loft.gathering.domain.model.gathering.CancelReason;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringKind;
+import com.jeeklee.loft.gathering.domain.model.gathering.GatheringState;
+
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 

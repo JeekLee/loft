@@ -1,4 +1,4 @@
-package com.jeeklee.loft.gathering.domain.model;
+package com.jeeklee.loft.gathering.domain.model.common;
 
 import java.util.*;
 
