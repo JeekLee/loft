@@ -4,6 +4,7 @@ import com.jeeklee.loft.notification.application.port.StudioOccupancy;
 import com.jeeklee.loft.world.application.dto.RoomId;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -11,12 +12,9 @@ import org.springframework.stereotype.Component;
  * publishes after every change (disconnect grace included). Safe from any thread; never asks the actor.
  */
 @Component
+@RequiredArgsConstructor
 public class WorldStudioOccupancy implements StudioOccupancy {
     private final WorldRuntime world;
-
-    public WorldStudioOccupancy(WorldRuntime world) {
-        this.world = world;
-    }
 
     @Override
     public boolean inside(UUID user, String studioId) {

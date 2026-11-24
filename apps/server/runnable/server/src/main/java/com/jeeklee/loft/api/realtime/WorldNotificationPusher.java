@@ -5,15 +5,13 @@ import com.jeeklee.loft.notification.application.port.NotificationPusher;
 import com.jeeklee.loft.protocol.v1.*;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class WorldNotificationPusher implements NotificationPusher {
     private final WorldRuntime world;
-
-    public WorldNotificationPusher(WorldRuntime world) {
-        this.world = world;
-    }
 
     @Override
     public void changed(UUID recipient, List<NotificationItem> items, long unreadCount) {

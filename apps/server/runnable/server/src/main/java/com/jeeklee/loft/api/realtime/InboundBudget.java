@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -15,6 +16,7 @@ import org.jspecify.annotations.Nullable;
  * closeAfter} (no quiet second in between) is closed ({@link Verdict#CLOSE}, once; 1008). Thread-safe; the entry of a
  * closed socket is removed with {@link #forget}.
  */
+@RequiredArgsConstructor
 final class InboundBudget {
 
     /** What to do with one frame. */
@@ -34,16 +36,6 @@ final class InboundBudget {
     private final Duration closeAfter;
     private final Clock clock;
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
-
-    InboundBudget(int ratePerSecond, int burst, Duration closeAfter, Clock clock) {
-        if (ratePerSecond < 1 || burst < 1) {
-            throw new IllegalArgumentException("The inbound budget needs a positive rate and burst");
-        }
-        this.ratePerSecond = ratePerSecond;
-        this.burst = burst;
-        this.closeAfter = closeAfter;
-        this.clock = clock;
-    }
 
     Verdict admit(String socketId) {
         Instant now = clock.instant();
@@ -101,5 +93,13 @@ final class InboundBudget {
             }
             return Verdict.DROP;
         }
+    }
+
+    static InboundBudget create(int ratePerSecond, int burst, Duration closeAfter, Clock clock) {
+
+        if (ratePerSecond < 1 || burst < 1) {
+            throw new IllegalArgumentException("The inbound budget needs a positive rate and burst");
+        }
+        return new InboundBudget(ratePerSecond, burst, closeAfter, clock);
     }
 }

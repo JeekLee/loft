@@ -9,22 +9,18 @@ import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
 import java.time.Clock;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 /** Producer event adapters call this inside the producer's transaction. */
 @Service
+@RequiredArgsConstructor
 public class NotificationWriter {
     private final NotificationRepository repository;
     private final NotificationChanges changes;
     private final Clock clock;
-
-    public NotificationWriter(NotificationRepository repository, NotificationChanges changes, Clock clock) {
-        this.repository = repository;
-        this.changes = changes;
-        this.clock = clock;
-    }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void closeFriendRequest(UUID recipient, String dedupeKey, FriendRequestState state) {

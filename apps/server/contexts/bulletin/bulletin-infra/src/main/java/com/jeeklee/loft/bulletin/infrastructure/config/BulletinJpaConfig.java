@@ -10,4 +10,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @Configuration(proxyBeanMethods = false)
 @EntityScan(basePackageClasses = NoticeJpaEntity.class)
 @EnableJpaRepositories(basePackageClasses = JpaNoticeRepository.class)
-class BulletinJpaConfig {}
+class BulletinJpaConfig {
+    @org.springframework.context.annotation.Bean
+    java.util.random.RandomGenerator noticeIdGeneratorRandom() {
+        return new java.security.SecureRandom();
+    }
+}

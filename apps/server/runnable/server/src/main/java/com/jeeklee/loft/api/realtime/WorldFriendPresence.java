@@ -14,26 +14,19 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 /** One batched actor read, waiting only on the REST caller, bounded to 500 ms (M16 R8). */
 @Primary
 @Component
+@RequiredArgsConstructor
 public class WorldFriendPresence implements FriendPresence {
     private final WorldRuntime world;
+
+    @org.springframework.beans.factory.annotation.Qualifier("worldLookupWait")
     private final Duration wait;
-
-    @Autowired
-    public WorldFriendPresence(WorldRuntime world) {
-        this(world, Duration.ofMillis(500));
-    }
-
-    WorldFriendPresence(WorldRuntime world, Duration wait) {
-        this.world = world;
-        this.wait = wait;
-    }
 
     @Override
     public Map<UserId, Presence> locate(Set<UserId> friends) {

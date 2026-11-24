@@ -17,6 +17,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.*;
 import org.springframework.transaction.support.*;
 
 @Service
+@RequiredArgsConstructor
 public class SocialService implements FriendVisits {
     private static final System.Logger LOG = System.getLogger(SocialService.class.getName());
     private final SocialRepository repo;
@@ -42,27 +44,6 @@ public class SocialService implements FriendVisits {
     private final AtomicLong presenceChanges = new AtomicLong();
 
     private record Cached(Instant at, Set<UserId> asked, Map<UserId, FriendPresence.Presence> values) {}
-
-    public SocialService(
-            SocialRepository repo,
-            com.jeeklee.loft.social.application.dao.SocialDao reads,
-            SocialMembers members,
-            BlockDao blocks,
-            FriendStudios studios,
-            FriendPresence presence,
-            FriendNotifier notifier,
-            Clock clock,
-            ApplicationEventPublisher events) {
-        this.repo = repo;
-        this.reads = reads;
-        this.members = members;
-        this.blocks = blocks;
-        this.studios = studios;
-        this.presence = presence;
-        this.notifier = notifier;
-        this.clock = clock;
-        this.events = events;
-    }
 
     public record Sent(FriendRules.Result result, boolean created) {}
 

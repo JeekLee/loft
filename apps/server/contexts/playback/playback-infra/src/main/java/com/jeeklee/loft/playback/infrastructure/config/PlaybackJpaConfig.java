@@ -10,4 +10,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @Configuration(proxyBeanMethods = false)
 @EntityScan(basePackageClasses = PlaybackItemJpaEntity.class)
 @EnableJpaRepositories(basePackageClasses = JpaPlaybackItemRepository.class)
-class PlaybackJpaConfig {}
+class PlaybackJpaConfig {
+    @org.springframework.context.annotation.Bean
+    java.util.random.RandomGenerator itemIdGeneratorRandom() {
+        return new java.security.SecureRandom();
+    }
+}

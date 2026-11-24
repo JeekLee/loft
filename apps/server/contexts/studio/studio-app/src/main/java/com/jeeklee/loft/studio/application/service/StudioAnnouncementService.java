@@ -13,12 +13,14 @@ import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 @Service
+@RequiredArgsConstructor
 public class StudioAnnouncementService {
     private final StudioRepository studios;
     private final StudioAnnouncementRepository announcements;
@@ -26,21 +28,6 @@ public class StudioAnnouncementService {
     private final StudioAnnouncementAudience audience;
     private final ApplicationEventPublisher events;
     private final Clock clock;
-
-    public StudioAnnouncementService(
-            StudioRepository studios,
-            StudioAnnouncementRepository announcements,
-            StudioMembers members,
-            StudioAnnouncementAudience audience,
-            ApplicationEventPublisher events,
-            Clock clock) {
-        this.studios = studios;
-        this.announcements = announcements;
-        this.members = members;
-        this.audience = audience;
-        this.events = events;
-        this.clock = clock;
-    }
 
     public record Input(
             String title,

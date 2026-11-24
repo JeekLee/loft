@@ -3,6 +3,7 @@ package com.jeeklee.loft.playback.application.service;
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
 import java.util.List;
 import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,12 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
  * engine can install memory and publish while it still holds the slot.
  */
 @Service
+@RequiredArgsConstructor
 public class PlaybackChannelTransactions {
     private final PlaybackChannelRepository channels;
-
-    public PlaybackChannelTransactions(PlaybackChannelRepository channels) {
-        this.channels = channels;
-    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public <T> T apply(Supplier<T> operation) {

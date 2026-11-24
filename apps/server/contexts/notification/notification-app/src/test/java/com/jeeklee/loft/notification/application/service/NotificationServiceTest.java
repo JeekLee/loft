@@ -23,7 +23,12 @@ class NotificationServiceTest {
     private final NotificationMembers members = mock(NotificationMembers.class);
     private final NotificationChanges changes = mock(NotificationChanges.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-12T00:00:00Z"), ZoneOffset.UTC);
-    private final NotificationService service = new NotificationService(repository, dao, members, changes, clock);
+    private final NotificationService service = new NotificationService(
+            repository,
+            dao,
+            new com.jeeklee.loft.notification.application.service.NotificationViews(members),
+            changes,
+            clock);
     private final UUID user = UUID.randomUUID();
 
     @Test

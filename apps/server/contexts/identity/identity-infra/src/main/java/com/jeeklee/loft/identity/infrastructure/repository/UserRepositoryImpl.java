@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Repository;
 
 /** JPA adapter for {@link UserRepository} over {@code loft.users}. */
 @Repository
+@RequiredArgsConstructor
 class UserRepositoryImpl implements UserRepository {
 
     /** Unique (nickname_key, nickname_tag) constraint from V2. */
@@ -32,10 +34,6 @@ class UserRepositoryImpl implements UserRepository {
     static final String GOOGLE_SUBJECT_UNIQUE_CONSTRAINT = "users_google_subject_uk";
 
     private final JpaUserRepository jpa;
-
-    UserRepositoryImpl(JpaUserRepository jpa) {
-        this.jpa = jpa;
-    }
 
     @Override
     public Optional<User> findExactNickname(String name, String tag) {

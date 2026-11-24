@@ -5,14 +5,16 @@ import com.jeeklee.loft.social.domain.model.message.MessageId;
 import java.util.*;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.IntStream;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.*;
 
 /**
  * Ruling R11: what a transaction changed is pushed after it commits (never on rollback), once per conversation, to
  * every participant still in it — each with their own summary, the counterpart's read cursor and their badge.
  */
-@Component
+@Service
+@RequiredArgsConstructor
 public class MessageChanges {
     private static final System.Logger LOG = System.getLogger(MessageChanges.class.getName());
     private final Object key = new Object();
@@ -21,10 +23,6 @@ public class MessageChanges {
     private final List<ReentrantLock> deliveryLocks =
             IntStream.range(0, 256).mapToObj(ignored -> new ReentrantLock()).toList();
     private final MessageChangesTransactions transactions;
-
-    public MessageChanges(MessageChangesTransactions transactions) {
-        this.transactions = transactions;
-    }
 
     /** A new message: both participants, with the message. */
     public void sent(ConversationId conversation, MessageId message) {

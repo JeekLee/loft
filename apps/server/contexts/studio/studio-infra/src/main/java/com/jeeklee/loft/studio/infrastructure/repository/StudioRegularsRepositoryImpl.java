@@ -8,15 +8,13 @@ import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class StudioRegularsRepositoryImpl implements StudioRegularsRepository {
     private final EntityManager em;
-
-    StudioRegularsRepositoryImpl(EntityManager em) {
-        this.em = em;
-    }
 
     public StudioRegulars lock(StudioId id) {
         em.createNativeQuery("select id from loft.studio where id = :id for update")

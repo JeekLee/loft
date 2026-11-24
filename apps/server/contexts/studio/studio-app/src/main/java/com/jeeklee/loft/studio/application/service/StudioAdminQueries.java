@@ -8,6 +8,7 @@ import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -16,23 +17,13 @@ import org.springframework.stereotype.Service;
  * applicant's or owner's current name and tag ({@link StudioMembers}).
  */
 @Service
+@RequiredArgsConstructor
 public class StudioAdminQueries {
 
     private final StudioQueries queries;
     private final StudioMembers members;
     private final com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository announcements;
     private final java.time.Clock clock;
-
-    public StudioAdminQueries(
-            StudioQueries queries,
-            StudioMembers members,
-            com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository announcements,
-            java.time.Clock clock) {
-        this.announcements = announcements;
-        this.clock = clock;
-        this.queries = queries;
-        this.members = members;
-    }
 
     /** Pending applications, oldest first. */
     public List<PendingApplication> pendingApplications() {

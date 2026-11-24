@@ -17,12 +17,14 @@ class RealtimeWebSocketConfigTest {
     void originIsCheckedBeforeTheAuthInterceptor() {
         RealtimeHandshakeInterceptor auth = mock(RealtimeHandshakeInterceptor.class);
         RealtimeWebSocketConfig config = new RealtimeWebSocketConfig(
-                IdentityFixtures.CLOCK,
-                RealtimeTestConnections.inline(),
+                new RealtimeWebSocketHandler(
+                        IdentityFixtures.CLOCK,
+                        RealtimeTestConnections.inline(),
+                        mock(RealtimeLoginCheck.class),
+                        mock(WorldGateway.class),
+                        mock(PlaybackRequests.class)::request,
+                        mock(PlaybackRequests.class)::margin),
                 auth,
-                mock(RealtimeLoginCheck.class),
-                mock(WorldGateway.class),
-                mock(PlaybackRequests.class),
                 new String[] {"https://loft.example"});
         ServletWebSocketHandlerRegistry registry = new ServletWebSocketHandlerRegistry();
 

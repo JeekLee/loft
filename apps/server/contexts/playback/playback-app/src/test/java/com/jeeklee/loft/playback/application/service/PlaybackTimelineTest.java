@@ -41,7 +41,7 @@ class PlaybackTimelineTest {
     @Test
     void closingAStudioPublishesOffThroughTheSameSignFeed() {
         java.util.List<StudioSign> signs = new java.util.ArrayList<>();
-        f.engine.studioSigns(state -> signs.add(StudioSign.from(state)));
+        f = new PlaybackFixture(f.clock, f.channels, state -> signs.add(StudioSign.from(state)));
         enter(ALICE, PUBLIC_1);
         f.add(ALICE, PUBLIC_1, 60_000);
         assertThat(signs).endsWith(StudioSign.LISTEN);

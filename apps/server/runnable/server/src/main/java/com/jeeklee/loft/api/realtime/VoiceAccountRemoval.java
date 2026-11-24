@@ -2,6 +2,7 @@ package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.voice.application.service.VoiceService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -15,13 +16,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * off ({@code loft.features.voice}).
  */
 @Component
+@RequiredArgsConstructor
 public class VoiceAccountRemoval {
 
     private final ObjectProvider<VoiceService> voice;
-
-    public VoiceAccountRemoval(ObjectProvider<VoiceService> voice) {
-        this.voice = voice;
-    }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onUserDeleted(UserDeletedEvent event) {

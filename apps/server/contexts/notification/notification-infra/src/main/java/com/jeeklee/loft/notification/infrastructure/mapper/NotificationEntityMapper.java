@@ -7,15 +7,13 @@ import com.jeeklee.loft.notification.domain.model.notification.Notification;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationId;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
 import com.jeeklee.loft.notification.infrastructure.entity.NotificationJpaEntity;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class NotificationEntityMapper {
     private final ObjectMapper json;
-
-    public NotificationEntityMapper(ObjectMapper json) {
-        this.json = json;
-    }
 
     public String payload(NotificationPayload payload) {
         try {

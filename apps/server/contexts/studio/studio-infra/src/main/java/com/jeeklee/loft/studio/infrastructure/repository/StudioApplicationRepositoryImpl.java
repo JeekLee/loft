@@ -12,22 +12,20 @@ import com.jeeklee.loft.studio.infrastructure.mapper.StudioApplicationEntityMapp
 import com.jeeklee.loft.studio.infrastructure.repository.jpa.JpaStudioApplicationRepository;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
 
 /** JPA adapter for {@link StudioApplicationRepository} over {@code loft.studio_application}. */
 @Repository
+@RequiredArgsConstructor
 class StudioApplicationRepositoryImpl implements StudioApplicationRepository {
 
     /** Partial unique index: one pending application per user. */
     static final String PENDING_UNIQUE = "studio_application_pending_uk";
 
     private final JpaStudioApplicationRepository jpa;
-
-    StudioApplicationRepositoryImpl(JpaStudioApplicationRepository jpa) {
-        this.jpa = jpa;
-    }
 
     @Override
     public Optional<StudioApplication> findById(ApplicationId id) {

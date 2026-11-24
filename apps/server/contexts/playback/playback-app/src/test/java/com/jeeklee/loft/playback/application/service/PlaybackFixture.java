@@ -53,11 +53,18 @@ final class PlaybackFixture {
 
     /** A second server over the same storage, booted at {@code clock}'s time ("restart"). */
     PlaybackFixture(MutableClock clock, InMemoryChannels channels) {
+        this(clock, channels, com.jeeklee.loft.playback.application.port.StudioSignFeed.DISABLED);
+    }
+
+    PlaybackFixture(
+            MutableClock clock,
+            InMemoryChannels channels,
+            com.jeeklee.loft.playback.application.port.StudioSignFeed signs) {
         this.clock = clock;
         this.channels = channels;
         this.scheduler = new VirtualPlaybackScheduler(clock);
         studios.allocate(ALLOCATED_ID, OWNER.id());
-        engine = new PlaybackEngine(
+        engine = com.jeeklee.loft.playback.application.service.TestPlaybackEngines.create(
                 channels,
                 audience,
                 uploads,
@@ -81,8 +88,9 @@ final class PlaybackFixture {
                         stages.add("end:" + item.value());
                     }
                 },
-                com.jeeklee.loft.playback.application.port.PlaybackMetrics.NONE);
-        ItemIdGenerator ids = new ItemIdGenerator(clock);
+                com.jeeklee.loft.playback.application.port.PlaybackMetrics.NONE,
+                signs);
+        ItemIdGenerator ids = new ItemIdGenerator(clock, new java.security.SecureRandom());
         queue = new QueueService(
                 engine,
                 studios,

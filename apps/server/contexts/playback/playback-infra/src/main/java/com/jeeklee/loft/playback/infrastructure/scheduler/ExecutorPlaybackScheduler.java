@@ -10,6 +10,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
 
@@ -20,24 +21,15 @@ import org.springframework.stereotype.Component;
  * the engine tolerates (it re-arms, and its sweep runs every second via {@link #every}).
  */
 @Component
+@RequiredArgsConstructor
 class ExecutorPlaybackScheduler implements PlaybackScheduler, DisposableBean {
 
     private static final System.Logger LOG = System.getLogger(ExecutorPlaybackScheduler.class.getName());
 
     private final Clock clock;
-    private final ScheduledThreadPoolExecutor timer;
+    private final ScheduledThreadPoolExecutor timer = newTimer();
     private final ExecutorService workers = Executors.newThreadPerTaskExecutor(
             Thread.ofVirtual().name("playback-due-", 0).factory());
-
-    ExecutorPlaybackScheduler(Clock clock) {
-        this.clock = clock;
-        this.timer = new ScheduledThreadPoolExecutor(1, runnable -> {
-            Thread thread = new Thread(runnable, "playback-timer");
-            thread.setDaemon(true);
-            return thread;
-        });
-        timer.setRemoveOnCancelPolicy(true);
-    }
 
     @Override
     public Scheduled every(Duration period, Runnable task) {
@@ -70,5 +62,15 @@ class ExecutorPlaybackScheduler implements PlaybackScheduler, DisposableBean {
     public void destroy() {
         timer.shutdownNow();
         workers.shutdownNow();
+    }
+
+    private static ScheduledThreadPoolExecutor newTimer() {
+        var timer = new ScheduledThreadPoolExecutor(1, runnable -> {
+            Thread thread = new Thread(runnable, "playback-timer");
+            thread.setDaemon(true);
+            return thread;
+        });
+        timer.setRemoveOnCancelPolicy(true);
+        return timer;
     }
 }

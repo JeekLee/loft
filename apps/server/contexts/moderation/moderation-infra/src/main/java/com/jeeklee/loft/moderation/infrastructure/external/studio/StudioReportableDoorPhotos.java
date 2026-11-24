@@ -7,16 +7,14 @@ import com.jeeklee.loft.studio.application.service.StudioQueries;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.util.Objects;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /** The moderation → studio connector; public and ended studios are never reportable. */
 @Component
+@RequiredArgsConstructor
 public class StudioReportableDoorPhotos implements ReportableDoorPhotos {
     private final StudioQueries studios;
-
-    public StudioReportableDoorPhotos(StudioQueries studios) {
-        this.studios = studios;
-    }
 
     @Override
     public Optional<Photo> describe(String studioId) {

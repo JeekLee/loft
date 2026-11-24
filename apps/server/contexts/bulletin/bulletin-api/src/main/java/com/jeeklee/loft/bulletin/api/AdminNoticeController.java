@@ -7,17 +7,14 @@ import com.jeeklee.loft.bulletin.application.service.NoticeAdminQueries;
 import com.jeeklee.loft.bulletin.application.service.NoticeAdminService;
 import java.security.Principal;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class AdminNoticeController implements AdminNoticeApi {
     private final NoticeAdminService service;
     private final NoticeAdminQueries queries;
-
-    public AdminNoticeController(NoticeAdminService service, NoticeAdminQueries queries) {
-        this.service = service;
-        this.queries = queries;
-    }
 
     @Override
     public List<AdminNoticeResponse> listAdminNotices(Principal principal) {

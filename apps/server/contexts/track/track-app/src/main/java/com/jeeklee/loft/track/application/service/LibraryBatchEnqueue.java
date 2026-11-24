@@ -6,19 +6,16 @@ import com.jeeklee.loft.track.application.port.TrackPlayback.Target;
 import com.jeeklee.loft.track.domain.exception.LibraryErrorCode;
 import com.jeeklee.loft.track.domain.model.library.LibraryEntry;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** No outer transaction: every song commits independently and failures retain request order. */
 @Service
+@RequiredArgsConstructor
 public class LibraryBatchEnqueue {
     private static final System.Logger LOG = System.getLogger(LibraryBatchEnqueue.class.getName());
     private final LibraryService library;
     private final TrackPlayback playback;
-
-    public LibraryBatchEnqueue(LibraryService library, TrackPlayback playback) {
-        this.library = library;
-        this.playback = playback;
-    }
 
     public enum Reason {
         DUPLICATE,

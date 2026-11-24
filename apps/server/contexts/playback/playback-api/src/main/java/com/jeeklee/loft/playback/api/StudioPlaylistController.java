@@ -10,20 +10,17 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class StudioPlaylistController implements StudioPlaylistApi {
     private final CurrentActor actor;
     private final StudioPlaylistService playlists;
-
-    public StudioPlaylistController(CurrentActor actor, StudioPlaylistService playlists) {
-        this.actor = actor;
-        this.playlists = playlists;
-    }
 
     @Override
     public StudioPlaylistResponse getStudioPlaylist(String studioId) {

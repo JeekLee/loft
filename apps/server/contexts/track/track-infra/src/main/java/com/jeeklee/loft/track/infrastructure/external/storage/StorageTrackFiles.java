@@ -5,15 +5,13 @@ import com.jeeklee.loft.track.application.dto.TrackReadUrl;
 import com.jeeklee.loft.track.application.exception.TrackFileException;
 import java.nio.file.Path;
 import java.time.Duration;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 class StorageTrackFiles implements com.jeeklee.loft.track.application.port.TrackFiles {
     private final ObjectStore objects;
-
-    StorageTrackFiles(ObjectStore objects) {
-        this.objects = objects;
-    }
 
     @Override
     public void put(String key, Path file, String contentType) {

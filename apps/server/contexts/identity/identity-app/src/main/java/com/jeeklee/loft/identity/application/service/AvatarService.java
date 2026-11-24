@@ -10,6 +10,7 @@ import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -21,17 +22,12 @@ import org.springframework.stereotype.Service;
  * so the event published right after it is published after commit.
  */
 @Service
+@RequiredArgsConstructor
 public class AvatarService {
 
     private final UserRepository users;
     private final AvatarCatalog catalog;
     private final ApplicationEventPublisher events;
-
-    public AvatarService(UserRepository users, AvatarCatalog catalog, ApplicationEventPublisher events) {
-        this.users = users;
-        this.catalog = catalog;
-        this.events = events;
-    }
 
     /**
      * Validates every id against the manifest and saves the look. When it differs from the stored one, publishes

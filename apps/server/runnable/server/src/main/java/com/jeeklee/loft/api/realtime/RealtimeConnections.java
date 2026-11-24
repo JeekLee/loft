@@ -15,11 +15,9 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -58,6 +56,7 @@ import org.springframework.web.socket.handler.WebSocketSessionDecorator;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class RealtimeConnections implements DisposableBean {
 
     /** Intentional pagehide without bfcache: silent 10 s leave grace, no away (M9 R36). */
@@ -108,32 +107,15 @@ public class RealtimeConnections implements DisposableBean {
     private static final long CLOSE_RETRY_NANOS = 100_000;
 
     private final Map<String, Socket> sockets = new ConcurrentHashMap<>();
-    private final int sendTimeLimitMillis;
-    private final int sendBufferSizeLimitBytes;
-    private final Executor closer;
-    private final @Nullable ExecutorService ownedCloser;
+    private final SendLimits limits;
+    private final CloseThreads closeThreads;
     private final RealtimeSendOverflow overflow;
-
-    @Autowired
-    public RealtimeConnections(RealtimeProperties properties, ObjectProvider<RealtimeSendOverflow> overflow) {
-        this(properties, newCloseExecutor(), overflow.getIfAvailable(() -> RealtimeSendOverflow.CLOSE));
-    }
-
-    /** For tests: {@code closer} runs the closes (e.g. {@code Runnable::run} to close inline). */
-    RealtimeConnections(RealtimeProperties properties, Executor closer, RealtimeSendOverflow overflow) {
-        this.sendTimeLimitMillis = Math.toIntExact(properties.sendTimeLimit().toMillis());
-        this.sendBufferSizeLimitBytes =
-                Math.toIntExact(properties.sendBufferSizeLimit().toBytes());
-        this.closer = closer;
-        this.ownedCloser = closer instanceof ExecutorService service ? service : null;
-        this.overflow = overflow;
-    }
 
     /**
      * Platform threads, not virtual: a close blocked on a stalled client may hold a monitor in the container's
      * WebSocket code and would pin (and with enough of them starve) the virtual-thread carriers.
      */
-    private static ExecutorService newCloseExecutor() {
+    static ExecutorService newCloseExecutor() {
         AtomicInteger counter = new AtomicInteger();
         ThreadPoolExecutor executor = new ThreadPoolExecutor(
                 CLOSE_THREADS, CLOSE_THREADS, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), runnable -> {
@@ -157,8 +139,8 @@ public class RealtimeConnections implements DisposableBean {
                 tracked,
                 new ConcurrentWebSocketSessionDecorator(
                         tracked,
-                        sendTimeLimitMillis,
-                        sendBufferSizeLimitBytes,
+                        limits.timeMillis(),
+                        limits.bufferBytes(),
                         ConcurrentWebSocketSessionDecorator.OverflowStrategy.TERMINATE));
         sockets.put(session.getId(), socket);
         return socket.decorated;
@@ -172,7 +154,7 @@ public class RealtimeConnections implements DisposableBean {
         if (session instanceof NativeWebSocketSession nativeSession) {
             jakarta.websocket.Session container = nativeSession.getNativeSession(jakarta.websocket.Session.class);
             if (container != null) {
-                container.getUserProperties().put(TOMCAT_BLOCKING_SEND_TIMEOUT, (long) sendTimeLimitMillis);
+                container.getUserProperties().put(TOMCAT_BLOCKING_SEND_TIMEOUT, (long) limits.timeMillis());
             }
         }
     }
@@ -264,7 +246,7 @@ public class RealtimeConnections implements DisposableBean {
             socket.leaving = true;
         }
         try {
-            closer.execute(() -> closeNow(socket, status));
+            closeThreads.executor().execute(() -> closeNow(socket, status));
         } catch (RejectedExecutionException e) {
             log.warn("Could not schedule closing realtime session {} (shutting down)", socket.raw.getId());
         }
@@ -296,7 +278,7 @@ public class RealtimeConnections implements DisposableBean {
 
     @Override
     public void destroy() {
-        if (ownedCloser != null) {
+        if (closeThreads.executor() instanceof ExecutorService ownedCloser) {
             // A close stuck on a stalled client must not hold up shutdown.
             ownedCloser.shutdownNow();
         }
@@ -328,6 +310,16 @@ public class RealtimeConnections implements DisposableBean {
         public void close(CloseStatus status) throws IOException {
             closeCalled = true;
             super.close(status);
+        }
+    }
+
+    record CloseThreads(Executor executor) {}
+
+    record SendLimits(int timeMillis, int bufferBytes) {
+        static SendLimits from(RealtimeProperties properties) {
+            return new SendLimits(
+                    Math.toIntExact(properties.sendTimeLimit().toMillis()),
+                    Math.toIntExact(properties.sendBufferSizeLimit().toBytes()));
         }
     }
 }

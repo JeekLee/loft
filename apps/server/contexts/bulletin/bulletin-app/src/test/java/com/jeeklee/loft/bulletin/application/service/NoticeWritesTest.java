@@ -77,15 +77,18 @@ class NoticeWritesTest {
             return Map.of();
         }
     };
-    private final NoticeAdminService service =
-            new NoticeAdminService(notices, members, new NoticeIdGenerator(clock), clock);
+    private final NoticeAdminService service = new NoticeAdminService(
+            notices, members, new NoticeIdGenerator(clock, new java.security.SecureRandom()), clock);
 
     @Test
     void createEditDeletePreserveAuthorAndCreatedTime() {
         var created = service.create(admin, " 제목 ", " 본문 ", false);
         var id = new NoticeId(created.id());
         var editService = new NoticeAdminService(
-                notices, members, new NoticeIdGenerator(clock), Clock.offset(clock, Duration.ofHours(1)));
+                notices,
+                members,
+                new NoticeIdGenerator(clock, new java.security.SecureRandom()),
+                Clock.offset(clock, Duration.ofHours(1)));
         var edited = editService.edit(admin, id, " 새 제목 ", " 새 본문 ", true);
         assertThat(edited.createdAt()).isEqualTo(created.createdAt());
         assertThat(edited.updatedAt()).isEqualTo(created.updatedAt().plusSeconds(3600));

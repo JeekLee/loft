@@ -48,7 +48,7 @@ class WorldGatewayTest {
     private WorldRuntime runtime = runtime(50);
 
     private WorldRuntime runtime(int capacity) {
-        return new WorldRuntime(
+        return TestRealtimeBeans.worldRuntime(
                 maps(new FloorMap(
                         new FloorInfo(new FloorId("1"), 1, "test"),
                         10,
@@ -74,7 +74,8 @@ class WorldGatewayTest {
 
     private WorldGateway gateway(ParticipantProfiles profiles) {
         runtime.start();
-        return new WorldGateway(runtime, profiles, connections, RealtimeProperties.defaults(), Clock.systemUTC());
+        return TestRealtimeBeans.worldGateway(
+                runtime, profiles, connections, RealtimeProperties.defaults(), Clock.systemUTC());
     }
 
     private static WebSocketSession socket(String id, UserId user) {

@@ -7,15 +7,13 @@ import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class StudioBanRepositoryImpl implements StudioBanRepository {
     private final EntityManager em;
-
-    StudioBanRepositoryImpl(EntityManager em) {
-        this.em = em;
-    }
 
     public Optional<Instant> until(StudioId studio, MemberId member) {
         var rows = em.createNativeQuery(

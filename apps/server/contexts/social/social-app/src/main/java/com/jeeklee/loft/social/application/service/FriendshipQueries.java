@@ -2,6 +2,7 @@ package com.jeeklee.loft.social.application.service;
 
 import com.jeeklee.loft.social.application.dao.SocialDao;
 import com.jeeklee.loft.social.domain.model.common.UserId;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,12 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
  * through this, never social's tables.
  */
 @Service
+@RequiredArgsConstructor
 public class FriendshipQueries {
     private final SocialDao reads;
-
-    public FriendshipQueries(SocialDao reads) {
-        this.reads = reads;
-    }
 
     /** Whether {@code a} and {@code b} are friends right now (symmetric; never for a person and themself). */
     @Transactional(readOnly = true)

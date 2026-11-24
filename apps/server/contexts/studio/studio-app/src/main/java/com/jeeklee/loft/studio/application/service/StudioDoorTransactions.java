@@ -13,6 +13,7 @@ import com.jeeklee.loft.studio.domain.model.studio.DoorPhoto;
 import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
 import com.jeeklee.loft.studio.domain.model.studio.Studio;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -21,17 +22,12 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
+@RequiredArgsConstructor
 public class StudioDoorTransactions {
     private static final System.Logger LOG = System.getLogger(StudioDoorTransactions.class.getName());
     private final StudioRepository studios;
     private final DoorPhotoStore photos;
     private final ApplicationEventPublisher events;
-
-    public StudioDoorTransactions(StudioRepository studios, DoorPhotoStore photos, ApplicationEventPublisher events) {
-        this.studios = studios;
-        this.photos = photos;
-        this.events = events;
-    }
 
     @Transactional
     public StudioView plate(MemberId owner, @Nullable DoorPlateColor color) {

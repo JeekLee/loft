@@ -4,6 +4,7 @@ import com.jeeklee.loft.notification.application.service.MessageNotifications;
 import com.jeeklee.loft.social.application.event.ConversationRead;
 import com.jeeklee.loft.social.application.event.MessageSent;
 import com.jeeklee.loft.social.application.event.MessagesForgotten;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -17,12 +18,9 @@ import org.springframework.transaction.event.TransactionalEventListener;
  */
 @Component
 @ConditionalOnProperty(name = "loft.features.messages", havingValue = "true")
+@RequiredArgsConstructor
 class MessageNotificationSource {
     private final MessageNotifications notifications;
-
-    MessageNotificationSource(MessageNotifications notifications) {
-        this.notifications = notifications;
-    }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void sent(MessageSent e) {

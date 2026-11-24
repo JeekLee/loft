@@ -109,7 +109,7 @@ class WorldFloodControlTest {
             handled.computeIfAbsent(name, k -> new AtomicInteger()).incrementAndGet();
             return () -> {};
         };
-        runtime = new WorldRuntime(
+        runtime = TestRealtimeBeans.worldRuntime(
                 maps(new FloorMap(
                         new FloorInfo(new FloorId("1"), 1, "test"),
                         40,
@@ -135,7 +135,7 @@ class WorldFloodControlTest {
                 RATE,
                 BURST,
                 Duration.ofSeconds(3));
-        gateway = new WorldGateway(
+        gateway = TestRealtimeBeans.worldGateway(
                 runtime,
                 user -> {
                     profileReads.incrementAndGet();

@@ -3,6 +3,7 @@ package com.jeeklee.loft.social.application.service;
 import com.jeeklee.loft.social.application.event.MessagesForgotten;
 import com.jeeklee.loft.social.application.repository.ConversationRepository;
 import com.jeeklee.loft.social.domain.model.common.UserId;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -13,17 +14,11 @@ import org.springframework.transaction.annotation.*;
  * messages, nor of their inbox previews ({@link MessagesForgotten}, ruling R32).
  */
 @Service
+@RequiredArgsConstructor
 public class MessageAccountDeletion {
     private final ConversationRepository conversations;
     private final MessageChanges changes;
     private final ApplicationEventPublisher events;
-
-    public MessageAccountDeletion(
-            ConversationRepository conversations, MessageChanges changes, ApplicationEventPublisher events) {
-        this.conversations = conversations;
-        this.changes = changes;
-        this.events = events;
-    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void delete(UserId user) {

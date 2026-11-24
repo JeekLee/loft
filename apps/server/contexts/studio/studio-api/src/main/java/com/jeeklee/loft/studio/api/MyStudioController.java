@@ -18,24 +18,19 @@ import com.jeeklee.loft.studio.domain.model.application.StudioApplication;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import java.security.Principal;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /** {@link MyStudioApi}: the viewer (principal name = identity {@code UserId}) acting on their own studio. */
 @RestController
+@RequiredArgsConstructor
 public class MyStudioController implements MyStudioApi {
 
     private final StudioQueries queries;
     private final StudioApplicationService applications;
     private final StudioAllocationService allocation;
-
-    public MyStudioController(
-            StudioQueries queries, StudioApplicationService applications, StudioAllocationService allocation) {
-        this.queries = queries;
-        this.applications = applications;
-        this.allocation = allocation;
-    }
 
     @Override
     public MyStudioStateResponse getMyStudio(Principal principal) {

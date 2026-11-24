@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,13 +20,10 @@ import org.springframework.stereotype.Component;
  * the session's snapshot) and nickname, read from {@link UserRepository} on every call.
  */
 @Component
+@RequiredArgsConstructor
 class IdentityMembers implements Members {
 
     private final UserRepository users;
-
-    IdentityMembers(UserRepository users) {
-        this.users = users;
-    }
 
     @Override
     public Optional<Member> find(MemberId id) {

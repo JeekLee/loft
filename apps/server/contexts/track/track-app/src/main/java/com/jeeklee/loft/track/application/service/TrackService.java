@@ -34,8 +34,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -62,58 +62,22 @@ import org.springframework.stereotype.Service;
  * listener (KNOWN_ISSUES D-1).
  */
 @Service
+@RequiredArgsConstructor
 public class TrackService {
 
     static final String MP3_CONTENT_TYPE = "audio/mpeg";
     private static final int BUFFER = 64 * 1024;
 
-    private final TrackObjectRemovals removals;
     private final TrackRepository uploads;
+    private final TrackObjectRemovals removals;
     private final TrackFiles objects;
     private final Mp3Probe probe;
     private final TrackIdGenerator ids;
     private final Clock clock;
     private final UploadTrackTransactions transactions;
+
+    @org.springframework.beans.factory.annotation.Qualifier("trackStaging")
     private final Path staging;
-
-    @Autowired
-    public TrackService(
-            TrackRepository uploads,
-            TrackObjectRemovals removals,
-            TrackFiles objects,
-            Mp3Probe probe,
-            TrackIdGenerator ids,
-            Clock clock,
-            UploadTrackTransactions transactions) {
-        this(
-                uploads,
-                removals,
-                objects,
-                probe,
-                ids,
-                clock,
-                transactions,
-                Path.of(System.getProperty("java.io.tmpdir")));
-    }
-
-    public TrackService(
-            TrackRepository uploads,
-            TrackObjectRemovals removals,
-            TrackFiles objects,
-            Mp3Probe probe,
-            TrackIdGenerator ids,
-            Clock clock,
-            UploadTrackTransactions transactions,
-            Path staging) {
-        this.removals = removals;
-        this.uploads = uploads;
-        this.objects = objects;
-        this.probe = probe;
-        this.ids = ids;
-        this.clock = clock;
-        this.transactions = transactions;
-        this.staging = staging;
-    }
 
     /**
      * Stores a new mp3 for {@code owner}.

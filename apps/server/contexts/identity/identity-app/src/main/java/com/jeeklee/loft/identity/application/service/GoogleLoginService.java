@@ -6,23 +6,19 @@ import com.jeeklee.loft.identity.domain.model.user.User;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Google login: registers the account on first login, refreshes it afterwards, applies the admin bootstrap. */
 @Service
+@RequiredArgsConstructor
 public class GoogleLoginService {
 
     private final UserRepository users;
     private final UserIdGenerator ids;
     private final Clock clock;
-
-    public GoogleLoginService(UserRepository users, UserIdGenerator ids, Clock clock) {
-        this.users = users;
-        this.ids = ids;
-        this.clock = clock;
-    }
 
     /**
      * Signs {@code account} in.

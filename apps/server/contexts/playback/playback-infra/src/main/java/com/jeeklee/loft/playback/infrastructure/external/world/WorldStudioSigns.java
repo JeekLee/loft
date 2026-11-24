@@ -5,38 +5,46 @@ import com.jeeklee.loft.playback.application.enums.StudioSign;
 import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
 import com.jeeklee.loft.playback.application.port.StudioSignFeed;
 import com.jeeklee.loft.playback.application.service.StudioSignDebouncer;
+import com.jeeklee.loft.playback.infrastructure.config.StudioSignBeans;
 import com.jeeklee.loft.world.application.port.StudioSigns;
 import com.jeeklee.loft.world.domain.model.studio.NeonSign;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /** Committed states are ordered on one dedicated executor; neither debounce nor world runs under a channel lock. */
 @Component
+@RequiredArgsConstructor
 public final class WorldStudioSigns implements StudioSignFeed, DisposableBean {
-    private final ScheduledExecutorService executor;
-    private final boolean enabled;
-    private final StudioSignDebouncer debounce;
+    private final StudioSignBeans.SignThreads threads;
 
-    @Autowired
-    WorldStudioSigns(StudioSigns world, Clock clock, @Value("${loft.features.studio-neon:false}") boolean enabled) {
-        this(world, clock, enabled, Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread thread = new Thread(r, "studio-sign-feed");
-            thread.setDaemon(true);
-            return thread;
-        }));
+    @Value("${loft.features.studio-neon:false}")
+    private final boolean enabled;
+
+    private final StudioSignBeans.Debounce debounce;
+
+    @Override
+    public void publish(PlaybackStateView state) {
+        if (enabled && !state.channelId().isHall()) {
+            threads.executor()
+                    .execute(() -> state.channelId()
+                            .studioId()
+                            .ifPresent(id -> debounce.value().observe(id, StudioSign.from(state))));
+        }
     }
 
-    WorldStudioSigns(StudioSigns world, Clock clock, boolean enabled, ScheduledExecutorService executor) {
-        this.executor = executor;
-        this.enabled = enabled;
+    @Override
+    public void destroy() {
+        threads.executor().shutdownNow();
+    }
+
+    public static StudioSignDebouncer debounce(StudioSigns world, Clock clock, ScheduledExecutorService executor) {
         PlaybackScheduler scheduler = new PlaybackScheduler() {
             @Override
             public Scheduled schedule(Instant at, Runnable task) {
@@ -50,7 +58,7 @@ public final class WorldStudioSigns implements StudioSignFeed, DisposableBean {
                 throw new UnsupportedOperationException("one-shot debounce only");
             }
         };
-        debounce = new StudioSignDebouncer(
+        return new StudioSignDebouncer(
                 clock,
                 scheduler,
                 (id, sign) -> world.set(
@@ -60,18 +68,5 @@ public final class WorldStudioSigns implements StudioSignFeed, DisposableBean {
                             case LISTEN -> NeonSign.LISTEN;
                             case LIVE -> NeonSign.LIVE;
                         }));
-    }
-
-    @Override
-    public void publish(PlaybackStateView state) {
-        if (enabled && !state.channelId().isHall()) {
-            executor.execute(
-                    () -> state.channelId().studioId().ifPresent(id -> debounce.observe(id, StudioSign.from(state))));
-        }
-    }
-
-    @Override
-    public void destroy() {
-        executor.shutdownNow();
     }
 }

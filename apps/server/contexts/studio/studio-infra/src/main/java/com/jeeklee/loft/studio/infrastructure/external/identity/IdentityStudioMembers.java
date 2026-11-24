@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,13 +21,10 @@ import org.springframework.stereotype.Component;
  * ({@link UserRepository#findAllById}), so an admin page costs one query however many studios there are.
  */
 @Component
+@RequiredArgsConstructor
 public class IdentityStudioMembers implements StudioMembers {
 
     private final UserRepository users;
-
-    public IdentityStudioMembers(UserRepository users) {
-        this.users = users;
-    }
 
     @Override
     public java.util.Optional<MemberId> findExactNickname(String name, String tag) {

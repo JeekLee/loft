@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
@@ -17,14 +18,10 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @Profile("e2e")
 @ConditionalOnProperty(name = "loft.features.studio-events", havingValue = "true")
+@RequiredArgsConstructor
 public final class E2eStudioEventClockController {
     private final E2eStudioEventClock clock;
     private final StudioEventPusher pusher;
-
-    public E2eStudioEventClockController(E2eStudioEventClock clock, StudioEventPusher pusher) {
-        this.clock = clock;
-        this.pusher = pusher;
-    }
 
     public record Control(long advanceMs, boolean reset) {}
 

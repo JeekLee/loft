@@ -17,6 +17,7 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.OptionalInt;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Service;
  * ({@code PLY-013} otherwise, like a studio queue). It loops; nothing is deleted when played.
  */
 @Service
+@RequiredArgsConstructor
 public class HallPlaylistService {
 
     private final PlaybackEngine engine;
@@ -32,19 +34,6 @@ public class HallPlaylistService {
     private final SoundCloudMetadata soundcloud;
     private final ItemIdGenerator ids;
     private final Clock clock;
-
-    public HallPlaylistService(
-            PlaybackEngine engine,
-            UploadLookup uploads,
-            SoundCloudMetadata soundcloud,
-            ItemIdGenerator ids,
-            Clock clock) {
-        this.engine = engine;
-        this.uploads = uploads;
-        this.soundcloud = soundcloud;
-        this.ids = ids;
-        this.clock = clock;
-    }
 
     public PlaybackStateView state(Actor admin) {
         requireAdmin(admin);

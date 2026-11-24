@@ -58,7 +58,7 @@ class PlaybackChannelTransactionsTest {
     void engineInstallsMemoryAndPublishesAfterCommitAndLeavesItAloneOnCommitFailure() {
         var clock = new MutableClock(PlaybackFixture.BOOT);
         var published = new ArrayList<PlaybackStateView>();
-        var engine = new PlaybackEngine(
+        var engine = com.jeeklee.loft.playback.application.service.TestPlaybackEngines.create(
                 channels,
                 new Fakes.Audience(),
                 new Fakes.Uploads(),

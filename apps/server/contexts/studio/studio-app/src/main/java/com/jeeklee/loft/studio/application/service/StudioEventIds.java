@@ -5,21 +5,21 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /**
  * Monotonic UUIDv7 ids (RFC 9562 method 1: a 12-bit counter in {@code rand_a} within one millisecond). In this single
  * instance, a later id always sorts after an earlier one, so (created_at, id) and id order agree with send order.
  */
-@Component
+@Service
+@RequiredArgsConstructor
 public class StudioEventIds {
+    @org.springframework.beans.factory.annotation.Qualifier("studioEventClock")
     private final Clock clock;
+
     private long lastMillis = -1;
     private int counter;
-
-    public StudioEventIds(@org.springframework.beans.factory.annotation.Qualifier("studioEventClock") Clock clock) {
-        this.clock = clock;
-    }
 
     public record Stamp(String id, Instant at) {}
 

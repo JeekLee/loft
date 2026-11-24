@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  * and {@link NotificationChanges} pushes once after commit.
  */
 @Service
+@RequiredArgsConstructor
 public class MessageNotifications {
     /** A lost insert race means the other send's item now exists; the second round always finds it. */
     static final int ATTEMPTS = 3;
@@ -29,12 +31,6 @@ public class MessageNotifications {
     private final NotificationRepository repository;
     private final NotificationChanges changes;
     private final Clock clock;
-
-    public MessageNotifications(NotificationRepository repository, NotificationChanges changes, Clock clock) {
-        this.repository = repository;
-        this.changes = changes;
-        this.clock = clock;
-    }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void received(

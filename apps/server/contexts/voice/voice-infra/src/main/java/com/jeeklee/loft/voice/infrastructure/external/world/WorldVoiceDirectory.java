@@ -1,11 +1,11 @@
 package com.jeeklee.loft.voice.infrastructure.external.world;
 
 import com.jeeklee.loft.voice.application.port.VoiceDirectory;
-import com.jeeklee.loft.world.application.dto.WorldSettings;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Voice's view of the world through world's application layer (CONTEXT_MAP: voice → world; voice → identity is not
@@ -16,19 +16,11 @@ import java.util.Optional;
  * {@code WorldSettings.defaults().worldId()} too. If the world id ever becomes configurable there, expose it through a
  * world-app port and read it here, or voice would join a different room than the world (review V4 M3).
  */
+@RequiredArgsConstructor
 public class WorldVoiceDirectory implements VoiceDirectory {
 
     private final ParticipantProfiles profiles;
     private final String worldId;
-
-    public WorldVoiceDirectory(ParticipantProfiles profiles) {
-        this(profiles, WorldSettings.defaults().worldId());
-    }
-
-    WorldVoiceDirectory(ParticipantProfiles profiles, String worldId) {
-        this.profiles = profiles;
-        this.worldId = worldId;
-    }
 
     @Override
     public String worldId() {

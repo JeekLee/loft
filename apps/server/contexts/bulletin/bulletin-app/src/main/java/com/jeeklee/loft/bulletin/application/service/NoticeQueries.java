@@ -4,16 +4,14 @@ import com.jeeklee.loft.bulletin.application.dao.NoticeDao;
 import com.jeeklee.loft.bulletin.application.dto.NoticeView;
 import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class NoticeQueries {
     private final NoticeDao notices;
-
-    public NoticeQueries(NoticeDao notices) {
-        this.notices = notices;
-    }
 
     @Transactional(readOnly = true)
     public NoticeList list(AuthorId user) {

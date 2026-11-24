@@ -192,3 +192,8 @@ reconciler page 조회만 REQUIRED readOnly이며 studio 조회·clear는 page t
 Use `application.service` for Spring beans and package-private helpers, `dto` for service/port/DAO data carriers (including sealed results and caller contexts), `enums` for app enums and `exception` for app exceptions. `port`, `repository` and `dao` are interface-only; `event` retains event records. All nested types remain with their owner; placement rules apply to top-level types only. World alone keeps its non-Spring actor engine in `application.actor`, with `WorldActor` the only public top-level type. Root final `*Feature` classes contain only static final constants and private constructors. ArchUnit enforces this layout.
 
 The service bean rule recognizes stereotypes and production `@Bean` return types. Its sole public non-bean exception is `playback.application.service.StudioSignDebouncer`, constructed by playback-infra `WorldStudioSigns`.
+
+
+## Bean style (ADR-0041)
+
+Application service beans use `@Service`; constructor dependencies are `private final` fields with `@RequiredArgsConstructor`. Main code must not use `@Autowired`, setter/field injection or test-seam constructors. Factories supply derived dependencies; lifecycle hooks register callbacks after injection. `Qualifier` and `Value` are copied to Lombok constructor parameters. Keep feature conditions and proxy boundaries. Named exceptions and rule boundaries are maintained in the [architecture exceptions register](../../../docs/ARCHITECTURE_EXCEPTIONS.md).

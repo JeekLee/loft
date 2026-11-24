@@ -4,6 +4,7 @@ import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.social.application.service.MessageAccountDeletion;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
@@ -16,13 +17,10 @@ import org.springframework.transaction.event.*;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 class MessageAccountDeletionCleanup {
     static final int ATTEMPTS = 3;
     private final MessageAccountDeletion deletion;
-
-    MessageAccountDeletionCleanup(MessageAccountDeletion deletion) {
-        this.deletion = deletion;
-    }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void deleted(UserDeletedEvent event) {

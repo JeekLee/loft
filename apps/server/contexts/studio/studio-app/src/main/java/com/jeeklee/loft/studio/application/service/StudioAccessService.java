@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -31,6 +32,7 @@ import org.springframework.stereotype.Service;
  * attempts cannot slip past the limit; a match clears only the failures counted before it. The password is never logged, stored or returned.
  */
 @Service
+@RequiredArgsConstructor
 public class StudioAccessService {
 
     public static final int MAX_FAILURES = 5;
@@ -49,25 +51,9 @@ public class StudioAccessService {
     /** Epoch millis of the last sweep; 0 = never. */
     private final AtomicLong lastSweepMillis = new AtomicLong();
 
-    public StudioAccessService(StudioRepository studios, PasswordHasher hasher, Clock clock) {
-        this.studios = studios;
-        this.hasher = hasher;
-        this.clock = clock;
-    }
-
-    private @Nullable StudioBanService bans;
-    private @Nullable StudioRegularsService regulars;
-    private com.jeeklee.loft.studio.application.port.@Nullable StudioMembers members;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    void admissionServices(
-            StudioBanService bans,
-            StudioRegularsService regulars,
-            com.jeeklee.loft.studio.application.port.StudioMembers members) {
-        this.bans = bans;
-        this.regulars = regulars;
-        this.members = members;
-    }
+    private final StudioBanService bans;
+    private final StudioRegularsService regulars;
+    private final com.jeeklee.loft.studio.application.port.StudioMembers members;
 
     public PasswordCheck admit(StudioId studioId, MemberId member, String rawPassword) {
         var found = studios.findById(studioId).filter(Studio::active);

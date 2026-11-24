@@ -9,23 +9,17 @@ import com.jeeklee.loft.track.domain.model.library.Library;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class LibraryController implements LibraryApi {
     private final LibraryService library;
     private final TrackPlayback playback;
     private final LibraryEnqueue enqueue;
     private final HttpServletRequest request;
-
-    public LibraryController(
-            LibraryService library, TrackPlayback playback, LibraryEnqueue enqueue, HttpServletRequest request) {
-        this.library = library;
-        this.playback = playback;
-        this.enqueue = enqueue;
-        this.request = request;
-    }
 
     private UUID owner() {
         Principal principal = request.getUserPrincipal();

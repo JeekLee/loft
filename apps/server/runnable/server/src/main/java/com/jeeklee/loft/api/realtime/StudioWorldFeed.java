@@ -5,6 +5,7 @@ import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
@@ -17,16 +18,12 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class StudioWorldFeed implements StudioFeed, SmartLifecycle {
 
     private final WorldRuntime world;
     private final StudioDirectory directory;
     private volatile boolean running;
-
-    public StudioWorldFeed(WorldRuntime world, StudioDirectory directory) {
-        this.world = world;
-        this.directory = directory;
-    }
 
     @Override
     public void changed(StudioEntry studio) {

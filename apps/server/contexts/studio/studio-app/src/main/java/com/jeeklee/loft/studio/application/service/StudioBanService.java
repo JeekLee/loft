@@ -8,18 +8,15 @@ import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class StudioBanService {
     private final StudioBanRepository bans;
     private final Clock clock;
-
-    public StudioBanService(StudioBanRepository bans, Clock clock) {
-        this.bans = bans;
-        this.clock = clock;
-    }
 
     @Transactional(readOnly = true)
     public Optional<Instant> activeUntil(StudioId studio, MemberId member) {

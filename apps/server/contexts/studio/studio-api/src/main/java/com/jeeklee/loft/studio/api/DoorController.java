@@ -10,17 +10,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.security.Principal;
 import java.util.Arrays;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class DoorController implements DoorApi {
     private final StudioDoorService doors;
-
-    public DoorController(StudioDoorService doors) {
-        this.doors = doors;
-    }
 
     public PhotoVersion putDoorPhoto(Principal principal, HttpServletRequest request) throws IOException {
         if (request.getContentLengthLong() > DoorPhoto.MAX_BYTES) throw tooLarge();

@@ -1,3 +1,4 @@
+// Explicit exceptions and rule scope: docs/ARCHITECTURE_EXCEPTIONS.md (update together).
 package com.jeeklee.loft.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;

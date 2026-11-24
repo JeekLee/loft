@@ -14,6 +14,7 @@ import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.Objects;
 import java.util.OptionalInt;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,18 +24,12 @@ import org.springframework.web.bind.annotation.RestController;
  * the use case checks it again on the same terms ({@link CurrentActor}).
  */
 @RestController
+@RequiredArgsConstructor
 public class AdminHallPlaylistController implements AdminHallPlaylistApi {
 
     private final CurrentActor actor;
-    private final SoundCloudResolveService resolver;
     private final HallPlaylistService hall;
-
-    public AdminHallPlaylistController(
-            CurrentActor actor, HallPlaylistService hall, SoundCloudResolveService resolver) {
-        this.actor = actor;
-        this.resolver = resolver;
-        this.hall = hall;
-    }
+    private final SoundCloudResolveService resolver;
 
     @Override
     public SoundCloudResolveResponse resolveHallSoundCloud(String input) {

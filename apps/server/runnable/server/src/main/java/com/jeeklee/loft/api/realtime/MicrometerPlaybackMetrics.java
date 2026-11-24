@@ -7,39 +7,21 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /** TD-026. The boost gauge is the largest active channel boost; no user/item labels or unbounded meter series. */
 @Component
-final class MicrometerPlaybackMetrics implements PlaybackMetrics {
+// Meter handles are initialized before this bean is published (ARCHITECTURE_EXCEPTIONS: lifecycle-state).
+@RequiredArgsConstructor(onConstructor_ = @SuppressWarnings("NullAway.Init"))
+final class MicrometerPlaybackMetrics implements org.springframework.beans.factory.InitializingBean, PlaybackMetrics {
     private final MeterRegistry registry;
-    private final Timer lockWait;
-    private final Counter dropped;
-    private final Timer lateness;
-    private final Counter endFixes;
-    private final Counter occupancyFixes;
+    private Timer lockWait;
+    private Counter dropped;
+    private Timer lateness;
+    private Counter endFixes;
+    private Counter occupancyFixes;
     private final ConcurrentHashMap<ChannelId, Integer> boosts = new ConcurrentHashMap<>();
-
-    MicrometerPlaybackMetrics(MeterRegistry registry) {
-        this.registry = registry;
-        lockWait = Timer.builder("loft.playback.channel.lock.wait")
-                .publishPercentiles(.5, .95, .99)
-                .register(registry);
-        dropped = registry.counter("loft.playback.push.dropped");
-        lateness = Timer.builder("loft.playback.advance.lateness")
-                .publishPercentiles(.5, .95, .99)
-                .description("Scheduled item end to processing time")
-                .register(registry);
-        endFixes = registry.counter("loft.playback.sweep.fixed", "kind", "end");
-        occupancyFixes = registry.counter("loft.playback.sweep.fixed", "kind", "occupancy");
-        registry.gauge(
-                "loft.playback.delay.boost",
-                boosts,
-                values -> values.values().stream()
-                        .mapToInt(Integer::intValue)
-                        .max()
-                        .orElse(0));
-    }
 
     @Override
     public void advanceLateness(long millis) {
@@ -82,5 +64,27 @@ final class MicrometerPlaybackMetrics implements PlaybackMetrics {
     @Override
     public void pushDropped() {
         dropped.increment();
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+
+        lockWait = Timer.builder("loft.playback.channel.lock.wait")
+                .publishPercentiles(.5, .95, .99)
+                .register(registry);
+        dropped = registry.counter("loft.playback.push.dropped");
+        lateness = Timer.builder("loft.playback.advance.lateness")
+                .publishPercentiles(.5, .95, .99)
+                .description("Scheduled item end to processing time")
+                .register(registry);
+        endFixes = registry.counter("loft.playback.sweep.fixed", "kind", "end");
+        occupancyFixes = registry.counter("loft.playback.sweep.fixed", "kind", "occupancy");
+        registry.gauge(
+                "loft.playback.delay.boost",
+                boosts,
+                values -> values.values().stream()
+                        .mapToInt(Integer::intValue)
+                        .max()
+                        .orElse(0));
     }
 }

@@ -6,17 +6,14 @@ import com.jeeklee.loft.notification.infrastructure.repository.jpa.JpaNotificati
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class NotificationPreferenceRepositoryImpl implements NotificationPreferenceRepository {
     private final JpaNotificationPreferenceRepository jpa;
     private final EntityManager em;
-
-    NotificationPreferenceRepositoryImpl(JpaNotificationPreferenceRepository jpa, EntityManager em) {
-        this.jpa = jpa;
-        this.em = em;
-    }
 
     @Override
     public boolean friendPerform(UUID user) {

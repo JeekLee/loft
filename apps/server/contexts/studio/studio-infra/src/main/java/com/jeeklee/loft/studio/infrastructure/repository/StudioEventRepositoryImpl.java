@@ -12,19 +12,15 @@ import jakarta.persistence.EntityManager;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class StudioEventRepositoryImpl implements StudioEventRepository {
     private final JpaStudioEventRepository jpa;
-    private final PgAdvisoryLocks locks;
     private final EntityManager em;
-
-    StudioEventRepositoryImpl(JpaStudioEventRepository jpa, EntityManager em, PgAdvisoryLocks locks) {
-        this.locks = locks;
-        this.jpa = jpa;
-        this.em = em;
-    }
+    private final PgAdvisoryLocks locks;
 
     @Override
     public void lock(String key) {

@@ -21,24 +21,19 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** The caller's own conversations, threads and recipient lookups (ruling R10). Everything older than 90 days is hidden. */
 @Service
+@RequiredArgsConstructor
 public class MessageQueries {
     private final MessageDao dao;
     private final MessageViews views;
     private final SocialMembers members;
     private final MessageRateLimits limits;
-
-    public MessageQueries(MessageDao dao, MessageViews views, SocialMembers members, MessageRateLimits limits) {
-        this.dao = dao;
-        this.views = views;
-        this.members = members;
-        this.limits = limits;
-    }
 
     public record ConversationPage(
             List<ConversationSummary> items,

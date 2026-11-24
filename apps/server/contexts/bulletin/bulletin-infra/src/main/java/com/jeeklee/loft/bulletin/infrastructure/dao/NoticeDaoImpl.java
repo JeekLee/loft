@@ -9,22 +9,19 @@ import com.jeeklee.loft.bulletin.infrastructure.repository.jpa.JpaNoticeReaderRe
 import com.jeeklee.loft.bulletin.infrastructure.repository.jpa.JpaNoticeRepository;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class NoticeDaoImpl implements NoticeDao {
     private static final Sort ORDER =
             Sort.by(Sort.Order.desc("pinned"), Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
     private final JpaNoticeRepository notices;
     private final JpaNoticeReaderRepository readers;
-
-    NoticeDaoImpl(JpaNoticeRepository notices, JpaNoticeReaderRepository readers) {
-        this.notices = notices;
-        this.readers = readers;
-    }
 
     @Override
     public List<NoticeView> latest(int limit) {

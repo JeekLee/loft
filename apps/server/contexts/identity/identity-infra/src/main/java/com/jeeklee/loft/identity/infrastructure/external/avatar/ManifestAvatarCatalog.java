@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -24,22 +25,54 @@ import org.springframework.stereotype.Component;
  * repeated axis, a default outside its axis, or an option id longer than the {@code varchar(32)} columns (final review
  * Minors 3 and 4).
  */
+@RequiredArgsConstructor
 @Component
-class ManifestAvatarCatalog implements AvatarCatalog {
+public class ManifestAvatarCatalog implements AvatarCatalog {
 
     static final String RESOURCE = "loft/avatar/avatar-manifest.json";
 
     /** The {@code varchar(32)} of the {@code app_user.avatar_*} columns (V5). */
     static final int MAX_ID_LENGTH = 32;
 
-    private final Map<AvatarAxis, Set<String>> options;
-    private final AvatarAppearance defaultAppearance;
+    private final CatalogData data;
 
-    ManifestAvatarCatalog() {
-        this(readResource());
+    /** A catalog from manifest bytes (tests). */
+    static ManifestAvatarCatalog parse(byte[] json) {
+        try {
+            return new ManifestAvatarCatalog(fromManifest(new ObjectMapper().readTree(json)));
+        } catch (IOException e) {
+            throw new IllegalStateException("Avatar manifest is not valid JSON", e);
+        }
     }
 
-    private ManifestAvatarCatalog(JsonNode manifest) {
+    private static JsonNode readResource() {
+        ClassLoader loader = Objects.requireNonNullElse(
+                ManifestAvatarCatalog.class.getClassLoader(), ClassLoader.getSystemClassLoader());
+        try (InputStream in = loader.getResourceAsStream(RESOURCE)) {
+            if (in == null) {
+                throw new IllegalStateException(RESOURCE + " is not on the classpath (copied by the build)");
+            }
+            return new ObjectMapper().readTree(in);
+        } catch (IOException e) {
+            throw new IllegalStateException("Avatar manifest " + RESOURCE + " is not valid JSON", e);
+        }
+    }
+
+    @Override
+    public boolean hasOption(AvatarAxis axis, String id) {
+        return data.options().getOrDefault(axis, Set.of()).contains(id);
+    }
+
+    @Override
+    public AvatarAppearance defaultAppearance() {
+        return data.defaultAppearance();
+    }
+
+    static ManifestAvatarCatalog load() {
+        return new ManifestAvatarCatalog(readData());
+    }
+
+    private static CatalogData fromManifest(JsonNode manifest) {
         Map<AvatarAxis, Set<String>> byAxis = new EnumMap<>(AvatarAxis.class);
         for (JsonNode axis : manifest.path("axes")) {
             String axisId = axis.path("id").asText();
@@ -78,44 +111,20 @@ class ManifestAvatarCatalog implements AvatarCatalog {
                         "Avatar manifest default for axis " + axis.id() + " is not one of its options: " + chosen);
             }
         }
-        this.options = Map.copyOf(byAxis);
-        this.defaultAppearance = new AvatarAppearance(
+        Map<AvatarAxis, Set<String>> options = Map.copyOf(byAxis);
+        AvatarAppearance defaultAppearance = new AvatarAppearance(
                 defaults.path(AvatarAxis.SKIN.id()).asText(),
                 defaults.path(AvatarAxis.HAIR_STYLE.id()).asText(),
                 defaults.path(AvatarAxis.HAIR_COLOR.id()).asText(),
                 defaults.path(AvatarAxis.OUTFIT.id()).asText(),
                 defaults.path(AvatarAxis.ACCESSORY.id()).asText());
+
+        return new CatalogData(options, defaultAppearance);
     }
 
-    /** A catalog from manifest bytes (tests). */
-    static ManifestAvatarCatalog parse(byte[] json) {
-        try {
-            return new ManifestAvatarCatalog(new ObjectMapper().readTree(json));
-        } catch (IOException e) {
-            throw new IllegalStateException("Avatar manifest is not valid JSON", e);
-        }
+    public static CatalogData readData() {
+        return fromManifest(readResource());
     }
 
-    private static JsonNode readResource() {
-        ClassLoader loader = Objects.requireNonNullElse(
-                ManifestAvatarCatalog.class.getClassLoader(), ClassLoader.getSystemClassLoader());
-        try (InputStream in = loader.getResourceAsStream(RESOURCE)) {
-            if (in == null) {
-                throw new IllegalStateException(RESOURCE + " is not on the classpath (copied by the build)");
-            }
-            return new ObjectMapper().readTree(in);
-        } catch (IOException e) {
-            throw new IllegalStateException("Avatar manifest " + RESOURCE + " is not valid JSON", e);
-        }
-    }
-
-    @Override
-    public boolean hasOption(AvatarAxis axis, String id) {
-        return options.getOrDefault(axis, Set.of()).contains(id);
-    }
-
-    @Override
-    public AvatarAppearance defaultAppearance() {
-        return defaultAppearance;
-    }
+    public record CatalogData(Map<AvatarAxis, Set<String>> options, AvatarAppearance defaultAppearance) {}
 }

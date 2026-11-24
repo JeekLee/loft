@@ -10,4 +10,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @Configuration(proxyBeanMethods = false)
 @EntityScan(basePackageClasses = ReportJpaEntity.class)
 @EnableJpaRepositories(basePackageClasses = JpaReportRepository.class)
-class ModerationJpaConfig {}
+class ModerationJpaConfig {
+    @org.springframework.context.annotation.Bean
+    java.util.random.RandomGenerator reportIdGeneratorRandom() {
+        return new java.security.SecureRandom();
+    }
+}

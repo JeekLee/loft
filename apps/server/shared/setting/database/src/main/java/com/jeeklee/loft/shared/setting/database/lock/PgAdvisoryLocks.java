@@ -5,17 +5,15 @@ import jakarta.persistence.EntityManager;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** PostgreSQL owns these locks until the current transaction commits or rolls back. */
 @Component
+@RequiredArgsConstructor
 public class PgAdvisoryLocks {
     private final EntityManager em;
-
-    public PgAdvisoryLocks(EntityManager em) {
-        this.em = em;
-    }
 
     public void lock(LockNamespace namespace, String key) {
         lockAll(namespace, List.of(key));

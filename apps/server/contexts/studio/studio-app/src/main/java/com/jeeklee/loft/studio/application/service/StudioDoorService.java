@@ -13,27 +13,18 @@ import com.jeeklee.loft.studio.domain.model.studio.Studio;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class StudioDoorService {
     private final StudioRepository studios;
     private final DoorPhotoStore photos;
     private final DoorPhotoValidator validator;
     private final StudioDoorTransactions transactions;
     private final Map<String, byte[]> cache = new LinkedHashMap<>();
-
-    public StudioDoorService(
-            StudioRepository studios,
-            DoorPhotoStore photos,
-            DoorPhotoValidator validator,
-            StudioDoorTransactions transactions) {
-        this.studios = studios;
-        this.photos = photos;
-        this.validator = validator;
-        this.transactions = transactions;
-    }
 
     public StudioView plate(MemberId owner, @Nullable DoorPlateColor color) {
         return transactions.plate(owner, color);

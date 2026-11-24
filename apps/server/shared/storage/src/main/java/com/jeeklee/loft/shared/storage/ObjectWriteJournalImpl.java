@@ -4,16 +4,14 @@ import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /** {@link ObjectWriteJournal} over {@code loft.storage_write_intents} (native SQL: the table has no entity). */
 @Repository
+@RequiredArgsConstructor
 class ObjectWriteJournalImpl implements ObjectWriteJournal {
     private final EntityManager entityManager;
-
-    ObjectWriteJournalImpl(EntityManager entityManager) {
-        this.entityManager = entityManager;
-    }
 
     public void record(String key, Instant startedAt) {
         entityManager

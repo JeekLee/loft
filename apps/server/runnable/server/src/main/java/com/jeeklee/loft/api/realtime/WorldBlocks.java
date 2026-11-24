@@ -2,15 +2,12 @@ package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.social.application.event.UserBlocked;
 import com.jeeklee.loft.social.application.event.UserUnblocked;
-import com.jeeklee.loft.social.application.service.BlockService;
-import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -36,6 +33,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * </ul>
  */
 @Component
+@RequiredArgsConstructor
 public class WorldBlocks {
 
     /** Whom a user blocks (social, one direction). May throw if the store is unreachable. */
@@ -51,21 +49,6 @@ public class WorldBlocks {
      * while the server ran, so bounded by the accounts).
      */
     private final Map<ParticipantId, Long> generations = new ConcurrentHashMap<>();
-
-    @Autowired
-    public WorldBlocks(WorldRuntime world, BlockService blocks) {
-        this(
-                world,
-                blocker -> blocks.blockedIdsOf(UserId.of(blocker.value())).stream()
-                        .map(id -> new ParticipantId(id.toString()))
-                        .collect(Collectors.toUnmodifiableSet()));
-    }
-
-    /** Without persistence (tests). */
-    public WorldBlocks(WorldRuntime world, Source source) {
-        this.world = world;
-        this.source = source;
-    }
 
     /** Whom {@code user} blocks, read for a join, with the generation seen before the read. May throw. */
     Read read(ParticipantId user) {

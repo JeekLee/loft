@@ -6,14 +6,12 @@ import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.application.dto.WorldSettings;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
-import com.jeeklee.loft.world.application.port.FloorMaps;
 import com.jeeklee.loft.world.application.port.OccupancyFeed;
 import com.jeeklee.loft.world.application.port.RoomMembership;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.port.WorldScheduler;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
-import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
@@ -28,12 +26,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
-import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;
 
 /**
@@ -54,8 +51,11 @@ import org.springframework.web.socket.WebSocketSession;
 @Slf4j
 @Component
 @EnableConfigurationProperties({WorldProperties.class, FeatureProperties.class})
+// Owned actor state is initialized by Spring before publication (ARCHITECTURE_EXCEPTIONS: lifecycle-state).
+@RequiredArgsConstructor(onConstructor_ = @SuppressWarnings("NullAway.Init"))
 public class WorldRuntime
-        implements SmartLifecycle,
+        implements org.springframework.beans.factory.InitializingBean,
+                SmartLifecycle,
                 com.jeeklee.loft.world.application.port.PerformStage,
                 com.jeeklee.loft.world.application.port.StudioSigns {
 
@@ -69,197 +69,16 @@ public class WorldRuntime
     /** Occupancy changes for playback (M5 P6), one at a time, never on the actor thread. */
     private final ExecutorService occupancy = Executors.newSingleThreadExecutor(daemon("world-occupancy"));
 
-    private final WorldActor actor;
-    private final WorldOutbound outbound;
-    private final WorldMessages messages;
-    private final int mailboxCapacity;
+    private WorldActor actor;
+    private WorldOutbound outbound;
+    private WorldMessages messages;
+    private int mailboxCapacity;
     private volatile boolean running;
     private volatile BiConsumer<ParticipantId, ConnectionId> joinRefusals = (user, connection) -> {};
     private volatile BiConsumer<ParticipantId, ConnectionId> baselines = (user, connection) -> {};
     private volatile Consumer<com.jeeklee.loft.world.application.dto.StageChange> stageChanges = change -> {};
 
-    @Autowired
-    public WorldRuntime(
-            FloorMaps floorMaps,
-            WorldProperties properties,
-            RealtimeConnections connections,
-            Clock clock,
-            MeterRegistry meters,
-            FeatureProperties features,
-            com.jeeklee.loft.world.application.port.StudioBans bans) {
-        this(
-                floorMaps.load(),
-                properties,
-                connections::send,
-                socket -> connections.close(socket, CloseStatus.SESSION_NOT_RELIABLE),
-                clock,
-                new MicrometerWorldMetrics(meters),
-                features.voice(),
-                features.perform(),
-                bans,
-                features.studioNeon());
-    }
-
     /** The same wiring without metrics (tests). */
-    /**
-     * The same wiring without Spring or sockets (tests): {@code sender} writes to a socket (production: {@link
-     * RealtimeConnections#send}), {@code closeSlow} closes a socket that stays stalled (production: 4500).
-     */
-    WorldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock) {
-        this(maps, properties, sender, closeSlow, clock, WorldMetrics.NONE);
-    }
-
-    WorldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            WorldMetrics metrics) {
-        this(maps, properties, sender, closeSlow, clock, metrics, false);
-    }
-
-    WorldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            boolean voice) {
-        this(maps, properties, sender, closeSlow, clock, WorldMetrics.NONE, voice);
-    }
-
-    WorldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            WorldMetrics metrics,
-            boolean voice) {
-        this(maps, properties, sender, closeSlow, clock, metrics, voice, false);
-    }
-
-    WorldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            WorldMetrics metrics,
-            boolean voice,
-            boolean perform) {
-        this(
-                maps,
-                properties,
-                sender,
-                closeSlow,
-                clock,
-                metrics,
-                voice,
-                perform,
-                com.jeeklee.loft.world.application.port.StudioBans.UNAVAILABLE);
-    }
-
-    WorldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            WorldMetrics metrics,
-            boolean voice,
-            boolean perform,
-            com.jeeklee.loft.world.application.port.StudioBans bans) {
-        this(maps, properties, sender, closeSlow, clock, metrics, voice, perform, bans, false);
-    }
-
-    WorldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            WorldMetrics metrics,
-            boolean voice,
-            boolean perform,
-            com.jeeklee.loft.world.application.port.StudioBans bans,
-            boolean studioNeon) {
-        this.mailboxCapacity = properties.mailboxCapacity();
-        WorldSettings defaults = WorldSettings.defaults();
-        WorldSettings settings = new WorldSettings(
-                defaults.worldId(),
-                defaults.entryFloor(),
-                properties.capacity(),
-                defaults.tickPeriod(),
-                properties.grace(),
-                defaults.checkPeriod(),
-                defaults.movement(),
-                defaults.chatPerSecond(),
-                defaults.emotesPerSecond(),
-                defaults.sitsPerSecond(),
-                defaults.elevatorRidesPerSecond(),
-                defaults.seatReachPx(),
-                defaults.elevatorMarginPx(),
-                defaults.hearing(),
-                defaults.audibleEveryTicks(),
-                properties.leaveGrace());
-        this.messages = new WorldMessages(settings.worldId(), settings.hearing());
-        this.outbound = new WorldOutbound(
-                messages,
-                sender,
-                io,
-                properties.resyncDepth(),
-                properties.closeDepth(),
-                new WorldOutbound.Listener() {
-                    @Override
-                    public void resync(ParticipantId user, ConnectionId connection) {
-                        tell(new WorldCommand.RequestSnapshot(user, connection));
-                    }
-
-                    @Override
-                    public void overflow(WebSocketSession socket) {
-                        closeSlow.accept(socket);
-                    }
-
-                    @Override
-                    public void joinRefused(ParticipantId user, ConnectionId connection) {
-                        joinRefusals.accept(user, connection);
-                    }
-
-                    @Override
-                    public void baseline(ParticipantId user, ConnectionId connection) {
-                        baselines.accept(user, connection);
-                    }
-
-                    @Override
-                    public void stageChanged(com.jeeklee.loft.world.application.dto.StageChange change) {
-                        stageChanges.accept(change);
-                    }
-                },
-                voice);
-        // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
-        // migration seeds floor 2, so it always exists).
-        this.actor = new WorldActor(
-                settings,
-                maps,
-                outbound,
-                outbound,
-                this::schedule,
-                clock,
-                mailbox,
-                metrics,
-                occupancy,
-                perform,
-                bans,
-                studioNeon);
-    }
-
     @Override
     public void set(String studioId, com.jeeklee.loft.world.domain.model.studio.NeonSign sign) {
         tell(new WorldCommand.SetStudioSign(studioId, sign));
@@ -414,5 +233,101 @@ public class WorldRuntime
             thread.setDaemon(true);
             return thread;
         };
+    }
+
+    private final Inputs inputs;
+
+    record Inputs(
+            WorldMaps maps,
+            WorldProperties properties,
+            WorldOutbound.Sender sender,
+            Consumer<WebSocketSession> closeSlow,
+            Clock clock,
+            WorldMetrics metrics,
+            boolean voice,
+            boolean perform,
+            com.jeeklee.loft.world.application.port.StudioBans bans,
+            boolean studioNeon) {}
+
+    @Override
+    public void afterPropertiesSet() {
+        var maps = inputs.maps();
+        var properties = inputs.properties();
+        var sender = inputs.sender();
+        var closeSlow = inputs.closeSlow();
+        var clock = inputs.clock();
+        var metrics = inputs.metrics();
+        var voice = inputs.voice();
+        var perform = inputs.perform();
+        var bans = inputs.bans();
+        var studioNeon = inputs.studioNeon();
+        this.mailboxCapacity = properties.mailboxCapacity();
+        WorldSettings defaults = WorldSettings.defaults();
+        WorldSettings settings = new WorldSettings(
+                defaults.worldId(),
+                defaults.entryFloor(),
+                properties.capacity(),
+                defaults.tickPeriod(),
+                properties.grace(),
+                defaults.checkPeriod(),
+                defaults.movement(),
+                defaults.chatPerSecond(),
+                defaults.emotesPerSecond(),
+                defaults.sitsPerSecond(),
+                defaults.elevatorRidesPerSecond(),
+                defaults.seatReachPx(),
+                defaults.elevatorMarginPx(),
+                defaults.hearing(),
+                defaults.audibleEveryTicks(),
+                properties.leaveGrace());
+        this.messages = new WorldMessages(settings.worldId(), settings.hearing());
+        this.outbound = new WorldOutbound(
+                messages,
+                sender,
+                io,
+                properties.resyncDepth(),
+                properties.closeDepth(),
+                new WorldOutbound.Listener() {
+                    @Override
+                    public void resync(ParticipantId user, ConnectionId connection) {
+                        tell(new WorldCommand.RequestSnapshot(user, connection));
+                    }
+
+                    @Override
+                    public void overflow(WebSocketSession socket) {
+                        closeSlow.accept(socket);
+                    }
+
+                    @Override
+                    public void joinRefused(ParticipantId user, ConnectionId connection) {
+                        joinRefusals.accept(user, connection);
+                    }
+
+                    @Override
+                    public void baseline(ParticipantId user, ConnectionId connection) {
+                        baselines.accept(user, connection);
+                    }
+
+                    @Override
+                    public void stageChanged(com.jeeklee.loft.world.application.dto.StageChange change) {
+                        stageChanges.accept(change);
+                    }
+                },
+                voice);
+        // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
+        // migration seeds floor 2, so it always exists).
+        this.actor = new WorldActor(
+                settings,
+                maps,
+                outbound,
+                outbound,
+                this::schedule,
+                clock,
+                mailbox,
+                metrics,
+                occupancy,
+                perform,
+                bans,
+                studioNeon);
     }
 }

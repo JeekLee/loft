@@ -9,19 +9,16 @@ import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.List;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class NoticeAdminQueries {
     private final NoticeDao notices;
     private final BulletinMembers members;
-
-    public NoticeAdminQueries(NoticeDao notices, BulletinMembers members) {
-        this.notices = notices;
-        this.members = members;
-    }
 
     @Transactional(readOnly = true)
     public List<AdminNotice> list(AuthorId actor) {

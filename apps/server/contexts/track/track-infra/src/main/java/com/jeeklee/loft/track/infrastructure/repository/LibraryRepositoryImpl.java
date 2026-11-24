@@ -13,26 +13,17 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /** Load-then-diff adapter: only changed rows are written, and DB FK cascades remain authoritative. */
 @Repository
+@RequiredArgsConstructor
 class LibraryRepositoryImpl implements LibraryRepository {
     private final JPAQueryFactory query;
     private final EntityManager entityManager;
     private final TrackAccounts accounts;
     private final JpaLibraryOwnerRepository owners;
-
-    LibraryRepositoryImpl(
-            JPAQueryFactory query,
-            EntityManager entityManager,
-            TrackAccounts accounts,
-            JpaLibraryOwnerRepository owners) {
-        this.query = query;
-        this.entityManager = entityManager;
-        this.accounts = accounts;
-        this.owners = owners;
-    }
 
     @Override
     public void lock(UUID owner) {

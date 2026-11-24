@@ -19,6 +19,7 @@ import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.Objects;
 import java.util.OptionalInt;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,20 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** {@link PlaybackApi}: the caller ({@link CurrentActor}) on a studio's queue and an item's media. */
 @RestController
+@RequiredArgsConstructor
 public class PlaybackController implements PlaybackApi {
 
     private final CurrentActor actor;
-    private final SoundCloudResolveService resolver;
     private final QueueService queue;
     private final PlaybackMediaService media;
-
-    public PlaybackController(
-            CurrentActor actor, QueueService queue, PlaybackMediaService media, SoundCloudResolveService resolver) {
-        this.actor = actor;
-        this.resolver = resolver;
-        this.queue = queue;
-        this.media = media;
-    }
+    private final SoundCloudResolveService resolver;
 
     @Override
     public SoundCloudResolveResponse resolveStudioSoundCloud(String studioId, String input) {

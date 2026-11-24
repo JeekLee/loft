@@ -14,6 +14,7 @@ import jakarta.validation.Valid;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContext;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @Profile({"dev", "e2e"})
+@RequiredArgsConstructor
 public class DevLoginController {
 
     static final String SUBJECT_PREFIX = "dev:";
@@ -49,19 +51,6 @@ public class DevLoginController {
     private final AdminBootstrapProperties bootstrap;
     private final Clock clock;
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
-
-    public DevLoginController(
-            GoogleLoginService logins,
-            NicknameService nicknames,
-            AvatarService avatars,
-            AdminBootstrapProperties bootstrap,
-            Clock clock) {
-        this.logins = logins;
-        this.nicknames = nicknames;
-        this.avatars = avatars;
-        this.bootstrap = bootstrap;
-        this.clock = clock;
-    }
 
     @PostMapping("/api/dev/login")
     ResponseEntity<Void> login(

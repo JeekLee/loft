@@ -20,9 +20,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
@@ -39,24 +39,16 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Primary
 @Component
+@RequiredArgsConstructor
 public class WorldReportContextSource implements ReportContextSource {
 
     static final Duration DEFAULT_WAIT = Duration.ofMillis(500);
 
     private final WorldRuntime world;
     private final Clock clock;
+
+    @org.springframework.beans.factory.annotation.Qualifier("worldLookupWait")
     private final Duration wait;
-
-    @Autowired
-    public WorldReportContextSource(WorldRuntime world, Clock clock) {
-        this(world, clock, DEFAULT_WAIT);
-    }
-
-    WorldReportContextSource(WorldRuntime world, Clock clock, Duration wait) {
-        this.world = world;
-        this.clock = clock;
-        this.wait = wait;
-    }
 
     @Override
     public ReportContext capture(MemberId reporter, Member target) {

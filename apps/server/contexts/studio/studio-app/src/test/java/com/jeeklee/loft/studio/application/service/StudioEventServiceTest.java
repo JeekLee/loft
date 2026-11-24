@@ -31,12 +31,11 @@ class StudioEventServiceTest {
     final StudioEventChanges changes = mock(StudioEventChanges.class);
     final StudioEventInvitationRedactor redactor = mock(StudioEventInvitationRedactor.class);
     final StudioEventFriends friends = mock(StudioEventFriends.class);
-    final StudioEventService service =
-            new StudioEventService(memory, venues, members, changes, redactor, new StudioEventIds(clock), clock);
+    StudioEventService service =
+            new StudioEventService(memory, venues, members, changes, redactor, new StudioEventIds(clock), clock, true);
 
     @BeforeEach
     void setup() {
-        service.invitationFlag(true);
         when(venues.directory())
                 .thenReturn(List.of(
                         view("public-1", "PUBLIC", 1, 1, "공개 작업실 1", null, true),
@@ -163,7 +162,8 @@ class StudioEventServiceTest {
 
     @Test
     void messagesFlagOffIgnoresNotifyFriends() {
-        service.invitationFlag(false);
+        service = new StudioEventService(
+                memory, venues, members, changes, redactor, new StudioEventIds(clock), clock, false);
         assertThat(create("22:00", "23:00").notifyFriends()).isFalse();
     }
 

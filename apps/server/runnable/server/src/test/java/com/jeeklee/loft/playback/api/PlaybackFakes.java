@@ -135,7 +135,7 @@ class PlaybackFakes {
                 return () -> {};
             }
         };
-        return new PlaybackEngine(
+        return com.jeeklee.loft.playback.application.service.TestPlaybackEngines.create(
                 channels,
                 audience,
                 id -> Optional.ofNullable(uploads.get(id)),
@@ -152,13 +152,17 @@ class PlaybackFakes {
                 audience,
                 id -> Optional.ofNullable(uploads.get(id)),
                 this::metadata,
-                new ItemIdGenerator(clock),
+                new ItemIdGenerator(clock, new java.security.SecureRandom()),
                 clock);
     }
 
     private HallPlaylistService newHall(PlaybackEngine engine) {
         return new HallPlaylistService(
-                engine, id -> Optional.ofNullable(uploads.get(id)), this::metadata, new ItemIdGenerator(clock), clock);
+                engine,
+                id -> Optional.ofNullable(uploads.get(id)),
+                this::metadata,
+                new ItemIdGenerator(clock, new java.security.SecureRandom()),
+                clock);
     }
 
     private static <T> T proxy(HotSwappableTargetSource target, Class<T> type) {

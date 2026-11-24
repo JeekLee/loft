@@ -9,6 +9,7 @@ import com.jeeklee.loft.social.application.port.MessagePusher;
 import com.jeeklee.loft.social.application.service.*;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -19,18 +20,14 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class WorldMessagePusher implements MessagePusher {
     private final WorldRuntime world;
-    private final boolean enabled;
-
-    public WorldMessagePusher(WorldRuntime world, FeatureProperties features) {
-        this.world = world;
-        this.enabled = features.messages();
-    }
+    private final FeatureProperties features;
 
     @Override
     public void changed(UserId user, MessagesChange change) {
-        if (!enabled) return;
+        if (!features.messages()) return;
         try {
             world.outbound()
                     .toUser(

@@ -7,6 +7,7 @@ import com.jeeklee.loft.world.application.dto.AudienceSpace;
 import com.jeeklee.loft.world.application.dto.RoomId;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,13 +16,10 @@ import org.springframework.stereotype.Component;
  * only, never blocks.
  */
 @Component
+@RequiredArgsConstructor
 public class WorldChannelAudience implements ChannelAudience {
 
     private final AudienceDirectory directory;
-
-    public WorldChannelAudience(AudienceDirectory directory) {
-        this.directory = directory;
-    }
 
     @Override
     public boolean isInside(MemberId member, ChannelId channel) {

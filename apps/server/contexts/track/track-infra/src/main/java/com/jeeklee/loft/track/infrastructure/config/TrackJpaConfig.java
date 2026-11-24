@@ -10,4 +10,14 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @Configuration(proxyBeanMethods = false)
 @EntityScan(basePackageClasses = TrackJpaEntity.class)
 @EnableJpaRepositories(basePackageClasses = JpaTrackRepository.class)
-class TrackJpaConfig {}
+class TrackJpaConfig {
+    @org.springframework.context.annotation.Bean
+    java.util.random.RandomGenerator trackIdGeneratorRandom() {
+        return new java.security.SecureRandom();
+    }
+
+    @org.springframework.context.annotation.Bean
+    java.nio.file.Path trackStaging() {
+        return java.nio.file.Path.of(System.getProperty("java.io.tmpdir"));
+    }
+}

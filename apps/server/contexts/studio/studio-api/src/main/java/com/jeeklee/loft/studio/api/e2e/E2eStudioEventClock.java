@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Fallback;
 import org.springframework.context.annotation.Profile;
@@ -14,13 +15,10 @@ import org.springframework.stereotype.Component;
 @Component("studioEventClock")
 @Fallback
 @Profile("e2e")
+@RequiredArgsConstructor
 public final class E2eStudioEventClock extends Clock {
     private final AtomicLong offset = new AtomicLong();
     private final ObjectProvider<Clock> clocks;
-
-    public E2eStudioEventClock(ObjectProvider<Clock> clocks) {
-        this.clocks = clocks;
-    }
 
     public void advance(long millis) {
         if (millis < 0) throw new IllegalArgumentException("forward-only advance required");

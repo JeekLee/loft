@@ -4,15 +4,13 @@ import com.jeeklee.loft.shared.storage.ObjectWriteJournal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 class StorageTrackWriteJournal implements com.jeeklee.loft.track.application.port.TrackWriteJournal {
     private final ObjectWriteJournal journal;
-
-    StorageTrackWriteJournal(ObjectWriteJournal journal) {
-        this.journal = journal;
-    }
 
     public void record(String key, Instant startedAt) {
         journal.record(key, startedAt);

@@ -40,7 +40,7 @@ class WorldFriendPresenceTest {
                 })
                 .when(world)
                 .tell(any());
-        var result = new WorldFriendPresence(world).locate(Set.of(A, B));
+        var result = new WorldFriendPresence(world, java.time.Duration.ofMillis(500)).locate(Set.of(A, B));
         assertThat(result.get(A))
                 .isEqualTo(new FriendPresence.Presence(
                         FriendPresence.Status.ONLINE, new FriendPresence.Floor("3", 3), "room"));
@@ -58,7 +58,7 @@ class WorldFriendPresenceTest {
                 })
                 .when(world)
                 .tell(any());
-        assertThat(new WorldFriendPresence(world).locate(Set.of(A)))
+        assertThat(new WorldFriendPresence(world, java.time.Duration.ofMillis(500)).locate(Set.of(A)))
                 .containsEntry(A, FriendPresence.Presence.offline());
     }
 
@@ -74,7 +74,8 @@ class WorldFriendPresenceTest {
                 })
                 .when(world)
                 .tell(any());
-        assertThat(new WorldFriendPresence(world).locate(Set.of(A))).isEmpty();
+        assertThat(new WorldFriendPresence(world, java.time.Duration.ofMillis(500)).locate(Set.of(A)))
+                .isEmpty();
     }
 
     private static Whereabouts at(boolean connected, boolean away) {
@@ -99,7 +100,10 @@ class WorldFriendPresenceTest {
                 })
                 .when(world)
                 .tell(any());
-        assertThat(new WorldFriendPresence(world).locate(Set.of(A)).get(A).performing())
+        assertThat(new WorldFriendPresence(world, java.time.Duration.ofMillis(500))
+                        .locate(Set.of(A))
+                        .get(A)
+                        .performing())
                 .isEqualTo(new FriendPresence.Performing(3, 2));
     }
 }

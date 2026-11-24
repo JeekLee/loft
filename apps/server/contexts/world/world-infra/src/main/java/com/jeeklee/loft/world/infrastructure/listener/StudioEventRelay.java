@@ -13,14 +13,13 @@ import com.jeeklee.loft.world.application.port.StudioFeed;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -45,7 +44,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * relay re-reads, so running it at once is safe, and such an event would otherwise be dropped silently.
  */
 @Component
-public class StudioEventRelay implements DisposableBean {
+@RequiredArgsConstructor
+public class StudioEventRelay implements org.springframework.beans.factory.InitializingBean, DisposableBean {
 
     private static final System.Logger LOG = System.getLogger(StudioEventRelay.class.getName());
 
@@ -61,7 +61,7 @@ public class StudioEventRelay implements DisposableBean {
     static final Duration RECONCILE_EVERY = Duration.ofMinutes(5);
 
     /** The one thread tasks run on: {@code execute} in submission order, {@code schedule} after a delay. */
-    interface Sync {
+    public interface Sync {
         void execute(Runnable task);
 
         void schedule(Duration delay, Runnable task);
@@ -69,49 +69,7 @@ public class StudioEventRelay implements DisposableBean {
 
     private final StudioDirectory directory;
     private final StudioFeed feed;
-    private final Sync sync;
-    private final @Nullable ScheduledExecutorService ownSync;
-
-    @Autowired
-    public StudioEventRelay(StudioDirectory directory, StudioFeed feed) {
-        this(directory, feed, Executors.newSingleThreadScheduledExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "world-studio-sync");
-            thread.setDaemon(true);
-            return thread;
-        }));
-    }
-
-    private StudioEventRelay(StudioDirectory directory, StudioFeed feed, ScheduledExecutorService executor) {
-        this(directory, feed, executor, new Sync() {
-            @Override
-            public void execute(Runnable task) {
-                executor.execute(task);
-            }
-
-            @Override
-            public void schedule(Duration delay, Runnable task) {
-                // Failures are handled inside the task (logged); nothing waits on the future.
-                ScheduledFuture<?> unused = executor.schedule(task, delay.toMillis(), TimeUnit.MILLISECONDS);
-            }
-        });
-        long every = RECONCILE_EVERY.toMillis();
-        // reconcileNow never throws (a throw would cancel the schedule); runs until destroy() shuts the thread down.
-        ScheduledFuture<?> unused =
-                executor.scheduleWithFixedDelay(this::reconcileNow, every, every, TimeUnit.MILLISECONDS);
-    }
-
-    /** With the thread the tasks run on (tests run them by hand). */
-    StudioEventRelay(StudioDirectory directory, StudioFeed feed, Sync sync) {
-        this(directory, feed, null, sync);
-    }
-
-    private StudioEventRelay(
-            StudioDirectory directory, StudioFeed feed, @Nullable ScheduledExecutorService ownSync, Sync sync) {
-        this.directory = directory;
-        this.feed = feed;
-        this.sync = sync;
-        this.ownSync = ownSync;
-    }
+    private final RelayThreads threads;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onAllocated(StudioAllocated event) {
@@ -212,7 +170,7 @@ public class StudioEventRelay implements DisposableBean {
 
     private void sync(Runnable task) {
         try {
-            sync.execute(task);
+            threads.sync().execute(task);
         } catch (RejectedExecutionException e) {
             LOG.log(System.Logger.Level.DEBUG, "Studio sync stopped; dropped a task");
         }
@@ -220,7 +178,7 @@ public class StudioEventRelay implements DisposableBean {
 
     private void schedule(Duration delay, Runnable task) {
         try {
-            sync.schedule(delay, task);
+            threads.sync().schedule(delay, task);
         } catch (RejectedExecutionException e) {
             LOG.log(System.Logger.Level.DEBUG, "Studio sync stopped; dropped a retry");
         }
@@ -228,8 +186,19 @@ public class StudioEventRelay implements DisposableBean {
 
     @Override
     public void destroy() {
-        if (ownSync != null) {
-            ownSync.shutdownNow();
+        if (threads.owner() != null) {
+            threads.owner().shutdownNow();
+        }
+    }
+
+    public record RelayThreads(Sync sync, @Nullable ScheduledExecutorService owner) {}
+
+    @Override
+    public void afterPropertiesSet() {
+        if (threads.owner() != null) {
+            long every = RECONCILE_EVERY.toMillis();
+            ScheduledFuture<?> unused =
+                    threads.owner().scheduleWithFixedDelay(this::reconcileNow, every, every, TimeUnit.MILLISECONDS);
         }
     }
 }

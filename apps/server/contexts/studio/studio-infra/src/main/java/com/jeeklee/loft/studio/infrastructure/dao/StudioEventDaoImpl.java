@@ -6,15 +6,13 @@ import com.jeeklee.loft.studio.infrastructure.mapper.StudioEventEntityMapper;
 import com.jeeklee.loft.studio.infrastructure.repository.jpa.JpaStudioEventRepository;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class StudioEventDaoImpl implements StudioEventDao {
     private final JpaStudioEventRepository jpa;
-
-    StudioEventDaoImpl(JpaStudioEventRepository jpa) {
-        this.jpa = jpa;
-    }
 
     @Override
     public Optional<StudioEvent> find(String id) {

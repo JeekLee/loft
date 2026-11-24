@@ -12,24 +12,18 @@ import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class StudioRegularsService {
     private final StudioRegularsRepository regulars;
     private final StudioQueries studios;
     private final StudioMembers members;
     private final Clock clock;
-
-    public StudioRegularsService(
-            StudioRegularsRepository regulars, StudioQueries studios, StudioMembers members, Clock clock) {
-        this.regulars = regulars;
-        this.studios = studios;
-        this.members = members;
-        this.clock = clock;
-    }
 
     @Transactional(readOnly = true)
     public boolean isRegular(StudioId studio, MemberId member) {

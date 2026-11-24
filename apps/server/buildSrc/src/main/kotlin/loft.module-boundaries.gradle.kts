@@ -1,3 +1,4 @@
+// Explicit exceptions and rule scope: docs/ARCHITECTURE_EXCEPTIONS.md (update together).
 // Which loft modules a module may depend on (ADR-0011). Applied to every module by loft.java-conventions, checked
 // when the build is configured, so a forbidden edge fails before anything compiles.
 //

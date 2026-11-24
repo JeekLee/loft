@@ -6,6 +6,7 @@ import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.playback.application.port.PlaybackMembers;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,13 +15,10 @@ import org.springframework.stereotype.Component;
  * on every call (KI-005).
  */
 @Component
+@RequiredArgsConstructor
 class IdentityPlaybackMembers implements PlaybackMembers {
 
     private final UserRepository users;
-
-    IdentityPlaybackMembers(UserRepository users) {
-        this.users = users;
-    }
 
     @Override
     public Optional<Member> find(MemberId id) {

@@ -44,7 +44,7 @@ class ReportAdminServiceTest {
             (reporter, target) -> ReportContext.snapshot(
                     target.nicknameIfSet().map(n -> n.display()).orElse(null), clock.instant()),
             studio -> Optional.ofNullable(photos.get(studio)),
-            new ReportIdGenerator(clock),
+            new ReportIdGenerator(clock, new java.security.SecureRandom()),
             clock);
     private final ReportAdminService service =
             new ReportAdminService(store, members, studio -> Optional.ofNullable(photos.get(studio)));

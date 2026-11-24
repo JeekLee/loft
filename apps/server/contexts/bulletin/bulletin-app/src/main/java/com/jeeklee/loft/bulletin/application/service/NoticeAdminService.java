@@ -12,22 +12,17 @@ import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class NoticeAdminService {
     private final NoticeRepository notices;
     private final BulletinMembers members;
     private final NoticeIdGenerator ids;
     private final Clock clock;
-
-    public NoticeAdminService(NoticeRepository notices, BulletinMembers members, NoticeIdGenerator ids, Clock clock) {
-        this.notices = notices;
-        this.members = members;
-        this.ids = ids;
-        this.clock = clock;
-    }
 
     @Transactional
     public NoticeView create(AuthorId actor, String title, String body, boolean pinned) {

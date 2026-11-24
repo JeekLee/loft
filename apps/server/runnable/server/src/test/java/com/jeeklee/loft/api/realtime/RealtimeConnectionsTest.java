@@ -148,8 +148,10 @@ class RealtimeConnectionsTest {
     @Test
     void revocationReturnsWhileTheCloseIsStalled() throws Exception {
         ExecutorService closer = Executors.newCachedThreadPool();
-        RealtimeConnections async =
-                new RealtimeConnections(RealtimeProperties.defaults(), closer, RealtimeSendOverflow.CLOSE);
+        RealtimeConnections async = new RealtimeConnections(
+                RealtimeConnections.SendLimits.from(RealtimeProperties.defaults()),
+                new RealtimeConnections.CloseThreads(closer),
+                RealtimeSendOverflow.CLOSE);
         WebSocketSession stalled = socket("s1", ALICE, "http-a");
         CountDownLatch closeEntered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
@@ -203,8 +205,10 @@ class RealtimeConnectionsTest {
     @Test
     void concurrentSendsAndACloseNeitherOverlapNorThrow() throws Exception {
         ExecutorService closer = Executors.newCachedThreadPool();
-        RealtimeConnections async =
-                new RealtimeConnections(RealtimeProperties.defaults(), closer, RealtimeSendOverflow.CLOSE);
+        RealtimeConnections async = new RealtimeConnections(
+                RealtimeConnections.SendLimits.from(RealtimeProperties.defaults()),
+                new RealtimeConnections.CloseThreads(closer),
+                RealtimeSendOverflow.CLOSE);
         UnsafeSocket unsafe = new UnsafeSocket();
         WebSocketSession tab = socket("s1", ALICE, "http-a");
         doAnswer(invocation -> {
@@ -276,7 +280,10 @@ class RealtimeConnectionsTest {
                 30,
                 Duration.ofSeconds(3));
         List<WebSocketSession> overflowed = new CopyOnWriteArrayList<>();
-        RealtimeConnections limited = new RealtimeConnections(tight, Runnable::run, (s, c) -> overflowed.add(s));
+        RealtimeConnections limited = new RealtimeConnections(
+                RealtimeConnections.SendLimits.from(tight),
+                new RealtimeConnections.CloseThreads(Runnable::run),
+                (s, c) -> overflowed.add(s));
         WebSocketSession stalled = socket("s1", ALICE, "http-a");
         CountDownLatch sendEntered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);

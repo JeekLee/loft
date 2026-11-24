@@ -48,7 +48,7 @@ class WorldResyncWiringTest {
 
     private final List<Sent> sent = new CopyOnWriteArrayList<>();
     private final Map<String, CountDownLatch> stalls = new ConcurrentHashMap<>();
-    private final WorldRuntime runtime = new WorldRuntime(
+    private final WorldRuntime runtime = TestRealtimeBeans.worldRuntime(
             maps(openFloor()),
             new WorldProperties(50, Duration.ofSeconds(10), RESYNC_DEPTH, 1000, 10_000, Duration.ofSeconds(10)),
             (socket, message) -> {
@@ -67,7 +67,7 @@ class WorldResyncWiringTest {
                 throw new AssertionError("nobody should be closed");
             },
             Clock.systemUTC());
-    private final WorldGateway gateway = new WorldGateway(
+    private final WorldGateway gateway = TestRealtimeBeans.worldGateway(
             runtime,
             user -> Optional.of(
                     new Profile("p" + user.value().substring(35), "0001", new Appearance("a", "b", "c", "d", "e"))),

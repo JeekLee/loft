@@ -3,15 +3,13 @@ package com.jeeklee.loft.studio.api;
 import com.jeeklee.loft.studio.application.service.StudioDesignService;
 import com.jeeklee.loft.studio.domain.model.studio.StudioDesign;
 import java.security.Principal;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class StudioDesignController implements StudioDesignApi {
     private final StudioDesignService designs;
-
-    public StudioDesignController(StudioDesignService designs) {
-        this.designs = designs;
-    }
 
     @Override
     public DesignResponse putStudioDesign(Principal principal, DesignRequest request) {

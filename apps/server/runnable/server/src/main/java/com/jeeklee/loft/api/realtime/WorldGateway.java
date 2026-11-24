@@ -8,24 +8,21 @@ import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.social.application.port.FriendVisits;
 import com.jeeklee.loft.studio.application.service.StudioEventService;
-import com.jeeklee.loft.world.application.dto.EntryGrant;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.port.OwnStudios;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
-import com.jeeklee.loft.world.application.port.StudioPasswords;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
-import java.time.Clock;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -59,7 +56,8 @@ import org.springframework.web.socket.WebSocketSession;
  */
 @Slf4j
 @Component
-public class WorldGateway implements DisposableBean {
+@RequiredArgsConstructor
+public class WorldGateway implements org.springframework.beans.factory.InitializingBean, DisposableBean {
 
     /** RequestSnapshot and ListFloors per socket per second (M4; the client asks again only after 3 s). */
     static final int QUERIES_PER_SECOND = 2;
@@ -68,27 +66,22 @@ public class WorldGateway implements DisposableBean {
     static final int JOINS_PER_SECOND = 1;
 
     private final WorldRuntime world;
-    private final WorldOutbound outbound;
-    private final WorldMessages messages;
     private final ParticipantProfiles profiles;
     private final WorldBlocks blocks;
     private final RealtimeConnections connections;
+
+    @org.springframework.beans.factory.annotation.Qualifier("worldQueries")
     private final SocketCommandThrottle queries;
+
+    @org.springframework.beans.factory.annotation.Qualifier("worldJoins")
     private final SocketCommandThrottle joins;
+
     private final InboundBudget inbound;
     private final StudioEntryRequests studioEntries;
     private final FriendVisits friendVisits;
     private final OwnStudios ownStudios;
-    private @Nullable StudioEventService gatherings;
-    private boolean gatheringsEnabled;
-
-    @Autowired
-    void gatheringVisits(
-            com.jeeklee.loft.studio.application.service.StudioEventService gatherings,
-            com.jeeklee.loft.api.config.FeatureProperties features) {
-        this.gatherings = gatherings;
-        this.gatheringsEnabled = features.studioEvents();
-    }
+    private final StudioEventService gatherings;
+    private final com.jeeklee.loft.api.config.FeatureProperties features;
 
     /**
      * The connection each user joined with (or is joining with). A join the actor refuses for capacity is removed
@@ -98,113 +91,11 @@ public class WorldGateway implements DisposableBean {
     /** Users whose profile changed after a join read it (see {@link #join}). */
     private final Set<ParticipantId> profileChanged = ConcurrentHashMap.newKeySet();
 
-    /** Without studio passwords or moderation (tests): every password check grants nothing, nobody blocked anyone. */
-    WorldGateway(
-            WorldRuntime world,
-            ParticipantProfiles profiles,
-            RealtimeConnections connections,
-            RealtimeProperties properties,
-            Clock clock) {
-        this(world, profiles, (studio, user, password) -> EntryGrant.NONE, connections, properties, clock);
-    }
-
-    /** Without moderation (tests): nobody blocked anyone. */
-    WorldGateway(
-            WorldRuntime world,
-            ParticipantProfiles profiles,
-            StudioPasswords passwords,
-            RealtimeConnections connections,
-            RealtimeProperties properties,
-            Clock clock) {
-        this(world, profiles, passwords, new WorldBlocks(world, user -> Set.of()), connections, properties, clock);
-    }
-
-    /** Without studio passwords (tests): every password check grants nothing. */
-    WorldGateway(
-            WorldRuntime world,
-            ParticipantProfiles profiles,
-            WorldBlocks blocks,
-            RealtimeConnections connections,
-            RealtimeProperties properties,
-            Clock clock) {
-        this(world, profiles, (studio, user, password) -> EntryGrant.NONE, blocks, connections, properties, clock);
-    }
-
-    public WorldGateway(
-            WorldRuntime world,
-            ParticipantProfiles profiles,
-            StudioPasswords passwords,
-            WorldBlocks blocks,
-            RealtimeConnections connections,
-            RealtimeProperties properties,
-            Clock clock) {
-        this(
-                world,
-                profiles,
-                passwords,
-                blocks,
-                connections,
-                properties,
-                clock,
-                (me, friend) -> new FriendVisits.Refused(FriendVisits.Refusal.NOT_FRIEND));
-    }
-
-    public WorldGateway(
-            WorldRuntime world,
-            ParticipantProfiles profiles,
-            StudioPasswords passwords,
-            WorldBlocks blocks,
-            RealtimeConnections connections,
-            RealtimeProperties properties,
-            Clock clock,
-            FriendVisits friendVisits) {
-        this(
-                world,
-                profiles,
-                passwords,
-                blocks,
-                connections,
-                properties,
-                clock,
-                friendVisits,
-                owner -> java.util.Optional.empty());
-    }
-
-    @Autowired
-    public WorldGateway(
-            WorldRuntime world,
-            ParticipantProfiles profiles,
-            StudioPasswords passwords,
-            WorldBlocks blocks,
-            RealtimeConnections connections,
-            RealtimeProperties properties,
-            Clock clock,
-            FriendVisits friendVisits,
-            OwnStudios ownStudios) {
-        this.ownStudios = ownStudios;
-        this.friendVisits = friendVisits;
-        this.studioEntries = new StudioEntryRequests(passwords);
-        this.world = world;
-        this.blocks = blocks;
-        this.outbound = world.outbound();
-        this.messages = world.messages();
-        this.profiles = profiles;
-        this.connections = connections;
-        this.queries = new SocketCommandThrottle(QUERIES_PER_SECOND, clock);
-        this.joins = new SocketCommandThrottle(JOINS_PER_SECOND, clock);
-        this.inbound = new InboundBudget(
-                properties.inboundFramesPerSecond(),
-                properties.inboundBurst(),
-                properties.inboundAbuseCloseAfter(),
-                clock);
-        world.onJoinRefused(this::joinRefused);
-    }
-
     /** A socket passed the login checks: it can receive world messages from now on. */
     public void opened(WebSocketSession socket) {
         ParticipantId user = participant(socket);
         if (user != null) {
-            outbound.open(socket, user);
+            world.outbound().open(socket, user);
         }
     }
 
@@ -216,7 +107,7 @@ public class WorldGateway implements DisposableBean {
     /** Intentional page exit uses leave grace; login revocation frees membership immediately. */
     public void closed(WebSocketSession socket, boolean leaving, boolean revoked) {
         ConnectionId connection = new ConnectionId(socket.getId());
-        outbound.closed(connection);
+        world.outbound().closed(connection);
         queries.forget(socket.getId());
         joins.forget(socket.getId());
         inbound.forget(socket.getId());
@@ -247,7 +138,10 @@ public class WorldGateway implements DisposableBean {
                 return false;
             }
             case DROP_AND_NOTIFY -> {
-                outbound.direct(new ConnectionId(socket.getId()), messages.error(WorldErrorCode.RATE_LIMITED));
+                world.outbound()
+                        .direct(
+                                new ConnectionId(socket.getId()),
+                                world.messages().error(WorldErrorCode.RATE_LIMITED));
                 return false;
             }
             case CLOSE -> {
@@ -270,26 +164,26 @@ public class WorldGateway implements DisposableBean {
         ClientMessage.BodyCase kind = message.getBodyCase();
         if (kind == ClientMessage.BodyCase.JOIN_WORLD) {
             if (!joins.tryAcquire(socket.getId(), kind)) {
-                outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED));
+                world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED));
                 return;
             }
             join(socket, user, connection);
             return;
         }
-        if (kind == ClientMessage.BodyCase.VISIT_GATHERING_STUDIO && !gatheringsEnabled) {
-            outbound.direct(connection, ServerMessages.error(CommonErrorCode.INVALID_REQUEST));
+        if (kind == ClientMessage.BodyCase.VISIT_GATHERING_STUDIO && !features.studioEvents()) {
+            world.outbound().direct(connection, ServerMessages.error(CommonErrorCode.INVALID_REQUEST));
             return;
         }
         if ((kind == ClientMessage.BodyCase.TALKBACK_HOLD || kind == ClientMessage.BodyCase.SET_TALKBACK_ENABLED)
                 && !connection.equals(current.get(user))) return;
         if (!connection.equals(current.get(user))) {
             // Not joined (never, refused for capacity, or replaced by another tab): the actor would only refuse it.
-            outbound.reply(connection, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
+            world.outbound().reply(connection, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
             return;
         }
         if ((kind == ClientMessage.BodyCase.REQUEST_SNAPSHOT || kind == ClientMessage.BodyCase.LIST_FLOORS)
                 && !queries.tryAcquire(socket.getId(), kind)) {
-            outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED));
+            world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED));
             return;
         }
         if (kind == ClientMessage.BodyCase.ENTER_STUDIO) {
@@ -299,13 +193,13 @@ public class WorldGateway implements DisposableBean {
                     connection,
                     message.getEnterStudio(),
                     command -> send(socket, command),
-                    () -> outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED)));
+                    () -> world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         if (kind == ClientMessage.BodyCase.VISIT_GATHERING_STUDIO) {
             var gatheringService = gatherings;
-            if (!gatheringsEnabled || gatheringService == null) {
-                outbound.direct(connection, ServerMessages.error(CommonErrorCode.INVALID_REQUEST));
+            if (!features.studioEvents() || gatheringService == null) {
+                world.outbound().direct(connection, ServerMessages.error(CommonErrorCode.INVALID_REQUEST));
                 return;
             }
             studioEntries.visitGathering(
@@ -314,8 +208,8 @@ public class WorldGateway implements DisposableBean {
                     message.getVisitGatheringStudio().getGatheringId(),
                     gatheringService,
                     command -> send(socket, command),
-                    error -> outbound.direct(connection, ServerMessages.error(error)),
-                    () -> outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED)));
+                    error -> world.outbound().direct(connection, ServerMessages.error(error)),
+                    () -> world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         if (kind == ClientMessage.BodyCase.VISIT_OWN_STUDIO) {
@@ -324,8 +218,8 @@ public class WorldGateway implements DisposableBean {
                     connection,
                     ownStudios,
                     command -> send(socket, command),
-                    error -> outbound.direct(connection, ServerMessages.error(error)),
-                    () -> outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED)));
+                    error -> world.outbound().direct(connection, ServerMessages.error(error)),
+                    () -> world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         if (kind == ClientMessage.BodyCase.VISIT_FRIEND_STUDIO) {
@@ -335,15 +229,15 @@ public class WorldGateway implements DisposableBean {
                     message.getVisitFriendStudio(),
                     friendVisits,
                     command -> send(socket, command),
-                    error -> outbound.direct(connection, ServerMessages.error(error)),
-                    () -> outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED)));
+                    error -> world.outbound().direct(connection, ServerMessages.error(error)),
+                    () -> world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         WorldMessages.Decoded decoded = WorldMessages.decode(message, user, connection);
         if (decoded.command() != null) {
             send(socket, decoded.command());
         } else if (decoded.error() != null) {
-            outbound.direct(connection, messages.error(decoded.error()));
+            world.outbound().direct(connection, world.messages().error(decoded.error()));
         }
     }
 
@@ -374,8 +268,8 @@ public class WorldGateway implements DisposableBean {
         }
         current.compute(user, (id, previous) -> {
             if (previous != null && !previous.equals(connection)) {
-                outbound.replace(previous, connection);
-                WebSocketSession old = outbound.socket(previous);
+                world.outbound().replace(previous, connection);
+                WebSocketSession old = world.outbound().socket(previous);
                 if (old != null) {
                     connections.close(old, RealtimeConnections.REPLACED);
                 }
@@ -461,5 +355,10 @@ public class WorldGateway implements DisposableBean {
     private static @Nullable ParticipantId participant(WebSocketSession socket) {
         UserId userId = RealtimeSessionAttributes.userId(socket);
         return userId == null ? null : new ParticipantId(userId.value());
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        world.onJoinRefused(this::joinRefused);
     }
 }

@@ -9,6 +9,7 @@ import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.message.Message;
 import com.jeeklee.loft.social.domain.model.message.MessageId;
 import java.util.Arrays;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,16 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
  * either reported from the snapshot taken here or 404s.
  */
 @Service
+@RequiredArgsConstructor
 public class MessageReportService {
     private final MessageDao dao;
     private final MessageViews views;
     private final MessageReports reports;
-
-    public MessageReportService(MessageDao dao, MessageViews views, MessageReports reports) {
-        this.dao = dao;
-        this.views = views;
-        this.reports = reports;
-    }
 
     /**
      * Files {@code reporter}'s report about message {@code messageId}.

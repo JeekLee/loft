@@ -39,7 +39,7 @@ class ReportServiceTest {
             members,
             contexts,
             studioId -> Optional.ofNullable(photos.get(studioId)),
-            new ReportIdGenerator(clock),
+            new ReportIdGenerator(clock, new java.security.SecureRandom()),
             clock);
 
     private final MemberId alice = members.add("앨리스", "0001");
@@ -147,9 +147,9 @@ class ReportServiceTest {
 
     @Test
     void idsAreVersion7AndTimeOrdered() {
-        ReportId first = new ReportIdGenerator(clock).next();
+        ReportId first = new ReportIdGenerator(clock, new java.security.SecureRandom()).next();
         clock.advance(java.time.Duration.ofMillis(1));
-        ReportId second = new ReportIdGenerator(clock).next();
+        ReportId second = new ReportIdGenerator(clock, new java.security.SecureRandom()).next();
 
         assertThat(first.uuid().version()).isEqualTo(7);
         assertThat(first.uuid().variant()).isEqualTo(2);

@@ -5,6 +5,7 @@ import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.track.application.service.TrackQueries;
 import java.net.URI;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -12,13 +13,10 @@ import org.springframework.stereotype.Component;
  * {@code UPL-008} (503), which the media endpoint passes on.
  */
 @Component
+@RequiredArgsConstructor
 public class TrackMediaUrls implements MediaUrls {
 
     private final TrackQueries queries;
-
-    public TrackMediaUrls(TrackQueries queries) {
-        this.queries = queries;
-    }
 
     @Override
     public Optional<ItemMedia> forUpload(UploadId uploadId) {

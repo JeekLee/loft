@@ -7,31 +7,20 @@ import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.message.Message;
 import com.jeeklee.loft.social.domain.model.message.MessageBody;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** M23 invitation delivery. Knows only an opaque gathering id, never gathering state or tables. */
 @Service
+@RequiredArgsConstructor
 public class StudioEventInvitations {
     private final ConversationRepository conversations;
     private final MessageDao dao;
     private final MessageChanges changes;
     private final ApplicationEventPublisher events;
     private final StudioEventInvitationTransactions transactions;
-
-    public StudioEventInvitations(
-            ConversationRepository conversations,
-            MessageDao dao,
-            MessageChanges changes,
-            ApplicationEventPublisher events,
-            StudioEventInvitationTransactions transactions) {
-        this.conversations = conversations;
-        this.dao = dao;
-        this.changes = changes;
-        this.events = events;
-        this.transactions = transactions;
-    }
 
     /**
      * One short transaction per distinct recipient: never accumulate user locks across pairs, and release them

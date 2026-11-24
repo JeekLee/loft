@@ -16,6 +16,7 @@ import io.livekit.server.RoomName;
 import java.time.Clock;
 import java.util.Date;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Signs join tokens with the LiveKit server SDK. Grants exactly (Ruling R14, V1 report "Concerns" 3): {@code
@@ -23,6 +24,7 @@ import java.util.List;
  * canPublishData=false}, {@code canUpdateOwnMetadata=false}; no admin, create, list, record, hidden or agent grants.
  * Hearing is enforced by the clients' publisher-side subscription permissions (Ruling R18), not by the token.
  */
+@RequiredArgsConstructor
 public class LiveKitTokenIssuer implements VoiceTokenIssuer {
 
     /** LiveKit's name for {@code TrackSource.MICROPHONE} in a token. */
@@ -30,11 +32,6 @@ public class LiveKitTokenIssuer implements VoiceTokenIssuer {
 
     private final LiveKitProperties properties;
     private final Clock clock;
-
-    public LiveKitTokenIssuer(LiveKitProperties properties, Clock clock) {
-        this.properties = properties;
-        this.clock = clock;
-    }
 
     @Override
     public VoiceToken issue(VoiceRoom room, VoiceParticipant participant) {

@@ -16,6 +16,7 @@ import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
 import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
 import com.jeeklee.loft.world.domain.model.studio.StudioKind;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -25,15 +26,11 @@ import org.springframework.stereotype.Component;
  * values. Both are blocking (database, BCrypt): callers keep them off the actor thread.
  */
 @Component
+@RequiredArgsConstructor
 public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords, OwnStudios {
 
     private final StudioQueries queries;
     private final StudioAccessService access;
-
-    public StudioDirectoryAdapter(StudioQueries queries, StudioAccessService access) {
-        this.queries = queries;
-        this.access = access;
-    }
 
     @Override
     public Loaded load() {

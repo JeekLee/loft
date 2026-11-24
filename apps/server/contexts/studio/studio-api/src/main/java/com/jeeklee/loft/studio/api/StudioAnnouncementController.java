@@ -7,18 +7,15 @@ import com.jeeklee.loft.studio.domain.model.announcement.StudioAnnouncement;
 import java.security.Principal;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class StudioAnnouncementController implements StudioAnnouncementApi {
     private final StudioAnnouncementService service;
     private final Clock clock;
-
-    public StudioAnnouncementController(StudioAnnouncementService service, Clock clock) {
-        this.service = service;
-        this.clock = clock;
-    }
 
     @Override
     public AnnouncementManagement myAnnouncementList(Principal principal) {

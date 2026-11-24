@@ -1,7 +1,7 @@
 package com.jeeklee.loft.api.realtime;
 
-import java.time.Clock;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.security.SecurityProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -25,6 +25,8 @@ import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;
 @Configuration(proxyBeanMethods = false)
 @EnableWebSocket
 @EnableConfigurationProperties(RealtimeProperties.class)
+@org.springframework.context.annotation.Import(RealtimeHandlerBeans.class)
+@RequiredArgsConstructor
 public class RealtimeWebSocketConfig implements WebSocketConfigurer {
 
     static final String PATH = "/ws";
@@ -32,21 +34,9 @@ public class RealtimeWebSocketConfig implements WebSocketConfigurer {
 
     private final RealtimeWebSocketHandler handler;
     private final RealtimeHandshakeInterceptor handshakeInterceptor;
-    private final String[] allowedOrigins;
 
-    RealtimeWebSocketConfig(
-            Clock clock,
-            RealtimeConnections connections,
-            RealtimeHandshakeInterceptor handshakeInterceptor,
-            RealtimeLoginCheck loginCheck,
-            WorldGateway world,
-            PlaybackRequests playback,
-            @Value("${loft.realtime.allowed-origins:}") String[] allowedOrigins) {
-        this.handler = new RealtimeWebSocketHandler(
-                clock, connections, loginCheck, world, playback::request, playback::margin);
-        this.handshakeInterceptor = handshakeInterceptor;
-        this.allowedOrigins = allowedOrigins;
-    }
+    @Value("${loft.realtime.allowed-origins:}")
+    private final String[] allowedOrigins;
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {

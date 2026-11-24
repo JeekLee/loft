@@ -6,17 +6,14 @@ import com.jeeklee.loft.track.api.LibraryResponses.BatchResult;
 import com.jeeklee.loft.track.application.service.LibraryBatchEnqueue;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class LibraryBatchController implements LibraryBatchApi {
     private final LibraryBatchEnqueue batch;
     private final HttpServletRequest request;
-
-    public LibraryBatchController(LibraryBatchEnqueue batch, HttpServletRequest request) {
-        this.batch = batch;
-        this.request = request;
-    }
 
     @Override
     public BatchResult enqueueBatch(EnqueueBatch body) {

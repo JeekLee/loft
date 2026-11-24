@@ -13,12 +13,14 @@ import com.jeeklee.loft.studio.domain.model.event.StudioEventState;
 import com.jeeklee.loft.studio.domain.model.event.StudioVenue;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class StudioEventService {
     private final StudioEventRepository gatherings;
     private final StudioQueries venues;
@@ -26,31 +28,12 @@ public class StudioEventService {
     private final StudioEventChanges changes;
     private final StudioEventInvitationRedactor redactor;
     private final StudioEventIds ids;
+
+    @org.springframework.beans.factory.annotation.Qualifier("studioEventClock")
     private final Clock clock;
-    private boolean messagesEnabled;
 
-    @org.springframework.beans.factory.annotation.Autowired
-    public void invitationFlag(
-            @org.springframework.beans.factory.annotation.Value("${loft.features.messages:false}") boolean enabled) {
-        this.messagesEnabled = enabled;
-    }
-
-    public StudioEventService(
-            StudioEventRepository gatherings,
-            StudioQueries venues,
-            StudioMembers members,
-            StudioEventChanges changes,
-            StudioEventInvitationRedactor redactor,
-            StudioEventIds ids,
-            @org.springframework.beans.factory.annotation.Qualifier("studioEventClock") Clock clock) {
-        this.gatherings = gatherings;
-        this.venues = venues;
-        this.members = members;
-        this.changes = changes;
-        this.redactor = redactor;
-        this.ids = ids;
-        this.clock = clock;
-    }
+    @org.springframework.beans.factory.annotation.Value("${loft.features.messages:false}")
+    private final boolean messagesEnabled;
 
     @Transactional(readOnly = true)
     public String ownedVenue(UUID actor) {

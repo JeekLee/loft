@@ -19,6 +19,7 @@ import com.jeeklee.loft.social.infrastructure.mapper.MessageEntityMapper;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -26,15 +27,11 @@ import org.springframework.stereotype.Repository;
  * {@code message_setting}. Every write clears the persistence context so later reads in the same transaction see it.
  */
 @Repository
+@RequiredArgsConstructor
 class ConversationRepositoryImpl implements ConversationRepository, MessageSettingRepository {
 
-    private final PgAdvisoryLocks locks;
     private final EntityManager em;
-
-    ConversationRepositoryImpl(EntityManager em, PgAdvisoryLocks locks) {
-        this.locks = locks;
-        this.em = em;
-    }
+    private final PgAdvisoryLocks locks;
 
     /** ADR-0030: distinct computed bigint keys in ascending order (shared lock component). */
     @Override

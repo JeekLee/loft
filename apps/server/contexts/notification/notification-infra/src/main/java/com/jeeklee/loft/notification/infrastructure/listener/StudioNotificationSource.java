@@ -5,17 +5,15 @@ import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
 import com.jeeklee.loft.studio.application.event.*;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.*;
 
 /** Atomic with the studio allocation: an insert failure rolls back the producer (ADR-0028). */
 @Component
+@RequiredArgsConstructor
 class StudioNotificationSource {
     private final NotificationWriter writer;
-
-    StudioNotificationSource(NotificationWriter writer) {
-        this.writer = writer;
-    }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void approved(StudioApplicationApproved e) {

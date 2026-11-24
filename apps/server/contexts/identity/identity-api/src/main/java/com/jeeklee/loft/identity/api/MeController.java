@@ -12,6 +12,7 @@ import com.jeeklee.loft.identity.domain.model.user.UserId;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.security.Principal;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,20 +22,13 @@ import org.springframework.web.bind.annotation.RestController;
  * ({@code LoftOidcUser}); the security chain has already checked that the account exists.
  */
 @RestController
+@RequiredArgsConstructor
 public class MeController implements MeApi {
 
     private final AccountService accounts;
     private final NicknameService nicknames;
     private final AvatarService avatars;
     private final SessionLogout sessionLogout;
-
-    public MeController(
-            AccountService accounts, NicknameService nicknames, AvatarService avatars, SessionLogout sessionLogout) {
-        this.accounts = accounts;
-        this.nicknames = nicknames;
-        this.avatars = avatars;
-        this.sessionLogout = sessionLogout;
-    }
 
     @Override
     public ViewerResponse getMe(Principal principal) {

@@ -20,6 +20,7 @@ import com.jeeklee.loft.social.domain.model.message.MessageId;
 import com.jeeklee.loft.social.domain.policy.MessagePolicy;
 import java.time.Clock;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Sending and reading (rulings R7–R11). */
 @Service
+@RequiredArgsConstructor
 public class MessageService {
     private final ConversationRepository conversations;
     private final MessageDao dao;
@@ -36,25 +38,6 @@ public class MessageService {
     private final MessageIds ids;
     private final ApplicationEventPublisher events;
     private final Clock clock;
-
-    public MessageService(
-            ConversationRepository conversations,
-            MessageDao dao,
-            MessageViews views,
-            MessageChanges changes,
-            MessageRateLimits limits,
-            MessageIds ids,
-            ApplicationEventPublisher events,
-            Clock clock) {
-        this.conversations = conversations;
-        this.dao = dao;
-        this.views = views;
-        this.changes = changes;
-        this.limits = limits;
-        this.ids = ids;
-        this.events = events;
-        this.clock = clock;
-    }
 
     public record Sent(MessageItem message, ConversationSummary conversation) {}
 

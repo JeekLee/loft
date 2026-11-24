@@ -15,11 +15,13 @@ import com.jeeklee.loft.social.domain.model.setting.ReceiveSetting;
 import com.jeeklee.loft.social.domain.policy.MessagePolicy;
 import java.time.*;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /** Builds a participant's view of a conversation and gathers ruling R7's facts for viewer → counterpart. */
-@Component
+@Service
+@RequiredArgsConstructor
 public class MessageViews {
     static final Duration RETENTION = Duration.ofDays(90);
     static final Duration QUOTA_WINDOW = Duration.ofHours(24);
@@ -29,15 +31,6 @@ public class MessageViews {
     private final FriendshipQueries friendships;
     private final BlockDao blocks;
     private final Clock clock;
-
-    public MessageViews(
-            MessageDao dao, SocialMembers members, FriendshipQueries friendships, BlockDao blocks, Clock clock) {
-        this.dao = dao;
-        this.members = members;
-        this.friendships = friendships;
-        this.blocks = blocks;
-        this.clock = clock;
-    }
 
     Instant cutoff() {
         return clock.instant().minus(RETENTION);

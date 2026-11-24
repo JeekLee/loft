@@ -7,15 +7,13 @@ import com.jeeklee.loft.studio.infrastructure.mapper.StudioAnnouncementEntityMap
 import com.jeeklee.loft.studio.infrastructure.repository.jpa.JpaStudioAnnouncementRepository;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class StudioAnnouncementRepositoryImpl implements StudioAnnouncementRepository {
     private final JpaStudioAnnouncementRepository jpa;
-
-    StudioAnnouncementRepositoryImpl(JpaStudioAnnouncementRepository jpa) {
-        this.jpa = jpa;
-    }
 
     @Override
     public List<StudioAnnouncement> findByStudio(StudioId id) {

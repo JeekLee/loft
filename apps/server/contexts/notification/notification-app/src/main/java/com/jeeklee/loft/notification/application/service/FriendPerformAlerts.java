@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  * restart or an ended friendship turns live items ended; nothing ever offers a stale "go to the studio".
  */
 @Service
+@RequiredArgsConstructor
 public class FriendPerformAlerts {
     static final Duration THROTTLE = Duration.ofMinutes(30);
     private final NotificationRepository repository;
@@ -34,25 +36,6 @@ public class FriendPerformAlerts {
     private final NotificationFriends friends;
     private final StudioOccupancy occupancy;
     private final Clock clock;
-
-    public FriendPerformAlerts(
-            NotificationRepository repository,
-            NotificationPreferenceRepository preferences,
-            NotificationWriter writer,
-            NotificationChanges changes,
-            PerformStudios studios,
-            NotificationFriends friends,
-            StudioOccupancy occupancy,
-            Clock clock) {
-        this.repository = repository;
-        this.preferences = preferences;
-        this.writer = writer;
-        this.changes = changes;
-        this.studios = studios;
-        this.friends = friends;
-        this.occupancy = occupancy;
-        this.clock = clock;
-    }
 
     @Transactional
     public void started(String studioId, String itemId, UUID performer) {
