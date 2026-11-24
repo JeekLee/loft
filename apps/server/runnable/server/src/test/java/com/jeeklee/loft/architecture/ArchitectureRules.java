@@ -138,9 +138,13 @@ public final class ArchitectureRules {
     /** Shared storage is independent of BCs and usable only by infrastructure and the composition root. */
     public static final ArchRule STORAGE_IS_INFRASTRUCTURE = PRODUCTION.storageIsInfrastructure();
 
+    /** Technical roles, rather than features or counterpart BCs, determine infra packages (ADR-0037). */
+    public static final ArchRule INFRASTRUCTURE_LAYOUT = PRODUCTION.infrastructureLayout();
+
     private ArchitectureRules() {}
 
     public record RuleSet(
+            ArchRule infrastructureLayout,
             ArchRule bcSlicesRespectContextMap,
             ArchRule sharedKernelIsIndependent,
             ArchRule storageIsInfrastructure,
@@ -153,6 +157,7 @@ public final class ArchitectureRules {
 
     public static RuleSet forRoot(String rootPackage) {
         return new RuleSet(
+                infrastructureLayout(rootPackage),
                 bcSlicesRespectContextMap(rootPackage),
                 sharedKernelIsIndependent(rootPackage),
                 storageIsInfrastructure(rootPackage),
@@ -162,6 +167,80 @@ public final class ArchitectureRules {
                 topLevelPackagesAreKnown(rootPackage),
                 jpaConfigPerBoundedContext(rootPackage),
                 compositionRootUsesBcInternalsOnlyInRealtime(rootPackage));
+    }
+
+    private static ArchRule infrastructureLayout(String root) {
+        return classes()
+                .that()
+                .resideInAPackage(root + ".*.infrastructure..")
+                .should(new ArchCondition<JavaClass>("use infrastructure packages by technical role (ADR-0037)") {
+                    @Override
+                    public void check(JavaClass type, ConditionEvents events) {
+                        String pkg = type.getPackageName();
+                        String role = pkg.substring(pkg.indexOf(".infrastructure") + ".infrastructure".length());
+                        String name = type.getSimpleName();
+                        if (name.equals("package-info")) {
+                            return;
+                        }
+                        Set<String> allowed = Set.of(
+                                "config",
+                                "entity",
+                                "mapper",
+                                "repository",
+                                "dao",
+                                "external",
+                                "listener",
+                                "scheduler",
+                                "exception");
+                        String top = role.isEmpty() ? "" : role.substring(1).split("\\.")[0];
+                        if (!allowed.contains(top) || role.equals(".external")) {
+                            events.add(SimpleConditionEvent.violated(
+                                    type,
+                                    type.getName()
+                                            + " should reside in infrastructure.config, entity, mapper, repository, dao,"
+                                            + " external.<target>, listener, scheduler or exception"));
+                        }
+                        if (name.endsWith("JpaEntity") || name.endsWith("JpaKey")) {
+                            requireRole(type, role, "entity", events);
+                        }
+                        if (name.endsWith("EntityMapper")) {
+                            requireRole(type, role, "mapper", events);
+                        }
+                        if (name.startsWith("Jpa") && name.endsWith("Repository")) {
+                            requireRole(type, role, "repository.jpa", events);
+                        }
+                        if (name.endsWith("RepositoryImpl")) {
+                            requireRole(type, role, "repository", events);
+                        }
+                        if (name.endsWith("DaoImpl")) {
+                            requireRole(type, role, "dao", events);
+                        }
+                        if (type.isAnnotatedWith(CONFIGURATION)
+                                || type.isAnnotatedWith(
+                                        "org.springframework.boot.context.properties.ConfigurationProperties")) {
+                            requireRole(type, role, "config", events);
+                        }
+                        for (var method : type.getMethods()) {
+                            if (method.isAnnotatedWith("org.springframework.context.event.EventListener")
+                                    || method.isAnnotatedWith(
+                                            "org.springframework.transaction.event.TransactionalEventListener")) {
+                                requireRole(type, role, "listener", events);
+                            }
+                            if (method.isAnnotatedWith("org.springframework.scheduling.annotation.Scheduled")) {
+                                requireRole(type, role, "scheduler", events);
+                            }
+                        }
+                    }
+                })
+                .allowEmptyShould(true)
+                .because("BC infrastructure uses technical roles; scheduler also holds scheduling adapters");
+    }
+
+    private static void requireRole(JavaClass type, String actual, String expected, ConditionEvents events) {
+        if (!actual.equals("." + expected) && !actual.startsWith("." + expected + ".")) {
+            events.add(SimpleConditionEvent.violated(
+                    type, type.getName() + " should reside in ..infrastructure." + expected + ".."));
+        }
     }
 
     private static ArchRule compositionRootUsesBcInternalsOnlyInRealtime(String root) {
@@ -329,9 +408,10 @@ public final class ArchitectureRules {
      * Data repositories must
      *
      * <ul>
-     *   <li>keep them under {@code <root>.<bc>.infrastructure.persistence};
-     *   <li>declare exactly there a {@code <Bc>JpaConfig} with {@code @Configuration}, {@code @EntityScan}
-     *       and {@code @EnableJpaRepositories}, both scanning that package and nothing else (no other BC's tables,
+     *   <li>keep entities under {@code <root>.<bc>.infrastructure.entity} and repositories under
+     *       {@code <root>.<bc>.infrastructure.repository.jpa};
+     *   <li>declare in {@code infrastructure.config} a {@code <Bc>JpaConfig} with {@code @Configuration}, {@code @EntityScan}
+     *       and {@code @EnableJpaRepositories}, scanning their respective packages and nothing else (no other BC's tables,
      *       no half-scanned BC).
      * </ul>
      *
@@ -435,7 +515,7 @@ public final class ArchitectureRules {
         public void init(Collection<JavaClass> allObjectsToTest) {
             configuredBcs = allObjectsToTest.stream()
                     .flatMap(c -> boundedContextOf(c)
-                            .filter(bc -> c.getPackageName().equals(persistencePackage(bc))
+                            .filter(bc -> c.getPackageName().equals(configPackage(bc))
                                     && c.getSimpleName().equals(configName(bc)))
                             .stream())
                     .collect(Collectors.toUnmodifiableSet());
@@ -458,7 +538,7 @@ public final class ArchitectureRules {
                         config, config.getName() + " configures persistence outside a bounded context"));
                 return;
             }
-            String expectedPackage = persistencePackage(bc.get());
+            String expectedPackage = configPackage(bc.get());
             String expectedName = configName(bc.get());
             if (!config.getPackageName().equals(expectedPackage)
                     || !config.getSimpleName().equals(expectedName)) {
@@ -475,11 +555,12 @@ public final class ArchitectureRules {
             for (String annotation : List.of(ENTITY_SCAN, ENABLE_JPA_REPOSITORIES)) {
                 if (config.isAnnotatedWith(annotation)) {
                     for (String scanned : scannedPackages(config, annotation)) {
-                        if (!scanned.equals(expectedPackage)) {
+                        String expectedScan = jpaPackage(bc.get(), annotation.equals(ENTITY_SCAN));
+                        if (!scanned.equals(expectedScan)) {
                             events.add(SimpleConditionEvent.violated(
                                     config,
                                     config.getName() + ": @" + annotation.substring(annotation.lastIndexOf('.') + 1)
-                                            + " scans " + scanned + "; it should scan exactly " + expectedPackage));
+                                            + " scans " + scanned + "; it should scan exactly " + expectedScan));
                         }
                     }
                 }
@@ -493,7 +574,7 @@ public final class ArchitectureRules {
                         jpaClass, jpaClass.getName() + " is JPA code outside a bounded context"));
                 return;
             }
-            String expectedPackage = persistencePackage(bc.get());
+            String expectedPackage = jpaPackage(bc.get(), !jpaClass.isInterface());
             String pkg = jpaClass.getPackageName();
             if (!pkg.equals(expectedPackage) && !pkg.startsWith(expectedPackage + ".")) {
                 events.add(SimpleConditionEvent.violated(
@@ -502,7 +583,7 @@ public final class ArchitectureRules {
             if (!configuredBcs.contains(bc.get())) {
                 events.add(SimpleConditionEvent.violated(
                         jpaClass,
-                        jpaClass.getName() + " has no " + expectedPackage + "." + configName(bc.get())
+                        jpaClass.getName() + " has no " + configPackage(bc.get()) + "." + configName(bc.get())
                                 + " registering it"));
             }
         }
@@ -511,8 +592,12 @@ public final class ArchitectureRules {
             return topLevelPackage(root, javaClass).filter(ALLOWED_BC_DEPENDENCIES::containsKey);
         }
 
-        private String persistencePackage(String bc) {
-            return root + "." + bc + ".infrastructure.persistence";
+        private String configPackage(String bc) {
+            return root + "." + bc + ".infrastructure.config";
+        }
+
+        private String jpaPackage(String bc, boolean entity) {
+            return root + "." + bc + ".infrastructure." + (entity ? "entity" : "repository.jpa");
         }
 
         private static String configName(String bc) {

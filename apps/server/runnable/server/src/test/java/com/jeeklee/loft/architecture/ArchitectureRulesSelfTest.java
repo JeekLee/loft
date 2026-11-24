@@ -2,16 +2,16 @@ package com.jeeklee.loft.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.archfixture.admin.infrastructure.persistence.AdminJpaConfig;
-import com.jeeklee.archfixture.library.infrastructure.persistence.JpaTrackRepository;
-import com.jeeklee.archfixture.library.infrastructure.persistence.LibraryJpaConfig;
-import com.jeeklee.archfixture.library.infrastructure.persistence.TrackJpaEntity;
+import com.jeeklee.archfixture.admin.infrastructure.config.AdminJpaConfig;
+import com.jeeklee.archfixture.library.infrastructure.config.LibraryJpaConfig;
+import com.jeeklee.archfixture.library.infrastructure.entity.TrackJpaEntity;
+import com.jeeklee.archfixture.library.infrastructure.repository.jpa.JpaTrackRepository;
 import com.jeeklee.archfixture.moderation.infrastructure.ModerationJpaConfig;
 import com.jeeklee.archfixture.playback.infrastructure.QueueJpaRow;
-import com.jeeklee.archfixture.playback.infrastructure.persistence.PlaybackJpaConfig;
-import com.jeeklee.archfixture.studio.infrastructure.persistence.StudioPersistenceConfig;
-import com.jeeklee.archfixture.voice.infrastructure.persistence.VoiceJpaSetup;
-import com.jeeklee.archfixture.world.infrastructure.persistence.WorldJpaEntity;
+import com.jeeklee.archfixture.playback.infrastructure.config.PlaybackJpaConfig;
+import com.jeeklee.archfixture.studio.infrastructure.config.StudioPersistenceConfig;
+import com.jeeklee.archfixture.voice.infrastructure.config.VoiceJpaSetup;
+import com.jeeklee.archfixture.world.infrastructure.entity.WorldJpaEntity;
 import com.jeeklee.loft.archfixture.FixtureRootThing;
 import com.jeeklee.loft.archfixture.admin.application.AdminReport;
 import com.jeeklee.loft.archfixture.api.FixtureWiring;
@@ -434,11 +434,43 @@ class ArchitectureRulesSelfTest {
         }
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "SampleJpaEntity, entity",
+        "SampleJpaKey, entity",
+        "SampleEntityMapper, mapper",
+        "JpaSampleRepository, repository.jpa",
+        "SampleRepositoryImpl, repository",
+        "SampleDaoImpl, dao",
+        "SampleConfig, config",
+        "SampleProperties, config",
+        "SampleListener, listener",
+        "SampleTransactionalListener, listener",
+        "SampleJob, scheduler"
+    })
+    void infrastructureLayoutRejectsWrongRolesAndAllowsCorrectOnes(String name, String role) throws Exception {
+        String prefix = "com.jeeklee.archfixture.studio.infrastructure.";
+        EvaluationResult bad =
+                evaluate(PERSISTENCE_RULES.infrastructureLayout(), Class.forName(prefix + "wrong." + name));
+        assertThat(bad.hasViolation()).isTrue();
+        assertThat(bad.getFailureReport().toString()).contains("infrastructure." + role);
+        assertThat(evaluate(PERSISTENCE_RULES.infrastructureLayout(), Class.forName(prefix + role + "." + name))
+                        .hasViolation())
+                .isFalse();
+    }
+
+    @Test
+    void infrastructureLayoutRejectsLegacyFeaturePackages() {
+        EvaluationResult result = evaluate(PERSISTENCE_RULES.infrastructureLayout(), QueueJpaRow.class);
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(result.getFailureReport().toString()).contains("external.<target>");
+    }
+
     @Nested
     class JpaConfigPerBoundedContext {
 
         @Test
-        void allowsAConfigScanningExactlyItsOwnPersistencePackage() {
+        void allowsAConfigScanningExactlyItsOwnEntityAndRepositoryPackages() {
             EvaluationResult result = evaluate(
                     PERSISTENCE_RULES.jpaConfigPerBoundedContext(),
                     LibraryJpaConfig.class,
@@ -484,23 +516,23 @@ class ArchitectureRulesSelfTest {
         }
 
         @Test
-        void flagsAConfigOutsideThePersistencePackage() {
+        void flagsAConfigOutsideTheTechnicalPackage() {
             EvaluationResult result =
                     evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), ModerationJpaConfig.class);
 
             assertThat(result.hasViolation()).isTrue();
             assertThat(result.getFailureReport().toString())
-                    .contains("com.jeeklee.archfixture.moderation.infrastructure.persistence");
+                    .contains("com.jeeklee.archfixture.moderation.infrastructure.config");
         }
 
         @Test
-        void flagsAConfigScanningOutsideItsOwnPersistencePackage() {
+        void flagsAConfigScanningOutsideItsOwnTechnicalPackages() {
             EvaluationResult result = evaluate(
                     PERSISTENCE_RULES.jpaConfigPerBoundedContext(), AdminJpaConfig.class, TrackJpaEntity.class);
 
             assertThat(result.hasViolation()).isTrue();
             assertThat(result.getFailureReport().toString())
-                    .contains("EntityScan scans com.jeeklee.archfixture.library.infrastructure.persistence")
+                    .contains("EntityScan scans com.jeeklee.archfixture.library.infrastructure.entity")
                     .contains("EnableJpaRepositories scans com.jeeklee.archfixture.admin.infrastructure");
         }
 
@@ -515,13 +547,13 @@ class ArchitectureRulesSelfTest {
         }
 
         @Test
-        void flagsAnEntityOutsideThePersistencePackage() {
+        void flagsAnEntityOutsideTheTechnicalPackage() {
             EvaluationResult result = evaluate(
                     PERSISTENCE_RULES.jpaConfigPerBoundedContext(), QueueJpaRow.class, PlaybackJpaConfig.class);
 
             assertThat(result.getFailureReport().toString())
                     .contains("QueueJpaRow")
-                    .contains("com.jeeklee.archfixture.playback.infrastructure.persistence");
+                    .contains("com.jeeklee.archfixture.playback.infrastructure.entity");
         }
     }
 }

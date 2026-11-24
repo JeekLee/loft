@@ -186,6 +186,11 @@ class ArchitectureTest {
     }
 
     @Test
+    void infrastructureLayout() {
+        ArchitectureRules.INFRASTRUCTURE_LAYOUT.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
     void jpaConfigPerBoundedContext() {
         ArchitectureRules.JPA_CONFIG_PER_BC.check(PRODUCTION_CLASSES);
     }
@@ -194,7 +199,7 @@ class ArchitectureTest {
     void importsTheIdentityJpaConfig() {
         // Lives in identity-infra (runtimeOnly for identity-api); without it JPA_CONFIG_PER_BC would flag
         // identity's entities, or pass vacuously if the infra classes were missing altogether.
-        assertThat(PRODUCTION_CLASSES.contain("com.jeeklee.loft.identity.infrastructure.persistence.IdentityJpaConfig"))
+        assertThat(PRODUCTION_CLASSES.contain("com.jeeklee.loft.identity.infrastructure.config.IdentityJpaConfig"))
                 .isTrue();
     }
 

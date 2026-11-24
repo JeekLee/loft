@@ -3,7 +3,6 @@ package com.jeeklee.loft.voice.infrastructure.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.voice.application.service.VoiceService;
-import com.jeeklee.loft.voice.infrastructure.livekit.LiveKitProperties;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
