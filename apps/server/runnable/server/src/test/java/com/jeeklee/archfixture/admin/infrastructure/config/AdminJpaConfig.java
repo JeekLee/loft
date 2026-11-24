@@ -1,6 +1,6 @@
 package com.jeeklee.archfixture.admin.infrastructure.config;
 
-import com.jeeklee.archfixture.library.infrastructure.entity.TrackJpaEntity;
+import com.jeeklee.archfixture.track.infrastructure.entity.TrackJpaEntity;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;

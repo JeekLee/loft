@@ -43,7 +43,7 @@
 | 주인 | `owner` | 분양 작업실의 고정 관리자. `Studio` 의 단일 필드 |
 | 잠금 | lock | 주인이 비밀번호로 작업실 출입을 막는 것 |
 | 컨트롤룸 / 녹음 부스 | control room / `booth` | 작업실 안 두 구역 |
-| 가방 곡 | `LibraryTrack` (`library`) | 사용자 보관함에서 TrackId로 곡을 가리키며 폴더 소속을 담는 항목 (HTTP/OpenAPI 이름 LibraryItem 유지) |
+| 가방 곡 | `LibraryTrack` (`track`) | 사용자 보관함에서 TrackId로 곡을 가리키며 폴더 소속을 담는 항목 (HTTP/OpenAPI 이름 LibraryItem 유지) |
 | 가방 폴더 | `LibraryFolder` | 사용자별 최대 200개, 깊이 10의 트리 |
 | 소속 | membership (`library_membership`, `folderAddedAt`) | 곡과 폴더의 다대다 관계와 추가 시각 |
 | 큐 | `Queue`, 큐 항목 `QueueItem` | 작업실마다 하나, FIFO |
@@ -90,7 +90,7 @@
   | `admin` | `ADM` |
   | `bulletin` | `BLT` |
   | `social` | `SOC`, 고정 예외 `MSG`·`MOD-001–003` |
-  | `library` | `LIB`, 고정 예외 `UPL` (UploadTrack, ADR-0035·0036) |
+  | `track` | `LIB`, 고정 예외 `UPL` (UploadTrack, ADR-0035·0036) |
   | `gathering` | `GTH` |
 
 - 에러 코드 목록(코드에 있는 것만. 새 코드는 BC 의 `XxxErrorCode` enum 과 이 표를 같은 PR 에서 고친다):
@@ -225,7 +225,7 @@
 - moderation 용어: 신고 `Report`(`ReportId`, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 `detail`, 맥락 `ReportContext`, 대상 스냅샷 `ReportedMessage`), moderation 쪽 사용자 id `MemberId`. 신고 접수·관리자 신고 검토를 소유하며 기존 `loft.features.voice` 게이트를 유지한다.
 - voice 용어: LiveKit 방 `VoiceRoom`(건물 하나 = 방 하나, 이름 `loft-<worldId>` = `loft-loft`), 참가자 `VoiceParticipant`(identity = `UserId` 문자열 = 월드 `ParticipantId`, name = 닉네임 이름, 태그 없음), 입장 토큰 `VoiceToken`(`{token, url}`). 기능 플래그는 `loft.features.<name>`(`loft.features.voice`), LiveKit 설정은 `loft.voice.livekit.*`(env `LOFT_VOICE_LIVEKIT_*`), 메트릭 `loft.voice.livekit.calls{call,outcome}`.
 - playback 용어: 채널 `ChannelId`(`studio:<studioId>` 또는 `hall`, 2층 이상 복도는 채널 없음), 종류 `ChannelKind`(`QUEUE` 작업실: `Lane.QUEUE` 곡은 끝나면 지움, `Lane.PLAYLIST` 기본 재생목록은 저장된 `playlistCursor` 다음 곡으로 순환 / `PLAYLIST` 홀: 커서가 돌고 끝나면 처음으로), 채널 저장 상태 `PlaybackChannel`(애그리거트: 설정 + 곡 목록), 큐 항목 `QueueItem`(`ItemId` UUID v7, `position`, 출처 `ItemSource` `SOUNDCLOUD`·`UPLOAD`, `sourceRef`, 추가한 사람 이름 스냅샷 `addedByName`, `perform`), 청중 딜레이 `ListenerDelay`(D, 400–1500ms 50 단위, 기본 500), 곡 길이 `SongDuration`(1초–20분), 메모리 타임라인 `Timeline`(`IDLE`/지금 곡 `NowPlaying(itemId, startedAtMs, durationMs, delayMs)`, 전이 결과 `Transition`), 상태 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터), playback 쪽 사용자 id `MemberId`, 업로드 id `UploadId`. SoundCloud 설정 `loft.playback.soundcloud.*`(API 키 없음).
-- library Track 용어(ADR-0035): 업로드 곡 `UploadTrack`(`TrackId` UUID v7 문자열, 주인 `MemberId` = identity `UserId` 값), 제목 `TrackTitle`, 커버 `Cover`(`CoverFormat` `JPEG`·`PNG`·`WEBP`), 길이·인코더 지연 `AudioFacts`, 용량 `StorageQuota`. 객체 키 `uploads/<ownerId>/<uploadId>.mp3`, `covers/<uploadId>-<token>.<jpg|png|webp>`(커버마다 새 16자리 hex `token`, 키는 재사용하지 않는다). 곡 파일 포트 `TrackFiles` → shared storage `ObjectStore`(`loft.storage.kind` = `local`·`oci`), 읽기 URL `TrackReadUrl`(URL + 만료 시각). 지운 업로드 이벤트 `UploadTrackDeleted`. ADR-0036: sealed `Track` = `UploadTrack` | 사용자별 `SoundCloudTrack`; `LibraryTrack`은 `LibraryTrackId`와 `TrackId`를 갖는다. `LibraryEntry`는 두 애그리거트를 합친 읽기 스냅샷이다. DB는 `tracks` + `upload_tracks`/`soundcloud_tracks` (JPA JOINED), 가방 `library_tracks` 및 폴더/소속 (scalar JPA + QueryDSL diff-save)이다.
+- track Track 용어(ADR-0035): 업로드 곡 `UploadTrack`(`TrackId` UUID v7 문자열, 주인 `MemberId` = identity `UserId` 값), 제목 `TrackTitle`, 커버 `Cover`(`CoverFormat` `JPEG`·`PNG`·`WEBP`), 길이·인코더 지연 `AudioFacts`, 용량 `StorageQuota`. 객체 키 `uploads/<ownerId>/<uploadId>.mp3`, `covers/<uploadId>-<token>.<jpg|png|webp>`(커버마다 새 16자리 hex `token`, 키는 재사용하지 않는다). 곡 파일 포트 `TrackFiles` → shared storage `ObjectStore`(`loft.storage.kind` = `local`·`oci`), 읽기 URL `TrackReadUrl`(URL + 만료 시각). 지운 업로드 이벤트 `UploadTrackDeleted`. ADR-0036: sealed `Track` = `UploadTrack` | 사용자별 `SoundCloudTrack`; `LibraryTrack`은 `LibraryTrackId`와 `TrackId`를 갖는다. `LibraryEntry`는 두 애그리거트를 합친 읽기 스냅샷이다. DB는 `tracks` + `upload_tracks`/`soundcloud_tracks` (JPA JOINED), 가방 `library_tracks` 및 폴더/소속 (scalar JPA + QueryDSL diff-save)이다.
 - enum 은 `EnumType.STRING` 으로만 저장한다.
 
 **프로토콜**
@@ -380,10 +380,22 @@ GTH-016은 알 수 없음·진행 중 아님 이벤트 방문 거절이다. ADR-
 - `MessagesRedacted(messageIds, recipientIds, preview)` (M23 R28): social-app event inside TAKEDOWN redaction; notification consumes it BEFORE_COMMIT to neutralize only matching lastMessageId previews, preserving counts and read state, including retained rows while messages are off.
 - `MessagesChanged.redacted` (proto tag 5): terminal body replacements, `MessageRedaction.message` (1) + neutral `preview` (2). They replace cached items by id without adding unread or inbox counts; stale deliveries cannot undo them. `MessageItem.kind/gathering_id` stay at 6/7 and ConversationLastMessage.kind stays at 5.
 
-ADR-0035의 고정 wire 예외: library의 `TrackErrorCode`는 기존 UPL-001…008(005 폐기)의 값·HTTP 상태·메시지를 유지한다. `UploadApi`·Upload 요청/응답·OpenAPI schema 이름, HTTP 경로와 rate-limit key도 유지한다. 내부 모델은 `library.domain.model.track`이며 upload BC/모듈은 없다.
+ADR-0035의 고정 wire 예외: track의 `TrackErrorCode`는 기존 UPL-001…008(005 폐기)의 값·HTTP 상태·메시지를 유지한다. `UploadApi`·Upload 요청/응답·OpenAPI schema 이름, HTTP 경로와 rate-limit key도 유지한다. 내부 모델은 `track.domain.model.track`이며 upload BC/모듈은 없다.
 
 - QueryDSL custom fragment: `repository.jpa.custom.JpaXxxRepositoryCustom`, 구현 `repository.jpa.custom.impl.JpaXxxRepositoryCustomImpl`. PostgreSQL 전용 upsert는 custom impl, 잠금 helper는 `*RepositoryImpl`도 허용한다(기능 주석 필수). QueryDSL 타입은 `..infrastructure..`에만 두고 Q 클래스는 생성하며 커밋하지 않는다. BC 코드의 JdbcTemplate/JdbcClient/NamedParameterJdbcTemplate은 금지한다(ADR-0037, `NO_CONTEXT_JDBC`, `QUERYDSL_ONLY_IN_INFRASTRUCTURE`).
 
+
+## Track bounded context (ADR-0039)
+
+`track` is the bounded context; `Library` is its collection aggregate. Use
+`track.domain.model.track` for Track and `track.domain.model.library` for Library.
+BC-wide ports/configuration use Track names (`TrackAccounts`, `TrackPlayback`,
+`TrackAccountDeletion`, `TrackJpaConfig`). Counterpart adapters use `IdentityTrackAccounts`
+and `PlaybackTrack`; playback's adapters live in `external.track` as `TrackMediaUrls`
+and `TrackLookupAdapter`, with `listener.TrackQueueCleanup` consuming deletion events.
+Keep Library aggregate/service/repository/API names. Both `LIB` and `UPL` remain fixed
+wire prefixes; HTTP paths, OpenAPI names and rate-limit keys retain their existing names.
+See [ADR-0039](adr/0039-track-bounded-context.md).
 
 ## PostgreSQL advisory locks (ADR-0038)
 
@@ -397,7 +409,7 @@ ADR-0035의 고정 wire 예외: library의 `TrackErrorCode`는 기존 UPL-001…
 - `<X>Transactions`: Spring application service in the same BC's `application.service`; one public
   `@Transactional` method per transaction step, preserving propagation and boundaries. Referenced
   only by that BC's `application.service..`, through the injected proxy; never by API/infra or another BC.
-- Current names: library `UploadTrackTransactions`; studio `StudioDoorTransactions`,
+- Current names: track `UploadTrackTransactions`; studio `StudioDoorTransactions`,
   `StudioDesignTransactions`, `StudioAllocationTransactions` (password-lock step only),
   `StudioEventRetentionTransactions`, `StudioAnnouncementRetentionTransactions`; social
   `MessageRetentionTransactions`, `MessageChangesTransactions`, `StudioEventInvitationTransactions`;

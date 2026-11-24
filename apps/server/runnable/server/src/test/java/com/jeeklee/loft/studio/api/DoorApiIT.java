@@ -45,7 +45,7 @@ class DoorApiIT {
     com.jeeklee.loft.shared.storage.ImageObjects images;
 
     @Autowired
-    com.jeeklee.loft.library.application.service.TrackService uploads;
+    com.jeeklee.loft.track.application.service.TrackService uploads;
 
     @Autowired
     com.jeeklee.loft.studio.application.repository.StudioRepository studios;

@@ -3,13 +3,13 @@ package com.jeeklee.loft.architecture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.archfixture.admin.infrastructure.config.AdminJpaConfig;
-import com.jeeklee.archfixture.library.infrastructure.config.LibraryJpaConfig;
-import com.jeeklee.archfixture.library.infrastructure.entity.TrackJpaEntity;
-import com.jeeklee.archfixture.library.infrastructure.repository.jpa.JpaTrackRepository;
 import com.jeeklee.archfixture.moderation.infrastructure.ModerationJpaConfig;
 import com.jeeklee.archfixture.playback.infrastructure.QueueJpaRow;
 import com.jeeklee.archfixture.playback.infrastructure.config.PlaybackJpaConfig;
 import com.jeeklee.archfixture.studio.infrastructure.config.StudioPersistenceConfig;
+import com.jeeklee.archfixture.track.infrastructure.config.TrackJpaConfig;
+import com.jeeklee.archfixture.track.infrastructure.entity.TrackJpaEntity;
+import com.jeeklee.archfixture.track.infrastructure.repository.jpa.JpaTrackRepository;
 import com.jeeklee.archfixture.voice.infrastructure.config.VoiceJpaSetup;
 import com.jeeklee.archfixture.world.infrastructure.entity.WorldJpaEntity;
 import com.jeeklee.loft.archfixture.FixtureRootThing;
@@ -473,7 +473,7 @@ class ArchitectureRulesSelfTest {
         void allowsAConfigScanningExactlyItsOwnEntityAndRepositoryPackages() {
             EvaluationResult result = evaluate(
                     PERSISTENCE_RULES.jpaConfigPerBoundedContext(),
-                    LibraryJpaConfig.class,
+                    TrackJpaConfig.class,
                     TrackJpaEntity.class,
                     JpaTrackRepository.class);
 
@@ -495,7 +495,7 @@ class ArchitectureRulesSelfTest {
                     evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), JpaTrackRepository.class);
 
             assertThat(result.hasViolation()).isTrue();
-            assertThat(result.getFailureReport().toString()).contains("LibraryJpaConfig");
+            assertThat(result.getFailureReport().toString()).contains("TrackJpaConfig");
         }
 
         @Test
@@ -532,7 +532,7 @@ class ArchitectureRulesSelfTest {
 
             assertThat(result.hasViolation()).isTrue();
             assertThat(result.getFailureReport().toString())
-                    .contains("EntityScan scans com.jeeklee.archfixture.library.infrastructure.entity")
+                    .contains("EntityScan scans com.jeeklee.archfixture.track.infrastructure.entity")
                     .contains("EnableJpaRepositories scans com.jeeklee.archfixture.admin.infrastructure");
         }
 

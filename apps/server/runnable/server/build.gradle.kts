@@ -34,7 +34,7 @@ dependencies {
     // The realtime adapter (api.realtime) publishes PlaybackState and answers RequestPlayback over playback-app (M5 P6).
     implementation(project(":playback:playback-app"))
     implementation(project(":bulletin:bulletin-api"))
-    implementation(project(":library:library-api"))
+    implementation(project(":track:track-api"))
     implementation(project(":social:social-api"))
     implementation(project(":social:social-app"))
     implementation(project(":notification:notification-api"))
@@ -56,9 +56,9 @@ dependencies {
     testImplementation(testFixtures(project(":identity:identity-api")))
     // Bulletin persistence regressions exercise the real application ports.
     testImplementation(project(":bulletin:bulletin-app"))
-    // Upload ITs seed rows and race uploads through library-app's service, with generated mp3s (no binaries).
-    testImplementation(project(":library:library-app"))
-    testImplementation(testFixtures(project(":library:library-app")))
+    // Upload ITs seed rows and race uploads through track-app's service, with generated mp3s (no binaries).
+    testImplementation(project(":track:track-app"))
+    testImplementation(testFixtures(project(":track:track-app")))
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.security.test)
     testImplementation(libs.spring.boot.testcontainers)

@@ -3,10 +3,6 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import com.jeeklee.loft.library.application.service.TrackMeta;
-import com.jeeklee.loft.library.application.service.TrackService;
-import com.jeeklee.loft.library.application.service.TrackView;
-import com.jeeklee.loft.library.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.playback.application.service.Actor;
 import com.jeeklee.loft.playback.application.service.HallPlaylistService;
 import com.jeeklee.loft.playback.application.service.ItemView;
@@ -20,6 +16,10 @@ import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.track.application.service.TrackMeta;
+import com.jeeklee.loft.track.application.service.TrackService;
+import com.jeeklee.loft.track.application.service.TrackView;
+import com.jeeklee.loft.track.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -173,7 +173,7 @@ class PlaybackRealtimeIT {
         assertThat(state.getPlaylistNextList())
                 .extracting(value -> value.getItemId())
                 .containsExactly(second.id().value());
-        uploads.delete(new com.jeeklee.loft.library.domain.model.common.MemberId(admin.selfId), firstUpload.uploadId());
+        uploads.delete(new com.jeeklee.loft.track.domain.model.common.MemberId(admin.selfId), firstUpload.uploadId());
         PlaybackState advanced = latestUntil(admin, value -> value.getPlaylistSize() == 1 && value.hasNowPlaying());
         assertThat(advanced.getNowPlaying().getItem().getItemId())
                 .isEqualTo(second.id().value());
@@ -251,7 +251,7 @@ class PlaybackRealtimeIT {
         assertThat(outside.statusCode()).isEqualTo(403);
 
         TrackView tagged = uploads.upload(
-                new com.jeeklee.loft.library.domain.model.common.MemberId(luna.selfId),
+                new com.jeeklee.loft.track.domain.model.common.MemberId(luna.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.vbr(MINUTE_FRAMES, 576, 1000)),
                 "tagged.mp3",
                 new TrackMeta("Tagged"),
@@ -316,7 +316,7 @@ class PlaybackRealtimeIT {
         ItemView next = add(luna, PUBLIC_1, "다음 곡");
         latestUntil(luna, s -> s.getUpcomingCount() == 1);
 
-        uploads.delete(new com.jeeklee.loft.library.domain.model.common.MemberId(luna.selfId), doomed.uploadId());
+        uploads.delete(new com.jeeklee.loft.track.domain.model.common.MemberId(luna.selfId), doomed.uploadId());
 
         PlaybackState after = latestUntil(
                 luna,
@@ -474,7 +474,7 @@ class PlaybackRealtimeIT {
 
     private TrackView upload(StudioTestClient client, String title) {
         return uploads.upload(
-                new com.jeeklee.loft.library.domain.model.common.MemberId(client.selfId),
+                new com.jeeklee.loft.track.domain.model.common.MemberId(client.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(MINUTE_FRAMES)),
                 title + ".mp3",
                 new TrackMeta(title),

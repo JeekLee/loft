@@ -5,9 +5,6 @@ import static org.awaitility.Awaitility.await;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jeeklee.loft.library.application.service.TrackMeta;
-import com.jeeklee.loft.library.application.service.TrackService;
-import com.jeeklee.loft.library.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.notification.application.service.FriendPerformAlerts;
 import com.jeeklee.loft.playback.application.event.PerformStarted;
 import com.jeeklee.loft.playback.application.service.Actor;
@@ -22,6 +19,9 @@ import com.jeeklee.loft.studio.application.service.StudioApplicationService;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.track.application.service.TrackMeta;
+import com.jeeklee.loft.track.application.service.TrackService;
+import com.jeeklee.loft.track.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -143,7 +143,7 @@ class FriendPerformAlertIT {
 
     ItemView perform() throws Exception {
         var upload = uploads.upload(
-                new com.jeeklee.loft.library.domain.model.common.MemberId(singer.selfId),
+                new com.jeeklee.loft.track.domain.model.common.MemberId(singer.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(2300)),
                 "song.mp3",
                 new TrackMeta("song"),

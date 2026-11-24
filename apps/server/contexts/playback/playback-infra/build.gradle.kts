@@ -12,12 +12,12 @@ dependencies {
     implementation(project(":identity:identity-app"))
     // Channel audiences and occupancy from the world actor's published copy (CONTEXT_MAP: playback -> world, M5 P6).
     implementation(project(":world:world-app"))
-    // Upload lookups, media URLs and TrackDeleted (CONTEXT_MAP: playback -> library, M5 P6).
-    implementation(project(":library:library-app"))
+    // Upload lookups, media URLs and TrackDeleted (CONTEXT_MAP: playback -> track, M5 P6).
+    implementation(project(":track:track-app"))
     // SoundCloud oEmbed responses are JSON.
     implementation(libs.jackson.databind)
 
-    testImplementation(testFixtures(project(":library:library-app")))
+    testImplementation(testFixtures(project(":track:track-app")))
 }
 
 // Real-network smoke is opt-in; default build/check/integrationTest stay hermetic.
