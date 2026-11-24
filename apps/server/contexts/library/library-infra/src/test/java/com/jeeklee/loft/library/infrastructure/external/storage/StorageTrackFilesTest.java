@@ -25,7 +25,6 @@ import java.time.Clock;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.transaction.support.TransactionOperations;
 
 class StorageTrackFilesTest {
     @Test
@@ -41,12 +40,11 @@ class StorageTrackFilesTest {
                 uploads,
                 new InMemoryTrackObjectRemovals(uploads, objects),
                 objects,
-                new InMemoryTrackWriteJournal(),
                 new StubMp3Probe(),
                 new TrackIdGenerator(clock, new SplittableRandom(7)),
-                event -> {},
                 clock,
-                TransactionOperations.withoutTransaction(),
+                com.jeeklee.loft.library.application.testing.UploadTransactionsFixture.create(
+                        uploads, new InMemoryTrackWriteJournal(), event -> {}, clock),
                 staging);
         MemberId owner = new MemberId("0190a000-0000-7000-8000-0000000000aa");
 

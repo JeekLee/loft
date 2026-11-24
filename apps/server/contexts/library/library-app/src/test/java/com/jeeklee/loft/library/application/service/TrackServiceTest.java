@@ -32,7 +32,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.transaction.support.TransactionOperations;
 
 class TrackServiceTest {
 
@@ -57,12 +56,11 @@ class TrackServiceTest {
                 uploads,
                 new com.jeeklee.loft.library.application.testing.InMemoryTrackObjectRemovals(uploads, objects),
                 objects,
-                journal,
                 probe,
                 new TrackIdGenerator(clock, new SplittableRandom(7)),
-                events,
                 clock,
-                TransactionOperations.withoutTransaction(),
+                com.jeeklee.loft.library.application.testing.UploadTransactionsFixture.create(
+                        uploads, journal, events, clock),
                 staging);
     }
 
@@ -336,12 +334,11 @@ class TrackServiceTest {
                 uploads,
                 new com.jeeklee.loft.library.application.testing.InMemoryTrackObjectRemovals(uploads, racing),
                 racing,
-                journal,
                 probe,
                 new TrackIdGenerator(clock, new SplittableRandom(8)),
-                events,
                 clock,
-                TransactionOperations.withoutTransaction(),
+                com.jeeklee.loft.library.application.testing.UploadTransactionsFixture.create(
+                        uploads, journal, events, clock),
                 staging);
 
         assertCode(
@@ -444,12 +441,11 @@ class TrackServiceTest {
                 uploads,
                 new com.jeeklee.loft.library.application.testing.InMemoryTrackObjectRemovals(uploads, store),
                 store,
-                journal,
                 probe,
                 new TrackIdGenerator(clock, new SplittableRandom(11)),
-                events,
                 clock,
-                TransactionOperations.withoutTransaction(),
+                com.jeeklee.loft.library.application.testing.UploadTransactionsFixture.create(
+                        uploads, journal, events, clock),
                 staging);
     }
 

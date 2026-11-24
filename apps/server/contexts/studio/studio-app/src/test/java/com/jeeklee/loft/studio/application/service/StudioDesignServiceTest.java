@@ -24,7 +24,7 @@ class StudioDesignServiceTest {
     private final List<Object> events = new ArrayList<>();
     private final Studios studios = new Studios();
     private final StudioDesignService service =
-            new StudioDesignService(studios, events::add, clock, new Transactions());
+            new StudioDesignService(transactional(new StudioDesignTransactions(studios, events::add, clock)));
 
     @Test
     void noOpDoesNotPushOrConsumeCooldownAndChangesPushAfterTenSeconds() {
@@ -84,6 +84,15 @@ class StudioDesignServiceTest {
             current = value;
             return value;
         }
+    }
+
+    private static StudioDesignTransactions transactional(StudioDesignTransactions target) {
+        var proxy = new org.springframework.aop.framework.ProxyFactory(target);
+        proxy.setProxyTargetClass(true);
+        proxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(
+                new Transactions(),
+                new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource()));
+        return (StudioDesignTransactions) proxy.getProxy();
     }
 
     static class Transactions extends AbstractPlatformTransactionManager {

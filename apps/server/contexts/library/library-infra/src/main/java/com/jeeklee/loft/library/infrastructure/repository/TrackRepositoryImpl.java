@@ -10,8 +10,6 @@ import com.jeeklee.loft.library.infrastructure.entity.UploadTrackJpaEntity;
 import com.jeeklee.loft.library.infrastructure.mapper.TrackEntityMapper;
 import com.jeeklee.loft.library.infrastructure.repository.jpa.JpaLibraryOwnerRepository;
 import com.jeeklee.loft.library.infrastructure.repository.jpa.JpaTrackRepository;
-import com.jeeklee.loft.shared.lock.LockNamespace;
-import com.jeeklee.loft.shared.setting.database.lock.PgAdvisoryLocks;
 import com.jeeklee.loft.shared.storage.ObjectRemovalQueue;
 import jakarta.persistence.EntityManager;
 import java.util.Collection;
@@ -26,7 +24,6 @@ class TrackRepositoryImpl implements TrackRepository {
 
     private final ObjectRemovalQueue removals;
     private final JpaTrackRepository jpa;
-    private final PgAdvisoryLocks locks;
     private final EntityManager entityManager;
     private final JpaLibraryOwnerRepository owners;
     private final LibraryAccounts accounts;
@@ -36,23 +33,12 @@ class TrackRepositoryImpl implements TrackRepository {
             EntityManager entityManager,
             ObjectRemovalQueue removals,
             JpaLibraryOwnerRepository owners,
-            LibraryAccounts accounts,
-            PgAdvisoryLocks locks) {
-        this.locks = locks;
+            LibraryAccounts accounts) {
         this.owners = owners;
         this.accounts = accounts;
         this.removals = removals;
         this.jpa = jpa;
         this.entityManager = entityManager;
-    }
-
-    /**
-     * A transaction-scoped PostgreSQL advisory lock on the owner: one owner's writes run one after the other, so the
-     * sum each of them checks is the committed one (200 MB quota). Released at commit or rollback.
-     */
-    @Override
-    public void lockOwner(MemberId owner) {
-        locks.lock(LockNamespace.UPLOAD_OWNER, owner.value());
     }
 
     @Override

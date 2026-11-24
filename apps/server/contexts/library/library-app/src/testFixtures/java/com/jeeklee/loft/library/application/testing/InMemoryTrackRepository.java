@@ -28,8 +28,7 @@ public final class InMemoryTrackRepository implements TrackRepository {
         failQueueing = fail;
     }
 
-    @Override
-    public void lockOwner(MemberId owner) {
+    public void recordOwnerLock(MemberId owner) {
         locks.add(owner);
     }
 
