@@ -3,9 +3,6 @@ import { defineConfig, devices } from "@playwright/test";
 const port = Number(process.env.LOFT_E2E_PORT ?? 5173);
 const baseURL = `http://localhost:${port}`;
 
-// Perform ships ON (M20b). One value for the Vite build flag and for the test process, whose `test.skip` guards
-// read `process.env` (M21 F30: setting it only on the webServer silently skipped perform.spec in every gate).
-
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "test-results/hermetic",
@@ -37,7 +34,6 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     env: {
-      // Exercise perform capability UI in hermetic e2e.
       // M21 F05: no file watcher/HMR (vite.config.ts) — a worktree edit mid-run must not reload pages under test.
       LOFT_E2E_HERMETIC: "1",
       // M21 F29: an un-stubbed /api, /oauth2 or /ws request must never reach a real backend (a `pnpm dev` server on

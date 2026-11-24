@@ -19,6 +19,7 @@ COPY packages/protocol packages/protocol
 COPY apps/web apps/web
 # M8 ships one UI shell without a rollout flag.
 # Launched features are unconditional; no launch build arguments are required.
+# @loft/protocol's TS code is generated (buf) and must exist before the web build.
 RUN corepack pnpm --filter @loft/protocol run generate \
  && corepack pnpm --filter @loft/web run build \
  && corepack pnpm --filter @loft/web run check:production-bundle
