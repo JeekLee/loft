@@ -19,7 +19,22 @@ class StudioEventInvitationsTest {
     final UserId friend = f.user("친구");
     final PlatformTransactionManager manager = mock(PlatformTransactionManager.class);
     final StudioEventInvitations invitations = new StudioEventInvitations(
-            f.store, f.store, f.memberPort, f.friendPort, f.blockPort, f.changes, f.ids, f.publisher, f.clock, manager);
+            f.store,
+            f.store,
+            f.changes,
+            f.publisher,
+            TransactionalSteps.proxy(
+                    new StudioEventInvitationTransactions(
+                            f.store,
+                            f.store,
+                            f.memberPort,
+                            f.friendPort,
+                            f.blockPort,
+                            f.changes,
+                            f.ids,
+                            f.publisher,
+                            f.clock),
+                    manager));
 
     StudioEventInvitationsTest() {
         when(manager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());

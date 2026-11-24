@@ -39,7 +39,6 @@ import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.aop.target.HotSwappableTargetSource;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * Playback's use cases, real, over in-memory fakes of their ports for the web slice tests: the caller's name and
@@ -143,7 +142,7 @@ class PlaybackFakes {
                 (channel, state) -> {},
                 never,
                 clock,
-                TransactionOperations.withoutTransaction());
+                new com.jeeklee.loft.playback.application.service.PlaybackChannelTransactions(channels));
     }
 
     private QueueService newQueue(PlaybackEngine engine) {

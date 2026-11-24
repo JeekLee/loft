@@ -4,6 +4,6 @@ dependencies {
     api(project(":shared:kernel"))
     api(project(":playback:playback-domain"))
     implementation(libs.spring.context)
-    // PlaybackEngine runs each channel change in its own transaction (TransactionTemplate, REQUIRES_NEW).
+    // PlaybackChannelTransactions declares each channel change's REQUIRES_NEW boundary.
     implementation(libs.spring.tx)
 }

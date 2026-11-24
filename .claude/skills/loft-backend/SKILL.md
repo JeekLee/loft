@@ -175,4 +175,13 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 업로드 일곱 단계는 REQUIRES_NEW(저널 record·실패 discard 포함), studio door/design/분양 lock은 REQUIRED다.
 PUT·정리·hash와 메모리 잠금의 기존 경계를 보존한다: 업로드 PUT은 밖, door photo PUT은 안,
 design facade monitor는 proxy 호출과 commit callback 바깥이다. quota는 repository 생존 검사보다 먼저다.
-나머지 programmatic 트랜잭션 변환과 app 전체 금지는 PR 3에서 한다.
+Retention facade는 500행 × 최대 200 batch 반복과 logging을 유지하고 `*RetentionTransactions`의
+REQUIRES_NEW batch 메서드를 부른다. changes는 afterCommit의 기존 delivery 잠금 안에서
+`MessageChangesTransactions` / `NotificationChangesTransactions`의 REQUIRES_NEW readOnly 메서드를
+부르며 push도 그 안에 남긴다. 초대는 `StudioEventInvitationTransactions.deliver`가 수신자별
+REQUIRES_NEW이며 lockUsers·정책·저장·이벤트 순서를 유지한다. 중간 실패는 앞선 commit을 되돌리지 않는다.
+`PlaybackChannelTransactions.apply` / `read`는 REQUIRES_NEW(read는 readOnly) generic callback이다.
+엔진 slot 잠금 → proxy/DB tx → commit → 메모리·timer·push → slot 해제 순서를 유지한다.
+reconciler page 조회만 REQUIRED readOnly이며 studio 조회·clear는 page tx 밖이다.
+모든 BC app에서 TransactionTemplate·TransactionOperations·PlatformTransactionManager 참조를 금지한다(ArchUnit).
+테스트 fixture는 새 bean을 만들며 tx 검증이 필요하면 실제 annotation advice proxy를 쓴다.

@@ -37,6 +37,9 @@ class StudioPlaylistPersistenceIT {
     Clock clock;
 
     @Autowired
+    PlaybackChannelTransactions channelTransactions;
+
+    @Autowired
     org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private static final ChannelId CHANNEL = ChannelId.studio("persistence-test");
@@ -122,7 +125,7 @@ class StudioPlaylistPersistenceIT {
                     }
                 },
                 clock,
-                transactions);
+                channelTransactions);
         return engine;
     }
 }

@@ -1,16 +1,10 @@
 package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.application.port.StudioDirectoryView;
-import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionOperations;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Clears the stored queue of every studio that is no longer active (TD-024, #539): the retry for a revoke/return
@@ -38,30 +32,16 @@ public class StudioChannelReconciler {
 
     private static final System.Logger LOG = System.getLogger(StudioChannelReconciler.class.getName());
 
-    private final PlaybackChannelRepository channels;
     private final StudioDirectoryView studios;
     private final QueueService queues;
-    private final TransactionOperations reads;
+    private final PlaybackChannelTransactions transactions;
     private String resumeAfter = "";
 
-    @Autowired
     public StudioChannelReconciler(
-            PlaybackChannelRepository channels,
-            StudioDirectoryView studios,
-            QueueService queues,
-            PlatformTransactionManager transactionManager) {
-        this(channels, studios, queues, readOnly(transactionManager));
-    }
-
-    public StudioChannelReconciler(
-            PlaybackChannelRepository channels,
-            StudioDirectoryView studios,
-            QueueService queues,
-            TransactionOperations reads) {
-        this.channels = channels;
+            StudioDirectoryView studios, QueueService queues, PlaybackChannelTransactions transactions) {
         this.studios = studios;
         this.queues = queues;
-        this.reads = reads;
+        this.transactions = transactions;
     }
 
     /**
@@ -73,8 +53,7 @@ public class StudioChannelReconciler {
         int cleared = 0;
         for (int page = 0; page < MAX_PAGES; page++) {
             String after = resumeAfter;
-            List<String> batch =
-                    Objects.requireNonNull(reads.execute(status -> channels.studioChannelsAfter(after, PAGE)));
+            List<String> batch = transactions.studioChannelsAfter(after, PAGE);
             for (String stored : batch) {
                 Optional<ChannelId> channel = parse(stored);
                 if (channel.isPresent() && gone(channel.get()) && clear(channel.get())) {
@@ -131,11 +110,5 @@ public class StudioChannelReconciler {
                     e);
             return false;
         }
-    }
-
-    private static TransactionTemplate readOnly(PlatformTransactionManager transactionManager) {
-        TransactionTemplate template = new TransactionTemplate(transactionManager);
-        template.setReadOnly(true);
-        return template;
     }
 }

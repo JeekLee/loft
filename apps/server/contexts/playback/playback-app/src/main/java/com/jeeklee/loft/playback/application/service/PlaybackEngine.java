@@ -39,10 +39,6 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionOperations;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Owns every channel's {@link Timeline} in memory (ruling R2, ADR-0002 single instance) and applies changes to a
@@ -95,8 +91,7 @@ public class PlaybackEngine {
     private final PerformStages stages;
     private StudioSignFeed signs = StudioSignFeed.DISABLED;
     private final PlaybackMetrics metrics;
-    private final TransactionOperations transactions;
-    private final TransactionOperations reads;
+    private final PlaybackChannelTransactions transactions;
     private final AtomicLong versions;
     private final ConcurrentHashMap<ChannelId, Slot> slots = new ConcurrentHashMap<>();
     private final Set<ChannelId> closed = ConcurrentHashMap.newKeySet();
@@ -171,7 +166,7 @@ public class PlaybackEngine {
     /** Query persisted references too: a missed event may predate this process and all its slots. */
     private void reconcileUploads() {
         try {
-            List<UploadId> referenced = Objects.requireNonNull(reads.execute(status -> channels.referencedUploads()));
+            List<UploadId> referenced = Objects.requireNonNull(transactions.read(() -> channels.referencedUploads()));
             for (UploadId upload : referenced) {
                 try {
                     uploadLocked(upload, () -> {
@@ -197,85 +192,7 @@ public class PlaybackEngine {
             PlaybackPublisher publisher,
             PlaybackScheduler scheduler,
             Clock clock,
-            PlatformTransactionManager transactionManager,
-            PerformStages stages,
-            PlaybackMetrics metrics) {
-        this(
-                channels,
-                audience,
-                uploads,
-                publisher,
-                scheduler,
-                clock,
-                template(transactionManager, false),
-                template(transactionManager, true),
-                stages,
-                metrics);
-    }
-
-    public PlaybackEngine(
-            PlaybackChannelRepository channels,
-            ChannelAudience audience,
-            UploadLookup uploads,
-            PlaybackPublisher publisher,
-            PlaybackScheduler scheduler,
-            Clock clock,
-            PlatformTransactionManager transactionManager) {
-        this(
-                channels,
-                audience,
-                uploads,
-                publisher,
-                scheduler,
-                clock,
-                transactionManager,
-                PerformStages.DISABLED,
-                PlaybackMetrics.NONE);
-    }
-
-    /** With explicit transactions (tests: {@link TransactionOperations#withoutTransaction()}). */
-    public PlaybackEngine(
-            PlaybackChannelRepository channels,
-            ChannelAudience audience,
-            UploadLookup uploads,
-            PlaybackPublisher publisher,
-            PlaybackScheduler scheduler,
-            Clock clock,
-            TransactionOperations transactions) {
-        this(
-                channels,
-                audience,
-                uploads,
-                publisher,
-                scheduler,
-                clock,
-                transactions,
-                PerformStages.DISABLED,
-                PlaybackMetrics.NONE);
-    }
-
-    public PlaybackEngine(
-            PlaybackChannelRepository channels,
-            ChannelAudience audience,
-            UploadLookup uploads,
-            PlaybackPublisher publisher,
-            PlaybackScheduler scheduler,
-            Clock clock,
-            TransactionOperations transactions,
-            PerformStages stages,
-            PlaybackMetrics metrics) {
-        this(channels, audience, uploads, publisher, scheduler, clock, transactions, transactions, stages, metrics);
-    }
-
-    private PlaybackEngine(
-            PlaybackChannelRepository channels,
-            ChannelAudience audience,
-            UploadLookup uploads,
-            PlaybackPublisher publisher,
-            PlaybackScheduler scheduler,
-            Clock clock,
-            TransactionOperations transactions,
-            TransactionOperations reads,
+            PlaybackChannelTransactions transactions,
             PerformStages stages,
             PlaybackMetrics metrics) {
         this.channels = channels;
@@ -287,9 +204,28 @@ public class PlaybackEngine {
         this.stages = stages;
         this.metrics = metrics;
         this.transactions = transactions;
-        this.reads = reads;
         this.versions = new AtomicLong(clock.millis() * 1_000);
         scheduler.every(SWEEP_PERIOD, this::sweep);
+    }
+
+    public PlaybackEngine(
+            PlaybackChannelRepository channels,
+            ChannelAudience audience,
+            UploadLookup uploads,
+            PlaybackPublisher publisher,
+            PlaybackScheduler scheduler,
+            Clock clock,
+            PlaybackChannelTransactions transactions) {
+        this(
+                channels,
+                audience,
+                uploads,
+                publisher,
+                scheduler,
+                clock,
+                transactions,
+                PerformStages.DISABLED,
+                PlaybackMetrics.NONE);
     }
 
     /**
@@ -390,7 +326,10 @@ public class PlaybackEngine {
             if (slot.closed) {
                 return;
             }
-            transactions.executeWithoutResult(status -> channels.delete(channel));
+            transactions.apply(() -> {
+                channels.delete(channel);
+                return true;
+            });
             endStage(channel, slot);
             metrics.forget(channel);
             slot.closed = true;
@@ -478,7 +417,7 @@ public class PlaybackEngine {
 
     /** Every persisted channel referencing {@code upload}; called only while holding that upload lock. */
     List<ChannelId> channelsWithUpload(UploadId upload) {
-        return Objects.requireNonNull(reads.execute(status -> channels.channelsWithUpload(upload)));
+        return Objects.requireNonNull(transactions.read(() -> channels.channelsWithUpload(upload)));
     }
 
     private Slot openSlot(ChannelId channel) {
@@ -489,8 +428,7 @@ public class PlaybackEngine {
     }
 
     private <T> @Nullable T applyLocked(ChannelId channel, Slot slot, ChannelChange<T> change, boolean readOnly) {
-        TransactionOperations tx = readOnly ? reads : transactions;
-        Applied<T> applied = Objects.requireNonNull(tx.execute(status -> {
+        Supplier<Applied<T>> operation = () -> {
             long now = clock.millis();
             PlaybackChannel stored = readOnly ? channels.peek(channel) : channels.lock(channel);
             Timeline timeline = slot.timeline;
@@ -529,7 +467,9 @@ public class PlaybackEngine {
                 }
             }
             return new Applied<>(next, nextTimeline, boost, outcome.result());
-        }));
+        };
+        Applied<T> applied =
+                Objects.requireNonNull(readOnly ? transactions.read(operation) : transactions.apply(operation));
         // Committed. Nothing below may throw: the view leaves out what it cannot look up.
         boolean changed = slot.timeline == null
                 || !applied.timeline().equals(slot.timeline)
@@ -754,13 +694,6 @@ public class PlaybackEngine {
             LOG.log(System.Logger.Level.WARNING, "Upload details unavailable, state sent without them", e);
             return Map.of();
         }
-    }
-
-    private static TransactionOperations template(PlatformTransactionManager transactionManager, boolean readOnly) {
-        TransactionTemplate template = new TransactionTemplate(transactionManager);
-        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        template.setReadOnly(readOnly);
-        return template;
     }
 
     private record Applied<T>(

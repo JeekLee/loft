@@ -1,6 +1,6 @@
 # ADR-0038: Declarative PostgreSQL advisory locks
 
-Status: Accepted (PR 1/2, 2026-11-24). Remaining programmatic transactions migrate in PR 3.
+Status: Accepted and complete (PR 1–3, 2026-11-24).
 
 ## Decision
 
@@ -77,5 +77,34 @@ around the two REQUIRED calls to `StudioDesignTransactions`, including commit ca
 that update cooldown state. `StudioAllocationTransactions.lock` is REQUIRED after ownership
 precheck and password hashing; other allocation methods keep their existing annotations.
 
-PR 3 migrates retention loops, changes readers, invitation delivery and playback transactions,
-then adds the app-module ban on programmatic transaction types. PR 2 does not add that ban.
+## Remaining transaction steps (PR 3)
+
+Retention facades keep their loops, one clock cutoff, 500-row batches and 200-batch cap.
+`MessageRetentionTransactions` purges messages then conversations; `NotificationRetentionTransactions`,
+`StudioEventRetentionTransactions` and `StudioAnnouncementRetentionTransactions` purge one batch each.
+Every batch is REQUIRES_NEW: a failed batch rolls back while earlier commits remain, and existing
+logging and exception propagation stay in the facade.
+
+`MessageChangesTransactions.deliver` and `NotificationChangesTransactions.deliver` are REQUIRES_NEW,
+read-only steps. Their facades still collect changes in transaction synchronization and acquire
+the same striped delivery lock after the producer commit, before calling the proxy. Reads and
+push enqueueing remain inside that transaction and lock; exception handling and logging are unchanged.
+
+`StudioEventInvitationTransactions.deliver` is REQUIRES_NEW per distinct recipient. The facade
+validates the title before its loop; each transaction keeps programmatic `lockUsers`, policy,
+idempotency, append, events and change registration in the original order. Earlier recipient
+commits survive a later failure; an exception still stops the loop. Redaction remains REQUIRED.
+
+`PlaybackChannelTransactions.apply` and `read` run the engine's existing generic callback as
+REQUIRES_NEW (read is read-only). The engine acquires its channel slot lock before calling the
+proxy, including close/delete, and holds it through commit and subsequent memory installation,
+timer rearm and publication. No database transaction acquires a slot lock. Clock reads, row locks,
+timeline calculation, save and boost calculation retain their exact positions inside the callback;
+memory changes and publication remain after commit. Upload reference reads remain REQUIRES_NEW,
+read-only. Reconciler page reads use the separate REQUIRED, read-only `studioChannelsAfter` step;
+studio lookups and queue clears stay after that page transaction finishes.
+
+ArchUnit forbids dependencies on TransactionTemplate, TransactionOperations and
+PlatformTransactionManager throughout BC application packages (the app modules). A negative
+fixture proves that each forbidden type fails the rule; infrastructure and test transaction
+plumbing remain permitted. The same-BC service access rule applies to every new step bean.
