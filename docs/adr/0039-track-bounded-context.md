@@ -37,6 +37,6 @@ This is a source/module rename only. HTTP paths including `/api/library` and `/a
 JSON, OpenAPI operations/tags/schema names, generated TypeScript, LIB-/UPL- errors,
 rate-limit keys, database schema and migration history/checksums, protobuf, event behavior,
 transaction boundaries and production configuration remain unchanged. No migration is added.
-Existing log message text and logger categories are preserved; three moved classes pin
-their previous category using `@Slf4j(topic = ...)`. Older ADRs retain their historical naming;
+Log message text is unchanged. Logger categories follow the new package and class names
+(`com.jeeklee.loft.track..`); no configuration, filter or alert references the old categories. Older ADRs retain their historical naming;
 this decision and the living context map and naming guide define the current names.

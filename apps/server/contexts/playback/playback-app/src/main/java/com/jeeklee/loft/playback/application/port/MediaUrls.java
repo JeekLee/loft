@@ -6,7 +6,7 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Short-lived read URLs of an uploaded mp3, from the library BC (M5 P6: playback-infra {@code TrackMediaUrls} over
+ * Short-lived read URLs of an uploaded mp3, from the track BC (M5 P6: playback-infra {@code TrackMediaUrls} over
  * track-app's {@code TrackQueries.media}). Asked only after playback has checked the caller is in the item's audience
  * (ruling R9): the URLs never go into a broadcast.
  */

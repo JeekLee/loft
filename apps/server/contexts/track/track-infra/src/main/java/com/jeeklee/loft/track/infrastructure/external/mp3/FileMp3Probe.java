@@ -28,8 +28,7 @@ import org.springframework.stereotype.Component;
  * from {@link MpegFrameScanner}, tags from jaudiotagger's ID3v2.2/2.3/2.4 readers. A tag that cannot be read is
  * ignored (the audio is what decides whether the file is an mp3).
  */
-// Preserve the production logger category across the BC package rename (ADR-0039).
-@Slf4j(topic = "com.jeeklee.loft.library.infrastructure.external.mp3.FileMp3Probe")
+@Slf4j
 @Component
 class FileMp3Probe implements Mp3Probe {
 

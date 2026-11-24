@@ -14,8 +14,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * Both use cases commit independently after identity commits. Collection cleanup never acquires an upload lock;
  * replay safely retries either phase after failure (ADR-0036).
  */
-// Preserve the production logger category across the BC package rename (ADR-0039).
-@Slf4j(topic = "com.jeeklee.loft.library.infrastructure.listener.TrackAccountDeletionCleanup")
+@Slf4j
 @Component
 class TrackAccountDeletionCleanup {
 
