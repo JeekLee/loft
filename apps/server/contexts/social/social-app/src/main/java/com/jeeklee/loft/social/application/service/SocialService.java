@@ -3,6 +3,8 @@ package com.jeeklee.loft.social.application.service;
 import static com.jeeklee.loft.social.domain.exception.SocialErrorCode.*;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.shared.lock.AdvisoryLock;
+import com.jeeklee.loft.shared.lock.LockNamespace;
 import com.jeeklee.loft.social.application.dao.BlockDao;
 import com.jeeklee.loft.social.application.event.*;
 import com.jeeklee.loft.social.application.port.*;
@@ -64,9 +66,9 @@ public class SocialService implements FriendVisits {
     public record Sent(FriendRules.Result result, boolean created) {}
 
     @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public Sent send(UserId me, @Nullable UserId id, @Nullable String handle) {
         if ((id == null) == (handle == null)) throw ExceptionCreator.create(INVALID_HANDLE);
-        repo.lock();
         requireActive(me);
         UserId other = visibleTarget(me, id, handle);
         if (me.equals(other)) throw ExceptionCreator.create(SELF);
@@ -139,8 +141,8 @@ public class SocialService implements FriendVisits {
     }
 
     @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public void accept(UserId me, UserId from) {
-        repo.lock();
         requireActive(me);
         requestFrom(me, from, true);
         if (repo.friends(me).size() >= 200 || repo.friends(from).size() >= 200)
@@ -165,8 +167,8 @@ public class SocialService implements FriendVisits {
     }
 
     @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public void decline(UserId me, UserId from) {
-        repo.lock();
         requireActive(me);
         var request = requestFrom(me, from, true);
         repo.request(request.decline());
@@ -175,8 +177,8 @@ public class SocialService implements FriendVisits {
     }
 
     @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public void cancel(UserId me, UserId to) {
-        repo.lock();
         requireActive(me);
         close(requestFrom(me, to, false), FriendRequestClosed.Outcome.CANCELLED);
         repo.removeRequest(me, to);
@@ -184,8 +186,8 @@ public class SocialService implements FriendVisits {
     }
 
     @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public void unfriend(UserId me, UserId other) {
-        repo.lock();
         requireActive(me);
         requireVisible(me, other);
         if (!repo.unfriend(me, other)) throw ExceptionCreator.create(RELATION_NOT_FOUND);
@@ -194,8 +196,8 @@ public class SocialService implements FriendVisits {
     }
     /** Joins the block transaction after the block lock: rollback also restores friendships and requests. */
     @Transactional(propagation = Propagation.MANDATORY)
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public void blocked(UserId a, UserId b) {
-        repo.lock();
         if (repo.unfriend(a, b)) events.publishEvent(new FriendshipEnded(a, b));
         repo.requests(a).stream()
                 .filter(r -> r.requester().equals(b) || r.addressee().equals(b))
@@ -206,8 +208,8 @@ public class SocialService implements FriendVisits {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public void forget(UserId me) {
-        repo.lock();
         Set<UserId> affected = new HashSet<>(repo.friends(me));
         repo.requests(me).forEach(r -> affected.add(r.requester().equals(me) ? r.addressee() : r.requester()));
         repo.requests(me).forEach(r -> close(r, FriendRequestClosed.Outcome.CANCELLED));
@@ -223,8 +225,8 @@ public class SocialService implements FriendVisits {
     }
 
     @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public void settings(UserId me, boolean accepts) {
-        repo.lock();
         requireActive(me);
         repo.settings(me, accepts);
         notifyAfter(Set.of(me), FriendNotifier.Kind.SETTINGS);

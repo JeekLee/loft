@@ -76,6 +76,7 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
             (other != null && other.groupValues[2] in setOf("api", "app"))
     }
     if (self == ":shared:storage") return target in setOf(":shared:kernel", ":shared:setting:database")
+    if (self == ":shared:setting:database") return target == ":shared:kernel"
     // shared:* (kernel also guarded by loft.shared-kernel): no loft module dependencies.
     return false
 }

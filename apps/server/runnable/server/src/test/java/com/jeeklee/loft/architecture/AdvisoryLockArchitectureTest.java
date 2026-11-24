@@ -1,0 +1,84 @@
+package com.jeeklee.loft.architecture;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jeeklee.loft.shared.lock.AdvisoryLock;
+import com.tngtech.archunit.core.domain.*;
+import com.tngtech.archunit.core.importer.*;
+import com.tngtech.archunit.lang.*;
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.Test;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+class AdvisoryLockArchitectureTest {
+    private final JavaClasses production = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .withImportOption(
+                    location -> !location.contains("/testFixtures/") && !location.contains("-test-fixtures.jar"))
+            .importPackages(ArchitectureRules.ROOT_PACKAGE);
+
+    private static final ArchRule DECLARATIONS = methods()
+            .that()
+            .areAnnotatedWith(AdvisoryLock.class)
+            .should()
+            .bePublic()
+            .andShould(new ArchCondition<JavaMethod>("belong to a transactional Spring bean") {
+                @Override
+                public void check(JavaMethod method, ConditionEvents events) {
+                    JavaClass owner = method.getOwner();
+                    boolean bean = owner.isAnnotatedWith(Component.class) || owner.isMetaAnnotatedWith(Component.class);
+                    boolean transactional = method.isAnnotatedWith(Transactional.class)
+                            || java.util.stream.Stream.concat(
+                                            java.util.stream.Stream.of(owner), owner.getAllRawSuperclasses().stream())
+                                    .anyMatch(c -> c.isAnnotatedWith(Transactional.class));
+                    events.add(new SimpleConditionEvent(
+                            method,
+                            bean && transactional,
+                            method.getFullName() + " must be on a transactional Spring bean"));
+                }
+            });
+
+    @Test
+    void annotationRequiresPublicTransactionalBeanMethod() {
+        DECLARATIONS.check(production);
+    }
+
+    @Test
+    void advisorySqlLivesOnlyInTheSharedComponent() {
+        classes()
+                .should(new ArchCondition<JavaClass>("keep advisory SQL in PgAdvisoryLocks") {
+                    @Override
+                    public void check(JavaClass type, ConditionEvents events) {
+                        if (type.getName().equals("com.jeeklee.loft.shared.setting.database.lock.PgAdvisoryLocks"))
+                            return;
+                        try (var in =
+                                type.getSource().orElseThrow().getUri().toURL().openStream()) {
+                            // SQL string constants remain in the class constant pool, including concatenated literals.
+                            boolean sql = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1)
+                                    .toLowerCase(java.util.Locale.ROOT)
+                                    .contains("pg_advisory");
+                            events.add(new SimpleConditionEvent(type, !sql, type.getName() + " embeds advisory SQL"));
+                        } catch (java.io.IOException e) {
+                            throw new AssertionError("Cannot inspect " + type.getName(), e);
+                        }
+                    }
+                })
+                .check(production);
+    }
+
+    @Test
+    void invalidDeclarationFails() {
+        assertThat(DECLARATIONS
+                        .evaluate(new ClassFileImporter().importClasses(Invalid.class))
+                        .hasViolation())
+                .isTrue();
+    }
+
+    static class Invalid {
+        @AdvisoryLock(namespace = com.jeeklee.loft.shared.lock.LockNamespace.SOCIAL, key = "'global'")
+        void missingTransaction() {}
+    }
+}

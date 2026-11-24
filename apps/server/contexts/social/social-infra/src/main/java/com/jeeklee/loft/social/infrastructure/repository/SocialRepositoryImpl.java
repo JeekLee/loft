@@ -1,5 +1,7 @@
 package com.jeeklee.loft.social.infrastructure.repository;
 
+import com.jeeklee.loft.shared.lock.LockNamespace;
+import com.jeeklee.loft.shared.setting.database.lock.PgAdvisoryLocks;
 import com.jeeklee.loft.social.application.repository.SocialRepository;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.request.FriendRequest;
@@ -16,21 +18,24 @@ import org.springframework.stereotype.Repository;
 @Repository
 class SocialRepositoryImpl implements SocialRepository {
     private final JPAQueryFactory query;
+    private final PgAdvisoryLocks locks;
     private final EntityManager entityManager;
     private final JpaSocialFriendshipRepository jpa;
 
-    SocialRepositoryImpl(JPAQueryFactory query, EntityManager entityManager, JpaSocialFriendshipRepository jpa) {
+    SocialRepositoryImpl(
+            JPAQueryFactory query,
+            EntityManager entityManager,
+            JpaSocialFriendshipRepository jpa,
+            PgAdvisoryLocks locks) {
         this.query = query;
+        this.locks = locks;
         this.entityManager = entityManager;
         this.jpa = jpa;
     }
 
     @Override
     public void lock() {
-        // PostgreSQL transaction advisory lock serializes all social mutations.
-        entityManager
-                .createNativeQuery("SELECT 1 FROM pg_advisory_xact_lock(1397703500)")
-                .getResultList();
+        locks.lock(LockNamespace.SOCIAL, "global");
     }
 
     @Override

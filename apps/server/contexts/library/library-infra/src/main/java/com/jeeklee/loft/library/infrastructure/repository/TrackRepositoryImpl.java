@@ -10,6 +10,8 @@ import com.jeeklee.loft.library.infrastructure.entity.UploadTrackJpaEntity;
 import com.jeeklee.loft.library.infrastructure.mapper.TrackEntityMapper;
 import com.jeeklee.loft.library.infrastructure.repository.jpa.JpaLibraryOwnerRepository;
 import com.jeeklee.loft.library.infrastructure.repository.jpa.JpaTrackRepository;
+import com.jeeklee.loft.shared.lock.LockNamespace;
+import com.jeeklee.loft.shared.setting.database.lock.PgAdvisoryLocks;
 import com.jeeklee.loft.shared.storage.ObjectRemovalQueue;
 import jakarta.persistence.EntityManager;
 import java.util.Collection;
@@ -22,11 +24,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 class TrackRepositoryImpl implements TrackRepository {
 
-    /** First key of the two-key advisory lock: "upload owner" (the second is the owner's hash). */
-    static final int OWNER_LOCK_SPACE = 0x55504C01; // "UPL\1"
-
     private final ObjectRemovalQueue removals;
     private final JpaTrackRepository jpa;
+    private final PgAdvisoryLocks locks;
     private final EntityManager entityManager;
     private final JpaLibraryOwnerRepository owners;
     private final LibraryAccounts accounts;
@@ -36,7 +36,9 @@ class TrackRepositoryImpl implements TrackRepository {
             EntityManager entityManager,
             ObjectRemovalQueue removals,
             JpaLibraryOwnerRepository owners,
-            LibraryAccounts accounts) {
+            LibraryAccounts accounts,
+            PgAdvisoryLocks locks) {
+        this.locks = locks;
         this.owners = owners;
         this.accounts = accounts;
         this.removals = removals;
@@ -50,12 +52,7 @@ class TrackRepositoryImpl implements TrackRepository {
      */
     @Override
     public void lockOwner(MemberId owner) {
-        // PostgreSQL transaction advisory lock serializes upload quota checks by owner.
-        entityManager
-                .createNativeQuery("select 1 from pg_advisory_xact_lock(?1, hashtext(?2))")
-                .setParameter(1, OWNER_LOCK_SPACE)
-                .setParameter(2, owner.value())
-                .getSingleResult();
+        locks.lock(LockNamespace.UPLOAD_OWNER, owner.value());
     }
 
     @Override

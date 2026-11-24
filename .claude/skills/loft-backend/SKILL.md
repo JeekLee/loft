@@ -29,7 +29,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   | 모듈(Gradle 경로) | 무엇 | 허용 의존성 | 컨벤션 플러그인 |
   |---|---|---|---|
   | `:shared:kernel` | 모든 BC 가 쓰는 원시 타입(`com.jeeklee.loft.shared..`) | JDK, Lombok, JSpecify(널 어노테이션, `loft.java-conventions` 가 모든 모듈에 넣는다) 뿐. loft 모듈 금지 | `loft.shared-kernel` |
-  | `:shared:setting:database` | JPA·Flyway 의존성 묶음 + 모든 Flyway 마이그레이션 | starter-data-jpa, flyway(`api`), PostgreSQL 드라이버(`runtimeOnly`). loft 모듈 금지 | `loft.setting` |
+  | `:shared:setting:database` | JPA·Flyway 의존성 묶음 + 모든 Flyway 마이그레이션 | starter-data-jpa, flyway(`api`), PostgreSQL 드라이버(`runtimeOnly`), shared:kernel (ADR-0038) | `loft.setting` |
   | `:shared:protocol` | `packages/protocol/proto` 생성 코드(`com.jeeklee.loft.protocol.v1`) | protobuf-java. `runnable:server` 만 의존 | (모듈 빌드 파일) |
   | `:shared:storage` | 객체 저장소·서명 URL·쓰기 저널·삭제 대기열·스위퍼 (`shared.storage..`) | `shared:kernel`, `shared:setting:database`, Spring, OCI SDK. `<bc>-infra`·`runnable:server`만 참조 | `loft.java-conventions` |
   | `:<bc>:<bc>-domain` | 순수 도메인 모델 | `shared-kernel`(`api`), JDK, Lombok, `spring-context` | `loft.domain` |
@@ -52,7 +52,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. 공통 커널은 `com.jeeklee.loft.shared..`(모든 BC가 사용), `shared.storage..`는 `<bc>-infra`·`runnable:server`만 사용한다.
   - 도메인 모델 패키지: `<bc>.domain.model.<aggregate>`(애그리거트 루트, 자기 id, 그 애그리거트만 쓰는 값·enum), `<bc>.domain.model.common`(다른 BC 를 가리키는 id, 같은 BC 의 애그리거트 둘 이상이 쓰는 값), `<bc>.domain.support`(도메인 개념이 아닌 도우미). 애그리거트끼리는 id 로만 가리키고, 애그리거트가 하나뿐인 BC 도 같은 모양을 쓴다. UUID id 의 정식 표기 검사는 `com.jeeklee.loft.shared.id.Uuids`.
   - BC 가 아닌 최상위 패키지 `com.jeeklee.loft.api..`(조립 루트, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(생성 코드)은 BC 슬라이스 밖이다. 의존 규칙은 `docs/CONTEXT_MAP.md` 의 "BC 가 아닌 최상위 패키지" 절. 새 최상위 패키지는 BC 로 추가하거나 그 표에 넣는다(`TOP_LEVEL_PACKAGES_ARE_KNOWN`).
-- **공유 커널은 BC 를 가로지르는 원시 타입만 담는다: 에러 모델, ID·값 객체 기반 타입. 비즈니스 로직은 넣지 않는다.** `shared.storage..`는 `shared:storage` 인프라 모듈(`<bc>-infra`·`runnable:server`만 사용)에 두며, 나머지 `shared` 코드는 `shared-kernel` 모듈에만 두고(다른 모듈 안에 `shared` 패키지를 만들지 않는다), 어떤 BC·`api`·`protocol`·Spring·Jakarta·Jackson 에도 의존하지 않는다. Gradle 컨벤션 `loft.shared-kernel`, `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 가 강제한다. 한 BC 만 쓰는 타입은 그 BC 에 둔다. `[playground: 공유 커널 별도 모듈]`
+- **공유 커널은 BC 를 가로지르는 원시 타입만 담는다: 에러 모델, ID·값 객체 기반 타입. 비즈니스 로직은 넣지 않는다.** `shared.storage..`는 `shared:storage` 인프라 모듈(`<bc>-infra`·`runnable:server`만 사용)에 두며, `shared.setting.database..`는 database 인프라 모듈이며 나머지 `shared` 코드는 `shared-kernel` 모듈에만 두고(다른 모듈 안에 `shared` 패키지를 만들지 않는다), 어떤 BC·`api`·`protocol`·Spring·Jakarta·Jackson 에도 의존하지 않는다. Gradle 컨벤션 `loft.shared-kernel`, `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 가 강제한다. 한 BC 만 쓰는 타입은 그 BC 에 둔다. `[playground: 공유 커널 별도 모듈]`
   - 허용 의존 방향의 출처는 `docs/CONTEXT_MAP.md` 의 표다. BC 간 의존을 새로 만들려면 그 표를 먼저 고치고 이유를 남긴다.
 - BC 간 호출은 **호출하는 쪽 BC 가 자기 용어로 정의한 포트**를 통한다. `[pfplay-platform ADR-005]`
 - 애그리거트 간 참조는 **ID 값 객체로만**. BC 를 넘는 FK 없음. ID 는 BC 별 값 객체(`StudioId`, `UserId`…)이고, JSON 에서는 **문자열**로 직렬화한다(JS 정밀도 손실 방지). `[pfplay-platform ADR-003, KNOWN_ISSUES C-4]`
@@ -157,3 +157,10 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 ## M23 StudioEvent 시계 (R30)
 
 일정·정리·초대 제한은 주입한 `Clock`을 쓴다. live e2e의 가변 시계는 **studio 이벤트 전용**이며 전역 Clock을 바꾸지 않는다. `e2e` 프로필에서만 `POST /api/admin/e2e/gathering-clock` 루프백 제어 경로를 등록하고 앞으로만 이동·테스트별 초기화를 지원한다. prod에서는 시계 제어 bean과 MVC 경로가 모두 없어야 한다(`StudioEventClockProfileTest`). 사용법은 `apps/web/e2e/live/README.md`를 따른다.
+
+
+## PostgreSQL advisory locks (ADR-0038)
+
+`shared.lock.AdvisoryLock` + `LockNamespace`는 JDK-only `shared:kernel`의 선언이다. `shared:setting:database` → `shared:kernel` 의존만 허용하며 `shared.setting.database.lock`의 `AdvisoryLockAspect`·`PgAdvisoryLocks`·설정은 기술 인프라다(`shared.storage`처럼 infra/조립 루트만 참조). 커널 패키지/클래스패스 검사에서 이 인프라 패키지는 제외한다. Spring/SpEL은 database 모듈에만 둔다.
+
+기존 트랜잭션 안에서 public bean 메서드에 `@AdvisoryLock(namespace = ..., key = "#owner.value()")`를 쓴다. 트랜잭션 advice → lock advice 순서를 명시하고 활성 트랜잭션이 없으면 즉시 실패한다. 키는 PostgreSQL `hashtextextended(namespace + ':' + key, 0)` bigint 하나이며 namespace는 `upload-owner`·`social`·`block`·`message-user`·`studio-event`다. 여러 쪽지 사용자는 계산된 bigint 오름차순(ADR-0030), 이벤트는 client → owner(조건부) → venue 순서다. SQL은 `PgAdvisoryLocks`에만 두고 앱은 annotation 또는 기존 포트를 쓴다. 업로드 `lockOwner`는 PR 2까지 같은 위치의 programmatic 포트로 남긴다.

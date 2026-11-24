@@ -106,7 +106,6 @@ class BlockServiceTest {
 
         assertThat(store.blocks()).containsExactly(Block.restore(alice, bob, clock.instant()));
         assertThat(events.events()).containsExactly(new UserBlocked(alice, bob));
-        assertThat(store.locks()).contains(alice);
     }
 
     @Test
