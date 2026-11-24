@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.shared.exception.AbstractException;
+import com.jeeklee.loft.track.application.dto.CoverInput;
+import com.jeeklee.loft.track.application.dto.TrackMeta;
+import com.jeeklee.loft.track.application.dto.TrackView;
 import com.jeeklee.loft.track.application.event.UploadTrackDeleted;
 import com.jeeklee.loft.track.application.support.MutableClock;
 import com.jeeklee.loft.track.application.support.RecordingEvents;

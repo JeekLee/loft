@@ -55,7 +55,7 @@ class WorldAnnouncementIT {
                 .studioId()
                 .value();
         var loaded = directory.load();
-        world.tell(new com.jeeklee.loft.world.application.command.WorldCommand.LoadDirectory(
+        world.tell(new com.jeeklee.loft.world.application.dto.WorldCommand.LoadDirectory(
                 loaded.studios(), loaded.floors()));
         var tab = StudioTestClient.connect(port, other.cookie());
         try {
@@ -101,7 +101,7 @@ class WorldAnnouncementIT {
             assertAnnouncementHint(tab, studio);
         } finally {
             tab.close();
-            world.tell(new com.jeeklee.loft.world.application.command.WorldCommand.Leave(
+            world.tell(new com.jeeklee.loft.world.application.dto.WorldCommand.Leave(
                     new com.jeeklee.loft.world.domain.model.common.ParticipantId(
                             other.id().toString())));
         }

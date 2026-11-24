@@ -1,7 +1,7 @@
 package com.jeeklee.loft.voice.infrastructure.external.world;
 
 import com.jeeklee.loft.voice.application.port.VoiceDirectory;
-import com.jeeklee.loft.world.application.actor.WorldSettings;
+import com.jeeklee.loft.world.application.dto.WorldSettings;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.Profile;

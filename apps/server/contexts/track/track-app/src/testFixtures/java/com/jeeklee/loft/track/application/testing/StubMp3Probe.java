@@ -1,8 +1,8 @@
 package com.jeeklee.loft.track.application.testing;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.track.application.dto.ProbedMp3;
 import com.jeeklee.loft.track.application.port.Mp3Probe;
-import com.jeeklee.loft.track.application.port.ProbedMp3;
 import com.jeeklee.loft.track.domain.exception.TrackErrorCode;
 import com.jeeklee.loft.track.domain.model.track.AudioFacts;
 import java.io.IOException;

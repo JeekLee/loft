@@ -5,6 +5,7 @@ import static com.jeeklee.loft.playback.application.service.PlaybackFixture.PUBL
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import com.jeeklee.loft.playback.application.dto.ItemView;
 import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

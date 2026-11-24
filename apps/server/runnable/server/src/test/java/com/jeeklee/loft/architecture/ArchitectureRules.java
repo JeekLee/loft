@@ -174,6 +174,120 @@ public final class ArchitectureRules {
                 .because("QueryDSL types belong only in ..infrastructure.. (ADR-0037)");
     }
 
+    /** Application roles follow ADR-0040; world actor and root feature constants are explicit exceptions. */
+    public static final ArchRule APPLICATION_SERVICES_ARE_BEANS = applicationRole("service");
+
+    public static final ArchRule APPLICATION_RECORDS_ARE_DTOS = applicationRole("record");
+    public static final ArchRule APPLICATION_ENUMS_ARE_ENUMS = applicationRole("enum");
+    public static final ArchRule APPLICATION_PORTS_ARE_INTERFACES = applicationRole("port");
+    public static final ArchRule APPLICATION_EXCEPTIONS_HAVE_PACKAGE = applicationRole("exception");
+    public static final ArchRule APPLICATION_LAYOUT = applicationRole("layout");
+
+    private static boolean applicationBean(JavaClass type) {
+        return type.isAnnotatedWith("org.springframework.stereotype.Component")
+                || type.isMetaAnnotatedWith("org.springframework.stereotype.Component")
+                || type.getDirectDependenciesToSelf().stream()
+                        .flatMap(d -> d.getOriginClass().getMethods().stream())
+                        .anyMatch(m -> m.isAnnotatedWith("org.springframework.context.annotation.Bean")
+                                && m.getRawReturnType().equals(type));
+    }
+
+    private static ArchRule applicationRole(String rule) {
+        return applicationRole(rule, ROOT_PACKAGE);
+    }
+
+    static ArchRule applicationRole(String rule, String root) {
+        return classes()
+                .that()
+                .resideInAPackage(root + ".*.application..")
+                .should(
+                        new ArchCondition<JavaClass>(
+                                "use application.dto, enums, exception and interface-only ports (ADR-0040: " + rule
+                                        + ")") {
+                            @Override
+                            public void check(JavaClass type, ConditionEvents events) {
+                                if (type.getSimpleName().equals("package-info")) return;
+                                String pkg = type.getPackageName();
+                                String role = pkg.substring(pkg.indexOf(".application") + ".application".length());
+                                boolean nested = type.getEnclosingClass().isPresent();
+                                String expected = null;
+                                if (rule.equals("service")
+                                        && !nested
+                                        && role.equals(".service")
+                                        && type.getModifiers().contains(JavaModifier.PUBLIC)
+                                        && !applicationBean(type)
+                                        // Explicit exception: playback-infra WorldStudioSigns constructs this helper.
+                                        && !type.getName()
+                                                .equals(ROOT_PACKAGE
+                                                        + ".playback.application.service.StudioSignDebouncer")) {
+                                    expected =
+                                            "application.service Spring beans; data carriers belong in application.dto";
+                                }
+                                if (rule.equals("record")
+                                        && type.isRecord()
+                                        && !role.equals(".dto")
+                                        && !role.equals(".event")
+                                        && !nested)
+                                    expected =
+                                            "application.dto or application.event (nested types stay with their owner)";
+                                if (rule.equals("enum") && type.isEnum() && !nested && !role.equals(".enums"))
+                                    expected = "application.enums";
+                                if (rule.equals("port")
+                                        && !nested
+                                        && Set.of(".port", ".repository", ".dao")
+                                                .contains(role)
+                                        && !type.isInterface())
+                                    expected =
+                                            "application.port/repository/dao interfaces; data in application.dto and exceptions in application.exception";
+                                if (rule.equals("exception")
+                                        && !nested
+                                        && type.isAssignableTo(Exception.class)
+                                        && !role.equals(".exception")) expected = "application.exception";
+                                if (rule.equals("layout") && !nested) {
+                                    if (role.equals(".actor")) {
+                                        if (!pkg.equals(root + ".world.application.actor")
+                                                || (type.getModifiers().contains(JavaModifier.PUBLIC)
+                                                        && !type.getSimpleName().equals("WorldActor")))
+                                            expected =
+                                                    "world.application.actor with WorldActor as its only public type";
+                                    } else if (role.isEmpty()) {
+                                        boolean feature = type.getSimpleName().endsWith("Feature")
+                                                && type.getModifiers().contains(JavaModifier.PUBLIC)
+                                                && !type.isInterface()
+                                                && !type.isEnum()
+                                                && !type.isRecord()
+                                                && type.getModifiers().contains(JavaModifier.FINAL)
+                                                && type.getFields().stream()
+                                                        .allMatch(f -> f.getModifiers()
+                                                                .containsAll(Set.of(
+                                                                        JavaModifier.STATIC, JavaModifier.FINAL)))
+                                                && type.getConstructors().stream()
+                                                        .allMatch(c ->
+                                                                c.getModifiers().contains(JavaModifier.PRIVATE))
+                                                && type.getMethods().isEmpty();
+                                        if (!feature)
+                                            expected =
+                                                    "application.dto/enums/exception/service or interface-only port/repository/dao; root only permits final *Feature constants with private constructors";
+                                    } else if (!Set.of(
+                                                    ".service",
+                                                    ".dto",
+                                                    ".enums",
+                                                    ".exception",
+                                                    ".port",
+                                                    ".repository",
+                                                    ".dao",
+                                                    ".event")
+                                            .contains(role))
+                                        expected = "application.dto/enums/exception/service/port/repository/dao/event";
+                                }
+                                if (expected != null)
+                                    events.add(SimpleConditionEvent.violated(
+                                            type, type.getName() + " should use " + expected));
+                            }
+                        })
+                .allowEmptyShould(true);
+    }
+
     private ArchitectureRules() {}
 
     public record RuleSet(

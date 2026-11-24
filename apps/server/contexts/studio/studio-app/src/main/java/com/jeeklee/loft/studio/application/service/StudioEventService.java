@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.shared.exception.*;
+import com.jeeklee.loft.studio.application.dto.StudioEventCommand;
 import com.jeeklee.loft.studio.application.port.*;
 import com.jeeklee.loft.studio.application.repository.StudioEventRepository;
 import com.jeeklee.loft.studio.domain.exception.StudioEventErrorCode;

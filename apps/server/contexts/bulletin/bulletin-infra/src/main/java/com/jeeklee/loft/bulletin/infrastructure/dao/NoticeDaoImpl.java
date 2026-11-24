@@ -1,7 +1,7 @@
 package com.jeeklee.loft.bulletin.infrastructure.dao;
 
 import com.jeeklee.loft.bulletin.application.dao.NoticeDao;
-import com.jeeklee.loft.bulletin.application.service.NoticeView;
+import com.jeeklee.loft.bulletin.application.dto.NoticeView;
 import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import com.jeeklee.loft.bulletin.domain.model.reader.NoticeReader;
 import com.jeeklee.loft.bulletin.infrastructure.mapper.NoticeEntityMapper;

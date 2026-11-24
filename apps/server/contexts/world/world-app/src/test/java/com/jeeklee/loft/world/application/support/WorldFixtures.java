@@ -1,6 +1,6 @@
 package com.jeeklee.loft.world.application.support;
 
-import com.jeeklee.loft.world.application.port.WorldMaps;
+import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.domain.model.common.Facing;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.common.Seat;

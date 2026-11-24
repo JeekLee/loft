@@ -1,5 +1,6 @@
 package com.jeeklee.loft.playback.application.service;
 
+import com.jeeklee.loft.playback.application.enums.StudioSign;
 import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
 import java.time.Clock;
 import java.time.Duration;

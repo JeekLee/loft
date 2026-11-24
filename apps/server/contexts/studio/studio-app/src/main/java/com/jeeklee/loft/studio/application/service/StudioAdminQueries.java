@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.application.service;
 
-import com.jeeklee.loft.studio.application.port.MemberName;
+import com.jeeklee.loft.studio.application.dto.MemberName;
+import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
 import com.jeeklee.loft.studio.domain.model.application.StudioApplication;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;

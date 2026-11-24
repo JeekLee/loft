@@ -70,7 +70,7 @@
 - Java 패키지 루트 `com.jeeklee.loft`, Gradle group `com.jeeklee.loft`.
 - 모듈(ADR-0011): BC 마다 `:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`. 그 밖에 `:shared:kernel`, `:shared:setting:database`(JPA·Flyway·마이그레이션), `:shared:protocol`(생성 코드), `:shared:storage`(객체 저장소 인프라, jar `loft-storage`), `:runnable:server`(Boot 앱). 폴더는 `contexts/<bc>/`, `shared/`, `runnable/`. jar 이름은 `loft-<모듈 이름>`(예: `loft-identity-app`, `loft-kernel`, `loft-server`).
 - 도메인 모델 패키지: `<bc>.domain.model.<aggregate>`(애그리거트 루트, 자기 id, 그 애그리거트만 쓰는 값·enum), `<bc>.domain.model.common`(다른 BC 를 가리키는 id, 같은 BC 의 애그리거트 둘 이상이 쓰는 값), `<bc>.domain.support`(도메인 개념이 아닌 도우미). 애그리거트끼리는 id 로만 가리키고, 애그리거트가 하나뿐인 BC 도 같은 모양을 쓴다. UUID id 의 정식 표기 검사는 `com.jeeklee.loft.shared.id.Uuids`.
-- 앱 포트 패키지: `<bc>.application.repository`(애그리거트 영속, 애그리거트당 하나), `<bc>.application.dao`(읽기 전용 조회, 앱 DTO 반환), `<bc>.application.port`(외부 호출).
+- 앱 포트 패키지: `<bc>.application.repository`(애그리거트 영속, 애그리거트당 하나), `<bc>.application.dao`(읽기 전용 조회, `application.dto`의 앱 DTO 반환), `<bc>.application.port`(외부 호출).
 - Infra 패키지(ADR-0037): `config`, `entity`, `mapper`, `repository`, `repository.jpa`(custom fragment는 `.custom`/`.custom.impl`), `dao`, `external.<target>`, `listener`, `scheduler`, `exception`. Spring 설정·properties는 `config`, 엔티티·키는 `entity`, 매퍼는 `mapper`, Spring Data는 `repository.jpa`, 포트 구현은 `repository`/`dao`에 둔다. 다른 BC와 외부 시스템 어댑터는 모두 `external.<target>`(예: `external.identity`, `external.storage`). Spring 이벤트 소비자는 기존 이름 그대로 `listener`, 주기 작업·스위퍼·스케줄링 어댑터는 `scheduler`다. `config.<Bc>JpaConfig`는 자기 `entity`와 `repository.jpa`만 각각 스캔한다. ArchUnit `INFRASTRUCTURE_LAYOUT`와 `JPA_CONFIG_PER_BC`가 강제한다.
 - 클래스 이름: Spring Data `JpaXxxRepository`, 포트 구현 `XxxRepositoryImpl`·`XxxDaoImpl`, 매퍼 `XxxEntityMapper`, JPA 엔티티 `XxxJpaEntity`, BC 의 JPA 설정 `XxxJpaConfig`(예: `IdentityJpaConfig`), Swagger 인터페이스 `XxxApi` ← `XxxController`(예: `MeApi` ← `MeController`), BC 의 OpenAPI 설정 `XxxApiGroupConfig`.
 - 도메인 모델은 불변 record. 상태 변경 메서드는 동사 이름에 새 인스턴스를 돌려준다(`User.recordLogin`, `promoteToAdmin`, `changeNickname`). `set*` 이름은 쓰지 않는다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`).
@@ -423,3 +423,7 @@ See [ADR-0039](adr/0039-track-bounded-context.md).
   PlatformTransactionManager (ArchUnit).
 - Single-transaction use cases may keep annotated `*Service` methods. Transaction steps contain
   business rules and use ports; they are not repository adapters.
+
+## Application packages (ADR-0040)
+
+`application.service` contains Spring beans and package-private helpers; data carriers and sealed result families use `application.dto`, app enums use `application.enums`, and app exceptions use `application.exception`. `port`, `repository` and `dao` contain interfaces; events stay in `event`. World alone retains its actor engine in `application.actor` with only `WorldActor` public. Root final `*Feature` constants classes retain private constructors.

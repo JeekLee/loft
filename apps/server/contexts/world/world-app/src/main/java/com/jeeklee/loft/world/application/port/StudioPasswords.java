@@ -1,6 +1,6 @@
 package com.jeeklee.loft.world.application.port;
 
-import com.jeeklee.loft.world.application.command.EntryGrant;
+import com.jeeklee.loft.world.application.dto.EntryGrant;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 
 /**

@@ -3,6 +3,8 @@ package com.jeeklee.loft.playback.application.service;
 import static com.jeeklee.loft.playback.application.service.PlaybackFixture.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.playback.application.dto.Actor;
+import com.jeeklee.loft.playback.application.dto.ItemView;
 import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import java.time.Duration;

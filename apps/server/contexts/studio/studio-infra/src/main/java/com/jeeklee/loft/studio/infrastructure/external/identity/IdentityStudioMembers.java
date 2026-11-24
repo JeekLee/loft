@@ -4,7 +4,7 @@ import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.user.Nickname;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
-import com.jeeklee.loft.studio.application.port.MemberName;
+import com.jeeklee.loft.studio.application.dto.MemberName;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import java.util.Collection;

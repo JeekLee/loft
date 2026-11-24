@@ -8,12 +8,12 @@ import static com.jeeklee.loft.world.application.support.WorldFixtures.publicStu
 import static com.jeeklee.loft.world.application.support.WorldFixtures.user;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.world.application.command.EntryGrant;
-import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.application.port.AudibleSet;
-import com.jeeklee.loft.world.application.port.AudienceSpace;
-import com.jeeklee.loft.world.application.port.FloorBroadcast;
-import com.jeeklee.loft.world.application.port.RoomId;
+import com.jeeklee.loft.world.application.dto.AudibleSet;
+import com.jeeklee.loft.world.application.dto.AudienceSpace;
+import com.jeeklee.loft.world.application.dto.EntryGrant;
+import com.jeeklee.loft.world.application.dto.FloorBroadcast;
+import com.jeeklee.loft.world.application.dto.RoomId;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
 import com.jeeklee.loft.world.application.support.WorldFixtures;
 import com.jeeklee.loft.world.domain.event.WorldReply;
@@ -134,10 +134,10 @@ class WorldActorAudienceTest extends WorldActorTestBase {
             public void broadcast(FloorBroadcast broadcast) {}
 
             @Override
-            public void performState(com.jeeklee.loft.world.application.port.PerformState state) {}
+            public void performState(com.jeeklee.loft.world.application.dto.PerformState state) {}
 
             @Override
-            public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {}
+            public void stageChanged(com.jeeklee.loft.world.application.dto.StageChange change) {}
 
             @Override
             public void audibleSet(AudibleSet update) {}

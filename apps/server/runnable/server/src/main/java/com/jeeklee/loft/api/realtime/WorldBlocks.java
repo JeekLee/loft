@@ -4,7 +4,7 @@ import com.jeeklee.loft.social.application.event.UserBlocked;
 import com.jeeklee.loft.social.application.event.UserUnblocked;
 import com.jeeklee.loft.social.application.service.BlockService;
 import com.jeeklee.loft.social.domain.model.common.UserId;
-import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Map;
 import java.util.Set;

@@ -3,7 +3,7 @@ package com.jeeklee.loft.world.application.actor;
 import static com.jeeklee.loft.world.application.support.WorldFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.model.studio.NeonSign;
 import com.jeeklee.loft.world.domain.model.studio.StudioNeon;
@@ -70,7 +70,7 @@ class WorldActorNeonTest extends WorldActorTestBase {
         actor.tell(new WorldCommand.UseElevator(user(1), conn("hall"), FLOOR_2));
         assertThat(freshSnapshot(1, "hall").neons()).containsExactly(new StudioNeon("neon", NeonSign.LIVE));
         actor.tell(new WorldCommand.EnterStudio(
-                user(1), conn("hall"), "neon", com.jeeklee.loft.world.application.command.EntryGrant.NONE));
+                user(1), conn("hall"), "neon", com.jeeklee.loft.world.application.dto.EntryGrant.NONE));
         assertThat(freshSnapshot(1, "hall").studio()).isNotNull();
         assertThat(freshSnapshot(1, "hall").neons()).isEmpty();
     }

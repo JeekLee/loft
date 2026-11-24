@@ -3,8 +3,8 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.protocol.v1.EnterStudio;
-import com.jeeklee.loft.world.application.command.EntryGrant;
-import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.dto.EntryGrant;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import java.util.ArrayList;

@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.api;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.jeeklee.loft.studio.application.dto.StudioEventItem;
 import com.jeeklee.loft.studio.application.service.*;
 import com.jeeklee.loft.studio.domain.model.event.CancelReason;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventKind;

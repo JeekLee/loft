@@ -4,6 +4,7 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.shared.lock.AdvisoryLock;
 import com.jeeklee.loft.shared.lock.LockNamespace;
 import com.jeeklee.loft.social.application.dao.BlockDao;
+import com.jeeklee.loft.social.application.dto.BlockedMember;
 import com.jeeklee.loft.social.application.event.UserBlocked;
 import com.jeeklee.loft.social.application.event.UserUnblocked;
 import com.jeeklee.loft.social.application.port.SocialMembers;

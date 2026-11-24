@@ -3,8 +3,8 @@ package com.jeeklee.loft.playback.infrastructure.external.track;
 import com.jeeklee.loft.playback.application.port.UploadLookup;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
+import com.jeeklee.loft.track.application.dto.TrackView;
 import com.jeeklee.loft.track.application.service.TrackQueries;
-import com.jeeklee.loft.track.application.service.TrackView;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 

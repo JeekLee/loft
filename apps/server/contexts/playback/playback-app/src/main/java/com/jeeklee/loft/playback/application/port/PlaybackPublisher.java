@@ -1,6 +1,6 @@
 package com.jeeklee.loft.playback.application.port;
 
-import com.jeeklee.loft.playback.application.service.PlaybackStateView;
+import com.jeeklee.loft.playback.application.dto.PlaybackStateView;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 
 /**

@@ -1,9 +1,9 @@
 package com.jeeklee.loft.world.application.actor;
 
+import com.jeeklee.loft.world.application.dto.AudienceSpace;
+import com.jeeklee.loft.world.application.dto.RoomId;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
-import com.jeeklee.loft.world.application.port.AudienceSpace;
 import com.jeeklee.loft.world.application.port.OccupancyFeed;
-import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.application.port.RoomMembership;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;

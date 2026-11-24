@@ -2,8 +2,8 @@ package com.jeeklee.loft.studio.api;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.api.response.MyStudioResponse;
+import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.application.service.StudioDoorService;
-import com.jeeklee.loft.studio.application.service.StudioView;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.studio.DoorPhoto;
 import jakarta.servlet.http.HttpServletRequest;

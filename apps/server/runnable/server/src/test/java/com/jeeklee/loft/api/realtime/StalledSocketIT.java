@@ -17,7 +17,7 @@ import com.jeeklee.loft.protocol.v1.PresenceLeftReason;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
-import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import java.io.ByteArrayOutputStream;

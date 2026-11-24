@@ -6,7 +6,7 @@ import static com.jeeklee.loft.identity.StoredUserFixtures.userWithNickname;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.identity.application.repository.NicknameAlreadyTakenException;
+import com.jeeklee.loft.identity.application.exception.NicknameAlreadyTakenException;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
 import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;

@@ -1,8 +1,8 @@
 package com.jeeklee.loft.track.application.testing;
 
-import com.jeeklee.loft.track.application.port.TrackFileException;
+import com.jeeklee.loft.track.application.dto.TrackReadUrl;
+import com.jeeklee.loft.track.application.exception.TrackFileException;
 import com.jeeklee.loft.track.application.port.TrackFiles;
-import com.jeeklee.loft.track.application.port.TrackReadUrl;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;

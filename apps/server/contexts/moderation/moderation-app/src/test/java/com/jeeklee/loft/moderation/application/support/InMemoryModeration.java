@@ -1,7 +1,7 @@
 package com.jeeklee.loft.moderation.application.support;
 
-import com.jeeklee.loft.moderation.application.dao.ReportCursor;
 import com.jeeklee.loft.moderation.application.dao.ReportDao;
+import com.jeeklee.loft.moderation.application.dto.ReportCursor;
 import com.jeeklee.loft.moderation.application.repository.ReportRepository;
 import com.jeeklee.loft.moderation.domain.model.report.Report;
 import java.util.ArrayList;

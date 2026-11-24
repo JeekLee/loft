@@ -3,6 +3,7 @@ package com.jeeklee.loft.track.application.service;
 import static com.jeeklee.loft.track.domain.exception.LibraryErrorCode.*;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.track.application.dto.LibraryView;
 import com.jeeklee.loft.track.application.port.TrackPlayback.Resolved;
 import com.jeeklee.loft.track.application.repository.LibraryRepository;
 import com.jeeklee.loft.track.domain.model.common.MemberId;

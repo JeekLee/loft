@@ -8,8 +8,8 @@ import static com.jeeklee.loft.world.application.support.WorldFixtures.conn;
 import static com.jeeklee.loft.world.application.support.WorldFixtures.user;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.application.port.Whereabouts;
+import com.jeeklee.loft.world.application.dto.Whereabouts;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Map;
 import java.util.Set;

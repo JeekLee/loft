@@ -2,6 +2,7 @@ package com.jeeklee.loft.social.infrastructure.external.studio;
 
 import com.jeeklee.loft.social.application.port.FriendStudios;
 import com.jeeklee.loft.social.domain.model.common.UserId;
+import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.application.service.*;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.studio.Studio;

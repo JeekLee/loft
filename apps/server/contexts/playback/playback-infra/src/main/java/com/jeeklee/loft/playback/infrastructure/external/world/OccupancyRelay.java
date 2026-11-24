@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.infrastructure.external.world;
 
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
-import com.jeeklee.loft.world.application.port.AudienceSpace;
+import com.jeeklee.loft.world.application.dto.AudienceSpace;
 import com.jeeklee.loft.world.application.port.OccupancyFeed;
 import org.springframework.stereotype.Component;
 

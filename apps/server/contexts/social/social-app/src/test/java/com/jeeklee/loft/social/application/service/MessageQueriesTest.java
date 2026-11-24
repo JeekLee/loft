@@ -5,6 +5,8 @@ import static com.jeeklee.loft.social.domain.exception.MessageErrorCode.*;
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.shared.exception.TooManyRequestsException;
+import com.jeeklee.loft.social.application.dto.ConversationSummary;
+import com.jeeklee.loft.social.application.dto.MessageItem;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.setting.ReceiveSetting;
 import java.time.Duration;

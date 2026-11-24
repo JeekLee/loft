@@ -1,6 +1,6 @@
 package com.jeeklee.loft.world.application.port;
 
-import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 
 /**
  * Times the commands the world actor handles (on the actor thread; the implementation must only record). The tick's

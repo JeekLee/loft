@@ -2,17 +2,17 @@ package com.jeeklee.loft.playback;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.playback.application.dto.Actor;
+import com.jeeklee.loft.playback.application.dto.ItemView;
+import com.jeeklee.loft.playback.application.dto.PlaybackStateView;
 import com.jeeklee.loft.playback.application.port.ChannelAudience;
 import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
 import com.jeeklee.loft.playback.application.port.StudioDirectoryView;
 import com.jeeklee.loft.playback.application.port.UploadLookup;
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
-import com.jeeklee.loft.playback.application.service.Actor;
 import com.jeeklee.loft.playback.application.service.HallPlaylistService;
 import com.jeeklee.loft.playback.application.service.ItemIdGenerator;
-import com.jeeklee.loft.playback.application.service.ItemView;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
-import com.jeeklee.loft.playback.application.service.PlaybackStateView;
 import com.jeeklee.loft.playback.application.service.QueueService;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.QueueItem;

@@ -2,13 +2,13 @@ package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.world.application.actor.WorldActor;
-import com.jeeklee.loft.world.application.actor.WorldSettings;
-import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldMaps;
+import com.jeeklee.loft.world.application.dto.WorldSettings;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
 import com.jeeklee.loft.world.application.port.FloorMaps;
 import com.jeeklee.loft.world.application.port.OccupancyFeed;
 import com.jeeklee.loft.world.application.port.RoomMembership;
-import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.port.WorldScheduler;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -76,7 +76,7 @@ public class WorldRuntime
     private volatile boolean running;
     private volatile BiConsumer<ParticipantId, ConnectionId> joinRefusals = (user, connection) -> {};
     private volatile BiConsumer<ParticipantId, ConnectionId> baselines = (user, connection) -> {};
-    private volatile Consumer<com.jeeklee.loft.world.application.port.StageChange> stageChanges = change -> {};
+    private volatile Consumer<com.jeeklee.loft.world.application.dto.StageChange> stageChanges = change -> {};
 
     @Autowired
     public WorldRuntime(
@@ -238,7 +238,7 @@ public class WorldRuntime
                     }
 
                     @Override
-                    public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {
+                    public void stageChanged(com.jeeklee.loft.world.application.dto.StageChange change) {
                         stageChanges.accept(change);
                     }
                 },
@@ -325,7 +325,7 @@ public class WorldRuntime
      * Who to tell when a stage begins or ends in the world (M22 FWS, {@link PerformStageEvents}). Called on the actor
      * thread: must only hand off.
      */
-    public void onStageChange(Consumer<com.jeeklee.loft.world.application.port.StageChange> handler) {
+    public void onStageChange(Consumer<com.jeeklee.loft.world.application.dto.StageChange> handler) {
         this.stageChanges = handler;
     }
 

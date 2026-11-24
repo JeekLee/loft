@@ -1,6 +1,6 @@
 package com.jeeklee.loft.track.api.response;
 
-import com.jeeklee.loft.track.application.service.TrackView;
+import com.jeeklee.loft.track.application.dto.TrackView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.net.URI;
 import java.time.Instant;

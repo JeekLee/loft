@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.shared.exception.BadRequestException;
+import com.jeeklee.loft.studio.application.dto.PasswordCheck;
 import com.jeeklee.loft.studio.application.port.PasswordHasher;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;

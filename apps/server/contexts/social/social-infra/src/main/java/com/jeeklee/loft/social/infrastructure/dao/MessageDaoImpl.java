@@ -1,6 +1,7 @@
 package com.jeeklee.loft.social.infrastructure.dao;
 
 import com.jeeklee.loft.social.application.dao.*;
+import com.jeeklee.loft.social.application.dto.ListCursor;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.conversation.Conversation;
 import com.jeeklee.loft.social.domain.model.conversation.ConversationId;

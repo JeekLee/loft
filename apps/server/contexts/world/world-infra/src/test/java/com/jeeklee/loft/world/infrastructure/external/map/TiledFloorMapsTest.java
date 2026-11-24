@@ -3,7 +3,7 @@ package com.jeeklee.loft.world.infrastructure.external.map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.world.application.port.WorldMaps;
+import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
 import org.junit.jupiter.api.Test;

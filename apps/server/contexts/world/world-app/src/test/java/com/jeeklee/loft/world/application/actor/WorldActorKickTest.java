@@ -3,7 +3,9 @@ package com.jeeklee.loft.world.application.actor;
 import static com.jeeklee.loft.world.application.support.WorldFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.world.application.command.*;
+import com.jeeklee.loft.world.application.dto.EntryGrant;
+import com.jeeklee.loft.world.application.dto.RoomId;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.port.*;
 import com.jeeklee.loft.world.domain.event.*;
 import com.jeeklee.loft.world.domain.exception.StudioEntryError;

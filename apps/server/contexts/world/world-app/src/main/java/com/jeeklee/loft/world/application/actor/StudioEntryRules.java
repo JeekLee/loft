@@ -1,6 +1,6 @@
 package com.jeeklee.loft.world.application.actor;
 
-import com.jeeklee.loft.world.application.command.EntryGrant;
+import com.jeeklee.loft.world.application.dto.EntryGrant;
 import com.jeeklee.loft.world.domain.exception.StudioEntryError;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.studio.StudioEntry;

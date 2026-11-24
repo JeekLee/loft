@@ -1,8 +1,8 @@
 package com.jeeklee.loft.track.api;
 
+import com.jeeklee.loft.track.application.dto.LibraryView;
 import com.jeeklee.loft.track.application.port.TrackPlayback;
 import com.jeeklee.loft.track.application.service.LibraryBatchEnqueue;
-import com.jeeklee.loft.track.application.service.LibraryView;
 import com.jeeklee.loft.track.domain.model.library.LibraryFolder;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;

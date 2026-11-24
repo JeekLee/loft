@@ -5,6 +5,7 @@ import static com.jeeklee.loft.world.application.support.WorldFixtures.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.jeeklee.loft.world.application.dto.FloorBroadcast;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.model.presence.EmoteKind;
 import java.util.List;

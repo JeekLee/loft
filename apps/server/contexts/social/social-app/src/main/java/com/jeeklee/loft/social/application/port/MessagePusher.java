@@ -1,6 +1,6 @@
 package com.jeeklee.loft.social.application.port;
 
-import com.jeeklee.loft.social.application.service.MessagesChange;
+import com.jeeklee.loft.social.application.dto.MessagesChange;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 
 /**

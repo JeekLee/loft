@@ -2,13 +2,14 @@ package com.jeeklee.loft.studio.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.studio.application.dto.PasswordCheck;
+import com.jeeklee.loft.studio.application.dto.PasswordCheck.NotFound;
+import com.jeeklee.loft.studio.application.dto.PasswordCheck.NotLocked;
+import com.jeeklee.loft.studio.application.dto.PasswordCheck.Ok;
+import com.jeeklee.loft.studio.application.dto.PasswordCheck.RateLimited;
+import com.jeeklee.loft.studio.application.dto.PasswordCheck.Wrong;
 import com.jeeklee.loft.studio.application.port.PasswordHasher;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
-import com.jeeklee.loft.studio.application.service.PasswordCheck.NotFound;
-import com.jeeklee.loft.studio.application.service.PasswordCheck.NotLocked;
-import com.jeeklee.loft.studio.application.service.PasswordCheck.Ok;
-import com.jeeklee.loft.studio.application.service.PasswordCheck.RateLimited;
-import com.jeeklee.loft.studio.application.service.PasswordCheck.Wrong;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
 import com.jeeklee.loft.studio.domain.model.common.StudioName;
@@ -80,10 +81,10 @@ class StudioAccessServiceTest {
             public void deleteMember(MemberId member) {}
         };
         var members = new com.jeeklee.loft.studio.application.port.StudioMembers() {
-            public Map<MemberId, com.jeeklee.loft.studio.application.port.MemberName> namesOf(
+            public Map<MemberId, com.jeeklee.loft.studio.application.dto.MemberName> namesOf(
                     java.util.Collection<MemberId> ids) {
                 return ids.contains(GUEST)
-                        ? Map.of(GUEST, new com.jeeklee.loft.studio.application.port.MemberName("손님", "1234"))
+                        ? Map.of(GUEST, new com.jeeklee.loft.studio.application.dto.MemberName("손님", "1234"))
                         : Map.of();
             }
 

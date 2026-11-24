@@ -3,10 +3,10 @@ package com.jeeklee.loft.world.application.actor;
 import static com.jeeklee.loft.world.application.support.WorldFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.world.application.command.EntryGrant;
-import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.dto.EntryGrant;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.application.port.StudioBans;
-import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.support.RecordingOutbox;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
@@ -137,8 +137,8 @@ class WorldActorDesignTest extends WorldActorTestBase {
         actor.tell(new WorldCommand.Disconnect(user(3), conn("c")));
         var before = freshSnapshot(1, "a");
         var audience = actor.audience()
-                .members(new com.jeeklee.loft.world.application.port.AudienceSpace.Room(
-                        new com.jeeklee.loft.world.application.port.RoomId("public-2")));
+                .members(new com.jeeklee.loft.world.application.dto.AudienceSpace.Room(
+                        new com.jeeklee.loft.world.application.dto.RoomId("public-2")));
         outbox.clear();
         actor.tell(new WorldCommand.StudioChanged(design("listening")));
         for (String c : List.of("a", "b")) {
@@ -160,8 +160,8 @@ class WorldActorDesignTest extends WorldActorTestBase {
         assertThat(presenceOf(changed("a"), 2).away()).isTrue();
         assertThat(presenceOf(changed("a"), 3).away()).isTrue();
         assertThat(actor.audience()
-                        .members(new com.jeeklee.loft.world.application.port.AudienceSpace.Room(
-                                new com.jeeklee.loft.world.application.port.RoomId("public-2"))))
+                        .members(new com.jeeklee.loft.world.application.dto.AudienceSpace.Room(
+                                new com.jeeklee.loft.world.application.dto.RoomId("public-2"))))
                 .isEqualTo(audience);
         actor.tell(new WorldCommand.Sit(user(1), conn("a"), "sofa-1"));
         assertThat(presenceOf(freshSnapshot(1, "a"), 1).seated()).isFalse();
@@ -240,7 +240,7 @@ class WorldActorDesignTest extends WorldActorTestBase {
         actor.tell(new WorldCommand.Leave(user(1)));
         outbox.clear();
         actor.tell(new WorldCommand.StudioChanged(design("listening")));
-        assertThat(outbox.all()).allMatch(o -> o instanceof com.jeeklee.loft.world.application.port.FloorBroadcast);
+        assertThat(outbox.all()).allMatch(o -> o instanceof com.jeeklee.loft.world.application.dto.FloorBroadcast);
         assertThat(outbox.broadcasts()).allMatch(b -> b.room() == null);
         enter(2, "b");
         assertThat(snapshotOf("b").floor().mapId()).isEqualTo("studio-listening");

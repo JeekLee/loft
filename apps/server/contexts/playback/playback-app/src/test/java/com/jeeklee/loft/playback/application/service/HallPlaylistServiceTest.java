@@ -5,6 +5,8 @@ import static com.jeeklee.loft.playback.application.service.PlaybackFixture.ADMI
 import static com.jeeklee.loft.playback.application.service.PlaybackFixture.ALICE;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.playback.application.dto.ItemView;
+import com.jeeklee.loft.playback.application.dto.PlaybackStateView;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemSource;

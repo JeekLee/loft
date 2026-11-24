@@ -2,6 +2,7 @@ package com.jeeklee.loft.studio.application.service;
 
 import static org.assertj.core.api.Assertions.*;
 
+import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.application.event.StudioDesignChanged;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;

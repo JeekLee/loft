@@ -9,7 +9,7 @@ import com.jeeklee.loft.playback.api.response.PlaybackItemResponse;
 import com.jeeklee.loft.playback.api.response.PlaybackMediaResponse;
 import com.jeeklee.loft.playback.api.response.PlaybackResponse;
 import com.jeeklee.loft.playback.api.response.SoundCloudResolveResponse;
-import com.jeeklee.loft.playback.application.service.ItemView;
+import com.jeeklee.loft.playback.application.dto.ItemView;
 import com.jeeklee.loft.playback.application.service.PlaybackMediaService;
 import com.jeeklee.loft.playback.application.service.QueueService;
 import com.jeeklee.loft.playback.application.service.SoundCloudResolveService;

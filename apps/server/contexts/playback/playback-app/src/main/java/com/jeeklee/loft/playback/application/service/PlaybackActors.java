@@ -1,5 +1,6 @@
 package com.jeeklee.loft.playback.application.service;
 
+import com.jeeklee.loft.playback.application.dto.Actor;
 import com.jeeklee.loft.playback.application.port.PlaybackMembers;
 import com.jeeklee.loft.playback.application.port.PlaybackMembers.Member;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;

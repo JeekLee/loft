@@ -60,6 +60,18 @@ import org.junit.jupiter.api.Test;
  */
 class ArchitectureRulesSelfTest {
 
+    @Test
+    void applicationServicesRecognizeStereotypesAndBeanFactories() {
+        var fixtures = new ClassFileImporter().importPackages("com.jeeklee.archfixture.applayout");
+        var result = ArchitectureRules.applicationRole("service", "com.jeeklee.archfixture.applayout")
+                .evaluate(fixtures);
+        assertThat(result.getFailureReport().getDetails())
+                .singleElement()
+                .asString()
+                .contains("NotABean")
+                .doesNotContain("AnnotatedBean", "FactoryBean");
+    }
+
     private static final ArchitectureRules.RuleSet RULES = ArchitectureRules.forRoot("com.jeeklee.loft.archfixture");
 
     /** Persistence fixtures live outside the application's component scan (see their package-info). */

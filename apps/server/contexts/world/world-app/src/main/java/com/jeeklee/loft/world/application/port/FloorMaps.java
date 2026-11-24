@@ -1,5 +1,7 @@
 package com.jeeklee.loft.world.application.port;
 
+import com.jeeklee.loft.world.application.dto.WorldMaps;
+
 /**
  * The world's maps as plain {@link com.jeeklee.loft.world.domain.model.floor.FloorMap}s: the hall (floor 1), the floor
  * template (floors 2 and up, which come from the studio directory) and the studio interior. Read once when the world

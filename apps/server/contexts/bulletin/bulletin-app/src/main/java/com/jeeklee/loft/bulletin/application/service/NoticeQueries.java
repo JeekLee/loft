@@ -1,6 +1,7 @@
 package com.jeeklee.loft.bulletin.application.service;
 
 import com.jeeklee.loft.bulletin.application.dao.NoticeDao;
+import com.jeeklee.loft.bulletin.application.dto.NoticeView;
 import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import java.util.List;
 import org.springframework.stereotype.Service;

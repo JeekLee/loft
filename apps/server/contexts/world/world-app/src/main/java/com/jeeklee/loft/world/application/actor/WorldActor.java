@@ -1,17 +1,18 @@
 package com.jeeklee.loft.world.application.actor;
 
-import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.application.port.AudibleSet;
+import com.jeeklee.loft.world.application.dto.AudibleSet;
+import com.jeeklee.loft.world.application.dto.AudienceSpace;
+import com.jeeklee.loft.world.application.dto.FloorBroadcast;
+import com.jeeklee.loft.world.application.dto.PerformState;
+import com.jeeklee.loft.world.application.dto.RoomId;
+import com.jeeklee.loft.world.application.dto.Whereabouts;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldMaps;
+import com.jeeklee.loft.world.application.dto.WorldSettings;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
-import com.jeeklee.loft.world.application.port.AudienceSpace;
-import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.OccupancyFeed;
-import com.jeeklee.loft.world.application.port.PerformState;
-import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.application.port.RoomMembership;
-import com.jeeklee.loft.world.application.port.Whereabouts;
 import com.jeeklee.loft.world.application.port.WorldConnections;
-import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
 import com.jeeklee.loft.world.application.port.WorldScheduler;
@@ -366,7 +367,7 @@ public final class WorldActor {
                     outbox.performState(state);
                 } else if (out instanceof AudibleSet audible) {
                     outbox.audibleSet(audible);
-                } else if (out instanceof com.jeeklee.loft.world.application.port.StageChange change) {
+                } else if (out instanceof com.jeeklee.loft.world.application.dto.StageChange change) {
                     outbox.stageChanged(change);
                 } else if (out instanceof Addressed(ConnectionId to, WorldReply reply)) {
                     if ((reply instanceof WorldReply.Snapshot || reply instanceof WorldReply.StudioEntered)
@@ -1091,11 +1092,11 @@ public final class WorldActor {
             Member member,
             ConnectionId connection,
             StudioEntry entry,
-            com.jeeklee.loft.world.application.command.EntryGrant grant,
+            com.jeeklee.loft.world.application.dto.EntryGrant grant,
             Instant now) {
         StudioInfo info = entry.info();
         ParticipantId userId = member.presence.userId();
-        if (grant instanceof com.jeeklee.loft.world.application.command.EntryGrant.Banned ban) {
+        if (grant instanceof com.jeeklee.loft.world.application.dto.EntryGrant.Banned ban) {
             reply(connection, new WorldReply.Rejected(StudioEntryError.ENTRY_BANNED, ban.retryAfterMinutes()));
             return;
         }

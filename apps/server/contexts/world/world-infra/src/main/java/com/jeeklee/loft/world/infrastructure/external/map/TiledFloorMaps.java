@@ -1,7 +1,7 @@
 package com.jeeklee.loft.world.infrastructure.external.map;
 
+import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.application.port.FloorMaps;
-import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
 import com.jeeklee.loft.world.domain.model.floor.FloorMap;

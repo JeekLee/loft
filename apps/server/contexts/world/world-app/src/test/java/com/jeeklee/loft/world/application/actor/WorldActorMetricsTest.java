@@ -5,8 +5,8 @@ import static com.jeeklee.loft.world.application.support.WorldFixtures.profile;
 import static com.jeeklee.loft.world.application.support.WorldFixtures.user;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.application.dto.FloorBroadcast;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
 import com.jeeklee.loft.world.application.support.WorldFixtures;
@@ -58,13 +58,13 @@ class WorldActorMetricsTest extends WorldActorTestBase {
             }
 
             @Override
-            public void performState(com.jeeklee.loft.world.application.port.PerformState state) {}
+            public void performState(com.jeeklee.loft.world.application.dto.PerformState state) {}
 
             @Override
-            public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {}
+            public void stageChanged(com.jeeklee.loft.world.application.dto.StageChange change) {}
 
             @Override
-            public void audibleSet(com.jeeklee.loft.world.application.port.AudibleSet update) {
+            public void audibleSet(com.jeeklee.loft.world.application.dto.AudibleSet update) {
                 throw new IllegalStateException("broken outbox");
             }
         };

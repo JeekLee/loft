@@ -6,8 +6,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.jeeklee.loft.protocol.v1.ServerMessage;
-import com.jeeklee.loft.world.application.port.AudibleSet;
-import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.application.dto.AudibleSet;
+import com.jeeklee.loft.world.application.dto.FloorBroadcast;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
@@ -157,7 +157,7 @@ class WorldOutboundTest {
         ConnectionId to = holder[0].open(socket("stage"), FAST_USER);
         var info = new FloorInfo(FLOOR, 1, "studio");
         var snapshot = new FloorSnapshot(1, FAST_USER, info, List.of(), List.of(), null);
-        var stage = new com.jeeklee.loft.world.application.port.PerformState(
+        var stage = new com.jeeklee.loft.world.application.dto.PerformState(
                 "room", 1001, "item", FAST_USER.value(), true, Set.of(), true, List.of(to));
         holder[0].roomBaseline(to, new WorldReply.Snapshot(snapshot), stage);
         assertThat(wire)
@@ -443,7 +443,7 @@ class WorldOutboundTest {
                         SLOW_USER, com.jeeklee.loft.world.domain.model.presence.LeaveReason.FLOOR_CHANGED),
                 List.of(slow),
                 java.util.Set.of(),
-                new com.jeeklee.loft.world.application.port.RoomId("public-1")));
+                new com.jeeklee.loft.world.application.dto.RoomId("public-1")));
 
         await().atMost(Duration.ofSeconds(10)).until(() -> to(slow).size() == before + 2);
         assertThat(to(slow).get(before).hasStudioEntered()).isTrue();
@@ -504,7 +504,7 @@ class WorldOutboundTest {
                 Set.of(FAST_USER),
                 3,
                 FLOOR,
-                new com.jeeklee.loft.world.application.port.RoomId("public-1")));
+                new com.jeeklee.loft.world.application.dto.RoomId("public-1")));
 
         await().atMost(Duration.ofSeconds(10)).until(() -> to(listener).size() == 1);
         ServerMessage set = to(listener).get(0);

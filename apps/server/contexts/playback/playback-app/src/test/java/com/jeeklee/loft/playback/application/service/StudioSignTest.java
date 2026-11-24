@@ -2,6 +2,10 @@ package com.jeeklee.loft.playback.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.playback.application.dto.ItemView;
+import com.jeeklee.loft.playback.application.dto.NowPlayingView;
+import com.jeeklee.loft.playback.application.dto.PlaybackStateView;
+import com.jeeklee.loft.playback.application.enums.StudioSign;
 import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
 import com.jeeklee.loft.playback.application.support.MutableClock;
 import com.jeeklee.loft.playback.application.support.VirtualPlaybackScheduler;

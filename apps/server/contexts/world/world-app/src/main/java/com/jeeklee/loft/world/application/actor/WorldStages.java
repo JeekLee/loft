@@ -2,9 +2,9 @@ package com.jeeklee.loft.world.application.actor;
 
 import com.jeeklee.loft.world.application.actor.WorldActor.FloorState;
 import com.jeeklee.loft.world.application.actor.WorldActor.Member;
-import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.application.port.PerformState;
-import com.jeeklee.loft.world.application.port.StageChange;
+import com.jeeklee.loft.world.application.dto.PerformState;
+import com.jeeklee.loft.world.application.dto.StageChange;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.model.common.Facing;

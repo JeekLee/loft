@@ -2,15 +2,15 @@ package com.jeeklee.loft.world.infrastructure.external.studio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.studio.application.service.PasswordCheck;
-import com.jeeklee.loft.studio.application.service.StudioView;
+import com.jeeklee.loft.studio.application.dto.PasswordCheck;
+import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
 import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
-import com.jeeklee.loft.world.application.command.EntryGrant;
+import com.jeeklee.loft.world.application.dto.EntryGrant;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.studio.StudioEntry;

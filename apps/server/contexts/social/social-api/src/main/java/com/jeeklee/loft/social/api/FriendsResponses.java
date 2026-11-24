@@ -1,7 +1,7 @@
 package com.jeeklee.loft.social.api;
 
+import com.jeeklee.loft.social.application.dto.SocialView;
 import com.jeeklee.loft.social.application.port.*;
-import com.jeeklee.loft.social.application.service.SocialView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;

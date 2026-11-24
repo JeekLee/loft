@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.ErrorCode;
+import com.jeeklee.loft.social.application.dto.BlockedMember;
 import com.jeeklee.loft.social.application.event.UserBlocked;
 import com.jeeklee.loft.social.application.event.UserUnblocked;
 import com.jeeklee.loft.social.application.port.SocialMembers.Nickname;

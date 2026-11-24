@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.notification.application.dao.NotificationDao;
+import com.jeeklee.loft.notification.application.dto.NotificationItem;
 import com.jeeklee.loft.notification.application.port.NotificationPusher;
 import com.jeeklee.loft.notification.application.service.*;
 import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;

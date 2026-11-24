@@ -3,6 +3,7 @@ package com.jeeklee.loft.studio.application.service;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.jeeklee.loft.studio.application.dto.StudioEventCommand;
 import com.jeeklee.loft.studio.domain.model.event.StudioEvent;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventId;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventKind;

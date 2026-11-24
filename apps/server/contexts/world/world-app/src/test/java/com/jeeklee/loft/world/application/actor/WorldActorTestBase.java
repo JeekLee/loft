@@ -4,7 +4,8 @@ import static com.jeeklee.loft.world.application.support.WorldFixtures.conn;
 import static com.jeeklee.loft.world.application.support.WorldFixtures.profile;
 import static com.jeeklee.loft.world.application.support.WorldFixtures.user;
 
-import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldSettings;
 import com.jeeklee.loft.world.application.support.FakeConnections;
 import com.jeeklee.loft.world.application.support.RecordingOutbox;
 import com.jeeklee.loft.world.application.support.VirtualClock;

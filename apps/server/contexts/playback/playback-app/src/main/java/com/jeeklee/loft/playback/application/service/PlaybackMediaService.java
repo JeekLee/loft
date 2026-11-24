@@ -1,5 +1,6 @@
 package com.jeeklee.loft.playback.application.service;
 
+import com.jeeklee.loft.playback.application.dto.Actor;
 import com.jeeklee.loft.playback.application.port.ChannelAudience;
 import com.jeeklee.loft.playback.application.port.MediaUrls;
 import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;

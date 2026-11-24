@@ -6,9 +6,9 @@ import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.social.application.port.FriendPresence;
 import com.jeeklee.loft.social.domain.model.common.UserId;
-import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.application.port.RoomId;
-import com.jeeklee.loft.world.application.port.Whereabouts;
+import com.jeeklee.loft.world.application.dto.RoomId;
+import com.jeeklee.loft.world.application.dto.Whereabouts;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.playback.application.port;
 
-import com.jeeklee.loft.playback.application.service.PlaybackStateView;
+import com.jeeklee.loft.playback.application.dto.PlaybackStateView;
 
 /** Enqueues committed state; implementation must never call world synchronously under the channel lock. */
 @FunctionalInterface

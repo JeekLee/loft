@@ -1,14 +1,14 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.moderation.application.port.Member;
-import com.jeeklee.loft.moderation.application.port.MemberNickname;
+import com.jeeklee.loft.moderation.application.dto.Member;
+import com.jeeklee.loft.moderation.application.dto.MemberNickname;
 import com.jeeklee.loft.moderation.application.port.ReportContextSource;
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
 import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
-import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.application.port.RoomId;
-import com.jeeklee.loft.world.application.port.Whereabouts;
+import com.jeeklee.loft.world.application.dto.RoomId;
+import com.jeeklee.loft.world.application.dto.Whereabouts;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import java.time.Clock;

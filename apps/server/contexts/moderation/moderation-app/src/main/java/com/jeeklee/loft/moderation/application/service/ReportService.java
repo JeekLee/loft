@@ -1,6 +1,6 @@
 package com.jeeklee.loft.moderation.application.service;
 
-import com.jeeklee.loft.moderation.application.port.Member;
+import com.jeeklee.loft.moderation.application.dto.Member;
 import com.jeeklee.loft.moderation.application.port.Members;
 import com.jeeklee.loft.moderation.application.port.ReportContextSource;
 import com.jeeklee.loft.moderation.application.port.ReportableDoorPhotos;

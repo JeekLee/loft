@@ -3,7 +3,7 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
-import com.jeeklee.loft.world.application.port.RoomId;
+import com.jeeklee.loft.world.application.dto.RoomId;
 import com.jeeklee.loft.world.application.port.RoomMembership;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Optional;

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.bulletin.application.dao;
 
-import com.jeeklee.loft.bulletin.application.service.NoticeView;
+import com.jeeklee.loft.bulletin.application.dto.NoticeView;
 import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import com.jeeklee.loft.bulletin.domain.model.reader.NoticeReader;
 import java.time.Instant;

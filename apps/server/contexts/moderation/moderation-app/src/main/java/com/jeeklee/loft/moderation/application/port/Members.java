@@ -1,5 +1,6 @@
 package com.jeeklee.loft.moderation.application.port;
 
+import com.jeeklee.loft.moderation.application.dto.Member;
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import java.util.Collection;
 import java.util.Map;

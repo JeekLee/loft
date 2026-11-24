@@ -109,7 +109,7 @@ class MessageFeatureFlagIT {
                 owner.id(),
                 studio,
                 false,
-                new com.jeeklee.loft.studio.application.service.StudioEventCommand(
+                new com.jeeklee.loft.studio.application.dto.StudioEventCommand(
                         "공연",
                         com.jeeklee.loft.studio.domain.model.event.StudioEventKind.PERFORMANCE,
                         "",

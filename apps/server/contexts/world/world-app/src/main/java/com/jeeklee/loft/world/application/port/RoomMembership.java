@@ -1,5 +1,6 @@
 package com.jeeklee.loft.world.application.port;
 
+import com.jeeklee.loft.world.application.dto.RoomId;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Optional;
 

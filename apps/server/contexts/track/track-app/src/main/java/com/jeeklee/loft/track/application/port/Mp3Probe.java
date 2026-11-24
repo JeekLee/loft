@@ -1,5 +1,6 @@
 package com.jeeklee.loft.track.application.port;
 
+import com.jeeklee.loft.track.application.dto.ProbedMp3;
 import java.nio.file.Path;
 
 /** Reads an uploaded file as an mp3: frames (validity, length, LAME tag) and ID3 tags. */

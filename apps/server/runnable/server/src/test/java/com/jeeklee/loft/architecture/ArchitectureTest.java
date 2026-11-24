@@ -55,6 +55,36 @@ class ArchitectureTest {
     }
 
     @Test
+    void applicationServicesAreBeans() {
+        ArchitectureRules.APPLICATION_SERVICES_ARE_BEANS.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void applicationRecordsAreDtos() {
+        ArchitectureRules.APPLICATION_RECORDS_ARE_DTOS.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void applicationEnumsAreEnums() {
+        ArchitectureRules.APPLICATION_ENUMS_ARE_ENUMS.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void applicationPortsAreInterfaces() {
+        ArchitectureRules.APPLICATION_PORTS_ARE_INTERFACES.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void applicationExceptionsHavePackage() {
+        ArchitectureRules.APPLICATION_EXCEPTIONS_HAVE_PACKAGE.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void applicationLayout() {
+        ArchitectureRules.APPLICATION_LAYOUT.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
     void bcSlicesRespectContextMap() {
         ArchitectureRules.BC_SLICES_RESPECT_CONTEXT_MAP.check(PRODUCTION_CLASSES);
     }
