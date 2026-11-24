@@ -141,6 +141,39 @@ public final class ArchitectureRules {
     /** Technical roles, rather than features or counterpart BCs, determine infra packages (ADR-0037). */
     public static final ArchRule INFRASTRUCTURE_LAYOUT = PRODUCTION.infrastructureLayout();
 
+    /** JDBC collection adapters are replaced by QueryDSL/JPA in BC modules (ADR-0037). */
+    public static final ArchRule NO_CONTEXT_JDBC = noContextJdbc(ROOT_PACKAGE);
+
+    /** QueryDSL is an implementation detail of infrastructure, never a port or domain type. */
+    public static final ArchRule QUERYDSL_ONLY_IN_INFRASTRUCTURE = querydslOnlyInInfrastructure(ROOT_PACKAGE);
+
+    static ArchRule noContextJdbc(String root) {
+        return noClasses()
+                .that()
+                .resideInAPackage(root + ".*..")
+                .and()
+                .resideOutsideOfPackages(root + ".shared..", root + ".api..", root + ".protocol..")
+                .should()
+                .dependOnClassesThat()
+                .haveNameMatching(
+                        "org\\.springframework\\.jdbc\\..*(JdbcTemplate|JdbcClient|NamedParameterJdbcTemplate).*")
+                .allowEmptyShould(true)
+                .because("BC persistence uses QueryDSL/JPA in ..infrastructure.. (ADR-0037)");
+    }
+
+    static ArchRule querydslOnlyInInfrastructure(String root) {
+        return noClasses()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .resideOutsideOfPackage(root + ".*.infrastructure..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage("com.querydsl..", "io.github.openfeign.querydsl..")
+                .allowEmptyShould(true)
+                .because("QueryDSL types belong only in ..infrastructure.. (ADR-0037)");
+    }
+
     private ArchitectureRules() {}
 
     public record RuleSet(

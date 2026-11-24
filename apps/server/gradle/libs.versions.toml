@@ -1,4 +1,6 @@
 [versions]
+# 7.7, Maven Central 2026-09-23; JPA is Jakarta by default, APT retains the jakarta classifier.
+querydsl = "7.7"
 spring-boot = "3.5.16"
 spring-dependency-management = "1.1.7"
 spotless = "8.11.0"
@@ -27,6 +29,8 @@ jaudiotagger = "3.0.1"
 oci-sdk = "3.97.2"
 
 [libraries]
+querydsl-jpa = { module = "io.github.openfeign.querydsl:querydsl-jpa", version.ref = "querydsl" }
+querydsl-apt = { module = "io.github.openfeign.querydsl:querydsl-apt", version.ref = "querydsl" }
 # Versions for Spring, JUnit, AssertJ and Lombok come from the Spring Boot BOM
 # (imported by io.spring.dependency-management in loft.java-conventions).
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }

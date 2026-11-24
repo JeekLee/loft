@@ -5,17 +5,17 @@ import com.jeeklee.loft.library.application.repository.TrackRepository;
 import com.jeeklee.loft.library.domain.model.common.MemberId;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
 import com.jeeklee.loft.library.domain.model.track.UploadTrack;
+import com.jeeklee.loft.library.infrastructure.entity.LibraryTrackJpaEntity;
 import com.jeeklee.loft.library.infrastructure.entity.UploadTrackJpaEntity;
 import com.jeeklee.loft.library.infrastructure.mapper.TrackEntityMapper;
+import com.jeeklee.loft.library.infrastructure.repository.jpa.JpaLibraryOwnerRepository;
 import com.jeeklee.loft.library.infrastructure.repository.jpa.JpaTrackRepository;
 import com.jeeklee.loft.shared.storage.ObjectRemovalQueue;
 import jakarta.persistence.EntityManager;
-import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /** JPA adapter for {@link TrackRepository} over the joined upload tables and {@code loft.storage_object_removals}. */
@@ -28,16 +28,16 @@ class TrackRepositoryImpl implements TrackRepository {
     private final ObjectRemovalQueue removals;
     private final JpaTrackRepository jpa;
     private final EntityManager entityManager;
-    private final JdbcTemplate jdbc;
+    private final JpaLibraryOwnerRepository owners;
     private final LibraryAccounts accounts;
 
     TrackRepositoryImpl(
             JpaTrackRepository jpa,
             EntityManager entityManager,
             ObjectRemovalQueue removals,
-            JdbcTemplate jdbc,
+            JpaLibraryOwnerRepository owners,
             LibraryAccounts accounts) {
-        this.jdbc = jdbc;
+        this.owners = owners;
         this.accounts = accounts;
         this.removals = removals;
         this.jpa = jpa;
@@ -50,6 +50,7 @@ class TrackRepositoryImpl implements TrackRepository {
      */
     @Override
     public void lockOwner(MemberId owner) {
+        // PostgreSQL transaction advisory lock serializes upload quota checks by owner.
         entityManager
                 .createNativeQuery("select 1 from pg_advisory_xact_lock(?1, hashtext(?2))")
                 .setParameter(1, OWNER_LOCK_SPACE)
@@ -69,12 +70,9 @@ class TrackRepositoryImpl implements TrackRepository {
         entityManager.flush();
         lockLibraryOwner(upload.owner().uuid());
         // The bag entry is part of the upload transaction: a committed upload is always visible in the bag.
-        jdbc.update(
-                "insert into loft.library_tracks(id,owner_id,track_id,created_at) values (?,?,?,?)",
-                UUID.randomUUID(),
-                upload.owner().value(),
-                upload.id().uuid(),
-                Timestamp.from(upload.createdAt()));
+        entityManager.persist(new LibraryTrackJpaEntity(
+                UUID.randomUUID(), upload.owner().value(), upload.id().uuid(), upload.createdAt()));
+        entityManager.flush();
     }
 
     @Override
@@ -107,10 +105,9 @@ class TrackRepositoryImpl implements TrackRepository {
         entityManager.flush();
     }
 
-    /** Upload mutations share the collection lock, so its JDBC/JPA snapshot cannot straddle a commit. */
+    /** Upload mutations share the collection lock, so its collection snapshot cannot straddle a commit. */
     private void lockLibraryOwner(UUID owner) {
-        jdbc.update("insert into loft.library_owner(owner_id) values (?) on conflict do nothing", owner.toString());
-        jdbc.queryForList("select owner_id from loft.library_owner where owner_id=? for update", owner.toString());
+        owners.lockOwner(owner);
     }
 
     @Override
