@@ -71,11 +71,12 @@ class SoundCloudErrorLoggingTest {
 
     // Infra is deliberately runtime-only in the composition root; do not add a compile-time BC edge for this test.
     private static SoundCloudMetadata metadata(URI endpoint) throws Exception {
-        Class<?> httpType = Class.forName("com.jeeklee.loft.playback.infrastructure.soundcloud.SoundCloudHttp");
+        Class<?> httpType =
+                Class.forName("com.jeeklee.loft.playback.infrastructure.external.soundcloud.SoundCloudHttp");
         var httpConstructor = httpType.getDeclaredConstructor(Duration.class);
         httpConstructor.setAccessible(true);
         Class<?> adapter =
-                Class.forName("com.jeeklee.loft.playback.infrastructure.soundcloud.OEmbedSoundCloudMetadata");
+                Class.forName("com.jeeklee.loft.playback.infrastructure.external.soundcloud.OEmbedSoundCloudMetadata");
         var constructor = adapter.getDeclaredConstructor(httpType, URI.class, URI.class);
         constructor.setAccessible(true);
         return (SoundCloudMetadata)

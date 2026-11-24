@@ -2,10 +2,9 @@ package com.jeeklee.loft.voice.infrastructure.config;
 
 import com.jeeklee.loft.voice.application.VoiceFeature;
 import com.jeeklee.loft.voice.application.service.VoiceService;
-import com.jeeklee.loft.voice.infrastructure.livekit.LiveKitProperties;
-import com.jeeklee.loft.voice.infrastructure.livekit.LiveKitRoomAdmin;
-import com.jeeklee.loft.voice.infrastructure.livekit.LiveKitTokenIssuer;
-import com.jeeklee.loft.voice.infrastructure.world.WorldVoiceDirectory;
+import com.jeeklee.loft.voice.infrastructure.external.livekit.LiveKitRoomAdmin;
+import com.jeeklee.loft.voice.infrastructure.external.livekit.LiveKitTokenIssuer;
+import com.jeeklee.loft.voice.infrastructure.external.world.WorldVoiceDirectory;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
 import io.livekit.server.RoomServiceClient;
 import io.micrometer.core.instrument.MeterRegistry;
