@@ -73,6 +73,8 @@ dependencies {
     testImplementation(libs.archunit)
     testImplementation(libs.jakarta.persistence.api)
     testCompileOnly(libs.spring.data.jpa)
+    // Negative ArchUnit fixtures only; QueryDSL remains absent from production API/app classpaths.
+    testImplementation(libs.querydsl.jpa)
 }
 
 // ArchitectureTest checks its hardcoded BC allow-list against docs/CONTEXT_MAP.md.

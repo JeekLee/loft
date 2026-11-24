@@ -2,32 +2,36 @@ package com.jeeklee.loft.library.infrastructure.repository;
 
 import com.jeeklee.loft.library.application.port.LibraryAccounts;
 import com.jeeklee.loft.library.application.repository.LibraryRepository;
-import com.jeeklee.loft.library.domain.model.common.MemberId;
 import com.jeeklee.loft.library.domain.model.library.*;
 import com.jeeklee.loft.library.domain.model.track.*;
-import com.jeeklee.loft.library.infrastructure.entity.SoundCloudTrackJpaEntity;
-import com.jeeklee.loft.library.infrastructure.entity.TrackJpaEntity;
+import com.jeeklee.loft.library.infrastructure.entity.*;
+import com.jeeklee.loft.library.infrastructure.mapper.LibraryEntityMapper;
 import com.jeeklee.loft.library.infrastructure.mapper.TrackEntityMapper;
+import com.jeeklee.loft.library.infrastructure.repository.jpa.JpaLibraryOwnerRepository;
+import com.querydsl.core.types.Projections;
+import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
-import java.sql.*;
 import java.time.Instant;
 import java.util.*;
-import org.jspecify.annotations.Nullable;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** JDBC persists the collection's three tables without exposing persistence types to the domain. */
+/** Load-then-diff adapter: only changed rows are written, and DB FK cascades remain authoritative. */
 @Repository
 class LibraryRepositoryImpl implements LibraryRepository {
-    private final JdbcTemplate jdbc;
-    private final LibraryAccounts accounts;
-
+    private final JPAQueryFactory query;
     private final EntityManager entityManager;
+    private final LibraryAccounts accounts;
+    private final JpaLibraryOwnerRepository owners;
 
-    LibraryRepositoryImpl(JdbcTemplate jdbc, EntityManager entityManager, LibraryAccounts accounts) {
-        this.jdbc = jdbc;
-        this.accounts = accounts;
+    LibraryRepositoryImpl(
+            JPAQueryFactory query,
+            EntityManager entityManager,
+            LibraryAccounts accounts,
+            JpaLibraryOwnerRepository owners) {
+        this.query = query;
         this.entityManager = entityManager;
+        this.accounts = accounts;
+        this.owners = owners;
     }
 
     @Override
@@ -38,69 +42,72 @@ class LibraryRepositoryImpl implements LibraryRepository {
 
     @Override
     public void lockForDeletion(UUID owner) {
-        jdbc.update("INSERT INTO loft.library_owner(owner_id) VALUES (?) ON CONFLICT DO NOTHING", owner.toString());
-        jdbc.queryForList("SELECT owner_id FROM loft.library_owner WHERE owner_id=? FOR UPDATE", owner.toString());
+        owners.lockOwner(owner);
     }
 
     @Override
     public void deleteAccount(UUID owner) {
-        if (!jdbc.queryForList("SELECT id FROM loft.tracks WHERE owner_id=? AND kind='UPLOAD'", owner)
-                .isEmpty()) {
+        var upload = QUploadTrackJpaEntity.uploadTrackJpaEntity;
+        if (query.select(upload.id).from(upload).where(upload.ownerId.eq(owner)).fetchFirst() != null)
             throw new IllegalStateException("Uploads must be removed through TrackService before collection cleanup");
-        }
+        var sc = QSoundCloudTrackJpaEntity.soundCloudTrackJpaEntity;
         // Never bulk-delete uploads: their objects and playback events belong to TrackService.
-        jdbc.update("DELETE FROM loft.tracks WHERE owner_id=? AND kind='SOUNDCLOUD'", owner);
-        jdbc.update("DELETE FROM loft.library_tracks WHERE owner_id=?", owner.toString());
-        // The self-referencing folder FK is deferred; deleting the whole tree is atomic.
-        jdbc.update("DELETE FROM loft.library_folder WHERE owner_id=?", owner.toString());
-        jdbc.update("DELETE FROM loft.library_owner WHERE owner_id=?", owner.toString());
+        query.delete(sc).where(sc.ownerId.eq(owner)).execute();
+        var item = QLibraryTrackJpaEntity.libraryTrackJpaEntity;
+        var folder = QLibraryFolderJpaEntity.libraryFolderJpaEntity;
+        var o = QLibraryOwnerJpaEntity.libraryOwnerJpaEntity;
+        query.delete(item).where(item.ownerId.eq(owner.toString())).execute();
+        // The existing deferred self-FK permits deleting the entire folder tree together.
+        query.delete(folder).where(folder.ownerId.eq(owner.toString())).execute();
+        query.delete(o).where(o.ownerId.eq(owner.toString())).execute();
     }
 
     @Override
     public Library load(UUID owner) {
+        var f = QLibraryFolderJpaEntity.libraryFolderJpaEntity;
+        var m = QLibraryMembershipJpaEntity.libraryMembershipJpaEntity;
+        var i = QLibraryTrackJpaEntity.libraryTrackJpaEntity;
+        var t = QTrackJpaEntity.trackJpaEntity;
         String key = owner.toString();
-        List<LibraryFolder> folders = jdbc.query(
-                "SELECT * FROM loft.library_folder WHERE owner_id=?",
-                (r, n) -> new LibraryFolder(
-                        UUID.fromString(r.getString("id")),
-                        uuid(r.getString("parent_id")),
-                        r.getString("name"),
-                        time(r, "created_at")),
-                key);
+        // DTO projections avoid stale managed rows after bulk diff writes in the same transaction.
+        var folders = query
+                .select(Projections.constructor(
+                        LibraryFolderJpaEntity.class, f.id, f.ownerId, f.parentId, f.name, f.depth, f.createdAt))
+                .from(f)
+                .where(f.ownerId.eq(key))
+                .fetch()
+                .stream()
+                .map(LibraryEntityMapper::toDomain)
+                .toList();
         Map<UUID, Map<UUID, Instant>> memberships = new HashMap<>();
-        jdbc.query(
-                "SELECT m.* FROM loft.library_membership m JOIN loft.library_tracks i ON i.id=m.library_track_id WHERE i.owner_id=?",
-                (org.springframework.jdbc.core.RowCallbackHandler) r -> {
-                    UUID id = UUID.fromString(r.getString("library_track_id"));
-                    memberships
-                            .computeIfAbsent(id, k -> new HashMap<>())
-                            .put(UUID.fromString(r.getString("folder_id")), time(r, "created_at"));
-                },
-                key);
+        query.select(m.id.libraryTrackId, m.id.folderId, m.createdAt)
+                .from(m)
+                .join(i)
+                .on(i.id.eq(m.id.libraryTrackId))
+                .where(i.ownerId.eq(key))
+                .fetch()
+                .forEach(row -> memberships
+                        .computeIfAbsent(
+                                Objects.requireNonNull(row.get(m.id.libraryTrackId)), ignored -> new HashMap<>())
+                        .put(
+                                Objects.requireNonNull(row.get(m.id.folderId)),
+                                Objects.requireNonNull(row.get(m.createdAt))));
         Map<TrackId, Track> tracks = new HashMap<>();
-        entityManager
-                .createQuery("select t from TrackJpaEntity t where t.ownerId = :owner", TrackJpaEntity.class)
-                .setParameter("owner", owner)
-                .getResultList()
-                .forEach(row -> {
-                    Track track = TrackEntityMapper.toDomain(row);
-                    tracks.put(track.id(), track);
-                });
-        List<LibraryEntry> items = jdbc.query(
-                "SELECT * FROM loft.library_tracks WHERE owner_id=?",
-                (r, n) -> {
-                    UUID id = UUID.fromString(r.getString("id"));
-                    TrackId track = TrackId.of(UUID.fromString(r.getString("track_id")));
-                    return new LibraryEntry(
-                            new LibraryTrack(
-                                    LibraryTrackId.of(id),
-                                    MemberId.of(owner),
-                                    track,
-                                    time(r, "created_at"),
-                                    memberships.getOrDefault(id, Map.of())),
-                            Objects.requireNonNull(tracks.get(track)));
-                },
-                key);
+        query.selectFrom(t).where(t.ownerId.eq(owner)).fetch().forEach(row -> {
+            Track track = TrackEntityMapper.toDomain(row);
+            tracks.put(track.id(), track);
+        });
+        var items = query
+                .select(Projections.constructor(LibraryTrackJpaEntity.class, i.id, i.ownerId, i.trackId, i.createdAt))
+                .from(i)
+                .where(i.ownerId.eq(key))
+                .fetch()
+                .stream()
+                .map(row -> LibraryEntityMapper.toDomain(
+                        row,
+                        Objects.requireNonNull(tracks.get(TrackId.of(row.trackId()))),
+                        memberships.getOrDefault(row.id(), Map.of())))
+                .toList();
         return new Library(folders, items);
     }
 
@@ -108,51 +115,45 @@ class LibraryRepositoryImpl implements LibraryRepository {
     public void save(UUID owner, Library before, Library after) {
         if (before.equals(after)) return;
         String key = owner.toString();
+        var f = QLibraryFolderJpaEntity.libraryFolderJpaEntity;
+        var i = QLibraryTrackJpaEntity.libraryTrackJpaEntity;
+        var m = QLibraryMembershipJpaEntity.libraryMembershipJpaEntity;
         Map<UUID, LibraryFolder> oldFolders = new HashMap<>(), nextFolders = new HashMap<>();
-        before.folders().forEach(f -> oldFolders.put(f.id(), f));
-        after.folders().forEach(f -> nextFolders.put(f.id(), f));
+        before.folders().forEach(row -> oldFolders.put(row.id(), row));
+        after.folders().forEach(row -> nextFolders.put(row.id(), row));
         Map<UUID, LibraryEntry> oldItems = new HashMap<>(), nextItems = new HashMap<>();
-        before.items().forEach(i -> oldItems.put(i.id(), i));
-        after.items().forEach(i -> nextItems.put(i.id(), i));
-
-        List<Object[]> deletedItems = new ArrayList<>(), deletedFolders = new ArrayList<>();
+        before.items().forEach(row -> oldItems.put(row.id(), row));
+        after.items().forEach(row -> nextItems.put(row.id(), row));
         oldItems.keySet().stream()
                 .filter(id -> !nextItems.containsKey(id))
-                .forEach(id -> deletedItems.add(new Object[] {id, key}));
+                .forEach(id ->
+                        query.delete(i).where(i.id.eq(id), i.ownerId.eq(key)).execute());
+        oldItems.values().stream()
+                .filter(row -> !nextItems.containsKey(row.id()) && row.track() instanceof SoundCloudTrack)
+                .forEach(row -> entityManager.remove(entityManager.getReference(
+                        SoundCloudTrackJpaEntity.class, row.track().id().uuid())));
+        entityManager.flush();
         oldFolders.keySet().stream()
                 .filter(id -> !nextFolders.containsKey(id))
-                .forEach(id -> deletedFolders.add(new Object[] {id, key}));
-        // Cascades remove only memberships whose item/folder actually disappeared.
-        jdbc.batchUpdate("DELETE FROM loft.library_tracks WHERE id=? AND owner_id=?", deletedItems);
-        oldItems.values().stream()
-                .filter(i -> !nextItems.containsKey(i.id()) && i.track() instanceof SoundCloudTrack)
-                .forEach(i -> entityManager.remove(entityManager.getReference(
-                        SoundCloudTrackJpaEntity.class, i.track().id().uuid())));
-        entityManager.flush();
-        jdbc.batchUpdate("DELETE FROM loft.library_folder WHERE id=? AND owner_id=?", deletedFolders);
-
-        List<Object[]> insertedFolders = new ArrayList<>(), changedFolders = new ArrayList<>();
+                .forEach(id ->
+                        query.delete(f).where(f.id.eq(id), f.ownerId.eq(key)).execute());
+        // Flush inserts before updates; scalar parent IDs preserve the deferred self-FK without ORM cascades.
+        List<LibraryFolderJpaEntity> insertedFolders = after.folders().stream()
+                .filter(row -> !oldFolders.containsKey(row.id()))
+                .map(row -> LibraryEntityMapper.toEntity(owner, row, after.depth(row.id())))
+                .toList();
+        insert(insertedFolders);
         for (LibraryFolder folder : after.folders()) {
             LibraryFolder old = oldFolders.get(folder.id());
             int depth = after.depth(folder.id());
-            if (old == null) {
-                insertedFolders.add(new Object[] {
-                    folder.id(), key, folder.parentId(), folder.name(), depth, Timestamp.from(folder.createdAt())
-                });
-            } else if (!old.equals(folder) || before.depth(folder.id()) != depth) {
-                changedFolders.add(new Object[] {folder.parentId(), folder.name(), depth, folder.id(), key});
-            }
+            if (old != null && (!old.equals(folder) || before.depth(folder.id()) != depth))
+                query.update(f)
+                        .set(f.parentId, folder.parentId())
+                        .set(f.name, folder.name())
+                        .set(f.depth, depth)
+                        .where(f.id.eq(folder.id()), f.ownerId.eq(key))
+                        .execute();
         }
-        jdbc.batchUpdate(
-                "INSERT INTO loft.library_folder(id,owner_id,parent_id,name,depth,created_at) VALUES (?,?,?,?,?,?)",
-                insertedFolders);
-        jdbc.batchUpdate(
-                "UPDATE loft.library_folder SET parent_id=?,name=?,depth=? WHERE id=? AND owner_id=?", changedFolders);
-
-        List<Object[]> insertedItems = new ArrayList<>();
-        List<Object[]> insertedMemberships = new ArrayList<>(),
-                changedMemberships = new ArrayList<>(),
-                deletedMemberships = new ArrayList<>();
         for (LibraryEntry item : after.items()) {
             LibraryEntry old = oldItems.get(item.id());
             if (item.track() instanceof SoundCloudTrack sc
@@ -164,40 +165,49 @@ class LibraryRepositoryImpl implements LibraryRepository {
                                     SoundCloudTrackJpaEntity.class, sc.id().uuid()))
                             .apply(changed);
             }
-            if (old == null) {
-                insertedItems.add(
-                        new Object[] {item.id(), key, item.saved().track().uuid(), Timestamp.from(item.addedAt())});
-            }
+        }
+        // Track rows must exist before the bag FK; deleted bag rows were flushed before any replacement.
+        entityManager.flush();
+        insert(after.items().stream()
+                .filter(row -> !oldItems.containsKey(row.id()))
+                .map(row -> LibraryEntityMapper.toEntity(owner, row))
+                .toList());
+        List<LibraryMembershipJpaEntity> insertedMemberships = new ArrayList<>();
+        for (LibraryEntry item : after.items()) {
+            LibraryEntry old = oldItems.get(item.id());
             Map<UUID, Instant> previous = old == null ? Map.of() : old.memberships();
-            item.memberships().forEach((folder, at) -> {
-                Instant earlier = previous.get(folder);
-                if (earlier == null) insertedMemberships.add(new Object[] {item.id(), folder, Timestamp.from(at)});
-                else if (!earlier.equals(at))
-                    changedMemberships.add(new Object[] {Timestamp.from(at), item.id(), folder});
-            });
             previous.keySet().stream()
                     .filter(folder -> !item.memberships().containsKey(folder) && nextFolders.containsKey(folder))
-                    .forEach(folder -> deletedMemberships.add(new Object[] {item.id(), folder}));
+                    .forEach(folder -> query.delete(m)
+                            .where(m.id.libraryTrackId.eq(item.id()), m.id.folderId.eq(folder))
+                            .execute());
+            item.memberships().forEach((folder, at) -> {
+                Instant earlier = previous.get(folder);
+                if (earlier == null)
+                    insertedMemberships.add(
+                            new LibraryMembershipJpaEntity(new LibraryMembershipJpaKey(item.id(), folder), at));
+            });
         }
-        // JPA Track inserts must reach the database before JDBC writes their foreign keys.
+        // Execute membership deletes before inserts, including a remove/re-add within one transaction.
+        insert(insertedMemberships);
+        for (LibraryEntry item : after.items()) {
+            LibraryEntry old = oldItems.get(item.id());
+            if (old == null) continue;
+            item.memberships().forEach((folder, at) -> {
+                Instant earlier = old.memberships().get(folder);
+                if (earlier != null && !earlier.equals(at))
+                    query.update(m)
+                            .set(m.createdAt, at)
+                            .where(m.id.libraryTrackId.eq(item.id()), m.id.folderId.eq(folder))
+                            .execute();
+            });
+        }
+    }
+
+    private void insert(List<?> rows) {
+        rows.forEach(entityManager::persist);
         entityManager.flush();
-        jdbc.batchUpdate(
-                "INSERT INTO loft.library_tracks(id,owner_id,track_id,created_at) VALUES (?,?,?,?)", insertedItems);
-        jdbc.batchUpdate(
-                "DELETE FROM loft.library_membership WHERE library_track_id=? AND folder_id=?", deletedMemberships);
-        jdbc.batchUpdate(
-                "INSERT INTO loft.library_membership(library_track_id,folder_id,created_at) VALUES (?,?,?)",
-                insertedMemberships);
-        jdbc.batchUpdate(
-                "UPDATE loft.library_membership SET created_at=? WHERE library_track_id=? AND folder_id=?",
-                changedMemberships);
-    }
-
-    private static @Nullable UUID uuid(@Nullable String s) {
-        return s == null ? null : UUID.fromString(s);
-    }
-
-    private static Instant time(ResultSet r, String column) throws SQLException {
-        return Objects.requireNonNull(r.getTimestamp(column)).toInstant();
+        // These rows are scalar persistence records, not an ORM graph; bulk DML and re-adds must see the database.
+        rows.forEach(entityManager::detach);
     }
 }

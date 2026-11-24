@@ -3,116 +3,146 @@ package com.jeeklee.loft.social.infrastructure.repository;
 import com.jeeklee.loft.social.application.repository.SocialRepository;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.request.FriendRequest;
-import java.sql.Timestamp;
+import com.jeeklee.loft.social.infrastructure.entity.*;
+import com.jeeklee.loft.social.infrastructure.mapper.SocialEntityMapper;
+import com.jeeklee.loft.social.infrastructure.repository.jpa.JpaSocialFriendshipRepository;
+import com.querydsl.core.types.dsl.CaseBuilder;
+import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.*;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
 class SocialRepositoryImpl implements SocialRepository {
-    private final JdbcTemplate jdbc;
+    private final JPAQueryFactory query;
+    private final EntityManager entityManager;
+    private final JpaSocialFriendshipRepository jpa;
 
-    SocialRepositoryImpl(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    SocialRepositoryImpl(JPAQueryFactory query, EntityManager entityManager, JpaSocialFriendshipRepository jpa) {
+        this.query = query;
+        this.entityManager = entityManager;
+        this.jpa = jpa;
     }
 
+    @Override
     public void lock() {
-        jdbc.queryForList("SELECT pg_advisory_xact_lock(1397703500)");
+        // PostgreSQL transaction advisory lock serializes all social mutations.
+        entityManager
+                .createNativeQuery("SELECT 1 FROM pg_advisory_xact_lock(1397703500)")
+                .getResultList();
     }
 
+    @Override
     public Set<UserId> friends(UserId me) {
-        return new LinkedHashSet<>(jdbc.query(
-                "SELECT CASE WHEN user_low=? THEN user_high ELSE user_low END AS id FROM loft.social_friendships WHERE user_low=? OR user_high=? ORDER BY created_at,id",
-                (r, n) -> UserId.of(r.getString("id")),
-                me.value(),
-                me.value(),
-                me.value()));
+        var f = QSocialFriendshipJpaEntity.socialFriendshipJpaEntity;
+        var other = new CaseBuilder()
+                .when(f.id.userLow.eq(me.value()))
+                .then(f.id.userHigh)
+                .otherwise(f.id.userLow);
+        return new LinkedHashSet<>(query
+                .select(other)
+                .from(f)
+                .where(f.id.userLow.eq(me.value()).or(f.id.userHigh.eq(me.value())))
+                .orderBy(f.createdAt.asc(), other.asc())
+                .fetch()
+                .stream()
+                .map(UserId::new)
+                .toList());
+    }
+
+    private static UUID low(UserId a, UserId b) {
+        // Canonical UUID text order matches PostgreSQL UUID order, unlike UUID.compareTo's signed longs.
+        return a.toString().compareTo(b.toString()) < 0 ? a.value() : b.value();
+    }
+
+    private static UUID high(UserId a, UserId b) {
+        return low(a, b).equals(a.value()) ? b.value() : a.value();
     }
 
     @Override
     public boolean areFriends(UserId a, UserId b) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM loft.social_friendships WHERE user_low=LEAST(?::uuid,?::uuid) AND user_high=GREATEST(?::uuid,?::uuid))",
-                Boolean.class,
-                a.value(),
-                b.value(),
-                a.value(),
-                b.value()));
+        var f = QSocialFriendshipJpaEntity.socialFriendshipJpaEntity;
+        return query.selectOne()
+                        .from(f)
+                        .where(f.id.userLow.eq(low(a, b)), f.id.userHigh.eq(high(a, b)))
+                        .fetchFirst()
+                != null;
     }
 
+    @Override
     public List<FriendRequest> requests(UserId me) {
-        return jdbc.query(
-                "SELECT * FROM loft.social_friend_requests WHERE requester_id=? OR addressee_id=? ORDER BY created_at,requester_id,addressee_id",
-                (r, n) -> new FriendRequest(
-                        UserId.of(r.getString("requester_id")),
-                        UserId.of(r.getString("addressee_id")),
-                        FriendRequest.Status.valueOf(r.getString("status")),
-                        Objects.requireNonNull(r.getTimestamp("created_at")).toInstant()),
-                me.value(),
-                me.value());
+        var r = QSocialFriendRequestJpaEntity.socialFriendRequestJpaEntity;
+        // Project fresh rows: native upserts must be visible even inside the same persistence context.
+        return query
+                .select(r.id.requesterId, r.id.addresseeId, r.status, r.createdAt)
+                .from(r)
+                .where(r.id.requesterId.eq(me.value()).or(r.id.addresseeId.eq(me.value())))
+                .orderBy(r.createdAt.asc(), r.id.requesterId.asc(), r.id.addresseeId.asc())
+                .fetch()
+                .stream()
+                .map(t -> SocialEntityMapper.toDomain(new SocialFriendRequestJpaEntity(
+                        new SocialFriendRequestJpaKey(
+                                Objects.requireNonNull(t.get(r.id.requesterId)),
+                                Objects.requireNonNull(t.get(r.id.addresseeId))),
+                        Objects.requireNonNull(t.get(r.status)),
+                        Objects.requireNonNull(t.get(r.createdAt)))))
+                .toList();
     }
 
+    @Override
     public boolean accepts(UserId me) {
-        return jdbc
-                .query(
-                        "SELECT accepts_requests FROM loft.social_settings WHERE user_id=?",
-                        (r, n) -> r.getBoolean(1),
-                        me.value())
-                .stream()
-                .findFirst()
+        var s = QSocialSettingsJpaEntity.socialSettingsJpaEntity;
+        return Optional.ofNullable(query.select(s.acceptsRequests)
+                        .from(s)
+                        .where(s.userId.eq(me.value()))
+                        .fetchFirst())
                 .orElse(true);
     }
 
+    @Override
     public void settings(UserId me, boolean accepts) {
-        jdbc.update(
-                "INSERT INTO loft.social_settings(user_id,accepts_requests) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET accepts_requests=EXCLUDED.accepts_requests",
-                me.value(),
-                accepts);
+        jpa.settings(me, accepts);
     }
 
+    @Override
     public void request(FriendRequest r) {
-        jdbc.update(
-                "INSERT INTO loft.social_friend_requests(requester_id,addressee_id,status,created_at) VALUES (?,?,?,?) ON CONFLICT(requester_id,addressee_id) DO UPDATE SET status=EXCLUDED.status",
-                r.requester().value(),
-                r.addressee().value(),
-                r.status().name(),
-                Timestamp.from(r.createdAt()));
+        jpa.request(r);
     }
 
-    public void removeRequest(UserId from, UserId to) {
-        jdbc.update(
-                "DELETE FROM loft.social_friend_requests WHERE requester_id=? AND addressee_id=?",
-                from.value(),
-                to.value());
-    }
-
+    @Override
     public void befriend(UserId a, UserId b, Instant at) {
-        jdbc.update(
-                "INSERT INTO loft.social_friendships(user_low,user_high,created_at) VALUES (LEAST(?::uuid,?::uuid),GREATEST(?::uuid,?::uuid),?) ON CONFLICT DO NOTHING",
-                a.value(),
-                b.value(),
-                a.value(),
-                b.value(),
-                Timestamp.from(at));
+        jpa.befriend(a, b, at);
     }
 
+    @Override
+    public void removeRequest(UserId from, UserId to) {
+        var r = QSocialFriendRequestJpaEntity.socialFriendRequestJpaEntity;
+        query.delete(r)
+                .where(r.id.requesterId.eq(from.value()), r.id.addresseeId.eq(to.value()))
+                .execute();
+    }
+
+    @Override
     public boolean unfriend(UserId a, UserId b) {
-        return jdbc.update(
-                        "DELETE FROM loft.social_friendships WHERE user_low=LEAST(?::uuid,?::uuid) AND user_high=GREATEST(?::uuid,?::uuid)",
-                        a.value(),
-                        b.value(),
-                        a.value(),
-                        b.value())
+        var f = QSocialFriendshipJpaEntity.socialFriendshipJpaEntity;
+        return query.delete(f)
+                        .where(f.id.userLow.eq(low(a, b)), f.id.userHigh.eq(high(a, b)))
+                        .execute()
                 > 0;
     }
 
+    @Override
     public void forget(UserId me) {
-        jdbc.update(
-                "DELETE FROM loft.social_friend_requests WHERE requester_id=? OR addressee_id=?",
-                me.value(),
-                me.value());
-        jdbc.update("DELETE FROM loft.social_friendships WHERE user_low=? OR user_high=?", me.value(), me.value());
-        jdbc.update("DELETE FROM loft.social_settings WHERE user_id=?", me.value());
+        var r = QSocialFriendRequestJpaEntity.socialFriendRequestJpaEntity;
+        var f = QSocialFriendshipJpaEntity.socialFriendshipJpaEntity;
+        var s = QSocialSettingsJpaEntity.socialSettingsJpaEntity;
+        query.delete(r)
+                .where(r.id.requesterId.eq(me.value()).or(r.id.addresseeId.eq(me.value())))
+                .execute();
+        query.delete(f)
+                .where(f.id.userLow.eq(me.value()).or(f.id.userHigh.eq(me.value())))
+                .execute();
+        query.delete(s).where(s.userId.eq(me.value())).execute();
     }
 }
