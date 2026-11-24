@@ -322,4 +322,4 @@ M23 R28 uses the existing `notification → social` edge for `MessagesRedacted`:
 
 ## Application layout
 
-ADR-0040 separates application `service` beans, `dto` data carriers (including DAO return types), `enums`, `exception`, interface-only `port`/`repository`/`dao`, and `event`. The world-only `application.actor` engine keeps `WorldActor` as its sole public top-level type; its commands and settings live in `application.dto`. Root final `*Feature` constants classes are explicit exceptions.
+ADR-0040 separates application `service` beans, `dto` data carriers (including DAO return types), `enums`, `exception`, interface-only `port`/`repository`/`dao`, and `event`. The world-only `application.actor` engine keeps `WorldActor` as its sole public top-level type; its commands and settings live in `application.dto`. ADR-0042 removed the root `*Feature` constants allowance.
