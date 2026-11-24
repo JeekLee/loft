@@ -181,7 +181,7 @@ class PlaybackRequestsTest {
         });
         PlaybackPushes pushes = mock(PlaybackPushes.class);
         when(pushes.messages()).thenReturn(new PlaybackMessages("loft", "1"));
-        return new PlaybackRequests(world, engine, pushes);
+        return TestRealtimeBeans.playbackRequests(world, engine, pushes);
     }
 
     private static WebSocketSession socket() {

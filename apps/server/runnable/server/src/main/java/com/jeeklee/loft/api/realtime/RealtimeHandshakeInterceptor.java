@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpSession;
 import java.security.Principal;
 import java.util.Map;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
@@ -39,19 +40,13 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
  * onboarded {@link UserId}, and it is the only place that writes the session attributes.
  */
 @Component
+@RequiredArgsConstructor
 public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
 
     private final UserRepository users;
     private final AuthenticationEntryPoint entryPoint;
     private final AccessDeniedHandler accessDeniedHandler;
     private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
-
-    public RealtimeHandshakeInterceptor(
-            UserRepository users, AuthenticationEntryPoint entryPoint, AccessDeniedHandler accessDeniedHandler) {
-        this.users = users;
-        this.entryPoint = entryPoint;
-        this.accessDeniedHandler = accessDeniedHandler;
-    }
 
     @Override
     public boolean beforeHandshake(

@@ -6,6 +6,7 @@ import com.jeeklee.loft.moderation.application.port.ReportContextSource;
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
 import java.time.Clock;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,13 +15,10 @@ import org.springframework.stereotype.Component;
  * @Primary} {@link ReportContextSource} there that adds it ({@link ReportContext#withLocation}).
  */
 @Component
+@RequiredArgsConstructor
 class SnapshotReportContextSource implements ReportContextSource {
 
     private final Clock clock;
-
-    SnapshotReportContextSource(Clock clock) {
-        this.clock = clock;
-    }
 
     @Override
     public ReportContext capture(MemberId reporter, Member target) {

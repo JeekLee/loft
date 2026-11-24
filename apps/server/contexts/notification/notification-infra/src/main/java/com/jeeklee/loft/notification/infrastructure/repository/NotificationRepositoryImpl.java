@@ -10,19 +10,15 @@ import com.jeeklee.loft.notification.infrastructure.repository.jpa.JpaNotificati
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class NotificationRepositoryImpl implements NotificationRepository {
     private final JpaNotificationRepository jpa;
     private final EntityManager em;
     private final NotificationEntityMapper mapper;
-
-    NotificationRepositoryImpl(JpaNotificationRepository jpa, EntityManager em, NotificationEntityMapper mapper) {
-        this.jpa = jpa;
-        this.em = em;
-        this.mapper = mapper;
-    }
 
     @Override
     public boolean insertIfAbsent(Notification n) {

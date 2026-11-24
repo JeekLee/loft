@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.security.Principal;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -26,15 +27,11 @@ import org.springframework.web.multipart.MultipartFile;
 /** {@code /api/uploads/**} and {@code /api/me/uploads}. */
 @Slf4j
 @RestController
+@RequiredArgsConstructor
 public class UploadController implements UploadApi {
 
     private final TrackService uploads;
     private final TrackQueries queries;
-
-    public UploadController(TrackService uploads, TrackQueries queries) {
-        this.uploads = uploads;
-        this.queries = queries;
-    }
 
     @Override
     public ResponseEntity<UploadResponse> createUpload(

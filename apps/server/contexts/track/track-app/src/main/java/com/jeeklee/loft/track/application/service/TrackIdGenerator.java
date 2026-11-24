@@ -1,15 +1,15 @@
 package com.jeeklee.loft.track.application.service;
 
 import com.jeeklee.loft.track.domain.model.track.TrackId;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /** New {@link TrackId}s as UUID v7 (RFC 9562): 48-bit Unix millis from the clock, then random bits. */
-@Component
+@Service
+@RequiredArgsConstructor
 public class TrackIdGenerator {
 
     private static final long VERSION_7 = 0x7000L;
@@ -18,17 +18,9 @@ public class TrackIdGenerator {
     private static final long RAND_B_MASK = 0x3FFF_FFFF_FFFF_FFFFL;
 
     private final Clock clock;
+
+    @org.springframework.beans.factory.annotation.Qualifier("trackIdGeneratorRandom")
     private final RandomGenerator random;
-
-    @Autowired
-    public TrackIdGenerator(Clock clock) {
-        this(clock, new SecureRandom());
-    }
-
-    public TrackIdGenerator(Clock clock, RandomGenerator random) {
-        this.clock = clock;
-        this.random = random;
-    }
 
     /** A fresh cover token (16 lowercase hex digits) for a cover's never-reused object key. */
     public String nextCoverToken() {

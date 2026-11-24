@@ -248,7 +248,7 @@ class QueueServiceIT {
     private void insertItems(ChannelId channel, int n) {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             var stored = repository.lock(channel);
-            ItemIdGenerator ids = new ItemIdGenerator(clock);
+            ItemIdGenerator ids = new ItemIdGenerator(clock, new java.security.SecureRandom());
             for (int i = 0; i < n; i++) {
                 stored = stored.add(
                         new QueueItem(
@@ -320,7 +320,7 @@ class QueueServiceIT {
                     return () -> {};
                 }
             };
-            engine = new PlaybackEngine(
+            engine = com.jeeklee.loft.playback.application.service.TestPlaybackEngines.create(
                     repository, audience, uploads, (channel, state) -> {}, scheduler, clock, channelTransactions);
             queue = new QueueService(
                     engine,
@@ -329,7 +329,7 @@ class QueueServiceIT {
                     uploads,
                     url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
                             "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
-                    new ItemIdGenerator(clock),
+                    new ItemIdGenerator(clock, new java.security.SecureRandom()),
                     clock);
         }
 

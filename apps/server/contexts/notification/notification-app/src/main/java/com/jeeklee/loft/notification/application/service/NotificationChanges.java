@@ -3,11 +3,13 @@ package com.jeeklee.loft.notification.application.service;
 import java.util.*;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.IntStream;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.*;
 
 /** One after-commit delivery per recipient per transaction; rollback discards the entire batch. */
-@Component
+@Service
+@RequiredArgsConstructor
 public class NotificationChanges {
     private static final System.Logger LOG = System.getLogger(NotificationChanges.class.getName());
     private final Object key = new Object();
@@ -15,10 +17,6 @@ public class NotificationChanges {
     private final List<ReentrantLock> deliveryLocks =
             IntStream.range(0, 256).mapToObj(ignored -> new ReentrantLock()).toList();
     private final NotificationChangesTransactions transactions;
-
-    public NotificationChanges(NotificationChangesTransactions transactions) {
-        this.transactions = transactions;
-    }
 
     public void changed(UUID recipient, Collection<String> ids) {
         if (!TransactionSynchronizationManager.isActualTransactionActive())

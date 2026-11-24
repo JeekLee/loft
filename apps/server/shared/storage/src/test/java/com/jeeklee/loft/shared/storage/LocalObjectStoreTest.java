@@ -36,7 +36,11 @@ class LocalObjectStoreTest {
 
     @Test
     void smallDoorImagesRoundTripAndReadsAreBounded() throws IOException {
-        var store = new LocalObjectStore(root, "secret".getBytes(StandardCharsets.UTF_8), clock);
+        var store = new LocalObjectStore(
+                root.toAbsolutePath().normalize(),
+                new javax.crypto.spec.SecretKeySpec(
+                        "secret".getBytes(StandardCharsets.UTF_8).clone(), "HmacSHA256"),
+                clock);
         String key = "door-photos/0190a000-0000-7000-8000-000000000001/7.png";
         store.put(key, file("PNG bytes"), "image/png");
         assertThat(store.read(key)).isEqualTo("PNG bytes".getBytes(StandardCharsets.UTF_8));
@@ -52,7 +56,11 @@ class LocalObjectStoreTest {
 
     @Test
     void storesReadsAndSignsObjects() throws IOException {
-        LocalObjectStore store = new LocalObjectStore(root, "secret-one".getBytes(StandardCharsets.UTF_8), clock);
+        LocalObjectStore store = new LocalObjectStore(
+                root.toAbsolutePath().normalize(),
+                new javax.crypto.spec.SecretKeySpec(
+                        "secret-one".getBytes(StandardCharsets.UTF_8).clone(), "HmacSHA256"),
+                clock);
         store.put(KEY, file("mp3 bytes"), "audio/mpeg");
 
         ReadUrl url = store.readUrl(KEY, Duration.ofHours(1));
@@ -68,7 +76,11 @@ class LocalObjectStoreTest {
 
     @Test
     void anExpiredUrlIsForbidden() throws IOException {
-        LocalObjectStore store = new LocalObjectStore(root, "secret-one".getBytes(StandardCharsets.UTF_8), clock);
+        LocalObjectStore store = new LocalObjectStore(
+                root.toAbsolutePath().normalize(),
+                new javax.crypto.spec.SecretKeySpec(
+                        "secret-one".getBytes(StandardCharsets.UTF_8).clone(), "HmacSHA256"),
+                clock);
         store.put(KEY, file("x"), "audio/mpeg");
         Map<String, String> query =
                 query(store.readUrl(KEY, Duration.ofHours(1)).uri());
@@ -82,7 +94,11 @@ class LocalObjectStoreTest {
 
     @Test
     void aForgedOrMovedSignatureIsForbidden() throws IOException {
-        LocalObjectStore store = new LocalObjectStore(root, "secret-one".getBytes(StandardCharsets.UTF_8), clock);
+        LocalObjectStore store = new LocalObjectStore(
+                root.toAbsolutePath().normalize(),
+                new javax.crypto.spec.SecretKeySpec(
+                        "secret-one".getBytes(StandardCharsets.UTF_8).clone(), "HmacSHA256"),
+                clock);
         store.put(KEY, file("x"), "audio/mpeg");
         Map<String, String> query =
                 query(store.readUrl(KEY, Duration.ofHours(1)).uri());
@@ -93,13 +109,21 @@ class LocalObjectStoreTest {
         assertForbidden(() -> store.open(KEY.replace("01.mp3", "02.mp3"), exp, query.get("sig")));
         assertForbidden(() -> store.open(KEY, exp, ""));
         // Another boot's secret signs differently.
-        LocalObjectStore other = new LocalObjectStore(root, "secret-two".getBytes(StandardCharsets.UTF_8), clock);
+        LocalObjectStore other = new LocalObjectStore(
+                root.toAbsolutePath().normalize(),
+                new javax.crypto.spec.SecretKeySpec(
+                        "secret-two".getBytes(StandardCharsets.UTF_8).clone(), "HmacSHA256"),
+                clock);
         assertForbidden(() -> other.open(KEY, exp, query.get("sig")));
     }
 
     @Test
     void keysOutsideTheStoreAreRefused() throws IOException {
-        LocalObjectStore store = new LocalObjectStore(root, "s".getBytes(StandardCharsets.UTF_8), clock);
+        LocalObjectStore store = new LocalObjectStore(
+                root.toAbsolutePath().normalize(),
+                new javax.crypto.spec.SecretKeySpec(
+                        "s".getBytes(StandardCharsets.UTF_8).clone(), "HmacSHA256"),
+                clock);
 
         assertThatThrownBy(() -> store.put("../escape.mp3", file("x"), "audio/mpeg"))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -115,7 +139,11 @@ class LocalObjectStoreTest {
 
     @Test
     void deleteIsIdempotentAndAMissingObjectIsEmpty() throws IOException {
-        LocalObjectStore store = new LocalObjectStore(root, "s".getBytes(StandardCharsets.UTF_8), clock);
+        LocalObjectStore store = new LocalObjectStore(
+                root.toAbsolutePath().normalize(),
+                new javax.crypto.spec.SecretKeySpec(
+                        "s".getBytes(StandardCharsets.UTF_8).clone(), "HmacSHA256"),
+                clock);
         store.put(COVER, file("png"), "image/png");
         Map<String, String> query =
                 query(store.readUrl(COVER, Duration.ofHours(1)).uri());

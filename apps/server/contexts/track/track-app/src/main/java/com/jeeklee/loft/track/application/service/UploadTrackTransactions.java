@@ -15,6 +15,7 @@ import com.jeeklee.loft.track.domain.model.track.TrackTitle;
 import com.jeeklee.loft.track.domain.model.track.UploadTrack;
 import java.time.Clock;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -23,19 +24,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Short upload database steps; called through the injected proxy by TrackService. */
 @Service
+@RequiredArgsConstructor
 public class UploadTrackTransactions {
     private final TrackRepository uploads;
     private final TrackWriteJournal journal;
     private final ApplicationEventPublisher events;
     private final Clock clock;
-
-    public UploadTrackTransactions(
-            TrackRepository uploads, TrackWriteJournal journal, ApplicationEventPublisher events, Clock clock) {
-        this.uploads = uploads;
-        this.journal = journal;
-        this.events = events;
-        this.clock = clock;
-    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @AdvisoryLock(namespace = LockNamespace.UPLOAD_OWNER, key = "#owner.value()")

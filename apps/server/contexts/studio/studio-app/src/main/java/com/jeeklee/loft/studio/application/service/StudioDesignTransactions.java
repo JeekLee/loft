@@ -14,22 +14,18 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class StudioDesignTransactions {
     private final StudioRepository studios;
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final Map<StudioId, Instant> changedAt = new HashMap<>();
-
-    public StudioDesignTransactions(StudioRepository studios, ApplicationEventPublisher events, Clock clock) {
-        this.studios = studios;
-        this.events = events;
-        this.clock = clock;
-    }
 
     @Transactional
     public StudioDesign change(MemberId owner, StudioDesign design) {

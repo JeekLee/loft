@@ -9,15 +9,13 @@ import com.jeeklee.loft.studio.domain.model.studio.Studio;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 class StudioFriendStudios implements FriendStudios {
     private final StudioQueries studios;
-
-    StudioFriendStudios(StudioQueries studios) {
-        this.studios = studios;
-    }
 
     public Optional<Studio> allocated(UserId owner) {
         return studios.ownedActive(new MemberId(owner.toString()))

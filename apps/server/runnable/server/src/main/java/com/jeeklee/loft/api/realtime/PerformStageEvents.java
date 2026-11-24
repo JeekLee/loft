@@ -11,8 +11,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
@@ -31,7 +31,8 @@ import org.springframework.stereotype.Component;
  * 5 s); calls after that are dropped. Whatever is lost there is ended by the notification boot sweep.
  */
 @Component
-class PerformStageEvents implements SmartLifecycle, DisposableBean {
+@RequiredArgsConstructor
+class PerformStageEvents implements org.springframework.beans.factory.InitializingBean, SmartLifecycle, DisposableBean {
     /** Stops after the web server ({@code DEFAULT_PHASE - 2048}), before the world feed/runtime (-4000/-4096). */
     static final int PHASE = SmartLifecycle.DEFAULT_PHASE - 3000;
 
@@ -39,6 +40,7 @@ class PerformStageEvents implements SmartLifecycle, DisposableBean {
     private static final System.Logger LOG = System.getLogger(PerformStageEvents.class.getName());
 
     private final ApplicationEventPublisher events;
+    private final WorldRuntime world;
     private final Clock clock;
     private volatile boolean running;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(task -> {
@@ -46,17 +48,6 @@ class PerformStageEvents implements SmartLifecycle, DisposableBean {
         thread.setDaemon(true);
         return thread;
     });
-
-    @Autowired
-    PerformStageEvents(WorldRuntime world, ApplicationEventPublisher events, Clock clock) {
-        this(events, clock);
-        world.onStageChange(this::changed);
-    }
-
-    PerformStageEvents(ApplicationEventPublisher events, Clock clock) {
-        this.events = events;
-        this.clock = clock;
-    }
 
     /** A stage began or ended in the world. Actor thread: enqueue only. */
     void changed(StageChange change) {
@@ -128,5 +119,10 @@ class PerformStageEvents implements SmartLifecycle, DisposableBean {
     @Override
     public void destroy() {
         close();
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        world.onStageChange(this::changed);
     }
 }

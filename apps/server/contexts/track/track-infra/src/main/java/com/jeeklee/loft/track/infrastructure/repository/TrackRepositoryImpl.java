@@ -16,30 +16,19 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /** JPA adapter for {@link TrackRepository} over the joined upload tables and {@code loft.storage_object_removals}. */
 @Repository
+@RequiredArgsConstructor
 class TrackRepositoryImpl implements TrackRepository {
 
-    private final ObjectRemovalQueue removals;
     private final JpaTrackRepository jpa;
     private final EntityManager entityManager;
+    private final ObjectRemovalQueue removals;
     private final JpaLibraryOwnerRepository owners;
     private final TrackAccounts accounts;
-
-    TrackRepositoryImpl(
-            JpaTrackRepository jpa,
-            EntityManager entityManager,
-            ObjectRemovalQueue removals,
-            JpaLibraryOwnerRepository owners,
-            TrackAccounts accounts) {
-        this.owners = owners;
-        this.accounts = accounts;
-        this.removals = removals;
-        this.jpa = jpa;
-        this.entityManager = entityManager;
-    }
 
     @Override
     public long usedBytes(MemberId owner) {

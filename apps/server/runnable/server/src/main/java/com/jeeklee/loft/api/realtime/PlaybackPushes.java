@@ -7,6 +7,7 @@ import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.world.application.dto.AudienceSpace;
 import com.jeeklee.loft.world.application.dto.RoomId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -20,16 +21,11 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class PlaybackPushes implements PlaybackPublisher {
 
     private final WorldRuntime world;
     private final PlaybackMessages messages;
-
-    public PlaybackPushes(WorldRuntime world) {
-        this.world = world;
-        this.messages = new PlaybackMessages(
-                world.worldId(), world.audience().hallFloor().value());
-    }
 
     @Override
     public void publish(ChannelId channel, PlaybackStateView state) {

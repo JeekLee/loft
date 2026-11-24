@@ -16,10 +16,12 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** Reads of the upload library: my uploads, one upload, its media URLs. */
 @Service
+@RequiredArgsConstructor
 public class TrackQueries {
 
     /** How long a media read URL lives (ruling R8: 1 hour). */
@@ -27,11 +29,6 @@ public class TrackQueries {
 
     private final TrackRepository uploads;
     private final TrackFiles objects;
-
-    public TrackQueries(TrackRepository uploads, TrackFiles objects) {
-        this.uploads = uploads;
-        this.objects = objects;
-    }
 
     /** {@code owner}'s uploads, newest first, and their storage use. */
     public MyTracks mine(MemberId owner) {

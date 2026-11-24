@@ -6,16 +6,14 @@ import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /** Friends and blocks through social's public query (M22 R17b): no social tables. */
 @Component
+@RequiredArgsConstructor
 class SocialNotificationFriends implements NotificationFriends {
     private final FriendQueries friends;
-
-    SocialNotificationFriends(FriendQueries friends) {
-        this.friends = friends;
-    }
 
     @Override
     public Set<UUID> friendsOf(UUID user) {

@@ -6,6 +6,7 @@ import com.jeeklee.loft.playback.application.port.PlaybackMembers.Member;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -15,13 +16,10 @@ import org.springframework.stereotype.Service;
  * login).
  */
 @Service
+@RequiredArgsConstructor
 public class PlaybackActors {
 
     private final PlaybackMembers members;
-
-    public PlaybackActors(PlaybackMembers members) {
-        this.members = members;
-    }
 
     /** {@code COM-401} when the account is gone (deleted while the session lived). */
     public Actor actor(MemberId id, boolean sessionAdmin) {

@@ -1,6 +1,7 @@
 package com.jeeklee.loft.social.application.service;
 
 import java.time.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -8,17 +9,13 @@ import org.springframework.stereotype.Service;
  * batched transactions with a per-run cap. Reads already hide them, so nothing is pushed.
  */
 @Service
+@RequiredArgsConstructor
 public class MessageRetention {
     private static final System.Logger LOG = System.getLogger(MessageRetention.class.getName());
     static final int BATCH_SIZE = 500;
     static final int MAX_BATCHES = 200;
     private final MessageRetentionTransactions transactions;
     private final Clock clock;
-
-    public MessageRetention(MessageRetentionTransactions transactions, Clock clock) {
-        this.transactions = transactions;
-        this.clock = clock;
-    }
 
     public record Result(int messages, int conversations, int batches) {}
 

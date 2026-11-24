@@ -4,10 +4,12 @@ import com.jeeklee.loft.identity.application.port.RandomPort;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import java.time.Clock;
 import java.util.UUID;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /** New {@link UserId}s as UUID v7 (RFC 9562): 48-bit Unix millis from the clock, then random bits. */
-@Component
+@Service
+@RequiredArgsConstructor
 public class UserIdGenerator {
 
     private static final long VERSION_7 = 0x7000L;
@@ -17,11 +19,6 @@ public class UserIdGenerator {
 
     private final Clock clock;
     private final RandomPort random;
-
-    public UserIdGenerator(Clock clock, RandomPort random) {
-        this.clock = clock;
-        this.random = random;
-    }
 
     public UserId next() {
         long millis = clock.millis();

@@ -3,18 +3,15 @@ package com.jeeklee.loft.studio.application.service;
 import com.jeeklee.loft.shared.exception.*;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 @Service
+@RequiredArgsConstructor
 public class StudioEaselQueries {
     private final StudioInfoQueries studios;
     private final StudioAnnouncementService announcements;
-
-    public StudioEaselQueries(StudioInfoQueries studios, StudioAnnouncementService announcements) {
-        this.studios = studios;
-        this.announcements = announcements;
-    }
 
     public record Easel(StudioAdminQueries.ActiveStudio active, StudioAnnouncementService.Visitor announcements) {}
 

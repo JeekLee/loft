@@ -1,19 +1,16 @@
 package com.jeeklee.loft.studio.application.service;
 
 import java.time.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class StudioEventRetention {
     private final StudioEventRetentionTransactions transactions;
-    private final Clock clock;
 
-    public StudioEventRetention(
-            StudioEventRetentionTransactions transactions,
-            @org.springframework.beans.factory.annotation.Qualifier("studioEventClock") Clock clock) {
-        this.transactions = transactions;
-        this.clock = clock;
-    }
+    @org.springframework.beans.factory.annotation.Qualifier("studioEventClock")
+    private final Clock clock;
 
     public int purge() {
         var cutoff = clock.instant().minus(Duration.ofDays(90));

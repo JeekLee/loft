@@ -1,6 +1,7 @@
 package com.jeeklee.loft.notification.infrastructure.scheduler;
 
 import com.jeeklee.loft.notification.application.service.FriendPerformAlerts;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
@@ -9,14 +10,11 @@ import org.springframework.stereotype.Component;
  * the web server opens (a lower lifecycle phase), so no new perform can start before the sweep and be ended by it.
  */
 @Component
+@RequiredArgsConstructor
 class PerformAlertBootSweep implements SmartLifecycle {
     private static final System.Logger LOG = System.getLogger(PerformAlertBootSweep.class.getName());
     private final FriendPerformAlerts alerts;
     private volatile boolean running;
-
-    PerformAlertBootSweep(FriendPerformAlerts alerts) {
-        this.alerts = alerts;
-    }
 
     @Override
     public void start() {

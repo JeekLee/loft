@@ -7,15 +7,13 @@ import com.jeeklee.loft.notification.domain.model.notification.Notification;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
 import java.util.*;
 import java.util.stream.Collectors;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
-@Component
+@Service
+@RequiredArgsConstructor
 public class NotificationViews {
     private final NotificationMembers members;
-
-    public NotificationViews(NotificationMembers members) {
-        this.members = members;
-    }
 
     public List<NotificationItem> items(List<Notification> items) {
         Set<UUID> ids = items.stream()

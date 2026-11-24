@@ -7,9 +7,11 @@ import com.jeeklee.loft.world.application.port.StudioBans;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.time.Instant;
 import java.util.concurrent.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class StudioBanAdapter implements StudioBans, AutoCloseable {
     private static final System.Logger LOG = System.getLogger(StudioBanAdapter.class.getName());
     private final StudioBanService service;
@@ -25,10 +27,6 @@ public class StudioBanAdapter implements StudioBans, AutoCloseable {
                 return t;
             },
             new ThreadPoolExecutor.AbortPolicy());
-
-    public StudioBanAdapter(StudioBanService service) {
-        this.service = service;
-    }
 
     public CompletionStage<Instant> ban(String studioId, ParticipantId target, int minutes) {
         try {

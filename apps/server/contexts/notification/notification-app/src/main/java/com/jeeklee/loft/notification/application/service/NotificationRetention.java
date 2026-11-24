@@ -3,21 +3,18 @@ package com.jeeklee.loft.notification.application.service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** Expired history is already invisible: purge only notification rows, without studio locks or delivery events. */
 @Service
+@RequiredArgsConstructor
 public class NotificationRetention {
     private static final System.Logger LOG = System.getLogger(NotificationRetention.class.getName());
     static final int BATCH_SIZE = 500;
     static final int MAX_BATCHES = 200;
     private final NotificationRetentionTransactions transactions;
     private final Clock clock;
-
-    public NotificationRetention(NotificationRetentionTransactions transactions, Clock clock) {
-        this.transactions = transactions;
-        this.clock = clock;
-    }
 
     public record Result(int deleted, int batches) {}
 

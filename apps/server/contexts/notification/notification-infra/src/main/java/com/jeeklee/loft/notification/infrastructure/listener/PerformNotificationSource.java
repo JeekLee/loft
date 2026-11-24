@@ -3,6 +3,7 @@ package com.jeeklee.loft.notification.infrastructure.listener;
 import com.jeeklee.loft.notification.application.service.FriendPerformAlerts;
 import com.jeeklee.loft.playback.application.event.PerformEnded;
 import com.jeeklee.loft.playback.application.event.PerformStarted;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -11,13 +12,10 @@ import org.springframework.stereotype.Component;
  * outside any transaction and outside the channel lock; each runs in its own transaction and pushes after commit.
  */
 @Component
+@RequiredArgsConstructor
 class PerformNotificationSource {
     private static final System.Logger LOG = System.getLogger(PerformNotificationSource.class.getName());
     private final FriendPerformAlerts alerts;
-
-    PerformNotificationSource(FriendPerformAlerts alerts) {
-        this.alerts = alerts;
-    }
 
     @EventListener
     public void started(PerformStarted e) {

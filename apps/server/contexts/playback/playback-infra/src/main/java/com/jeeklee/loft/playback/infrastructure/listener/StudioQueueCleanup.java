@@ -5,6 +5,7 @@ import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.studio.application.event.StudioReturned;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -16,15 +17,12 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * use case that already committed; {@code StudioChannelReconciler} clears the leftover queue on its next run (TD-024).
  */
 @Component
+@RequiredArgsConstructor
 class StudioQueueCleanup {
 
     private static final System.Logger LOG = System.getLogger(StudioQueueCleanup.class.getName());
 
     private final QueueService queues;
-
-    StudioQueueCleanup(QueueService queues) {
-        this.queues = queues;
-    }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(StudioRevoked event) {

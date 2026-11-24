@@ -36,6 +36,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
  * (ADR-0003).
  */
 @Service
+@RequiredArgsConstructor
 public class StudioAllocationService {
 
     private final StudioRepository studios;
@@ -63,35 +65,6 @@ public class StudioAllocationService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final StudioAllocationTransactions transactions;
-
-    public StudioAllocationService(
-            StudioRepository studios,
-            StudioAnnouncementService announcements,
-            StudioDoorService doors,
-            StudioRegularsService regulars,
-            StudioBanService bans,
-            StudioApplicationRepository applications,
-            StudioFloorRepository floors,
-            PasswordHasher hasher,
-            StudioMembers members,
-            StudioIdGenerator ids,
-            ApplicationEventPublisher events,
-            Clock clock,
-            StudioAllocationTransactions transactions) {
-        this.studios = studios;
-        this.announcements = announcements;
-        this.doors = doors;
-        this.regulars = regulars;
-        this.bans = bans;
-        this.applications = applications;
-        this.floors = floors;
-        this.hasher = hasher;
-        this.members = members;
-        this.ids = ids;
-        this.events = events;
-        this.clock = clock;
-        this.transactions = transactions;
-    }
 
     /**
      * Approves a pending application: allocates the lowest free slot of the lowest floor (a new floor when every

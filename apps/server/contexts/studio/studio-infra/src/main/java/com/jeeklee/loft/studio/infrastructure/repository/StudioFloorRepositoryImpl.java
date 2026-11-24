@@ -6,6 +6,7 @@ import com.jeeklee.loft.studio.infrastructure.entity.StudioFloorJpaEntity;
 import com.jeeklee.loft.studio.infrastructure.repository.jpa.JpaStudioFloorRepository;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,13 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
  * is a new statement and sees what the previous holder committed.
  */
 @Repository
+@RequiredArgsConstructor
 class StudioFloorRepositoryImpl implements StudioFloorRepository {
 
     private final JpaStudioFloorRepository jpa;
-
-    StudioFloorRepositoryImpl(JpaStudioFloorRepository jpa) {
-        this.jpa = jpa;
-    }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)

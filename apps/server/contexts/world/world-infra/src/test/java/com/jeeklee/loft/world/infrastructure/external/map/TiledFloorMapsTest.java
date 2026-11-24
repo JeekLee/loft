@@ -12,7 +12,7 @@ class TiledFloorMapsTest {
 
     @Test
     void loads_every_design_and_fails_startup_when_one_is_missing() {
-        WorldMaps maps = new TiledFloorMaps().load();
+        WorldMaps maps = new TiledFloorMaps(TiledFloorMaps.class.getClassLoader()).load();
         for (String design : java.util.List.of("default", "listening", "recording", "vinyl", "live")) {
             assertThat(maps.studio(design).info().mapId())
                     .isEqualTo(design.equals("default") ? "studio" : "studio-" + design);
@@ -31,7 +31,7 @@ class TiledFloorMapsTest {
 
     @Test
     void theWorldHasTheHallTheFloorTemplateAndTheStudio() {
-        WorldMaps maps = new TiledFloorMaps().load();
+        WorldMaps maps = new TiledFloorMaps(TiledFloorMaps.class.getClassLoader()).load();
 
         // R2: floor "1" = hall-1f; floors 2 and up are instances of floor-template (the actor relabels them).
         assertThat(maps.hall().info()).isEqualTo(new FloorInfo(new FloorId("1"), 1, "hall-1f"));

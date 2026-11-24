@@ -427,3 +427,8 @@ See [ADR-0039](adr/0039-track-bounded-context.md).
 ## Application packages (ADR-0040)
 
 `application.service` contains Spring beans and package-private helpers; data carriers and sealed result families use `application.dto`, app enums use `application.enums`, and app exceptions use `application.exception`. `port`, `repository` and `dao` contain interfaces; events stay in `event`. World alone retains its actor engine in `application.actor` with only `WorldActor` public. Root final `*Feature` constants classes retain private constructors.
+
+
+## Bean style (ADR-0041)
+
+Application service beans use `@Service`; constructor dependencies are `private final` fields with `@RequiredArgsConstructor`. Main code must not use `@Autowired`, setter/field injection or test-seam constructors. Factories supply derived dependencies; lifecycle hooks register callbacks after injection. `Qualifier` and `Value` are copied to Lombok constructor parameters. Keep feature conditions and proxy boundaries. Named exceptions and rule boundaries are maintained in the [architecture exceptions register](ARCHITECTURE_EXCEPTIONS.md).

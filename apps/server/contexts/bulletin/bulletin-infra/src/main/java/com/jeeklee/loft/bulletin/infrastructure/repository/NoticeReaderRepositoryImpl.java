@@ -4,15 +4,13 @@ import com.jeeklee.loft.bulletin.application.repository.NoticeReaderRepository;
 import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import com.jeeklee.loft.bulletin.domain.model.reader.NoticeReader;
 import com.jeeklee.loft.bulletin.infrastructure.repository.jpa.JpaNoticeReaderRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class NoticeReaderRepositoryImpl implements NoticeReaderRepository {
     private final JpaNoticeReaderRepository jpa;
-
-    NoticeReaderRepositoryImpl(JpaNoticeReaderRepository jpa) {
-        this.jpa = jpa;
-    }
 
     @Override
     public void save(NoticeReader reader) {

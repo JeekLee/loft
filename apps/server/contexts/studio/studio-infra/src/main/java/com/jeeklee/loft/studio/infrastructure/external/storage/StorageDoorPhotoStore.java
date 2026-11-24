@@ -2,15 +2,13 @@ package com.jeeklee.loft.studio.infrastructure.external.storage;
 
 import com.jeeklee.loft.shared.storage.ImageObjects;
 import com.jeeklee.loft.studio.application.port.DoorPhotoStore;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 class StorageDoorPhotoStore implements DoorPhotoStore {
     private final ImageObjects images;
-
-    StorageDoorPhotoStore(ImageObjects images) {
-        this.images = images;
-    }
 
     public void put(String key, byte[] png) {
         images.put(key, png, "image/png");

@@ -13,9 +13,11 @@ class WorldVoiceDirectoryTest {
 
     static final String LUNA = "01890a5d-ac96-774b-bcce-b302099a8057";
 
-    final WorldVoiceDirectory directory = new WorldVoiceDirectory(participant -> Optional.ofNullable(
-            Map.of(new ParticipantId(LUNA), new Profile("루나", "0427", new Appearance("s", "h", "c", "o", "a")))
-                    .get(participant)));
+    final WorldVoiceDirectory directory = new WorldVoiceDirectory(
+            participant -> Optional.ofNullable(
+                    Map.of(new ParticipantId(LUNA), new Profile("루나", "0427", new Appearance("s", "h", "c", "o", "a")))
+                            .get(participant)),
+            com.jeeklee.loft.world.application.dto.WorldSettings.defaults().worldId());
 
     @Test
     void theWorldIsTheOneTheActorRuns() {

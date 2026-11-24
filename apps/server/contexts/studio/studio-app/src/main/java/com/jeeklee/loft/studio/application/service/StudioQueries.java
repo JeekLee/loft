@@ -13,12 +13,14 @@ import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Read-only studio views: the world's directory, the floors, a user's own state, the admin lists. */
 @Service
 @Transactional(readOnly = true)
+@RequiredArgsConstructor
 public class StudioQueries {
 
     private StudioView view(Studio studio) {
@@ -28,13 +30,6 @@ public class StudioQueries {
     private final StudioRepository studios;
     private final StudioApplicationRepository applications;
     private final StudioFloorRepository floors;
-
-    public StudioQueries(
-            StudioRepository studios, StudioApplicationRepository applications, StudioFloorRepository floors) {
-        this.studios = studios;
-        this.applications = applications;
-        this.floors = floors;
-    }
 
     /** The active studio allocated to this member, if any. */
     public Optional<StudioView> ownedActive(MemberId member) {

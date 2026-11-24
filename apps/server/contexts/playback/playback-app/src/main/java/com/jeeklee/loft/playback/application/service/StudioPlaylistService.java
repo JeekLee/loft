@@ -23,11 +23,13 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /** A studio's persistent default lane; external metadata is resolved before acquiring the channel lock. */
 @Service
+@RequiredArgsConstructor
 public class StudioPlaylistService {
     private final PlaybackEngine engine;
     private final StudioDirectoryView studios;
@@ -36,23 +38,6 @@ public class StudioPlaylistService {
     private final SoundCloudMetadata soundcloud;
     private final ItemIdGenerator ids;
     private final Clock clock;
-
-    public StudioPlaylistService(
-            PlaybackEngine engine,
-            StudioDirectoryView studios,
-            ChannelAudience audience,
-            UploadLookup uploads,
-            SoundCloudMetadata soundcloud,
-            ItemIdGenerator ids,
-            Clock clock) {
-        this.engine = engine;
-        this.studios = studios;
-        this.audience = audience;
-        this.uploads = uploads;
-        this.soundcloud = soundcloud;
-        this.ids = ids;
-        this.clock = clock;
-    }
 
     public record Playlist(
             String studioId,

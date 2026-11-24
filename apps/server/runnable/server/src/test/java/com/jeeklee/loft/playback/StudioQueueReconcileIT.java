@@ -136,7 +136,7 @@ class StudioQueueReconcileIT {
     private void insertItems(ChannelId channel, int n) {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             var stored = repository.lock(channel);
-            ItemIdGenerator ids = new ItemIdGenerator(clock);
+            ItemIdGenerator ids = new ItemIdGenerator(clock, new java.security.SecureRandom());
             for (int i = 0; i < n; i++) {
                 stored = stored.add(
                         new QueueItem(

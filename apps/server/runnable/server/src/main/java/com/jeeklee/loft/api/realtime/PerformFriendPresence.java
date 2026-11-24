@@ -4,6 +4,7 @@ import com.jeeklee.loft.playback.application.event.PerformEnded;
 import com.jeeklee.loft.playback.application.event.PerformStarted;
 import com.jeeklee.loft.social.application.service.SocialService;
 import com.jeeklee.loft.social.domain.model.common.UserId;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -17,13 +18,10 @@ import org.springframework.stereotype.Component;
  * the multicast and skip the alert listeners, while a missed eviction only costs at most 5 s of a stale friends row.
  */
 @Component
+@RequiredArgsConstructor
 class PerformFriendPresence {
     private static final System.Logger LOG = System.getLogger(PerformFriendPresence.class.getName());
     private final SocialService social;
-
-    PerformFriendPresence(SocialService social) {
-        this.social = social;
-    }
 
     @EventListener
     @Order(Ordered.HIGHEST_PRECEDENCE)

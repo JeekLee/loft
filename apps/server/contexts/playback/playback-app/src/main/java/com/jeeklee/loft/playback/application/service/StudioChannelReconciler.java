@@ -4,6 +4,7 @@ import com.jeeklee.loft.playback.application.port.StudioDirectoryView;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Service;
  * only repeat idempotent clears.
  */
 @Service
+@RequiredArgsConstructor
 public class StudioChannelReconciler {
 
     static final int PAGE = 100;
@@ -36,13 +38,6 @@ public class StudioChannelReconciler {
     private final QueueService queues;
     private final PlaybackChannelTransactions transactions;
     private String resumeAfter = "";
-
-    public StudioChannelReconciler(
-            StudioDirectoryView studios, QueueService queues, PlaybackChannelTransactions transactions) {
-        this.studios = studios;
-        this.queues = queues;
-        this.transactions = transactions;
-    }
 
     /**
      * One bounded pass.

@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
@@ -41,6 +42,7 @@ import org.springframework.beans.factory.DisposableBean;
  * in that window fail at once instead of each waiting on IMDS behind the build lock (review P3 M2).
  */
 @Slf4j
+@RequiredArgsConstructor
 class SdkOciStorageClient implements OciStorageClient, DisposableBean {
 
     static final Duration REBUILD_AFTER = Duration.ofSeconds(30);
@@ -61,13 +63,6 @@ class SdkOciStorageClient implements OciStorageClient, DisposableBean {
     private @Nullable Clients clients;
     private @Nullable RuntimeException lastFailure;
     private @Nullable Instant lastFailureAt;
-
-    SdkOciStorageClient(String namespace, String bucket, Clock clock, ClientFactory factory) {
-        this.namespace = namespace;
-        this.bucket = bucket;
-        this.clock = clock;
-        this.factory = factory;
-    }
 
     /** The production factory for {@code region}: instance principal, {@link OciClientSettings} budgets. */
     static ClientFactory instancePrincipal(String region) {

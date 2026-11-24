@@ -102,7 +102,12 @@ class LiveKitRoomAdminTest {
     }
 
     private LiveKitRoomAdmin admin(java.util.concurrent.Executor executor, LiveKitRoomAdmin.RoomApi api) {
-        return new LiveKitRoomAdmin(api, executor, meters);
+        return new LiveKitRoomAdmin(
+                api,
+                executor,
+                LiveKitRoomAdmin.counter(meters, "removed"),
+                LiveKitRoomAdmin.counter(meters, "absent"),
+                LiveKitRoomAdmin.counter(meters, "failed"));
     }
 
     private static java.util.concurrent.Executor sameThread() {

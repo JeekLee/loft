@@ -1,10 +1,10 @@
 package com.jeeklee.loft.api.realtime;
 
-import java.time.Duration;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.SmartLifecycle;
@@ -22,19 +22,13 @@ import org.springframework.web.socket.WebSocketSession;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class RealtimeSessionSweep implements SmartLifecycle {
 
     private final RealtimeConnections connections;
     private final RealtimeLoginCheck loginCheck;
-    private final Duration interval;
+    private final RealtimeProperties properties;
     private @Nullable ScheduledExecutorService scheduler;
-
-    public RealtimeSessionSweep(
-            RealtimeConnections connections, RealtimeLoginCheck loginCheck, RealtimeProperties properties) {
-        this.connections = connections;
-        this.loginCheck = loginCheck;
-        this.interval = properties.sessionCheckInterval();
-    }
 
     /** Checks every open socket once and closes those whose login is gone. Returns how many it closed. */
     public int sweep() {
@@ -63,7 +57,7 @@ public class RealtimeSessionSweep implements SmartLifecycle {
             thread.setDaemon(true);
             return thread;
         });
-        long millis = interval.toMillis();
+        long millis = properties.sessionCheckInterval().toMillis();
         // Never completes normally; sweepQuietly keeps a throw from cancelling it. stop() shuts the executor down.
         ScheduledFuture<?> unused =
                 started.scheduleWithFixedDelay(this::sweepQuietly, millis, millis, TimeUnit.MILLISECONDS);

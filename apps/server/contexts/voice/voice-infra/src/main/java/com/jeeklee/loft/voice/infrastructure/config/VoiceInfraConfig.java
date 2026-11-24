@@ -43,12 +43,19 @@ public class VoiceInfraConfig {
         // HTTP logging off: the SDK's logger would print the Authorization header (a signed admin token).
         RoomServiceClient client =
                 RoomServiceClient.create(properties.serverApiUrl(), properties.apiKey(), properties.apiSecret(), false);
-        return new LiveKitRoomAdmin(LiveKitRoomAdmin.RoomApi.of(client), calls.executor(), meters);
+        return new LiveKitRoomAdmin(
+                LiveKitRoomAdmin.RoomApi.of(client),
+                calls.executor(),
+                LiveKitRoomAdmin.counter(meters, "removed"),
+                LiveKitRoomAdmin.counter(meters, "absent"),
+                LiveKitRoomAdmin.counter(meters, "failed"));
     }
 
     @Bean
     WorldVoiceDirectory worldVoiceDirectory(ParticipantProfiles profiles) {
-        return new WorldVoiceDirectory(profiles);
+        return new WorldVoiceDirectory(
+                profiles,
+                com.jeeklee.loft.world.application.dto.WorldSettings.defaults().worldId());
     }
 
     @Bean

@@ -9,21 +9,18 @@ import com.jeeklee.loft.moderation.infrastructure.mapper.ReportEntityMapper;
 import com.jeeklee.loft.moderation.infrastructure.repository.jpa.JpaReportRepository;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
 
 /** JPA adapter for {@link ReportRepository} and {@link ReportDao} over {@code loft.reports}. */
 @Repository
+@RequiredArgsConstructor
 class ReportRepositoryImpl implements ReportRepository, ReportDao {
 
     private final JpaReportRepository jpa;
     private final EntityManager entityManager;
-
-    ReportRepositoryImpl(JpaReportRepository jpa, EntityManager entityManager) {
-        this.jpa = jpa;
-        this.entityManager = entityManager;
-    }
 
     @Override
     public void add(Report report) {

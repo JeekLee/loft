@@ -3,6 +3,7 @@ package com.jeeklee.loft.studio.infrastructure.listener;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -14,12 +15,9 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * (TD-015).
  */
 @Component
+@RequiredArgsConstructor
 class StudioOwnerDeletionCleanup {
     private final StudioAllocationService allocation;
-
-    StudioOwnerDeletionCleanup(StudioAllocationService allocation) {
-        this.allocation = allocation;
-    }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void deleted(UserDeletedEvent event) {

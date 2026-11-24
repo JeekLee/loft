@@ -12,6 +12,7 @@ import com.jeeklee.loft.track.domain.model.track.*;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -19,16 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Collection transactions serialize by owner, while uploads create their bag entry atomically. */
 @Service
+@RequiredArgsConstructor
 public class LibraryService {
     private final LibraryRepository repository;
     private final TrackQueries tracks;
     private final Clock clock;
-
-    public LibraryService(LibraryRepository repository, TrackQueries tracks, Clock clock) {
-        this.repository = repository;
-        this.tracks = tracks;
-        this.clock = clock;
-    }
 
     private record TrackSummary(UUID id, String title, int durationMs, boolean hasCover, Instant createdAt) {}
 

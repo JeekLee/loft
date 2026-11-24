@@ -8,18 +8,15 @@ import com.jeeklee.loft.studio.application.service.StudioAdminQueries.ActiveStud
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** Member-facing active studio information with the same current owner lookup as the admin views. */
 @Service
+@RequiredArgsConstructor
 public class StudioInfoQueries {
     private final StudioQueries queries;
     private final StudioMembers members;
-
-    public StudioInfoQueries(StudioQueries queries, StudioMembers members) {
-        this.queries = queries;
-        this.members = members;
-    }
 
     public ActiveStudio get(StudioId id) {
         StudioView studio = queries.active(id).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));

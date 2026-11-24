@@ -5,6 +5,7 @@ import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import java.time.Clock;
 import java.time.Duration;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
@@ -18,17 +19,12 @@ import org.springframework.web.socket.WebSocketSession;
  * RealtimeWebSocketHandler#afterConnectionEstablished}) — and periodically by {@link RealtimeSessionSweep}.
  */
 @Component
+@RequiredArgsConstructor
 public class RealtimeLoginCheck {
 
     private final UserRepository users;
     private final SessionRepository<? extends Session> httpSessions;
     private final Clock clock;
-
-    public RealtimeLoginCheck(UserRepository users, SessionRepository<? extends Session> httpSessions, Clock clock) {
-        this.users = users;
-        this.httpSessions = httpSessions;
-        this.clock = clock;
-    }
 
     public boolean isStillValid(WebSocketSession socket) {
         UserId userId = RealtimeSessionAttributes.userId(socket);

@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -30,18 +31,12 @@ import org.springframework.stereotype.Repository;
  * {@link #lock} ({@code SELECT … FOR UPDATE}) lasts until it ends.
  */
 @Repository
+@RequiredArgsConstructor
 class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
 
     private final JpaPlaybackChannelRepository channels;
     private final JpaPlaybackItemRepository items;
     private final EntityManager entityManager;
-
-    PlaybackChannelRepositoryImpl(
-            JpaPlaybackChannelRepository channels, JpaPlaybackItemRepository items, EntityManager entityManager) {
-        this.channels = channels;
-        this.items = items;
-        this.entityManager = entityManager;
-    }
 
     @Override
     public PlaybackChannel lock(ChannelId channel) {

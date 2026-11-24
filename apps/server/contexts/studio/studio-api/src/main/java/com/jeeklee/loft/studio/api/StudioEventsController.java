@@ -6,27 +6,18 @@ import com.jeeklee.loft.studio.domain.model.event.CancelReason;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventState;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @ConditionalOnProperty(name = "loft.features.studio-events", havingValue = "true")
+@RequiredArgsConstructor
 public class StudioEventsController implements StudioEventsApi {
     private final StudioEventService service;
     private final StudioEventCreation creation;
     private final StudioEventQueries queries;
     private final HttpServletRequest request;
-
-    public StudioEventsController(
-            StudioEventService service,
-            StudioEventCreation creation,
-            StudioEventQueries queries,
-            HttpServletRequest request) {
-        this.service = service;
-        this.creation = creation;
-        this.queries = queries;
-        this.request = request;
-    }
 
     private UUID me() {
         var p = request.getUserPrincipal();

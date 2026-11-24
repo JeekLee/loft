@@ -39,8 +39,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -75,7 +75,8 @@ import org.springframework.stereotype.Service;
  * state this server published before and above every state an earlier boot published.
  */
 @Service
-public class PlaybackEngine {
+@RequiredArgsConstructor
+public class PlaybackEngine implements org.springframework.beans.factory.InitializingBean {
 
     /** How often the sweep looks for playing channels whose end has passed. */
     public static final Duration SWEEP_PERIOD = Duration.ofSeconds(1);
@@ -91,19 +92,14 @@ public class PlaybackEngine {
     private final PlaybackPublisher publisher;
     private final PlaybackScheduler scheduler;
     private final Clock clock;
-    private final PerformStages stages;
-    private StudioSignFeed signs = StudioSignFeed.DISABLED;
-    private final PlaybackMetrics metrics;
     private final PlaybackChannelTransactions transactions;
-    private final AtomicLong versions;
+    private final PerformStages stages;
+    private final PlaybackMetrics metrics;
+    private final StudioSignFeed signs;
+    private final AtomicLong versions = new AtomicLong();
     private final ConcurrentHashMap<ChannelId, Slot> slots = new ConcurrentHashMap<>();
     private final Set<ChannelId> closed = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<UploadId, UploadLock> uploadLocks = new ConcurrentHashMap<>();
-
-    @Autowired
-    void studioSigns(StudioSignFeed signs) {
-        this.signs = signs;
-    }
 
     /** R40: always acquire upload before channel; retain a lock until its last waiter leaves. */
     <T> T uploadLocked(UploadId upload, Supplier<T> operation) {
@@ -185,50 +181,6 @@ public class PlaybackEngine {
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Could not read playback upload references", e);
         }
-    }
-
-    @Autowired
-    public PlaybackEngine(
-            PlaybackChannelRepository channels,
-            ChannelAudience audience,
-            UploadLookup uploads,
-            PlaybackPublisher publisher,
-            PlaybackScheduler scheduler,
-            Clock clock,
-            PlaybackChannelTransactions transactions,
-            PerformStages stages,
-            PlaybackMetrics metrics) {
-        this.channels = channels;
-        this.audience = audience;
-        this.uploads = uploads;
-        this.publisher = publisher;
-        this.scheduler = scheduler;
-        this.clock = clock;
-        this.stages = stages;
-        this.metrics = metrics;
-        this.transactions = transactions;
-        this.versions = new AtomicLong(clock.millis() * 1_000);
-        scheduler.every(SWEEP_PERIOD, this::sweep);
-    }
-
-    public PlaybackEngine(
-            PlaybackChannelRepository channels,
-            ChannelAudience audience,
-            UploadLookup uploads,
-            PlaybackPublisher publisher,
-            PlaybackScheduler scheduler,
-            Clock clock,
-            PlaybackChannelTransactions transactions) {
-        this(
-                channels,
-                audience,
-                uploads,
-                publisher,
-                scheduler,
-                clock,
-                transactions,
-                PerformStages.DISABLED,
-                PlaybackMetrics.NONE);
     }
 
     /**
@@ -744,5 +696,11 @@ public class PlaybackEngine {
                 timer = null;
             }
         }
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        versions.set(clock.millis() * 1_000);
+        scheduler.every(SWEEP_PERIOD, this::sweep);
     }
 }

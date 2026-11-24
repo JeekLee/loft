@@ -1,15 +1,15 @@
 package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.domain.model.channel.ItemId;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /** New {@link ItemId}s as UUID v7 (RFC 9562): 48-bit Unix millis from the clock, then random bits. */
-@Component
+@Service
+@RequiredArgsConstructor
 public class ItemIdGenerator {
 
     private static final long VERSION_7 = 0x7000L;
@@ -18,17 +18,9 @@ public class ItemIdGenerator {
     private static final long RAND_B_MASK = 0x3FFF_FFFF_FFFF_FFFFL;
 
     private final Clock clock;
+
+    @org.springframework.beans.factory.annotation.Qualifier("itemIdGeneratorRandom")
     private final RandomGenerator random;
-
-    @Autowired
-    public ItemIdGenerator(Clock clock) {
-        this(clock, new SecureRandom());
-    }
-
-    ItemIdGenerator(Clock clock, RandomGenerator random) {
-        this.clock = clock;
-        this.random = random;
-    }
 
     public ItemId next() {
         long millis = clock.millis();

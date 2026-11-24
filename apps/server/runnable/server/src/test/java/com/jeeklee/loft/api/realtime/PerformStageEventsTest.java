@@ -33,7 +33,7 @@ class PerformStageEventsTest {
     private final List<Object> published = new CopyOnWriteArrayList<>();
     private final List<String> threads = new CopyOnWriteArrayList<>();
     private volatile Consumer<Object> listener = event -> {};
-    private final PerformStageEvents events = new PerformStageEvents(
+    private final PerformStageEvents events = TestRealtimeBeans.performStageEvents(
             event -> {
                 threads.add(Thread.currentThread().getName());
                 listener.accept(event);

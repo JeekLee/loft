@@ -6,6 +6,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.InitializingBean;
@@ -17,23 +18,20 @@ import org.springframework.stereotype.Component;
  * minutes) on its own thread (TD-024): leftover queues of revoked or returned studios whose after-commit clear failed.
  */
 @Component
+@RequiredArgsConstructor
 class StudioChannelSweeper implements InitializingBean, DisposableBean {
 
     private static final System.Logger LOG = System.getLogger(StudioChannelSweeper.class.getName());
 
     private final StudioChannelReconciler reconciler;
+
+    @Value("${loft.playback.studio-reconcile-interval:10m}")
     private final Duration interval;
+
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
             Thread.ofVirtual().name("playback-studio-reconcile").factory());
 
     private @Nullable ScheduledFuture<?> schedule;
-
-    StudioChannelSweeper(
-            StudioChannelReconciler reconciler,
-            @Value("${loft.playback.studio-reconcile-interval:10m}") Duration interval) {
-        this.reconciler = reconciler;
-        this.interval = interval;
-    }
 
     @Override
     public void afterPropertiesSet() {

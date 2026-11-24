@@ -10,6 +10,7 @@ import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.Appearance;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -18,15 +19,11 @@ import org.springframework.stereotype.Component;
  * that axis' default, ruling R11).
  */
 @Component
+@RequiredArgsConstructor
 public class IdentityParticipantProfiles implements ParticipantProfiles {
 
     private final UserRepository users;
     private final AvatarService avatars;
-
-    public IdentityParticipantProfiles(UserRepository users, AvatarService avatars) {
-        this.users = users;
-        this.avatars = avatars;
-    }
 
     @Override
     public Optional<Profile> find(ParticipantId participant) {

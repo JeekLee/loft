@@ -4,6 +4,7 @@ import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.studio.application.service.StudioBanService;
 import com.jeeklee.loft.studio.application.service.StudioRegularsService;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,14 +16,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * {@code StudioAllocationService} itself, in the ending transaction.
  */
 @Component
+@RequiredArgsConstructor
 public class StudioMemberCleanup {
     private final StudioRegularsService regulars;
     private final StudioBanService bans;
-
-    public StudioMemberCleanup(StudioRegularsService regulars, StudioBanService bans) {
-        this.regulars = regulars;
-        this.bans = bans;
-    }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)

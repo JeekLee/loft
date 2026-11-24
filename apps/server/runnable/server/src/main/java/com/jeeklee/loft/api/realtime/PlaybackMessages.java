@@ -10,22 +10,19 @@ import com.jeeklee.loft.protocol.v1.PlaybackSource;
 import com.jeeklee.loft.protocol.v1.PlaybackState;
 import com.jeeklee.loft.protocol.v1.Scope;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import lombok.RequiredArgsConstructor;
 
 /**
  * {@link PlaybackStateView} → {@code loft.v1.PlaybackState} (M5 P6): a direct message ({@code seq = 0}) scoped to the
  * channel's room ({@code world_id + studio_id}) or, for the hall, {@code world_id + floor_id} of the hall map ({@code
  * playback.proto}). Built once per state and shared by every recipient. No media URL exists in the view (Ruling R9).
  */
+@RequiredArgsConstructor
 final class PlaybackMessages {
 
     private final String worldId;
     /** The hall's {@code Scope.floor_id}: the world's hall map id ({@code AudienceDirectory.hallFloor}). */
     private final String hallFloor;
-
-    PlaybackMessages(String worldId, String hallFloor) {
-        this.worldId = worldId;
-        this.hallFloor = hallFloor;
-    }
 
     ServerMessage state(PlaybackStateView view) {
         PlaybackState.Builder state = PlaybackState.newBuilder()

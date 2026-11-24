@@ -1,15 +1,15 @@
 package com.jeeklee.loft.bulletin.application.service;
 
 import com.jeeklee.loft.bulletin.domain.model.notice.NoticeId;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /** New {@link NoticeId}s as UUID v7 (RFC 9562): 48-bit Unix millis from the clock, then random bits. */
-@Component
+@Service
+@RequiredArgsConstructor
 public class NoticeIdGenerator {
 
     private static final long VERSION_7 = 0x7000L;
@@ -18,17 +18,9 @@ public class NoticeIdGenerator {
     private static final long RAND_B_MASK = 0x3FFF_FFFF_FFFF_FFFFL;
 
     private final Clock clock;
+
+    @org.springframework.beans.factory.annotation.Qualifier("noticeIdGeneratorRandom")
     private final RandomGenerator random;
-
-    @Autowired
-    public NoticeIdGenerator(Clock clock) {
-        this(clock, new SecureRandom());
-    }
-
-    NoticeIdGenerator(Clock clock, RandomGenerator random) {
-        this.clock = clock;
-        this.random = random;
-    }
 
     public NoticeId next() {
         long millis = clock.millis();

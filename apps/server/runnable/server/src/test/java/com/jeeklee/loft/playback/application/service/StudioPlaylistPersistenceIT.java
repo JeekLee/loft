@@ -102,7 +102,7 @@ class StudioPlaylistPersistenceIT {
     }
 
     private PlaybackEngine engine() {
-        var engine = new PlaybackEngine(
+        var engine = com.jeeklee.loft.playback.application.service.TestPlaybackEngines.create(
                 repository,
                 new ChannelAudience() {
                     public boolean isInside(MemberId member, ChannelId channel) {

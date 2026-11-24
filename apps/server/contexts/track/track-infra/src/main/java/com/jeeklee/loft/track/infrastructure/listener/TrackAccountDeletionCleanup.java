@@ -4,6 +4,7 @@ import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.track.application.service.TrackAccountDeletion;
 import com.jeeklee.loft.track.application.service.TrackService;
 import com.jeeklee.loft.track.domain.model.common.MemberId;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -16,16 +17,12 @@ import org.springframework.transaction.event.TransactionalEventListener;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 class TrackAccountDeletionCleanup {
 
     private final TrackService uploads;
 
     private final TrackAccountDeletion library;
-
-    TrackAccountDeletionCleanup(TrackService uploads, TrackAccountDeletion library) {
-        this.uploads = uploads;
-        this.library = library;
-    }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {

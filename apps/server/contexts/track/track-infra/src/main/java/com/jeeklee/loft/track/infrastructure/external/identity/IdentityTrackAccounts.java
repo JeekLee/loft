@@ -6,16 +6,14 @@ import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.track.application.port.TrackAccounts;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /** Reuses the existing missing-account error: HTTP 404 / IDN-005. */
 @Component
+@RequiredArgsConstructor
 public class IdentityTrackAccounts implements TrackAccounts {
     private final UserRepository accounts;
-
-    public IdentityTrackAccounts(UserRepository accounts) {
-        this.accounts = accounts;
-    }
 
     @Override
     public void requireExisting(UUID owner) {

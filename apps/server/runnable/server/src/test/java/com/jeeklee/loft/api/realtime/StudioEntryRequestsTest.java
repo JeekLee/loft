@@ -27,7 +27,7 @@ class StudioEntryRequestsTest {
     private final List<WorldCommand> sent = new ArrayList<>();
     private int busy;
 
-    private final StudioEntryRequests requests = new StudioEntryRequests(
+    private final StudioEntryRequests requests = TestRealtimeBeans.studioEntryRequests(
             (studioId, participant, password) -> {
                 checked.add(studioId + "/" + participant.value() + "/" + password);
                 return password.equals("1234") ? new EntryGrant.PasswordOk(3) : EntryGrant.PASSWORD_WRONG;
@@ -264,7 +264,7 @@ class StudioEntryRequestsTest {
         Executor full = task -> {
             throw new RejectedExecutionException("full");
         };
-        StudioEntryRequests saturated = new StudioEntryRequests((s, p, w) -> EntryGrant.NONE, full);
+        StudioEntryRequests saturated = TestRealtimeBeans.studioEntryRequests((s, p, w) -> EntryGrant.NONE, full);
         int[] refused = {0};
 
         for (int i = 0; i < 2; i++) {
@@ -285,7 +285,7 @@ class StudioEntryRequestsTest {
 
     @Test
     void aFailedAdmissionNeverReachesTheActorEvenForAnOpenDoor() {
-        StudioEntryRequests failing = new StudioEntryRequests(
+        StudioEntryRequests failing = TestRealtimeBeans.studioEntryRequests(
                 (s, p, w) -> {
                     throw new IllegalStateException("database down");
                 },
@@ -307,7 +307,8 @@ class StudioEntryRequestsTest {
         // S5 M1: the socket stays "checking" until the first command is handed on, so a quick second attempt cannot
         // overtake it on the way to the actor.
         List<Integer> busyWhileSending = new ArrayList<>();
-        StudioEntryRequests ordered = new StudioEntryRequests((s, p, w) -> EntryGrant.PASSWORD_WRONG, Runnable::run);
+        StudioEntryRequests ordered =
+                TestRealtimeBeans.studioEntryRequests((s, p, w) -> EntryGrant.PASSWORD_WRONG, Runnable::run);
         EnterStudio request =
                 EnterStudio.newBuilder().setStudioId("s-1").setPassword("0000").build();
         int[] refused = {0};
@@ -337,7 +338,7 @@ class StudioEntryRequestsTest {
     @Test
     void closingShutsThePasswordPoolDown() {
         // S5 M2: the gateway closes it on shutdown; afterwards a password entry is refused as busy, never hangs.
-        StudioEntryRequests owned = new StudioEntryRequests((s, p, w) -> EntryGrant.NONE);
+        StudioEntryRequests owned = TestRealtimeBeans.studioEntryRequests((s, p, w) -> EntryGrant.NONE);
         owned.close();
         int[] refused = {0};
 

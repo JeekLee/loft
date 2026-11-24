@@ -10,19 +10,16 @@ import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /** {@link StudioDirectoryView} over studio-app's {@link StudioQueries} (CONTEXT_MAP: playback → studio). */
 @Component
+@RequiredArgsConstructor
 class PlaybackStudioDirectory implements StudioDirectoryView {
 
     private final StudioQueries queries;
     private final StudioRegularsService regulars;
-
-    PlaybackStudioDirectory(StudioQueries queries, StudioRegularsService regulars) {
-        this.queries = queries;
-        this.regulars = regulars;
-    }
 
     @Override
     public List<PublicStudio> publicStudios() {

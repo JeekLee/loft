@@ -7,6 +7,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -16,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
  * (the SDK's HTTP logging is off).
  */
 @Slf4j
+@RequiredArgsConstructor
 public class LiveKitRoomAdmin implements VoiceRoomAdmin {
 
     public static final String METRIC = "loft.voice.livekit.calls";
@@ -37,14 +39,6 @@ public class LiveKitRoomAdmin implements VoiceRoomAdmin {
     private final Counter removed;
     private final Counter absent;
     private final Counter failed;
-
-    public LiveKitRoomAdmin(RoomApi api, Executor executor, MeterRegistry meters) {
-        this.api = api;
-        this.executor = executor;
-        this.removed = counter(meters, "removed");
-        this.absent = counter(meters, "absent");
-        this.failed = counter(meters, "failed");
-    }
 
     @Override
     public void removeParticipantAsync(VoiceRoom room, String identity) {
@@ -89,7 +83,7 @@ public class LiveKitRoomAdmin implements VoiceRoomAdmin {
         }
     }
 
-    private static Counter counter(MeterRegistry meters, String outcome) {
+    public static Counter counter(MeterRegistry meters, String outcome) {
         return Counter.builder(METRIC)
                 .description("LiveKit server API calls by outcome")
                 .tag("call", "removeParticipant")

@@ -1,6 +1,7 @@
 package com.jeeklee.loft.identity.api.session;
 
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.stereotype.Component;
@@ -15,13 +16,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class AccountSessionsRevoker {
 
     private final FindByIndexNameSessionRepository<?> sessions;
-
-    public AccountSessionsRevoker(FindByIndexNameSessionRepository<?> sessions) {
-        this.sessions = sessions;
-    }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void revoke(UserDeletedEvent event) {

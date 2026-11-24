@@ -11,6 +11,7 @@ import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
 import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import java.time.Clock;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** A user applies for a studio. There is no withdraw (ruling R8). */
 @Service
+@RequiredArgsConstructor
 public class StudioApplicationService {
 
     private final StudioApplicationRepository applications;
@@ -25,19 +27,6 @@ public class StudioApplicationService {
     private final StudioIdGenerator ids;
     private final ApplicationEventPublisher events;
     private final Clock clock;
-
-    public StudioApplicationService(
-            StudioApplicationRepository applications,
-            StudioRepository studios,
-            StudioIdGenerator ids,
-            ApplicationEventPublisher events,
-            Clock clock) {
-        this.applications = applications;
-        this.studios = studios;
-        this.ids = ids;
-        this.events = events;
-        this.clock = clock;
-    }
 
     /**
      * Validates and stores a pending application; publishes {@link StudioApplicationSubmitted}.

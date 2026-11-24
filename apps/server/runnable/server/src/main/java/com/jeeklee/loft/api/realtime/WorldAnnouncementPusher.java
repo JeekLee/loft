@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -16,27 +17,22 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /** Committed REST invalidations, deduplicated into at most one world-wide direct batch per second. */
 @Component
+@RequiredArgsConstructor
 public class WorldAnnouncementPusher {
     private final WorldRuntime world;
-    private final boolean enabled;
+    private final FeatureProperties features;
     private final Clock clock;
     private final Set<String> dirty = new LinkedHashSet<>();
     private Instant last = Instant.MIN;
 
-    public WorldAnnouncementPusher(WorldRuntime world, FeatureProperties features, Clock clock) {
-        this.world = world;
-        this.enabled = features.studioEvents();
-        this.clock = clock;
-    }
-
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public synchronized void changed(StudioAnnouncementsChanged event) {
-        if (enabled) dirty.add(event.studioId().value());
+        if (features.studioEvents()) dirty.add(event.studioId().value());
     }
 
     @Scheduled(fixedDelay = 1000)
     public synchronized void flush() {
-        if (!enabled || dirty.isEmpty()) return;
+        if (!features.studioEvents() || dirty.isEmpty()) return;
         var now = clock.instant();
         if (now.isBefore(last.plus(Duration.ofSeconds(1)))) return;
         var ids = List.copyOf(dirty);

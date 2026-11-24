@@ -33,14 +33,14 @@ class WorldReportContextSourceTest {
     static final String LUNA = "0190f0f0-0000-7000-8000-000000000001";
     static final String SOL = "0190f0f0-0000-7000-8000-000000000002";
 
-    private final WorldRuntime runtime = new WorldRuntime(
+    private final WorldRuntime runtime = TestRealtimeBeans.worldRuntime(
             new WorldMaps(openFloor(), openFloor(), openFloor()),
             new WorldProperties(50, Duration.ofSeconds(10), 200, 1000, 10_000, Duration.ofSeconds(10)),
             (socket, message) -> {},
             socket -> {},
             Clock.systemUTC());
     private final WorldReportContextSource source =
-            new WorldReportContextSource(runtime, Clock.fixed(NOW, ZoneOffset.UTC));
+            new WorldReportContextSource(runtime, Clock.fixed(NOW, ZoneOffset.UTC), java.time.Duration.ofMillis(500));
 
     @AfterEach
     void stop() {

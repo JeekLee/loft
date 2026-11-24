@@ -4,7 +4,8 @@ import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /**
  * Ruling R9: sends 10 per rolling 60 s per sender, recipient lookups 30 per rolling 60 s per user; ruling R28: send
@@ -12,7 +13,8 @@ import org.springframework.stereotype.Component;
  * instance, ADR-0002; a restart forgets), with the injected clock. Each user's window holds at most its limit, and an
  * emptied window is dropped, so memory stays bounded by active users.
  */
-@Component
+@Service
+@RequiredArgsConstructor
 public class MessageRateLimits {
     static final int SENDS = 10;
     static final int LOOKUPS = 30;
@@ -25,10 +27,6 @@ public class MessageRateLimits {
     private final Map<UserId, Deque<Instant>> sends = new ConcurrentHashMap<>();
     private final Map<UserId, Deque<Instant>> lookups = new ConcurrentHashMap<>();
     private final Map<UserId, Deque<Instant>> requests = new ConcurrentHashMap<>();
-
-    public MessageRateLimits(Clock clock) {
-        this.clock = clock;
-    }
 
     /** Takes one send permit; empty when allowed, else how long until the next one frees up. */
     public Optional<Duration> trySend(UserId sender) {

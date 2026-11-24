@@ -5,18 +5,15 @@ import com.jeeklee.loft.social.application.service.*;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class FriendsController implements FriendsApi {
     private final SocialService social;
     private final HttpServletRequest request;
-
-    public FriendsController(SocialService social, HttpServletRequest request) {
-        this.social = social;
-        this.request = request;
-    }
 
     private UserId me() {
         var p = request.getUserPrincipal();

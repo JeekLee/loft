@@ -7,16 +7,14 @@ import com.jeeklee.loft.studio.application.service.StudioRegularsService;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import java.security.Principal;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class StudioRegularsController implements StudioRegularsApi {
     private final StudioRegularsService service;
-
-    public StudioRegularsController(StudioRegularsService service) {
-        this.service = service;
-    }
 
     @Override
     public StudioRegularsResponse getRegulars(Principal principal) {

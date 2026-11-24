@@ -12,23 +12,17 @@ import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.track.application.port.TrackPlayback;
 import com.jeeklee.loft.track.domain.model.library.LibraryEntry;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 class PlaybackTrack implements TrackPlayback {
     private final SoundCloudMetadata metadata;
     private final QueueService queue;
     private final PlaybackActors actors;
     private final StudioPlaylistService playlist;
-
-    PlaybackTrack(
-            SoundCloudMetadata metadata, QueueService queue, PlaybackActors actors, StudioPlaylistService playlist) {
-        this.metadata = metadata;
-        this.queue = queue;
-        this.actors = actors;
-        this.playlist = playlist;
-    }
 
     @Override
     public Resolved resolve(String input) {

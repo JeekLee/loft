@@ -6,17 +6,15 @@ import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.track.application.dto.TrackView;
 import com.jeeklee.loft.track.application.service.TrackQueries;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /** {@link UploadLookup} over track-app (M5 P6, CONTEXT_MAP playback → track). Ids convert by value. */
 @Component
+@RequiredArgsConstructor
 public class TrackLookupAdapter implements UploadLookup {
 
     private final TrackQueries queries;
-
-    public TrackLookupAdapter(TrackQueries queries) {
-        this.queries = queries;
-    }
 
     @Override
     public Optional<UploadRef> find(UploadId uploadId) {

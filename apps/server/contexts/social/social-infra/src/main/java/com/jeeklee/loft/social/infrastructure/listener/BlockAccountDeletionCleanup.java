@@ -3,6 +3,7 @@ package com.jeeklee.loft.social.infrastructure.listener;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.social.application.service.BlockService;
 import com.jeeklee.loft.social.domain.model.common.UserId;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -15,13 +16,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 class BlockAccountDeletionCleanup {
 
     private final BlockService blocks;
-
-    BlockAccountDeletionCleanup(BlockService blocks) {
-        this.blocks = blocks;
-    }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {

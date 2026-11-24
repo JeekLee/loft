@@ -55,7 +55,7 @@ class WorldVoiceWiringTest {
     private WorldRuntime runtime = runtime(true);
 
     private WorldRuntime runtime(boolean voice) {
-        return new WorldRuntime(
+        return TestRealtimeBeans.worldRuntime(
                 maps(openFloor()),
                 new WorldProperties(50, Duration.ofSeconds(10), 200, 1000, 10_000, Duration.ofSeconds(10)),
                 (socket, message) -> sent.computeIfAbsent(socket.getId(), k -> new CopyOnWriteArrayList<>())
@@ -76,7 +76,7 @@ class WorldVoiceWiringTest {
     }
 
     private WorldGateway gateway(WorldBlocks blocks) {
-        return new WorldGateway(
+        return TestRealtimeBeans.worldGateway(
                 runtime,
                 user -> Optional.of(
                         new Profile("p" + user.value().substring(35), "0001", new Appearance("a", "b", "c", "d", "e"))),
@@ -236,7 +236,7 @@ class WorldVoiceWiringTest {
             throw new IllegalStateException("the block store went away");
         });
         RealtimeConnections connections = mock(RealtimeConnections.class);
-        WorldGateway gateway = new WorldGateway(
+        WorldGateway gateway = TestRealtimeBeans.worldGateway(
                 runtime,
                 user -> Optional.of(new Profile("p", "0001", new Appearance("a", "b", "c", "d", "e"))),
                 blocks[0],

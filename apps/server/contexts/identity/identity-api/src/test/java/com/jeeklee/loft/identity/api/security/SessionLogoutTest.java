@@ -63,10 +63,12 @@ class SessionLogoutTest {
 
     private void logout(List<LogoutHandler> extraHandlers, List<SessionLogoutListener> listeners) {
         new SessionLogout(
-                        new HttpSessionCsrfTokenRepository(),
+                        new org.springframework.security.web.csrf.CsrfLogoutHandler(
+                                new HttpSessionCsrfTokenRepository()),
                         provider(LogoutHandler.class, extraHandlers),
                         provider(SessionLogoutListener.class, listeners),
-                        "LOFT_SESSION")
+                        new org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler(
+                                "LOFT_SESSION"))
                 .logout(request, response, null);
     }
 

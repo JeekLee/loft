@@ -4,6 +4,7 @@ import com.jeeklee.loft.voice.api.response.VoiceTokenResponse;
 import com.jeeklee.loft.voice.application.VoiceFeature;
 import com.jeeklee.loft.voice.application.service.VoiceService;
 import java.security.Principal;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -14,13 +15,10 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @ConditionalOnProperty(name = VoiceFeature.ENABLED_PROPERTY, havingValue = "true")
+@RequiredArgsConstructor
 public class VoiceController implements VoiceApi {
 
     private final VoiceService voice;
-
-    public VoiceController(VoiceService voice) {
-        this.voice = voice;
-    }
 
     @Override
     public VoiceTokenResponse createVoiceToken(Principal principal) {

@@ -19,7 +19,11 @@ class ObjectRemovalsTest {
     private final ObjectStore objects = mock(ObjectStore.class);
 
     private ObjectRemovals removals(StoredObjectReferences... references) {
-        return new ObjectRemovals(queue, objects, List.of(references), TransactionOperations.withoutTransaction());
+        return new ObjectRemovals(
+                queue,
+                objects,
+                List.of(references),
+                new StorageBeanDependencies.StorageTransactions(TransactionOperations.withoutTransaction()));
     }
 
     @Test

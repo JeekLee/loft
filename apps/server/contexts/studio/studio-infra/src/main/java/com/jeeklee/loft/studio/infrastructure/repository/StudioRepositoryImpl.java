@@ -13,12 +13,14 @@ import com.jeeklee.loft.studio.infrastructure.mapper.StudioEntityMapper;
 import com.jeeklee.loft.studio.infrastructure.repository.jpa.JpaStudioRepository;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
 
 /** JPA adapter for {@link StudioRepository} over {@code loft.studio}. */
 @Repository
+@RequiredArgsConstructor
 class StudioRepositoryImpl implements StudioRepository {
 
     /** Partial unique index: one active studio per owner ("1인 1작업실"). */
@@ -29,11 +31,6 @@ class StudioRepositoryImpl implements StudioRepository {
 
     private final JpaStudioRepository jpa;
     private final jakarta.persistence.EntityManager entities;
-
-    StudioRepositoryImpl(JpaStudioRepository jpa, jakarta.persistence.EntityManager entities) {
-        this.jpa = jpa;
-        this.entities = entities;
-    }
 
     @Override
     public long announcementsRevision(StudioId id) {

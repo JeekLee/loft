@@ -19,16 +19,14 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class MessageDaoImpl implements MessageDao {
     private final EntityManager em;
-
-    MessageDaoImpl(EntityManager em) {
-        this.em = em;
-    }
 
     @Override
     public Optional<Conversation> conversation(ConversationId id) {

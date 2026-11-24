@@ -5,10 +5,12 @@ import com.jeeklee.loft.studio.domain.model.application.ApplicationId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.time.Clock;
 import java.util.UUID;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /** New studio and application ids as UUID v7 (RFC 9562): 48-bit Unix millis, then random bits. */
-@Component
+@Service
+@RequiredArgsConstructor
 public class StudioIdGenerator {
 
     private static final long VERSION_7 = 0x7000L;
@@ -18,11 +20,6 @@ public class StudioIdGenerator {
 
     private final Clock clock;
     private final StudioRandomPort random;
-
-    public StudioIdGenerator(Clock clock, StudioRandomPort random) {
-        this.clock = clock;
-        this.random = random;
-    }
 
     public StudioId nextStudioId() {
         return new StudioId(next());

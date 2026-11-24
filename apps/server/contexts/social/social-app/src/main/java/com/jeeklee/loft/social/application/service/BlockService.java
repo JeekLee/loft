@@ -18,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  * people, a real change publishes {@link UserBlocked}/{@link UserUnblocked} (consumed after commit).
  */
 @Service
+@RequiredArgsConstructor
 public class BlockService {
 
     private final BlockRepository blocks;
@@ -36,21 +38,6 @@ public class BlockService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final SocialService social;
-
-    public BlockService(
-            BlockRepository blocks,
-            BlockDao blockReads,
-            SocialMembers members,
-            ApplicationEventPublisher events,
-            Clock clock,
-            SocialService social) {
-        this.blocks = blocks;
-        this.blockReads = blockReads;
-        this.members = members;
-        this.events = events;
-        this.clock = clock;
-        this.social = social;
-    }
 
     /**
      * {@code blocker} blocks {@code blocked}. Blocking someone already blocked changes nothing (no event, no cap

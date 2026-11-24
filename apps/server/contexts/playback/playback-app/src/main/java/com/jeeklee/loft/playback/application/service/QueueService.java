@@ -29,6 +29,7 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.OptionalInt;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -42,6 +43,7 @@ import org.springframework.stereotype.Service;
  * change, against the item as stored at that moment.
  */
 @Service
+@RequiredArgsConstructor
 public class QueueService {
 
     private final PlaybackEngine engine;
@@ -51,23 +53,6 @@ public class QueueService {
     private final SoundCloudMetadata soundcloud;
     private final ItemIdGenerator ids;
     private final Clock clock;
-
-    public QueueService(
-            PlaybackEngine engine,
-            StudioDirectoryView studios,
-            ChannelAudience audience,
-            UploadLookup uploads,
-            SoundCloudMetadata soundcloud,
-            ItemIdGenerator ids,
-            Clock clock) {
-        this.engine = engine;
-        this.studios = studios;
-        this.audience = audience;
-        this.uploads = uploads;
-        this.soundcloud = soundcloud;
-        this.ids = ids;
-        this.clock = clock;
-    }
 
     /**
      * The studio's state for someone inside it, an admin for a public studio (ruling R26, like R15) or the owner of

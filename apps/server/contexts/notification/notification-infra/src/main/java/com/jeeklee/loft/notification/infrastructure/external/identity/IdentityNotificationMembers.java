@@ -4,15 +4,13 @@ import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.notification.application.port.NotificationMembers;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 class IdentityNotificationMembers implements NotificationMembers {
     private final UserRepository users;
-
-    IdentityNotificationMembers(UserRepository users) {
-        this.users = users;
-    }
 
     @Override
     public Map<UUID, Member> findAll(Set<UUID> ids) {

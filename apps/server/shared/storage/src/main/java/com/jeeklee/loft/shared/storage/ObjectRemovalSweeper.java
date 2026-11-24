@@ -5,6 +5,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
@@ -19,24 +20,19 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 class ObjectRemovalSweeper implements InitializingBean, DisposableBean {
 
     private final ObjectRemovals removals;
     private final ImageObjects images;
+
+    @Value("${loft.upload.removal-sweep-interval:10m}")
     private final Duration interval;
+
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
             Thread.ofVirtual().name("upload-removal-sweep").factory());
 
     private @Nullable ScheduledFuture<?> schedule;
-
-    ObjectRemovalSweeper(
-            ObjectRemovals removals,
-            ImageObjects images,
-            @Value("${loft.upload.removal-sweep-interval:10m}") Duration interval) {
-        this.removals = removals;
-        this.images = images;
-        this.interval = interval;
-    }
 
     @Override
     public void afterPropertiesSet() {

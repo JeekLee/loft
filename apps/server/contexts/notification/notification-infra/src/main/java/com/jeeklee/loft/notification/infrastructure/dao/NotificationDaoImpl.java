@@ -6,12 +6,14 @@ import com.jeeklee.loft.notification.infrastructure.mapper.NotificationEntityMap
 import com.jeeklee.loft.notification.infrastructure.repository.jpa.JpaNotificationRepository;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class NotificationDaoImpl implements NotificationDao {
     private final JpaNotificationRepository jpa;
     private final NotificationEntityMapper mapper;
@@ -21,16 +23,8 @@ class NotificationDaoImpl implements NotificationDao {
      * when it was on are neither listed, pushed nor counted, so a client without 쪽지 never shows a count it cannot
      * clear. The rows stay (the 30-day retention removes them) and reappear when the flag is on again.
      */
+    @Value("${loft.features.messages:false}")
     private final boolean messages;
-
-    NotificationDaoImpl(
-            JpaNotificationRepository jpa,
-            NotificationEntityMapper mapper,
-            @Value("${loft.features.messages:false}") boolean messages) {
-        this.jpa = jpa;
-        this.mapper = mapper;
-        this.messages = messages;
-    }
 
     @Override
     public Optional<Notification> find(UUID recipient, String id) {

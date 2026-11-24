@@ -11,6 +11,7 @@ import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
 import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -18,17 +19,12 @@ import org.springframework.stereotype.Service;
  * item's channel audience (someone inside that studio, or in the hall for a hall item) and admins get them.
  */
 @Service
+@RequiredArgsConstructor
 public class PlaybackMediaService {
 
     private final PlaybackChannelRepository channels;
     private final ChannelAudience audience;
     private final MediaUrls media;
-
-    public PlaybackMediaService(PlaybackChannelRepository channels, ChannelAudience audience, MediaUrls media) {
-        this.channels = channels;
-        this.audience = audience;
-        this.media = media;
-    }
 
     /**
      * {@code PLY-007} for an unknown item, a SoundCloud item or an upload that is gone; {@code PLY-005} for someone

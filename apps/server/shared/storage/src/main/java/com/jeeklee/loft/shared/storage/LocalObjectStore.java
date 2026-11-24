@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import lombok.RequiredArgsConstructor;
 
 /**
  * {@link ObjectStore} on the local disk ({@code loft.storage.kind=local}, the default: development, tests, e2e). Read
@@ -28,6 +29,7 @@ import javax.crypto.spec.SecretKeySpec;
  * <p>Only the two key shapes upload writes are accepted ({@code uploads/<owner>/<id>.mp3}, {@code
  * covers/<id>-<token>.<jpg|png|webp>}), so a key can never leave the storage directory.
  */
+@RequiredArgsConstructor
 public class LocalObjectStore implements ObjectStore, SignedLocalObjects {
 
     static final String URL_PREFIX = "/api/storage/local/";
@@ -40,12 +42,6 @@ public class LocalObjectStore implements ObjectStore, SignedLocalObjects {
     private final Path root;
     private final SecretKeySpec secret;
     private final Clock clock;
-
-    public LocalObjectStore(Path root, byte[] secret, Clock clock) {
-        this.root = root.toAbsolutePath().normalize();
-        this.secret = new SecretKeySpec(secret.clone(), HMAC);
-        this.clock = clock;
-    }
 
     @Override
     public void put(String key, Path file, String contentType) {

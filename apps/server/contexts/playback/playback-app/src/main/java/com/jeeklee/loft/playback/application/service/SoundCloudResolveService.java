@@ -4,19 +4,16 @@ import com.jeeklee.loft.playback.application.dto.Actor;
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /** Resolves public track previews through exactly the same parser, metadata and authorization as add. */
 @Service
+@RequiredArgsConstructor
 public class SoundCloudResolveService {
     private final QueueService queue;
     private final SoundCloudMetadata metadata;
-
-    public SoundCloudResolveService(QueueService queue, SoundCloudMetadata metadata) {
-        this.queue = queue;
-        this.metadata = metadata;
-    }
 
     public ResolvedTrack resolve(Actor actor, ChannelId channel, String input) {
         if (channel.equals(ChannelId.HALL)) {

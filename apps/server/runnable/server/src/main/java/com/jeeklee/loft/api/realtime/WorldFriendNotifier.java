@@ -6,6 +6,7 @@ import com.jeeklee.loft.social.application.port.FriendNotifier;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
@@ -14,15 +15,12 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Primary
 @Component
+@RequiredArgsConstructor
 public class WorldFriendNotifier implements FriendNotifier {
     private static final ServerMessage CHANGED = ServerMessage.newBuilder()
             .setFriendsChanged(FriendsChanged.getDefaultInstance())
             .build();
     private final WorldRuntime world;
-
-    public WorldFriendNotifier(WorldRuntime world) {
-        this.world = world;
-    }
 
     @Override
     public void changed(Set<UserId> users, Kind kind) {

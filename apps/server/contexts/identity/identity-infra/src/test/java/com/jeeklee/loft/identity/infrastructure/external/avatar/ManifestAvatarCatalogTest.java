@@ -113,7 +113,7 @@ class ManifestAvatarCatalogTest {
                     .isNotNull();
         }
 
-        ManifestAvatarCatalog catalog = new ManifestAvatarCatalog();
+        ManifestAvatarCatalog catalog = ManifestAvatarCatalog.load();
 
         AvatarAppearance defaults = catalog.defaultAppearance();
         for (AvatarAxis axis : AvatarAxis.values()) {

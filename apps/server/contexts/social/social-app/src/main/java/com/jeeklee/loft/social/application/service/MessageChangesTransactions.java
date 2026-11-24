@@ -9,22 +9,18 @@ import com.jeeklee.loft.social.domain.model.conversation.ConversationId;
 import com.jeeklee.loft.social.domain.model.conversation.Participant;
 import com.jeeklee.loft.social.domain.model.message.MessageId;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class MessageChangesTransactions {
     private static final System.Logger LOG = System.getLogger(MessageChanges.class.getName());
     private final MessageDao dao;
     private final MessageViews views;
     private final MessagePusher pusher;
-
-    public MessageChangesTransactions(MessageDao dao, MessageViews views, MessagePusher pusher) {
-        this.dao = dao;
-        this.views = views;
-        this.pusher = pusher;
-    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public void deliver(ConversationId id, Set<MessageId> added, Set<MessageId> redactions) {

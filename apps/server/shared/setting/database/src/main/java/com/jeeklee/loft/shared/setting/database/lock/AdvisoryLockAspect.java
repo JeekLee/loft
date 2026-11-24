@@ -2,6 +2,7 @@ package com.jeeklee.loft.shared.setting.database.lock;
 
 import com.jeeklee.loft.shared.lock.AdvisoryLock;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.*;
 import org.aspectj.lang.reflect.MethodSignature;
@@ -14,14 +15,11 @@ import org.springframework.stereotype.Component;
 @Aspect
 @Component
 @Order(AdvisoryLockConfiguration.LOCK_ORDER)
+@RequiredArgsConstructor
 public class AdvisoryLockAspect {
     private final PgAdvisoryLocks locks;
     private final SpelExpressionParser parser = new SpelExpressionParser();
     private final DefaultParameterNameDiscoverer names = new DefaultParameterNameDiscoverer();
-
-    public AdvisoryLockAspect(PgAdvisoryLocks locks) {
-        this.locks = locks;
-    }
 
     @Around("@annotation(annotation)")
     public Object lock(ProceedingJoinPoint point, AdvisoryLock annotation) throws Throwable {

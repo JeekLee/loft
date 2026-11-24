@@ -9,6 +9,7 @@ import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.playback.infrastructure.config.StudioSignBeans;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,8 +38,14 @@ class WorldStudioSignsTest {
         var world = (com.jeeklee.loft.world.application.port.StudioSigns) (id, sign) -> calls.add(id);
         var disabledExecutor = new CapturingExecutor();
         var enabledExecutor = new CapturingExecutor();
-        var disabled = new WorldStudioSigns(world, Clock.systemUTC(), false, disabledExecutor);
-        var enabled = new WorldStudioSigns(world, Clock.systemUTC(), true, enabledExecutor);
+        var disabled = new WorldStudioSigns(
+                new StudioSignBeans.SignThreads(disabledExecutor),
+                false,
+                new StudioSignBeans.Debounce(WorldStudioSigns.debounce(world, Clock.systemUTC(), disabledExecutor)));
+        var enabled = new WorldStudioSigns(
+                new StudioSignBeans.SignThreads(enabledExecutor),
+                true,
+                new StudioSignBeans.Debounce(WorldStudioSigns.debounce(world, Clock.systemUTC(), enabledExecutor)));
         try {
             disabled.publish(live(ChannelId.studio("public-1")));
             enabled.publish(live(ChannelId.HALL));

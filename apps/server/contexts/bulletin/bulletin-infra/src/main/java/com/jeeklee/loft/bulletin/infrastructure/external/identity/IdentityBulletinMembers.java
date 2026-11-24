@@ -9,15 +9,13 @@ import com.jeeklee.loft.identity.domain.model.user.UserId;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 class IdentityBulletinMembers implements BulletinMembers {
     private final UserRepository users;
-
-    IdentityBulletinMembers(UserRepository users) {
-        this.users = users;
-    }
 
     @Override
     public boolean isAdmin(AuthorId user) {

@@ -1,16 +1,14 @@
 package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.studio.application.port.StudioEventPusher;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.*;
 
-@Component
+@Service
+@RequiredArgsConstructor
 public class StudioEventChanges {
     private final StudioEventPusher pusher;
-
-    public StudioEventChanges(StudioEventPusher pusher) {
-        this.pusher = pusher;
-    }
 
     public void changed() {
         if (!TransactionSynchronizationManager.isActualTransactionActive())

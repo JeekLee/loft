@@ -10,20 +10,17 @@ import com.jeeklee.loft.studio.application.service.StudioAdminQueries;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import java.security.Principal;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /** {@link AdminStudioApi}. The security chain has already checked the admin role (session and stored, KI-005). */
 @RestController
+@RequiredArgsConstructor
 public class AdminStudioController implements AdminStudioApi {
 
     private final StudioAdminQueries queries;
     private final StudioAllocationService allocation;
-
-    public AdminStudioController(StudioAdminQueries queries, StudioAllocationService allocation) {
-        this.queries = queries;
-        this.allocation = allocation;
-    }
 
     @Override
     public List<AdminStudioApplicationResponse> listStudioApplications() {

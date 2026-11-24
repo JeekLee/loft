@@ -18,6 +18,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
@@ -45,7 +46,8 @@ import org.springframework.web.socket.WebSocketSession;
  */
 @Slf4j
 @Component
-public class PlaybackRequests implements DisposableBean {
+@RequiredArgsConstructor
+public class PlaybackRequests implements org.springframework.beans.factory.InitializingBean, DisposableBean {
 
     private static final int QUEUE_CAPACITY = 4096;
 
@@ -56,26 +58,6 @@ public class PlaybackRequests implements DisposableBean {
     private final PlaybackMessages messages;
     private final ThreadPoolExecutor pushes = new ThreadPoolExecutor(
             1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY), daemon("playback-push"));
-
-    public PlaybackRequests(WorldRuntime world, PlaybackEngine engine, PlaybackPushes pushes) {
-        this(world, engine, pushes, new PerformMarginService(engine), PlaybackMetrics.NONE);
-    }
-
-    @org.springframework.beans.factory.annotation.Autowired
-    public PlaybackRequests(
-            WorldRuntime world,
-            PlaybackEngine engine,
-            PlaybackPushes pushes,
-            PerformMarginService margins,
-            PlaybackMetrics metrics) {
-        this.world = world;
-        this.engine = engine;
-        this.margins = margins;
-        this.metrics = metrics;
-        metrics.pushQueue(() -> this.pushes.getQueue().size());
-        this.messages = pushes.messages();
-        world.onBaseline(this::afterBaseline);
-    }
 
     /** A client's {@code RequestPlayback}: the state of its current channel, or the EMPTY state. */
     public void request(WebSocketSession socket) {
@@ -188,5 +170,11 @@ public class PlaybackRequests implements DisposableBean {
             thread.setDaemon(true);
             return thread;
         };
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        metrics.pushQueue(() -> pushes.getQueue().size());
+        world.onBaseline(this::afterBaseline);
     }
 }

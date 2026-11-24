@@ -10,20 +10,16 @@ import com.jeeklee.loft.shared.exception.*;
 import com.jeeklee.loft.social.application.port.SocialMembers;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 class IdentitySocialMembers implements SocialMembers {
     private final UserRepository users;
     private final AvatarService avatars;
     private final UserLookupDao lookup;
-
-    IdentitySocialMembers(UserRepository users, AvatarService avatars, UserLookupDao lookup) {
-        this.users = users;
-        this.lookup = lookup;
-        this.avatars = avatars;
-    }
 
     public Optional<Member> find(UserId id) {
         return users.findById(new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()))

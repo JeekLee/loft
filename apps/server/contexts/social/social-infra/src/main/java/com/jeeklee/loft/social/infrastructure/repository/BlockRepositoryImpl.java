@@ -11,21 +11,17 @@ import com.jeeklee.loft.social.infrastructure.entity.BlockJpaKey;
 import com.jeeklee.loft.social.infrastructure.repository.jpa.JpaBlockRepository;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /** JPA adapter for {@link BlockRepository} and {@link BlockDao} over {@code loft.blocks}. */
 @Repository
+@RequiredArgsConstructor
 class BlockRepositoryImpl implements BlockRepository, BlockDao {
 
     private final JpaBlockRepository jpa;
-    private final PgAdvisoryLocks locks;
     private final EntityManager entityManager;
-
-    BlockRepositoryImpl(JpaBlockRepository jpa, EntityManager entityManager, PgAdvisoryLocks locks) {
-        this.jpa = jpa;
-        this.locks = locks;
-        this.entityManager = entityManager;
-    }
+    private final PgAdvisoryLocks locks;
 
     @Override
     public void lockBlocksOf(UserId blocker) {

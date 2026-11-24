@@ -4,19 +4,16 @@ import com.jeeklee.loft.social.application.dao.BlockDao;
 import com.jeeklee.loft.social.application.dao.SocialDao;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Public relationship reads for other BCs (M22: notification resolves a performer's friends without social tables). */
 @Service
+@RequiredArgsConstructor
 public class FriendQueries {
     private final SocialDao reads;
     private final BlockDao blocks;
-
-    public FriendQueries(SocialDao reads, BlockDao blocks) {
-        this.reads = reads;
-        this.blocks = blocks;
-    }
 
     /** The current friends of {@code user}, ids only. */
     @Transactional(readOnly = true)

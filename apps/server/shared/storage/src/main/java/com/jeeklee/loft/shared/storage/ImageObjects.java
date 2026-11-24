@@ -6,42 +6,28 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** Small sanitized images, with durable write-ahead recovery and atomic removal intents. */
 @Service
+@org.springframework.context.annotation.Import(StorageBeanDependencies.class)
+@RequiredArgsConstructor
 public class ImageObjects {
     public static final Duration ORPHAN_GRACE = Duration.ofHours(1);
     private final ObjectStore objects;
     private final ObjectRemovalQueue removals;
     private final ObjectWriteJournal journal;
     private final Clock clock;
-    private final TransactionTemplate independent;
-
-    public ImageObjects(
-            ObjectStore objects,
-            ObjectRemovalQueue removals,
-            ObjectWriteJournal journal,
-            Clock clock,
-            PlatformTransactionManager transactions) {
-        this.objects = objects;
-        this.removals = removals;
-        this.journal = journal;
-        this.clock = clock;
-        independent = new TransactionTemplate(transactions);
-        independent.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-    }
+    private final StorageBeanDependencies.StorageTransactions transactions;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void put(String key, byte[] bytes, String contentType) {
         if (bytes.length > ObjectStore.MAX_IMAGE_BYTES) throw new IllegalArgumentException("Small images only");
         // This commits before any external write. A process crash or failed rollback enqueue leaves a durable intent.
-        independent.executeWithoutResult(status -> journal.record(key, clock.instant()));
+        transactions.independent().executeWithoutResult(status -> journal.record(key, clock.instant()));
         // Hold this row through the caller's transaction so reconciliation skips even an unusually long put.
         journal.lock(key);
         try {

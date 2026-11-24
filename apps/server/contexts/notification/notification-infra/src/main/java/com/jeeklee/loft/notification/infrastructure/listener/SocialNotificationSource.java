@@ -7,19 +7,16 @@ import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
 import com.jeeklee.loft.social.application.event.*;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.*;
 
 /** Storage joins the social transaction; NotificationChanges delivers only after commit. */
 @Component
+@RequiredArgsConstructor
 class SocialNotificationSource {
     private final NotificationWriter writer;
     private final FriendPerformAlerts performs;
-
-    SocialNotificationSource(NotificationWriter writer, FriendPerformAlerts performs) {
-        this.writer = writer;
-        this.performs = performs;
-    }
 
     /** M22 R19: unfriend or block mid-perform ends the live perform items between the two, both directions. */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)

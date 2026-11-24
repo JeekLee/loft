@@ -9,16 +9,14 @@ import com.jeeklee.loft.bulletin.infrastructure.repository.jpa.JpaNoticeReposito
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class NoticeRepositoryImpl implements NoticeRepository {
     private final JpaNoticeRepository jpa;
-
-    NoticeRepositoryImpl(JpaNoticeRepository jpa) {
-        this.jpa = jpa;
-    }
 
     @Override
     public Optional<Notice> findById(NoticeId id) {

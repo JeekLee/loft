@@ -7,6 +7,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.actuate.health.Health;
 import org.springframework.boot.actuate.health.HealthIndicator;
@@ -23,16 +24,10 @@ import org.springframework.context.annotation.Configuration;
 @Slf4j
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(StorageProperties.class)
-class StorageConfig {
+@RequiredArgsConstructor
+class StorageConfig implements org.springframework.beans.factory.InitializingBean {
 
     private static final String KIND = "loft.storage.kind";
-
-    StorageConfig(StorageProperties properties) {
-        if (!properties.kind().equals("local") && !properties.kind().equals("oci")) {
-            throw new IllegalStateException(
-                    KIND + " must be 'local' or 'oci' (LOFT_STORAGE_KIND), not '" + properties.kind() + "'");
-        }
-    }
 
     @Bean
     @ConditionalOnProperty(name = KIND, havingValue = "local", matchIfMissing = true)
@@ -49,7 +44,10 @@ class StorageConfig {
             secret = local.secret().getBytes(StandardCharsets.UTF_8);
         }
         log.info("Uploads are stored locally in {}", dir.toAbsolutePath());
-        return new LocalObjectStore(dir, secret, clock);
+        return new LocalObjectStore(
+                dir.toAbsolutePath().normalize(),
+                new javax.crypto.spec.SecretKeySpec(secret.clone(), "HmacSHA256"),
+                clock);
     }
 
     @Bean
@@ -116,5 +114,16 @@ class StorageConfig {
             throw new IllegalStateException(KIND + "=oci needs " + String.join(", ", missing));
         }
         return oci;
+    }
+
+    private final StorageProperties properties;
+
+    @Override
+    public void afterPropertiesSet() {
+
+        if (!properties.kind().equals("local") && !properties.kind().equals("oci")) {
+            throw new IllegalStateException(
+                    KIND + " must be 'local' or 'oci' (LOFT_STORAGE_KIND), not '" + properties.kind() + "'");
+        }
     }
 }

@@ -8,6 +8,7 @@ import com.jeeklee.loft.voice.application.port.VoiceRoomAdmin;
 import com.jeeklee.loft.voice.application.port.VoiceTokenIssuer;
 import com.jeeklee.loft.voice.domain.model.room.VoiceParticipant;
 import com.jeeklee.loft.voice.domain.model.room.VoiceRoom;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Voice use cases: a join token for the building's room, and removing a deleted account from it.
@@ -15,17 +16,12 @@ import com.jeeklee.loft.voice.domain.model.room.VoiceRoom;
  * <p>Not a component: {@code voice-infra}'s configuration creates it only when {@code loft.features.voice} is on
  * ({@code com.jeeklee.loft.voice.application.VoiceFeature}), so with the flag off no voice bean exists.
  */
+@RequiredArgsConstructor
 public class VoiceService {
 
     private final VoiceDirectory directory;
     private final VoiceTokenIssuer tokens;
     private final VoiceRoomAdmin rooms;
-
-    public VoiceService(VoiceDirectory directory, VoiceTokenIssuer tokens, VoiceRoomAdmin rooms) {
-        this.directory = directory;
-        this.tokens = tokens;
-        this.rooms = rooms;
-    }
 
     /**
      * A join token for the building's room. The caller is logged in and onboarded (security chain); an account

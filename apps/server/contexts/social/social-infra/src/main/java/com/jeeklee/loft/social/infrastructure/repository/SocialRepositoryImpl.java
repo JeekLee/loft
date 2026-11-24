@@ -13,25 +13,16 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class SocialRepositoryImpl implements SocialRepository {
     private final JPAQueryFactory query;
-    private final PgAdvisoryLocks locks;
     private final EntityManager entityManager;
     private final JpaSocialFriendshipRepository jpa;
-
-    SocialRepositoryImpl(
-            JPAQueryFactory query,
-            EntityManager entityManager,
-            JpaSocialFriendshipRepository jpa,
-            PgAdvisoryLocks locks) {
-        this.query = query;
-        this.locks = locks;
-        this.entityManager = entityManager;
-        this.jpa = jpa;
-    }
+    private final PgAdvisoryLocks locks;
 
     @Override
     public void lock() {

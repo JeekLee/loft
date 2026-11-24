@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -23,6 +24,7 @@ import lombok.extern.slf4j.Slf4j;
  * the web plays them directly with {@code crossorigin="anonymous"} and the CSP names exactly this origin.
  */
 @Slf4j
+@RequiredArgsConstructor
 public class OciObjectStore implements ObjectStore {
 
     private static final String UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -38,12 +40,6 @@ public class OciObjectStore implements ObjectStore {
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
     private record Cached(String parId, ReadUrl url) {}
-
-    OciObjectStore(OciStorageClient client, URI endpoint, Clock clock) {
-        this.client = client;
-        this.endpoint = endpoint;
-        this.clock = clock;
-    }
 
     URI endpoint() {
         return endpoint;

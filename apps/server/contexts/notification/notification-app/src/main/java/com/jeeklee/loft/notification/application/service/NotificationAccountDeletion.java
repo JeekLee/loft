@@ -3,23 +3,16 @@ package com.jeeklee.loft.notification.application.service;
 import com.jeeklee.loft.notification.application.repository.NotificationPreferenceRepository;
 import com.jeeklee.loft.notification.application.repository.NotificationRepository;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 @Service
+@RequiredArgsConstructor
 public class NotificationAccountDeletion {
     private final NotificationRepository repository;
     private final NotificationPreferenceRepository preferences;
     private final MessageNotifications messages;
-
-    public NotificationAccountDeletion(
-            NotificationRepository repository,
-            NotificationPreferenceRepository preferences,
-            MessageNotifications messages) {
-        this.repository = repository;
-        this.preferences = preferences;
-        this.messages = messages;
-    }
 
     /**
      * The deleted user's own inbox and preferences go. Items about them in other inboxes stay and render neutral

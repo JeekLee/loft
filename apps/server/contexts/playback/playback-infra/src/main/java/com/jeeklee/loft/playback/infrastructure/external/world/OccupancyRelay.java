@@ -3,6 +3,7 @@ package com.jeeklee.loft.playback.infrastructure.external.world;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
 import com.jeeklee.loft.world.application.dto.AudienceSpace;
 import com.jeeklee.loft.world.application.port.OccupancyFeed;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -12,16 +13,13 @@ import org.springframework.stereotype.Component;
  * with the audience (Ruling R37).
  */
 @Component
-class OccupancyRelay {
+@RequiredArgsConstructor
+class OccupancyRelay implements org.springframework.beans.factory.InitializingBean {
 
     private static final System.Logger LOG = System.getLogger(OccupancyRelay.class.getName());
 
     private final PlaybackEngine engine;
-
-    OccupancyRelay(OccupancyFeed feed, PlaybackEngine engine) {
-        this.engine = engine;
-        feed.subscribe(this::changed);
-    }
+    private final OccupancyFeed feed;
 
     private void changed(AudienceSpace space, boolean occupied) {
         try {
@@ -31,5 +29,10 @@ class OccupancyRelay {
             // them; this only guards the world's executor against anything unexpected.
             LOG.log(System.Logger.Level.WARNING, "Playback could not follow the occupancy of " + space, e);
         }
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        feed.subscribe(this::changed);
     }
 }

@@ -36,6 +36,21 @@ class ArchitectureTest {
     private static final Path CONTEXT_MAP = locateContextMap();
 
     @Test
+    void beanStyleUsesConstructorInjection() {
+        ArchitectureRules.NO_AUTOWIRED.check(PRODUCTION_CLASSES);
+        ArchitectureRules.APPLICATION_BEANS_ARE_SERVICES.check(PRODUCTION_CLASSES);
+        ArchitectureRules.BEANS_USE_LOMBOK_CONSTRUCTORS.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void serviceStereotypeExceptionsAreRegistered() throws IOException {
+        String register = Files.readString(CONTEXT_MAP.resolveSibling("ARCHITECTURE_EXCEPTIONS.md"));
+        for (String exception : ArchitectureRules.SERVICE_STEREOTYPE_EXCEPTIONS) {
+            assertThat(register).contains(exception);
+        }
+    }
+
+    @Test
     void importsProductionClassesButNotTestFixtures() {
         // Every rule allows an empty "should", so an import that silently finds nothing would pass everything.
         assertThat(PRODUCTION_CLASSES.contain("com.jeeklee.loft.api.LoftApplication"))

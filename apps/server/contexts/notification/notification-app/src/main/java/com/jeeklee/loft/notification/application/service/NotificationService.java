@@ -2,18 +2,19 @@ package com.jeeklee.loft.notification.application.service;
 
 import com.jeeklee.loft.notification.application.dao.NotificationDao;
 import com.jeeklee.loft.notification.application.dto.NotificationItem;
-import com.jeeklee.loft.notification.application.port.NotificationMembers;
 import com.jeeklee.loft.notification.application.repository.NotificationRepository;
 import com.jeeklee.loft.notification.domain.exception.NotificationErrorCode;
 import com.jeeklee.loft.notification.domain.model.notification.Notification;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class NotificationService {
     private static final System.Logger LOG = System.getLogger(NotificationService.class.getName());
     private final NotificationRepository repository;
@@ -21,19 +22,6 @@ public class NotificationService {
     private final NotificationViews views;
     private final NotificationChanges changes;
     private final Clock clock;
-
-    public NotificationService(
-            NotificationRepository repository,
-            NotificationDao dao,
-            NotificationMembers members,
-            NotificationChanges changes,
-            Clock clock) {
-        this.repository = repository;
-        this.dao = dao;
-        this.views = new NotificationViews(members);
-        this.changes = changes;
-        this.clock = clock;
-    }
 
     public record Page(
             List<NotificationItem> items,

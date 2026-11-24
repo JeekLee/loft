@@ -38,7 +38,13 @@ class StudioAccessServiceTest {
     private final MutableClock clock = new MutableClock(NOW);
     private final FakeStudios studios = new FakeStudios();
     private final PlainHasher hasher = new PlainHasher();
-    private final StudioAccessService access = new StudioAccessService(studios, hasher, clock);
+    private final StudioAccessService access = new StudioAccessService(
+            studios,
+            hasher,
+            clock,
+            org.mockito.Mockito.mock(StudioBanService.class),
+            org.mockito.Mockito.mock(StudioRegularsService.class),
+            org.mockito.Mockito.mock(com.jeeklee.loft.studio.application.port.StudioMembers.class));
 
     StudioAccessServiceTest() {
         studios.put(studio(LOCKED, 1).lock("hash:" + SECRET));
@@ -95,7 +101,7 @@ class StudioAccessServiceTest {
         var bans = new StudioBanService(banRepository, clock);
         var regulars =
                 new StudioRegularsService(regularRepository, new StudioQueries(studios, null, null), members, clock);
-        access.admissionServices(bans, regulars, members);
+        var access = new StudioAccessService(studios, hasher, clock, bans, regulars, members);
         assertThat(access.admit(LOCKED, OWNER, "")).isInstanceOf(PasswordCheck.Privileged.class);
         assertThat(access.admit(LOCKED, GUEST, "")).isInstanceOf(PasswordCheck.Privileged.class);
         bans.ban(LOCKED, OWNER, 10);

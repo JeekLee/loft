@@ -154,6 +154,11 @@ public class SecurityConfig {
             ObjectProvider<LogoutHandler> extraLogoutHandlers,
             ObjectProvider<SessionLogoutListener> logoutListeners,
             @Value("${server.servlet.session.cookie.name:LOFT_SESSION}") String sessionCookieName) {
-        return new SessionLogout(csrfTokens, extraLogoutHandlers, logoutListeners, sessionCookieName);
+        return new SessionLogout(
+                new org.springframework.security.web.csrf.CsrfLogoutHandler(csrfTokens),
+                extraLogoutHandlers,
+                logoutListeners,
+                new org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler(
+                        sessionCookieName));
     }
 }

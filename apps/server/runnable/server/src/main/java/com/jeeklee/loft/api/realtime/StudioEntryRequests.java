@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
@@ -38,6 +39,7 @@ import org.jspecify.annotations.Nullable;
  * command is handed on, so the replies to two quick attempts keep their order. The password is never logged.
  */
 @Slf4j
+@RequiredArgsConstructor
 final class StudioEntryRequests {
 
     static final int CHECKERS = 2;
@@ -47,21 +49,6 @@ final class StudioEntryRequests {
     private final Executor checks;
     private final @Nullable ExecutorService ownPool;
     private final Set<ConnectionId> checking = ConcurrentHashMap.newKeySet();
-
-    /** With its own bounded pool, shut down by {@link #close} (the gateway's shutdown, S5 M2). */
-    StudioEntryRequests(StudioPasswords passwords) {
-        this(passwords, pool(), true);
-    }
-
-    StudioEntryRequests(StudioPasswords passwords, Executor checks) {
-        this(passwords, checks, false);
-    }
-
-    private StudioEntryRequests(StudioPasswords passwords, Executor checks, boolean owned) {
-        this.passwords = passwords;
-        this.checks = checks;
-        this.ownPool = owned && checks instanceof ExecutorService service ? service : null;
-    }
 
     /**
      * Sends {@code EnterStudio} for {@code request} through {@code send} (now, or after the password check), or calls
@@ -245,7 +232,7 @@ final class StudioEntryRequests {
         }
     }
 
-    private static ExecutorService pool() {
+    static ExecutorService pool() {
         AtomicInteger counter = new AtomicInteger();
         return new ThreadPoolExecutor(
                 CHECKERS,

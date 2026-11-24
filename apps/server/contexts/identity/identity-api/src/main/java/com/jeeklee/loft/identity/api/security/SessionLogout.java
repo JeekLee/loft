@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
@@ -13,7 +14,6 @@ import org.springframework.security.web.authentication.logout.CookieClearingLogo
 import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.csrf.CsrfLogoutHandler;
-import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 /**
  * Ends the current login session. The one definition of "log out", shared by {@code POST /api/logout} (the
@@ -28,6 +28,7 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
  * directly.
  */
 @Slf4j
+@RequiredArgsConstructor
 public final class SessionLogout implements LogoutHandler {
 
     private final CsrfLogoutHandler csrf;
@@ -35,17 +36,6 @@ public final class SessionLogout implements LogoutHandler {
     private final ObjectProvider<SessionLogoutListener> listeners;
     private final SecurityContextLogoutHandler context = new SecurityContextLogoutHandler();
     private final CookieClearingLogoutHandler sessionCookie;
-
-    public SessionLogout(
-            CsrfTokenRepository csrfTokens,
-            ObjectProvider<LogoutHandler> extraHandlers,
-            ObjectProvider<SessionLogoutListener> listeners,
-            String sessionCookieName) {
-        this.csrf = new CsrfLogoutHandler(csrfTokens);
-        this.extraHandlers = extraHandlers;
-        this.listeners = listeners;
-        this.sessionCookie = new CookieClearingLogoutHandler(sessionCookieName);
-    }
 
     @Override
     public void logout(

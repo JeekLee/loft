@@ -15,35 +15,22 @@ import com.jeeklee.loft.moderation.domain.model.report.ReportSubject;
 import com.jeeklee.loft.moderation.domain.model.report.ReportedMessage;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Filing a report (ruling R12): stored with a server-side context, handled by hand. */
 @Service
+@RequiredArgsConstructor
 public class ReportService {
 
     private final ReportRepository reports;
     private final Members members;
     private final ReportContextSource contexts;
+    private final ReportableDoorPhotos photos;
     private final ReportIdGenerator ids;
     private final Clock clock;
-    private final ReportableDoorPhotos photos;
-
-    public ReportService(
-            ReportRepository reports,
-            Members members,
-            ReportContextSource contexts,
-            ReportableDoorPhotos photos,
-            ReportIdGenerator ids,
-            Clock clock) {
-        this.photos = photos;
-        this.reports = reports;
-        this.members = members;
-        this.contexts = contexts;
-        this.ids = ids;
-        this.clock = clock;
-    }
 
     /**
      * {@code reporter} reports {@code target}.

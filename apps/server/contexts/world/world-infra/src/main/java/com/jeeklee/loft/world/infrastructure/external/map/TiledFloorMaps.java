@@ -11,6 +11,7 @@ import java.io.UncheckedIOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,16 +20,10 @@ import org.springframework.stereotype.Component;
  * per floor) and all five studio interiors.
  */
 @Component
+@RequiredArgsConstructor
 public class TiledFloorMaps implements FloorMaps {
+    @org.springframework.beans.factory.annotation.Qualifier("worldMapResources")
     private final ClassLoader resources;
-
-    public TiledFloorMaps() {
-        this(TiledFloorMaps.class.getClassLoader());
-    }
-
-    TiledFloorMaps(ClassLoader resources) {
-        this.resources = resources;
-    }
 
     /** R2: floor "1" is the LP bar hall. */
     static final FloorInfo HALL = new FloorInfo(new FloorId("1"), 1, "hall-1f");

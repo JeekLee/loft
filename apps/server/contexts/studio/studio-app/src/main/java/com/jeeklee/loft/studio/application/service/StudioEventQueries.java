@@ -10,31 +10,22 @@ import com.jeeklee.loft.studio.domain.model.event.StudioEventState;
 import java.time.*;
 import java.util.*;
 import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
+@RequiredArgsConstructor
 public class StudioEventQueries {
     private final StudioEventDao dao;
     private final StudioQueries venues;
     private final StudioEventFriends friends;
     private final StudioEventService service;
-    private final Clock clock;
 
-    public StudioEventQueries(
-            StudioEventDao dao,
-            StudioQueries venues,
-            StudioEventFriends friends,
-            StudioEventService service,
-            @org.springframework.beans.factory.annotation.Qualifier("studioEventClock") Clock clock) {
-        this.dao = dao;
-        this.venues = venues;
-        this.friends = friends;
-        this.service = service;
-        this.clock = clock;
-    }
+    @org.springframework.beans.factory.annotation.Qualifier("studioEventClock")
+    private final Clock clock;
 
     public record Page(
             List<StudioEventItem> items,

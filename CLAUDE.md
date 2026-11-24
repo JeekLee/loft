@@ -54,3 +54,8 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 | `apps/web` 코드 작성·리뷰 | `loft-frontend` |
 | 레포 루트 `infra/`, Docker, CI 워크플로, OCI, Cloudflare 터널, LiveKit 배포 | `loft-infra` |
 | 픽셀아트, 타일셋, 맵 생성·변경 | `loft-art` |
+
+
+## Bean style (ADR-0041)
+
+Application service beans use `@Service`; constructor dependencies are `private final` fields with `@RequiredArgsConstructor`. Main code must not use `@Autowired`, setter/field injection or test-seam constructors. Factories supply derived dependencies; lifecycle hooks register callbacks after injection. `Qualifier` and `Value` are copied to Lombok constructor parameters. Keep feature conditions and proxy boundaries. Named exceptions and rule boundaries are maintained in the [architecture exceptions register](docs/ARCHITECTURE_EXCEPTIONS.md).

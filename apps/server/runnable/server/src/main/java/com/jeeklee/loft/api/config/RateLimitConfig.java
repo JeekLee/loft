@@ -1,6 +1,6 @@
 package com.jeeklee.loft.api.config;
 
-import java.time.Clock;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -10,6 +10,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * One in-memory limiter for the single server instance (ADR-0002); budgets reset on restart.
  */
 @Configuration(proxyBeanMethods = false)
+@org.springframework.context.annotation.Import(RateLimitBeans.class)
+@RequiredArgsConstructor
 public class RateLimitConfig implements WebMvcConfigurer {
 
     /** At most this many (user, budget) windows are held; far above 50 users times a handful of budgets. */
@@ -17,11 +19,6 @@ public class RateLimitConfig implements WebMvcConfigurer {
 
     private final HttpRateLimiter limiter;
     private final RateLimitInterceptor interceptor;
-
-    public RateLimitConfig(Clock clock) {
-        this.limiter = new HttpRateLimiter(clock, MAX_TRACKED_KEYS);
-        this.interceptor = new RateLimitInterceptor(limiter);
-    }
 
     /**
      * Forgets every user's budgets. For tests only: the integration test harness calls it after each test

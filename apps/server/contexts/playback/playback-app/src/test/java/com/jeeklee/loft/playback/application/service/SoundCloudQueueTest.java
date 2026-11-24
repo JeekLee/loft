@@ -43,7 +43,7 @@ class SoundCloudQueueTest {
                                 "https://soundcloud.com/a/b",
                                 OptionalInt.of(1000),
                                 metadata,
-                                new ItemIdGenerator(f.clock),
+                                new ItemIdGenerator(f.clock, new java.security.SecureRandom()),
                                 f.clock)
                         .title())
                 .isEqualTo(expected);
@@ -98,7 +98,7 @@ class SoundCloudQueueTest {
                                 "https://soundcloud.com/a/b",
                                 OptionalInt.of(1000),
                                 emptyAuthor,
-                                new ItemIdGenerator(f.clock),
+                                new ItemIdGenerator(f.clock, new java.security.SecureRandom()),
                                 f.clock)
                         .title())
                 .isEqualTo("Title");
@@ -110,7 +110,7 @@ class SoundCloudQueueTest {
                                 "https://soundcloud.com/a/b",
                                 OptionalInt.of(1000),
                                 longTitle,
-                                new ItemIdGenerator(f.clock),
+                                new ItemIdGenerator(f.clock, new java.security.SecureRandom()),
                                 f.clock)
                         .title())
                 .hasSize(200)

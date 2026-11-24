@@ -5,16 +5,14 @@ import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.identity.infrastructure.entity.QUserJpaEntity;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /** Projects only IDs, preserving the onboarding predicates and exact nickname match. */
 @Repository
+@RequiredArgsConstructor
 class UserLookupDaoImpl implements UserLookupDao {
     private final JPAQueryFactory query;
-
-    UserLookupDaoImpl(JPAQueryFactory query) {
-        this.query = query;
-    }
 
     @Override
     public Optional<UserId> onboardedId(UserId id) {

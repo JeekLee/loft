@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -26,15 +27,12 @@ import org.springframework.web.bind.annotation.RestController;
 @Hidden
 @RestController
 @ConditionalOnExpression("'${loft.storage.kind:local}' == 'local'")
+@RequiredArgsConstructor
 public class LocalStorageController {
 
     static final String PREFIX = "/api/storage/local/";
 
     private final SignedLocalObjects objects;
-
-    public LocalStorageController(SignedLocalObjects objects) {
-        this.objects = objects;
-    }
 
     @GetMapping(PREFIX + "**")
     public ResponseEntity<Resource> read(

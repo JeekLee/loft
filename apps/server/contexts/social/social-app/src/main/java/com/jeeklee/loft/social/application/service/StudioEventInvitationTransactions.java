@@ -14,12 +14,14 @@ import com.jeeklee.loft.social.domain.model.setting.ReceiveSetting;
 import com.jeeklee.loft.social.domain.policy.MessagePolicy;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class StudioEventInvitationTransactions {
     private final ConversationRepository conversations;
     private final MessageDao dao;
@@ -30,27 +32,6 @@ public class StudioEventInvitationTransactions {
     private final MessageIds ids;
     private final ApplicationEventPublisher events;
     private final Clock clock;
-
-    public StudioEventInvitationTransactions(
-            ConversationRepository conversations,
-            MessageDao dao,
-            SocialMembers members,
-            FriendshipQueries friendships,
-            BlockDao blocks,
-            MessageChanges changes,
-            MessageIds ids,
-            ApplicationEventPublisher events,
-            Clock clock) {
-        this.conversations = conversations;
-        this.dao = dao;
-        this.members = members;
-        this.friendships = friendships;
-        this.blocks = blocks;
-        this.changes = changes;
-        this.ids = ids;
-        this.events = events;
-        this.clock = clock;
-    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean deliver(UserId owner, UUID recipientId, String gatheringId, MessageBody body) {

@@ -18,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  * identity on every call, not from the session (KI-005).
  */
 @Service
+@RequiredArgsConstructor
 public class ReportAdminService {
 
     public static final int DEFAULT_LIMIT = 20;
@@ -35,12 +37,6 @@ public class ReportAdminService {
     private final ReportDao reports;
     private final Members members;
     private final ReportableDoorPhotos photos;
-
-    public ReportAdminService(ReportDao reports, Members members, ReportableDoorPhotos photos) {
-        this.photos = photos;
-        this.reports = reports;
-        this.members = members;
-    }
 
     /**
      * A page of reports for an admin.

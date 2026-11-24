@@ -4,17 +4,14 @@ import com.jeeklee.loft.notification.application.service.NotificationPreferences
 import com.jeeklee.loft.shared.exception.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class NotificationPreferencesController implements NotificationPreferencesApi {
     private final NotificationPreferences preferences;
     private final HttpServletRequest request;
-
-    public NotificationPreferencesController(NotificationPreferences preferences, HttpServletRequest request) {
-        this.preferences = preferences;
-        this.request = request;
-    }
 
     private UUID me() {
         var p = request.getUserPrincipal();

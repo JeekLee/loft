@@ -8,6 +8,7 @@ import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -18,15 +19,12 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * ({@link PlaybackActors}).
  */
 @Component
+@RequiredArgsConstructor
 public class CurrentActor {
 
     private static final String ADMIN_ROLE = "ADMIN";
 
     private final PlaybackActors actors;
-
-    public CurrentActor(PlaybackActors actors) {
-        this.actors = actors;
-    }
 
     /** {@code COM-401} without a signed-in user (the security chain normally answers first). */
     Actor get() {

@@ -95,7 +95,8 @@ class StudioEventRelayTest {
         }
     };
 
-    private final StudioEventRelay relay = new StudioEventRelay(directory, feed, queue);
+    private final StudioEventRelay relay =
+            new StudioEventRelay(directory, feed, new StudioEventRelay.RelayThreads(queue, null));
 
     @Test
     void anAnnouncementChangeUsesTheQueuedDirectoryReread() {
@@ -187,7 +188,7 @@ class StudioEventRelayTest {
                     }
                 },
                 feed,
-                queue);
+                new StudioEventRelay.RelayThreads(queue, null));
         failing.onAllocated(new StudioAllocated(
                 new StudioId(STUDIO), new MemberId(OWNER), FloorSlot.of(2, 1), StudioName.of("첫 이름")));
         failing.onFloorAdded(new FloorAdded(new FloorNumber(3)));
@@ -215,7 +216,7 @@ class StudioEventRelayTest {
                     }
                 },
                 feed,
-                queue);
+                new StudioEventRelay.RelayThreads(queue, null));
         active.put(STUDIO, entry("루나의 방", true, 1));
         flaky.onLockChanged(new StudioLockChanged(new StudioId(STUDIO), true, 1));
 
@@ -245,7 +246,7 @@ class StudioEventRelayTest {
                     }
                 },
                 feed,
-                queue);
+                new StudioEventRelay.RelayThreads(queue, null));
         down.onLockChanged(new StudioLockChanged(new StudioId(STUDIO), true, 1));
         runQueued();
         List<Duration> delays = new ArrayList<>();

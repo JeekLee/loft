@@ -16,6 +16,7 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Service;
  * unique violation aborts the surrounding PostgreSQL transaction and a retry inside it would fail.
  */
 @Service
+@RequiredArgsConstructor
 public class NicknameService {
 
     static final int ATTEMPTS = 2;
@@ -35,12 +37,6 @@ public class NicknameService {
     private final RandomPort random;
     private final ApplicationEventPublisher events;
     private final NicknameTagAllocator allocator = new NicknameTagAllocator();
-
-    public NicknameService(UserRepository users, RandomPort random, ApplicationEventPublisher events) {
-        this.users = users;
-        this.random = random;
-        this.events = events;
-    }
 
     /**
      * Normalizes and validates {@code rawName}, assigns a tag and saves. When the nickname others see changed,

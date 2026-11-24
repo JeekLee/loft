@@ -13,6 +13,7 @@ class MicrometerPlaybackMetricsTest {
         var registry = new SimpleMeterRegistry();
         try {
             var metrics = new MicrometerPlaybackMetrics(registry);
+            metrics.afterPropertiesSet();
             var a = ChannelId.studio("public-1");
             var b = ChannelId.studio("public-2");
             metrics.advanceLateness(73);

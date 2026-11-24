@@ -3,15 +3,13 @@ package com.jeeklee.loft.shared.storage;
 import jakarta.persistence.EntityManager;
 import java.util.Collection;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 class ObjectRemovalQueueImpl implements ObjectRemovalQueue {
     private final EntityManager entityManager;
-
-    ObjectRemovalQueueImpl(EntityManager entityManager) {
-        this.entityManager = entityManager;
-    }
 
     @Override
     public void queue(Collection<String> keys) {

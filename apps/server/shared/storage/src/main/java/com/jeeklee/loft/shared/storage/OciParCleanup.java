@@ -6,6 +6,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
@@ -21,6 +22,7 @@ import org.springframework.beans.factory.InitializingBean;
  * M3); the next run tries again.
  */
 @Slf4j
+@RequiredArgsConstructor
 class OciParCleanup implements InitializingBean, DisposableBean {
 
     private final OciObjectStore store;
@@ -31,13 +33,6 @@ class OciParCleanup implements InitializingBean, DisposableBean {
             Thread.ofVirtual().name("oci-par-cleanup").factory());
 
     private @Nullable ScheduledFuture<?> schedule;
-
-    OciParCleanup(OciObjectStore store, BooleanSupplier used, Duration firstDelay, Duration interval) {
-        this.store = store;
-        this.used = used;
-        this.firstDelay = firstDelay;
-        this.interval = interval;
-    }
 
     @Override
     public void afterPropertiesSet() {
