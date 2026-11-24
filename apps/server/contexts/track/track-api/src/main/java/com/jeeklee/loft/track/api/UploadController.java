@@ -24,8 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /** {@code /api/uploads/**} and {@code /api/me/uploads}. */
-// Preserve the production logger category across the BC package rename (ADR-0039).
-@Slf4j(topic = "com.jeeklee.loft.library.api.UploadController")
+@Slf4j
 @RestController
 public class UploadController implements UploadApi {
 

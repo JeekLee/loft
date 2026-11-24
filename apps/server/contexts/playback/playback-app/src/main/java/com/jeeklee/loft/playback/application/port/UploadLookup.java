@@ -7,7 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/** Uploaded mp3s, from the library BC (M5 P6: playback-infra `TrackLookupAdapter` over track-app). */
+/** Uploaded mp3s, from the track BC (M5 P6: playback-infra `TrackLookupAdapter` over track-app). */
 public interface UploadLookup {
 
     Optional<UploadRef> find(UploadId uploadId);
