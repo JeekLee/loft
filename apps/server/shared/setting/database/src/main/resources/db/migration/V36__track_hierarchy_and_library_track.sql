@@ -7,6 +7,13 @@ ALTER TABLE loft.upload_tracks RENAME CONSTRAINT library_tracks_cover_ck TO uplo
 ALTER TABLE loft.upload_tracks RENAME CONSTRAINT library_tracks_encoder_ck TO upload_tracks_encoder_ck;
 ALTER INDEX loft.library_tracks_owner_idx RENAME TO upload_tracks_owner_idx;
 
+-- Match the former owner-scoped read-time reconciliation before copying bag rows.
+-- The existing item FK cascades memberships for missing or differently owned uploads.
+DELETE FROM loft.library_item i
+ WHERE i.source='UPLOAD' AND NOT EXISTS (
+  SELECT 1 FROM loft.upload_tracks u WHERE u.id=i.upload_id AND u.owner_id::text=i.owner_id
+ );
+
 CREATE TABLE loft.tracks (
  id uuid PRIMARY KEY, owner_id uuid NOT NULL, kind varchar(16) NOT NULL CHECK(kind IN ('UPLOAD','SOUNDCLOUD')),
  title text NOT NULL, artist text, duration_ms bigint NOT NULL CHECK(duration_ms > 0), created_at timestamptz NOT NULL,
