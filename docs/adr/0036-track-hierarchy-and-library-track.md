@@ -70,15 +70,31 @@ library_membership.item_id becomes library_track_id, retaining every row and tim
 to the new table with ON DELETE CASCADE. The old library_item table is dropped.
 Flyway remains the only DDL source; Hibernate validates the joined hierarchy.
 
-## Compatibility and deferred gap
+## Compatibility and account deletion
 
 HTTP paths, request/response JSON, LibraryItem OpenAPI schema and operation names, generated TypeScript,
 LIB-/UPL- codes, rate limits, playback identifiers, SoundCloud resolution and object keys stay unchanged.
 Existing upload and bag ids remain valid. Bag reads still use live upload titles and covers.
 
-Account deletion continues to remove upload objects and their LibraryTracks through the existing upload
-cleanup. The pre-existing gap is explicitly deferred: UserDeletedEvent does not remove SoundCloud tracks,
-their LibraryTracks, folders or library_owner rows. This ADR does not introduce that cleanup.
+Account deletion is handled AFTER_COMMIT by TrackAccountDeletionCleanup in two ordered phases.
+TrackService.deleteAllOf first commits its existing REQUIRES_NEW transaction: upload-owner advisory lock
+before library_owner row lock, upload deletion/cascades, object removal queue and UploadTrackDeleted events.
+Object removal remains best effort through shared storage; failed removals stay queued.
+LibraryAccountDeletion.delete then uses a separate REQUIRES_NEW transaction and the library_owner row lock
+to delete SoundCloud parent tracks (cascading their subtype, LibraryTracks and memberships), remaining
+LibraryTracks, the entire folder tree and library_owner last. It never takes an upload advisory lock,
+so it introduces no reverse lock edge. The phases are separate to preserve upload object/event semantics
+and avoid holding collection locks while acquiring upload locks or doing post-commit storage/playback work.
+
+If upload removal fails, collection cleanup does not run. If the second phase fails, its changes roll back;
+uploads remain deleted and queued object removals remain durable. The listener logs the failure; as with the
+existing cleanup there is no outbox or automatic event retry. Replaying UserDeletedEvent retries both phases:
+missing uploads are a no-op, owner locking may recreate the owner row, and collection deletion removes it
+again, so partial failure/replay converges without duplicate upload events. Existing in-flight requests are
+subject to the same account-deletion race as the other BC cleanups; no new account tombstone is introduced.
+Playback SoundCloud items store the external numeric sourceRef and metadata snapshot, not a library Track
+or LibraryTrack id; deleting the saved library data does not remove or change playback items.
+Production had no leftover rows when checked on 2026-11-24, so no backfill is required.
 
 ## Verification
 
