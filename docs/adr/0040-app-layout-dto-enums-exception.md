@@ -42,7 +42,7 @@ API-layer feature constants such as `ModerationFeature` remain outside this app 
 ## Consequences
 
 Package/import moves preserve type names and behavior, including API schema names and wire
-contracts. ArchUnit enforces bean-only public services, DTO/event record placement,
+contracts. ArchUnit enforces bean-only public services, beans only in `service` (top-level classes; port interfaces that infra `@Bean` methods return are not counted), DTO/event record placement,
 enum/exception placement, interface-only ports, allowed roles and the narrowly scoped
 world actor and feature-constant exceptions. Every new package is null-marked.
 

@@ -223,6 +223,12 @@ public final class ArchitectureRules {
                                     expected =
                                             "application.service Spring beans; data carriers belong in application.dto";
                                 }
+                                if (rule.equals("service")
+                                        && !nested
+                                        && !type.isInterface()
+                                        && !role.equals(".service")
+                                        && applicationBean(type))
+                                    expected = "application.service (Spring beans live only in application.service)";
                                 if (rule.equals("record")
                                         && type.isRecord()
                                         && !role.equals(".dto")

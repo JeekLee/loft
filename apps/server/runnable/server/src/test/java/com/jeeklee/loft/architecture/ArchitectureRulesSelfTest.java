@@ -61,15 +61,15 @@ import org.junit.jupiter.api.Test;
 class ArchitectureRulesSelfTest {
 
     @Test
-    void applicationServicesRecognizeStereotypesAndBeanFactories() {
+    void applicationServicesRecognizeStereotypesAndBeanFactoriesAndRejectBeansOutsideService() {
         var fixtures = new ClassFileImporter().importPackages("com.jeeklee.archfixture.applayout");
         var result = ArchitectureRules.applicationRole("service", "com.jeeklee.archfixture.applayout")
                 .evaluate(fixtures);
         assertThat(result.getFailureReport().getDetails())
-                .singleElement()
-                .asString()
-                .contains("NotABean")
-                .doesNotContain("AnnotatedBean", "FactoryBean");
+                .hasSize(2)
+                .anySatisfy(d -> assertThat(d).contains("NotABean"))
+                .anySatisfy(d -> assertThat(d).contains("MisplacedBean"))
+                .noneSatisfy(d -> assertThat(d).containsAnyOf("AnnotatedBean", "FactoryBean"));
     }
 
     private static final ArchitectureRules.RuleSet RULES = ArchitectureRules.forRoot("com.jeeklee.loft.archfixture");
