@@ -90,8 +90,16 @@ If upload removal fails, collection cleanup does not run. If the second phase fa
 uploads remain deleted and queued object removals remain durable. The listener logs the failure; as with the
 existing cleanup there is no outbox or automatic event retry. Replaying UserDeletedEvent retries both phases:
 missing uploads are a no-op, owner locking may recreate the owner row, and collection deletion removes it
-again, so partial failure/replay converges without duplicate upload events. Existing in-flight requests are
-subject to the same account-deletion race as the other BC cleanups; no new account tombstone is introduced.
+again, so partial failure/replay converges without duplicate upload events. Writers are fenced by LibraryAccounts through identity-app (existing HTTP 404 / IDN-005).
+Upload add/update check account liveness under the upload advisory lock; replaceCover uses update,
+and its existing failure path discards the newly stored cover. Collection lock checks liveness after
+INSERT ON CONFLICT and FOR UPDATE; a rejected transaction rolls back its provisional owner row.
+Cleanup uses the same insert/row lock without the liveness check, waiting even for an uncommitted
+first owner insert. A writer that observes the account before deletion commits holds its lock until
+commit, so cleanup waits and deletes its rows; a later writer observes the committed deletion and
+rolls back. No upload can commit between phases or after cleanup. Phase two asserts there are no
+UPLOAD tracks before deleting anything, preventing silent object leaks if that invariant is violated.
+No reverse owner-row-to-upload-advisory lock edge is introduced.
 Playback SoundCloud items store the external numeric sourceRef and metadata snapshot, not a library Track
 or LibraryTrack id; deleting the saved library data does not remove or change playback items.
 Production had no leftover rows when checked on 2026-11-24, so no backfill is required.

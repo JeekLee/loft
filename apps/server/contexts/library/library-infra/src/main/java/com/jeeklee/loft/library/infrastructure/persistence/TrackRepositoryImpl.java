@@ -1,5 +1,6 @@
 package com.jeeklee.loft.library.infrastructure.persistence;
 
+import com.jeeklee.loft.library.application.port.LibraryAccounts;
 import com.jeeklee.loft.library.application.repository.TrackRepository;
 import com.jeeklee.loft.library.domain.model.common.MemberId;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
@@ -25,10 +26,16 @@ class TrackRepositoryImpl implements TrackRepository {
     private final JpaTrackRepository jpa;
     private final EntityManager entityManager;
     private final JdbcTemplate jdbc;
+    private final LibraryAccounts accounts;
 
     TrackRepositoryImpl(
-            JpaTrackRepository jpa, EntityManager entityManager, ObjectRemovalQueue removals, JdbcTemplate jdbc) {
+            JpaTrackRepository jpa,
+            EntityManager entityManager,
+            ObjectRemovalQueue removals,
+            JdbcTemplate jdbc,
+            LibraryAccounts accounts) {
         this.jdbc = jdbc;
+        this.accounts = accounts;
         this.removals = removals;
         this.jpa = jpa;
         this.entityManager = entityManager;
@@ -54,6 +61,7 @@ class TrackRepositoryImpl implements TrackRepository {
 
     @Override
     public void add(UploadTrack upload) {
+        accounts.requireExisting(upload.owner().uuid());
         entityManager.persist(TrackEntityMapper.toEntity(upload));
         entityManager.flush();
         lockLibraryOwner(upload.owner().uuid());
@@ -80,6 +88,7 @@ class TrackRepositoryImpl implements TrackRepository {
 
     @Override
     public void update(UploadTrack upload) {
+        accounts.requireExisting(upload.owner().uuid());
         UploadTrackJpaEntity row = jpa.findById(upload.id().uuid())
                 .orElseThrow(() -> new IllegalStateException("upload " + upload.id() + " is not stored"));
         row.apply(TrackEntityMapper.toEntity(upload));

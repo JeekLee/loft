@@ -17,7 +17,7 @@ public class LibraryAccountDeletion {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void delete(UUID owner) {
-        repository.lock(owner);
+        repository.lockForDeletion(owner);
         repository.deleteAccount(owner);
     }
 }

@@ -41,6 +41,9 @@ class UploadQuotaConcurrencyIT {
     TrackService uploads;
 
     @Autowired
+    com.jeeklee.loft.identity.application.repository.UserRepository users;
+
+    @Autowired
     TrackRepository repository;
 
     @Autowired
@@ -48,6 +51,7 @@ class UploadQuotaConcurrencyIT {
 
     @RepeatedTest(3)
     void twoConcurrentUploadsNeverPassTheQuota() throws Exception {
+        com.jeeklee.loft.support.TestAccounts.ensure(users, LUNA.value());
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(status -> {
             for (int i = 0; i < 10; i++) {
