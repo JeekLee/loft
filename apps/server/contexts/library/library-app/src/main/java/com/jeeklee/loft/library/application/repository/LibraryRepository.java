@@ -7,6 +7,11 @@ import java.util.UUID;
 public interface LibraryRepository {
     void lock(UUID owner);
 
+    /** Cleanup takes the same lock but accepts a deleted account. */
+    default void lockForDeletion(UUID owner) {
+        lock(owner);
+    }
+
     /** Removes collection data and SoundCloud tracks under the owner lock; uploads must be removed first. */
     void deleteAccount(UUID owner);
 

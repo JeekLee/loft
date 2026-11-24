@@ -1,5 +1,6 @@
 package com.jeeklee.loft.library.infrastructure.persistence;
 
+import com.jeeklee.loft.library.application.port.LibraryAccounts;
 import com.jeeklee.loft.library.application.repository.LibraryRepository;
 import com.jeeklee.loft.library.domain.model.common.MemberId;
 import com.jeeklee.loft.library.domain.model.library.*;
@@ -16,22 +17,34 @@ import org.springframework.stereotype.Repository;
 @Repository
 class LibraryRepositoryImpl implements LibraryRepository {
     private final JdbcTemplate jdbc;
+    private final LibraryAccounts accounts;
 
     private final EntityManager entityManager;
 
-    LibraryRepositoryImpl(JdbcTemplate jdbc, EntityManager entityManager) {
+    LibraryRepositoryImpl(JdbcTemplate jdbc, EntityManager entityManager, LibraryAccounts accounts) {
         this.jdbc = jdbc;
+        this.accounts = accounts;
         this.entityManager = entityManager;
     }
 
     @Override
     public void lock(UUID owner) {
+        lockForDeletion(owner);
+        accounts.requireExisting(owner);
+    }
+
+    @Override
+    public void lockForDeletion(UUID owner) {
         jdbc.update("INSERT INTO loft.library_owner(owner_id) VALUES (?) ON CONFLICT DO NOTHING", owner.toString());
         jdbc.queryForList("SELECT owner_id FROM loft.library_owner WHERE owner_id=? FOR UPDATE", owner.toString());
     }
 
     @Override
     public void deleteAccount(UUID owner) {
+        if (!jdbc.queryForList("SELECT id FROM loft.tracks WHERE owner_id=? AND kind='UPLOAD'", owner)
+                .isEmpty()) {
+            throw new IllegalStateException("Uploads must be removed through TrackService before collection cleanup");
+        }
         // Never bulk-delete uploads: their objects and playback events belong to TrackService.
         jdbc.update("DELETE FROM loft.tracks WHERE owner_id=? AND kind='SOUNDCLOUD'", owner);
         jdbc.update("DELETE FROM loft.library_tracks WHERE owner_id=?", owner.toString());

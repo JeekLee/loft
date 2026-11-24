@@ -41,6 +41,11 @@ class UserRepositoryImpl implements UserRepository {
     }
 
     @Override
+    public boolean exists(UserId id) {
+        return jpa.existsById(id.value());
+    }
+
+    @Override
     public Optional<User> findById(UserId id) {
         return jpa.findById(id.value()).map(UserEntityMapper::toDomain);
     }

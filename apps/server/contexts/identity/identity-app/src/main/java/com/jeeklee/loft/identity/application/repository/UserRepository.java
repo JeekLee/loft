@@ -16,6 +16,11 @@ public interface UserRepository {
 
     Optional<User> findById(UserId id);
 
+    /** Owner-scoped liveness check; persistence adapters may avoid loading the aggregate. */
+    default boolean exists(UserId id) {
+        return findById(id).isPresent();
+    }
+
     /** The users that exist among {@code ids}, in no particular order (deleted or unknown ids are skipped). */
     default List<User> findAllById(Collection<UserId> ids) {
         return ids.stream()

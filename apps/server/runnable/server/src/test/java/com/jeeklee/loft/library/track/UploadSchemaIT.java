@@ -23,6 +23,9 @@ class UploadSchemaIT {
     TrackService uploads;
 
     @Autowired
+    com.jeeklee.loft.identity.application.repository.UserRepository users;
+
+    @Autowired
     TrackRepository repository;
 
     @Autowired
@@ -43,6 +46,7 @@ class UploadSchemaIT {
                         "encoder_delay_samples",
                         "encoder_padding_samples");
         var owner = new MemberId("0190a000-0000-7000-8000-0000000000aa");
+        com.jeeklee.loft.support.TestAccounts.ensure(users, owner.value());
         var view = uploads.upload(
                 owner, new ByteArrayInputStream(Mp3Fixtures.cbr(100)), "song.mp3", new TrackMeta("My song"), null);
         var saved = repository.find(view.uploadId()).orElseThrow();
