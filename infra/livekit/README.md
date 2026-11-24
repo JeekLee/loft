@@ -34,31 +34,12 @@
 - TURN/TLS 는 Caddy 가 PROXY protocol v2 헤더로 클라이언트 주소를 넘긴다(`turn.proxy_protocol: true`, 신뢰 `127.0.0.1/32`). 없으면 TURN 이 모든 클라이언트를 127.0.0.1 로 보고 그 주소를 XOR-MAPPED-ADDRESS 로 돌려주는데, Firefox 같은 브라우저는 루프백 주소를 받으면 할당을 버린다.
 - DNS: `lk.loft.jeeklee.com`, `turn.loft.jeeklee.com` → A `140.245.68.250`, Cloudflare **DNS only**(회색 구름). 프록시를 켜면 UDP·TURN·인증서 발급이 모두 깨진다.
 - 공인 IP 는 설정에 적지 않는다: `rtc.use_external_ip: true` 가 STUN 으로 찾는다(로그 `found external IP via STUN`). 후보는 VM NIC `enp0s6` 에서만 모은다(host 네트워크라 Docker 브리지가 보이기 때문).
-- 앱 연동(M3): 서버가 `POST /api/voice/token` 으로 참가 토큰과 클라이언트 URL `wss://lk.loft.jeeklee.com` 을 준다(웹 빌드에 URL 을 넣지 않는다). `compose.prod.yml` 의 `server` 가 `LOFT_FEATURES_VOICE`(기본 `true`, M3 출시, 판정 R24), `LOFT_VOICE_LIVEKIT_URL`(기본 `wss://lk.loft.jeeklee.com`), `LOFT_VOICE_LIVEKIT_API_URL`(기본 빈 값 = URL 의 https), 그리고 이 서비스와 같은 `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` 을 `LOFT_VOICE_LIVEKIT_API_KEY`/`SECRET` 으로 받는다. 플래그가 켜져 있는데 값이 없으면 서버가 뜨지 않고(속성 이름만 알린다), `deploy.sh` 가 이미지를 보내기 전에 멈춘다. 서버 → LiveKit API 경로(헤어핀)는 KI-026. 웹 CSP `connect-src` 는 `wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com`(livekit-client 가 실패한 접속 뒤 `GET /rtc/validate`, 온라인·오프라인 때 `HEAD /` 를 https 로 부른다). TURN·미디어는 `RTCPeerConnection` 이라 CSP 대상이 아니다.
+- 앱 연동(M3): 서버가 `POST /api/voice/token` 으로 참가 토큰과 클라이언트 URL `wss://lk.loft.jeeklee.com` 을 준다(웹 빌드에 URL 을 넣지 않는다). `compose.prod.yml` 의 `server` 가 `LOFT_VOICE_LIVEKIT_URL`(기본 `wss://lk.loft.jeeklee.com`), `LOFT_VOICE_LIVEKIT_API_URL`(기본 빈 값 = URL 의 https), 그리고 이 서비스와 같은 `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` 을 `LOFT_VOICE_LIVEKIT_API_KEY`/`SECRET` 으로 받는다. 값이 없으면 서버가 뜨지 않고(속성 이름만 알린다), `deploy.sh` 가 이미지를 보내기 전에 멈춘다. 서버 → LiveKit API 경로(헤어핀)는 KI-026. 웹 CSP `connect-src` 는 `wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com`(livekit-client 가 실패한 접속 뒤 `GET /rtc/validate`, 온라인·오프라인 때 `HEAD /` 를 https 로 부른다). TURN·미디어는 `RTCPeerConnection` 이라 CSP 대상이 아니다.
 
-## 음성 플래그를 처음 켤 때 (M3 마지막 PR·그 배포)
+## 출시된 기능
 
-M3 의 F1(#160, 판정 R24)이 플래그를 켰다. M4 가 작업실을 켠 방식과 같다:
-
-- 웹: `apps/web/Dockerfile` 빌드 단계의 `ARG VITE_FEATURE_VOICE=true` + `ENV VITE_FEATURE_VOICE=${VITE_FEATURE_VOICE}`(빌드 시점 플래그). `apps/web/.env.production` 에 두지 않는다: `.dockerignore`(`**/.env.*`)가 빌드 컨텍스트에서 빼서 로컬 빌드만 바뀐다(M4 최종 리뷰 I2).
-- 서버: `compose.prod.yml` 의 `LOFT_FEATURES_VOICE: ${LOFT_FEATURES_VOICE:-true}`. `application.yml` 기본값은 `false` 로 남는다(LiveKit 설정이 없는 맨 jar 도 떠야 한다). 운영에서는 compose 가 정한다.
-- `deploy.sh` 는 `.env.prod` 의 `LOFT_FEATURES_VOICE=false`(그리고 `true`/`false` 가 아닌 값)를 이미지를 만들기 전에 거절한다: 웹 이미지가 켜져 있어 마이크 버튼이 404 서버 앞에 서게 된다. 배포 뒤에는 서버 컨테이너의 `LOFT_FEATURES_VOICE` 가 `true` 가 아니면 실패한다(`infra/scripts/lib/server-flags.sh`). 다시 끄려면 Dockerfile ARG 와 compose 기본값을 함께 바꾸는 코드 변경이다.
-- 지키는 테스트: `apps/web/test/feature-flags.test.ts`(Dockerfile ARG/ENV, compose 기본값 두 개, deploy.sh 거절), `FeatureFlagDefaultsTest`(application.yml 기본 `false`), `bash infra/scripts/test/server-flags.test.sh`.
-
-배포를 맡은 사람이 따른다:
-
-1. 메인 체크아웃 `infra/.env.prod` 에 `LOFT_FEATURES_VOICE` 줄이 없는지(값은 보지 말고 `grep -c '^LOFT_FEATURES_VOICE=' infra/.env.prod` 가 0). `false` 면 `deploy.sh` 가 멈추니 줄을 지운다. `LIVEKIT_API_KEY`/`SECRET` 은 `deploy.sh` 가 늘 확인한다.
-2. VM 에 `/opt/loft/state/livekit-enabled` 가 있는지(`deploy.sh --status` 의 마커), LiveKit·Caddy 가 healthy 인지. 없으면 서버는 토큰을 주지만 브라우저가 `wss://lk.loft.jeeklee.com` 에 닿지 못한다.
-3. 배포 출력에서 `deploy: server LOFT_FEATURES_VOICE=true` 와 스모크의 두 줄 `PASS /assets/index-….js is built with VITE_FEATURE_VOICE=true`, `PASS … has the voice client (/api/voice/token)` 를 확인한다. 손으로 확인(공개 주소):
-   ```bash
-   asset="$(curl -s https://loft.jeeklee.com/ | grep -o '/assets/index-[^"]*\.js' | head -n 1)"
-   curl -s "https://loft.jeeklee.com$asset" | grep -cE 'VITE_FEATURE_VOICE:[`"'"'"']true'   # 1 이상
-   curl -s "https://loft.jeeklee.com$asset" | grep -c '/api/voice/token'                     # 1 이상
-   ```
-   `/api/voice/token` 만으로는 부족하다: `features.voice` 는 실행 시점 분기라 꺼진 빌드에도 이 문자열이 있다. 판정은 첫 줄(Vite 가 진입 청크에 넣는 `import.meta.env` 의 `VITE_FEATURE_VOICE`)이다.
-4. 서버 → LiveKit API 경로(KI-026, 헤어핀): `ssh prod-app-01 'docker exec loft-server-1 curl -sS -o /dev/null -w "%{http_code}\n" https://lk.loft.jeeklee.com/'` 이 200. 아니면 KI-026 의 대안(`LOFT_VOICE_LIVEKIT_API_URL` + `extra_hosts: lk.loft.jeeklee.com:host-gateway`)을 적용한다. 이 경로는 계정 삭제 때 `RemoveParticipant` 에만 쓰인다.
-5. 두 브라우저(서로 다른 Google 계정, 가능하면 한쪽은 다른 네트워크)로 `https://loft.jeeklee.com` 에 들어가 같은 층에서 마이크를 켜고: 가까우면 서로 들리고, 6타일 밖으로 가면 끊기고, 다른 층에서는 안 들리는지. 브라우저 콘솔에 CSP 위반(`connect-src`)이 없는지.
-6. 결과(1–5)를 M3 최종 리포트에 남긴다. 4 가 200 이면 KI-026 을 Resolved 로 바꾼다.  첫 배포(`dc095cd3`, 2026-11-05)에서 4 는 200, KI-026 Resolved.
+ADR-0042부터 voice·perform은 항상 제공하며 LiveKit 설정은 모든 프로필에서 필수다.
+R17/R24는 폐기했다. compose의 다섯 LOFT_FEATURES 변수는 롤백 이미지 전용이다.
 
 ## 판단 기록
 
@@ -99,11 +80,11 @@ bash infra/scripts/livekit-smoke.sh            # 키는 이 체크아웃의 infr
 
 근거는 서버의 info 로그 `participant active` 한 줄(선택된 쌍에 `[selected:1]` 표시, 클라이언트 주소는 LiveKit 이 가린다)이다. 로그 수준을 올릴 필요가 없다.
 
-## perform 첫 켜기 확인 목록
+## perform 실기기 확인 목록
 
-M6 최종 수정은 웹 이미지 `VITE_FEATURE_PERFORM=true` / 운영 compose `LOFT_FEATURES_PERFORM=true` 를 함께 켠다. 배포는 양쪽 플래그와 공개 번들을 확인한다. `application.yml` 의 기본 false 는 유지한다.
+공연 기능은 항상 제공한다(ADR-0042). 배포는 공개 번들과 클라이언트 코드를 확인한다.
 
-- 로컬: `VITE_FEATURE_PERFORM=true corepack pnpm e2e:live` 로 실제 서버·임시 PostgreSQL·로컬 LiveKit·Chromium 회귀를 실행한다. hermetic `e2e` 는 Docker 를 쓰지 않는다.
+- 로컬: `corepack pnpm e2e:live` 로 실제 서버·임시 PostgreSQL·로컬 LiveKit·Chromium 회귀를 실행한다. hermetic `e2e` 는 Docker 를 쓰지 않는다.
 - 2브라우저 및 3브라우저(중간 입장 포함)의 **청중 최종 master 믹스**에서 실제 mp3 클릭과 공연자 비프를 검출한다. 각 실행 N/p50/p95/max 및 누락·부분 비프·녹음 공백을 기록하고 |오차| p95≤30ms 를 확인한다. 결과는 `docs/spikes/S1-perform-sync.md` 의 M6 측정과 `docs/load-smoke.md` 에 둔다.
 - WebCodecs 출력의 −1μs timestamp 반올림 회귀를 확인한다(F7b/R30). 제출 순서 대응과 검산/resync 를 사용하고 정상 PCM 을 exact-key 조회로 버리지 않는다.
 - 일반 음성 거리·차단·층·마이크 회귀, 부스 이동/원래 자리 복귀, 토크백 hold/끄기, 공연자 없음/단절 시 곡 지속, 다음 곡 D 자동 상승, 로그인 전 기능 게이트를 확인한다.
@@ -120,4 +101,4 @@ M6 최종 수정은 웹 이미지 `VITE_FEATURE_PERFORM=true` / 운영 compose `
 - [ ] 청중 토크백을 누를 때만 공연자에게 들리는지, 끄기·방 떠남·끊김 뒤 hold 가 남지 않는지 확인한다.
 - [ ] 공연자 연결을 끊어도 청중 반주가 튀지 않고 목소리만 빠지는지, 유예 안 복귀하면 부스에서 이어지는지 확인한다.
 
-실기기 결과에는 날짜·브라우저 버전·입력/출력 장치·보정 방식/값·듣기 결과를 남긴다. 운영에서 불일치가 생기면 Dockerfile의 웹 플래그와 compose의 서버 플래그를 함께 내리는 코드 변경과 배포 검사를 조정해 일반 재생/음성으로 돌아간다. `.env.prod`에 `LOFT_FEATURES_PERFORM=false`만 두면 배포가 거절된다.
+실기기 결과에는 날짜·브라우저 버전·입력/출력 장치·보정 방식/값·듣기 결과를 남긴다. 운영에서 불일치가 생기면 원인을 수정하거나 승인된 이미지 롤백 절차를 따른다. 기능을 끄는 환경 변수는 더 이상 없다.

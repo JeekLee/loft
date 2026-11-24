@@ -1,6 +1,5 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.protocol.v1.GatheringsChanged;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.studio.application.port.StudioEventPusher;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class WorldStudioEventPusher implements StudioEventPusher {
     private final WorldRuntime world;
-    private final FeatureProperties features;
     private final Clock clock;
     private boolean dirty;
     private long revision;
@@ -24,13 +22,13 @@ public class WorldStudioEventPusher implements StudioEventPusher {
 
     @Override
     public synchronized void changed() {
-        if (features.studioEvents()) dirty = true;
+        dirty = true;
     }
 
     @Scheduled(fixedDelay = 1000)
     public synchronized void flush() {
         var now = clock.instant();
-        if (!features.studioEvents() || !dirty || now.isBefore(last.plus(Duration.ofSeconds(1)))) return;
+        if (!dirty || now.isBefore(last.plus(Duration.ofSeconds(1)))) return;
         world.outbound()
                 .toAll(ServerMessage.newBuilder()
                         .setGatheringsChanged(GatheringsChanged.newBuilder().setRevision(++revision))

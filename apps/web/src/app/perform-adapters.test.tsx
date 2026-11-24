@@ -15,7 +15,7 @@ import { createBrowserPerformAudio, createBrowserPerformCalibration } from "./pe
 
 vi.mock("@/shared/config/client-env", async (load) => {
   const actual = await load<typeof import("@/shared/config/client-env")>();
-  return { ...actual, clientEnv: { ...actual.clientEnv, features: { ...actual.clientEnv.features, perform: true } } };
+  return { ...actual, clientEnv: { ...actual.clientEnv,  } };
 });
 vi.mock("@/features/perform-voice", async (load) => {
   const actual = await load<typeof import("@/features/perform-voice")>();

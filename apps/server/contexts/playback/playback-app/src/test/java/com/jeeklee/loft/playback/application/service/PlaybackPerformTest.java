@@ -18,7 +18,6 @@ class PlaybackPerformTest {
 
     @BeforeEach
     void enter() {
-        f.performEnabled = true;
         f.audience.enter(ALICE.id(), PUBLIC_1);
         f.audience.enter(BOB.id(), PUBLIC_1);
         f.engine.occupancyChanged(PUBLIC_1, true);
@@ -63,7 +62,7 @@ class PlaybackPerformTest {
     }
 
     @Test
-    void noBeginForNormalSoundCloudAbsentAdderOrDisabledFlag() {
+    void noBeginForNormalSoundCloudOrAbsentAdder() {
         song(false);
         finish();
         f.add(ALICE, PUBLIC_1, 10_000);
@@ -74,15 +73,6 @@ class PlaybackPerformTest {
         f.queue.skip(ADMIN, PUBLIC_1, waiting.id());
         assertThat(f.playing(PUBLIC_1)).isEqualTo(absent.id());
         assertThat(f.stages).isEmpty();
-        f.audience.enter(ALICE.id(), PUBLIC_1);
-        f.performEnabled = false;
-        var disabled = song(true);
-        finish();
-        report(disabled.id(), BOB, 100, 1, 30);
-        song(false);
-        finish();
-        assertThat(f.stages).isEmpty();
-        assertThat(f.state(PUBLIC_1).nowPlaying().delayMs()).isEqualTo(500);
     }
 
     @ParameterizedTest

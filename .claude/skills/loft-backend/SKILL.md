@@ -12,7 +12,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
 ## 스택 (§10.3)
 
-- 출시된 작업실·재생·가방 라이브러리·친구·작업실 재생목록·디자인·공지는 항상 제공한다(M20b). 현재 서버 기능 스위치는 `voice`·`perform`·`messages`·`studio-events`·`studio-neon`이다. M23 운영 events/neon은 출시 때 켜며 neon만 독립적으로 끌 수 있다.
+- 출시된 작업실·재생·가방 라이브러리·친구·작업실 재생목록·디자인·공지는 항상 제공한다(M20b). voice·perform·messages·studio-events·studio-neon도 항상 제공한다(ADR-0042). 모든 전체 Spring 컨텍스트는 LiveKit 설정이 필요하다(R17/R24 폐기).
 
 - Java 21 + Spring Boot 3, Spring MVC + 가상 스레드(`spring.threads.virtual.enabled=true`).
 - 실시간: Spring 일반 WebSocket(STOMP 없음), 메시지는 Protobuf. 세부는 `loft-realtime`.
@@ -91,7 +91,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 - 공통 예외 계층: `AbstractException` + HTTP 타입별 9종(429 `TooManyRequestsException`, 413 `PayloadTooLargeException`(M5 P2), 503 `ServiceUnavailableException`(M5) 포함), BC 별 에러 코드 enum(`STU-001` 등) + `ExceptionCreator`. 응답 본문 형식 통일. 4xx 는 `warn`, 5xx 만 `error` 로그. `[playground ADR-11, pfplay-platform]`
   - 위치: `shared-kernel` 의 `com.jeeklee.loft.shared.exception`(`ErrorCode`, `ErrorType`, `AbstractException`, `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ConflictException`, `InternalServerException`, `TooManyRequestsException`(429, M4), `PayloadTooLargeException`(413, M5 P2), `ServiceUnavailableException`(503, M5), `ExceptionCreator`, `CommonErrorCode`). 핸들러는 `api` 의 `com.jeeklee.loft.api.error.GlobalExceptionHandler`.
   - 새 BC 는 `enum XxxErrorCode implements ErrorCode` 를 만들고 `throw ExceptionCreator.create(XxxErrorCode.Y)` 로 던진다.
-  - 에러 코드 형식 `<BC 3글자>-<3자리>`(예: `STU-001`). 공통은 `COM-`. ADR-0033의 고정 wire 예외로 social의 `MessageErrorCode`는 MSG-, `BlockErrorCode`는 MOD-001/002/003을 유지한다(웹이 리터럴로 분기). ADR-0034의 studio `StudioEventErrorCode`도 고정 wire 예외로 GTH-001…016을 유지한다(HTTP gathering 경로·OpenAPI 이름·JSON·protobuf·message kind/필드·feature flag 유지). ADR-0035의 track `TrackErrorCode`는 고정 wire 예외로 UPL-001…008(005 폐기)을 유지한다. MOD-002는 moderation의 신고 코드에도 남고, 그 enum은 MOD-001/003을 재사용하지 않는다.
+  - 에러 코드 형식 `<BC 3글자>-<3자리>`(예: `STU-001`). 공통은 `COM-`. ADR-0033의 고정 wire 예외로 social의 `MessageErrorCode`는 MSG-, `BlockErrorCode`는 MOD-001/002/003을 유지한다(웹이 리터럴로 분기). ADR-0034의 studio `StudioEventErrorCode`도 고정 wire 예외로 GTH-001…016을 유지한다(HTTP gathering 경로·OpenAPI 이름·JSON·protobuf·message kind/필드 유지). ADR-0035의 track `TrackErrorCode`는 고정 wire 예외로 UPL-001…008(005 폐기)을 유지한다. MOD-002는 moderation의 신고 코드에도 남고, 그 enum은 MOD-001/003을 재사용하지 않는다.
   - 응답 본문: `{"code": string, "message": string, "timestamp": ISO-8601 string}`. 5xx 응답 메시지는 일반 문구(`COM-500`, "Unexpected server error"), 스택트레이스·내부 메시지 노출 금지.
   - MVC 밖(서블릿 필터, 보안 필터 체인)에서 난 에러는 `@RestControllerAdvice` 에 오지 않는다. 같은 본문은 `ErrorResponseWriter` 로 쓴다. 보안은 `ErrorResponseAuthenticationEntryPoint`(401 `COM-401`, 로그인 리다이렉트 없음)와 `ErrorResponseAccessDeniedHandler`(403 `COM-403`, CSRF 실패 포함. 원인이 `AbstractException` 이면 그 코드, 예: 온보딩 가드의 `IDN-004`)를 `identity.api.security.SecurityConfig` 의 필터 체인이 `exceptionHandling` 에 연결한다(BC 코드는 `com.jeeklee.loft.api..` 를 import 할 수 없으므로 `AuthenticationEntryPoint`/`AccessDeniedHandler` 인터페이스로 주입). MVC 안의 `AuthenticationException` 은 401, `AccessDeniedException` 은 로그인한 사용자면 403·익명이면 401 이다. `[M0 final review I1]`
   - 인프라 실패를 감쌀 때는 `ExceptionCreator.create(code, cause)` 로 원인을 남긴다.
@@ -189,11 +189,11 @@ reconciler page 조회만 REQUIRED readOnly이며 studio 조회·clear는 page t
 
 ## Application layout (ADR-0040)
 
-Use `application.service` for Spring beans and package-private helpers, `dto` for service/port/DAO data carriers (including sealed results and caller contexts), `enums` for app enums and `exception` for app exceptions. `port`, `repository` and `dao` are interface-only; `event` retains event records. All nested types remain with their owner; placement rules apply to top-level types only. World alone keeps its non-Spring actor engine in `application.actor`, with `WorldActor` the only public top-level type. Root final `*Feature` classes contain only static final constants and private constructors. ArchUnit enforces this layout.
+Use `application.service` for Spring beans and package-private helpers, `dto` for service/port/DAO data carriers (including sealed results and caller contexts), `enums` for app enums and `exception` for app exceptions. `port`, `repository` and `dao` are interface-only; `event` retains event records. All nested types remain with their owner; placement rules apply to top-level types only. World alone keeps its non-Spring actor engine in `application.actor`, with `WorldActor` the only public top-level type. Root `*Feature` constants classes are no longer allowed (ADR-0042). ArchUnit enforces this layout.
 
 The service bean rule recognizes stereotypes and production `@Bean` return types. Its sole public non-bean exception is `playback.application.service.StudioSignDebouncer`, constructed by playback-infra `WorldStudioSigns`.
 
 
 ## Bean style (ADR-0041)
 
-Application service beans use `@Service`; constructor dependencies are `private final` fields with `@RequiredArgsConstructor`. Main code must not use `@Autowired`, setter/field injection or test-seam constructors. Factories supply derived dependencies; lifecycle hooks register callbacks after injection. `Qualifier` and `Value` are copied to Lombok constructor parameters. Keep feature conditions and proxy boundaries. Named exceptions and rule boundaries are maintained in the [architecture exceptions register](../../../docs/ARCHITECTURE_EXCEPTIONS.md).
+Application service beans use `@Service`; constructor dependencies are `private final` fields with `@RequiredArgsConstructor`. Main code must not use `@Autowired`, setter/field injection or test-seam constructors. Factories supply derived dependencies; lifecycle hooks register callbacks after injection. `Qualifier` and `Value` are copied to Lombok constructor parameters. Keep profile restrictions and proxy boundaries. Named exceptions and rule boundaries are maintained in the [architecture exceptions register](../../../docs/ARCHITECTURE_EXCEPTIONS.md).

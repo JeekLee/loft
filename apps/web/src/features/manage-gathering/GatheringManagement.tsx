@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { GatheringRow, deriveGatheringState, gatheringKeys, gatheringManagementApi, refreshGatherings, systemNow, useGatheringQuery, type Gathering } from '@/entities/gathering';
-import { features } from '@/shared/config/features';
 import { useTranslation } from '@/shared/lib/i18n';
 import { buttonClass } from '@/shared/ui/button';
 import { Modal } from '@/shared/ui/modal';
@@ -24,7 +23,7 @@ export function GatheringManagement({ venue, studioId, now = systemNow }: { venu
     if (gatheringErrorKey(error) === 'gathering.errors.GTH-008') { setEditing(null); setConfirm(null); setMessage(t(gatheringErrorKey(error))); await refresh(); }
   };
   const action = useMutation({ mutationFn: ({ item, action }: NonNullable<typeof confirm>) => api.action(item.id, item.version, action), onError: stale, onSuccess: async () => { setConfirm(null); setMessage(t('gathering.done')); await refresh(); } });
-  if (!features.studioEvents) return null;
+
   const offset = query.data?.clockOffset ?? 0;
   const items = query.data?.items ?? [];
   const scheduled = items.filter(item => deriveGatheringState(item, now(), offset) === 'SCHEDULED').length;

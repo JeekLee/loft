@@ -8,7 +8,6 @@ import java.time.Instant;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
@@ -17,14 +16,6 @@ import org.springframework.stereotype.Repository;
 class NotificationDaoImpl implements NotificationDao {
     private final JpaNotificationRepository jpa;
     private final NotificationEntityMapper mapper;
-
-    /**
-     * Kill switch (final review web m4): while {@code loft.features.messages} is off, MESSAGE_RECEIVED items left from
-     * when it was on are neither listed, pushed nor counted, so a client without 쪽지 never shows a count it cannot
-     * clear. The rows stay (the 30-day retention removes them) and reappear when the flag is on again.
-     */
-    @Value("${loft.features.messages:false}")
-    private final boolean messages;
 
     @Override
     public Optional<Notification> find(UUID recipient, String id) {
@@ -35,13 +26,12 @@ class NotificationDaoImpl implements NotificationDao {
     public List<Notification> page(UUID recipient, Instant cutoff, @Nullable Notification before, int limit) {
         var page = PageRequest.of(0, limit);
         return (before == null
-                        ? jpa.first(recipient, cutoff, messages, page)
+                        ? jpa.first(recipient, cutoff, page)
                         : jpa.before(
                                 recipient,
                                 cutoff,
                                 before.createdAt(),
                                 before.id().value(),
-                                messages,
                                 page))
                 .stream().map(mapper::domain).toList();
     }
@@ -50,9 +40,7 @@ class NotificationDaoImpl implements NotificationDao {
     public List<Notification> findAll(UUID recipient, Collection<String> ids, Instant cutoff) {
         return ids.isEmpty()
                 ? List.of()
-                : jpa.items(recipient, ids, cutoff, messages).stream()
-                        .map(mapper::domain)
-                        .toList();
+                : jpa.items(recipient, ids, cutoff).stream().map(mapper::domain).toList();
     }
 
     @Override
@@ -64,6 +52,6 @@ class NotificationDaoImpl implements NotificationDao {
 
     @Override
     public long unreadCount(UUID recipient, Instant cutoff) {
-        return jpa.unread(recipient, cutoff, messages);
+        return jpa.unread(recipient, cutoff);
     }
 }

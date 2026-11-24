@@ -42,10 +42,6 @@ class StudioEventClockProfileTest {
             try (var context = new AnnotationConfigWebApplicationContext()) {
                 context.setServletContext(new MockServletContext());
                 context.getEnvironment().setActiveProfiles(e2e ? "e2e" : "prod");
-                context.getEnvironment()
-                        .getPropertySources()
-                        .addFirst(new org.springframework.core.env.MapPropertySource(
-                                "features", java.util.Map.of("loft.features.studio-events", true)));
                 context.register(
                         WebConfig.class,
                         ClockConfig.class,
@@ -152,25 +148,9 @@ class StudioEventClockProfileTest {
         }
     }
 
-    @Test
-    void disabledEventsHaveNoTimeControlEndpointEvenUnderE2e() {
-        try (var context = context(true, false)) {
-            assertThat(context.getBeansOfType(E2eStudioEventClockController.class))
-                    .isEmpty();
-        }
-    }
-
     private AnnotationConfigApplicationContext context(boolean e2e) {
-        return context(e2e, true);
-    }
-
-    private AnnotationConfigApplicationContext context(boolean e2e, boolean enabled) {
         var context = new AnnotationConfigApplicationContext();
         if (e2e) context.getEnvironment().setActiveProfiles("e2e");
-        context.getEnvironment()
-                .getPropertySources()
-                .addFirst(new org.springframework.core.env.MapPropertySource(
-                        "features", java.util.Map.of("loft.features.studio-events", enabled)));
         context.registerBean(StudioEventPusher.class, () -> mock(StudioEventPusher.class));
         context.register(ClockConfig.class, E2eStudioEventClock.class, E2eStudioEventClockController.class);
         context.refresh();

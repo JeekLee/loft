@@ -11,9 +11,7 @@ import { mockViewers, worldMessages } from "@/shared/api/mocks";
 import { HomePage } from "./HomePage";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
-const flags = vi.hoisted(() => ({ features: { voice: false, perform: false, messages: true } }));
-vi.mock("@/shared/config/features", () => flags);
-afterEach(() => { cleanup(); vi.restoreAllMocks(); flags.features.messages = true; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function renderHome() {
   const list = vi.spyOn(messageApi, "list").mockResolvedValue({ items: [], unreadConversations: 12, nextBefore: null });
@@ -37,13 +35,5 @@ describe("HomePage ✉ slot (R21, R4)", () => {
     const actions = [...document.querySelector("[data-shell-actions]")!.children];
     const bell = screen.getByRole("button", { name: /^알림/ });
     expect(actions.indexOf(envelope)).toBeLessThan(actions.findIndex(node => node.contains(bell)));
-  });
-
-  it("flag off: no ✉ button, no window and no message request", async () => {
-    flags.features.messages = false;
-    const { list } = renderHome();
-    await screen.findByRole("button", { name: /^알림/ });
-    expect(screen.queryByRole("button", { name: /쪽지함/ })).toBeNull();
-    expect(list).not.toHaveBeenCalled();
   });
 });

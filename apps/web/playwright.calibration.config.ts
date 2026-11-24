@@ -14,6 +14,5 @@ export default defineConfig({
     command: `vite --port ${port} --strictPort`,
     url: baseURL,
     reuseExistingServer: false,
-    env: { VITE_FEATURE_PERFORM: "true", VITE_FEATURE_VOICE: "true" },
   },
 });

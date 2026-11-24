@@ -4,7 +4,6 @@ import { BubbleInput } from "@/features/bubble-input";
 import { openInventory } from "@/features/game-shell";
 import { MicButton } from "@/features/mic-toggle";
 import { TalkbackButton } from "@/features/talkback";
-import { features } from "@/shared/config/features";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
 import { BagIcon, SmileIcon } from "@/shared/ui/icons";
@@ -46,7 +45,7 @@ export function QuickBar() {
   }, []);
   return <div data-phone-quick={phone || undefined} data-typing={phone && typing || undefined} onFocusCapture={event => { if (event.target instanceof HTMLInputElement) setTyping(true); }} onBlurCapture={event => { if (!(event.relatedTarget instanceof Node && event.currentTarget.querySelector("[data-speech-composer]")?.contains(event.relatedTarget))) setTyping(false); }} className="quick-bar flex max-w-full flex-col items-center gap-2" style={{ "--quick-icon": tokens.spacing[6], "--quick-shortcut-gap": tokens.spacing[1], "--quick-font": tokens.font.size.xs[0], "--quick-button-bg": tokens.color.surface.raised, "--quick-shadow": tokens.shadow.floating, "--quick-desktop-button": tokens.spacing[12], "--quick-target": phone ? tokens.layout.phone.target : tokens.target.windowControl, "--quick-phone-button": tokens.layout.phone.quickButton } as CSSProperties}>
     <div ref={row} hidden={phone && typing} role="toolbar" aria-label={t("shell.quickBar")} onKeyDown={navigate} className="quick-bar-row relative flex max-w-full items-start gap-2 border border-border bg-surface p-2" style={{ boxShadow: tokens.shadow.floating }}>
-      {features.voice ? <MicButton /> : null}
+      {<MicButton />}
       {phone ? <div className="phone-emote-control">
         <button type="button" aria-label={t("shell.emoteOpen")} aria-expanded={emotesOpen} onClick={() => setEmotesOpen(value => !value)} className="flex min-h-12 items-center justify-center rounded-full border border-border bg-surface-raised px-3 text-text"><SmileIcon /><span>{t("shell.emoteOpen")}</span></button>
         {emotesOpen ? <Modal title={t("shell.emoteOpen")} onClose={() => setEmotesOpen(false)}><EmoteBar onSent={() => setEmotesOpen(false)} /></Modal> : null}
@@ -56,10 +55,10 @@ export function QuickBar() {
       </> : null}
     </div>
     <BubbleInput />
-    {!phone && features.voice && features.perform ? <TalkbackButton compact labelled /> : null}
+    {!phone ? <TalkbackButton compact labelled /> : null}
     {phone ? <div className="phone-quick-tail" hidden={typing}>
       <button type="button" aria-label={t("inventory.title")} aria-keyshortcuts="I" onClick={() => openInventory()} className="flex min-h-12 shrink-0 items-center justify-center border border-border bg-surface-raised px-3 text-text hover:border-primary"><BagIcon /><span>{t("shell.bag")}</span></button>
-      {features.voice && features.perform ? <TalkbackButton compact /> : null}
+      {<TalkbackButton compact />}
     </div> : null}
   </div>;
 }

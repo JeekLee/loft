@@ -1,4 +1,3 @@
-import { features } from "./features";
 
 /** SPA routes (client-side; the server guards only `/api/**` and `/ws`). */
 export const routePaths = {
@@ -23,6 +22,6 @@ export function loginNoticePath(notice: LoginNotice): string {
 
 /** Shareable system-settings tab address. */
 export function settingsTabPath(tab: string): string {
-  const activeTab = tab === "studio" || tab === "perform" ? (features.perform ? "perform" : "profile") : tab;
+  const activeTab = tab === "studio" || tab === "perform" ? "perform" : tab;
   return `${routePaths.settings}?${new URLSearchParams({ tab: activeTab })}`;
 }

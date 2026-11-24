@@ -9,13 +9,13 @@ import com.jeeklee.loft.voice.application.port.VoiceTokenIssuer;
 import com.jeeklee.loft.voice.domain.model.room.VoiceParticipant;
 import com.jeeklee.loft.voice.domain.model.room.VoiceRoom;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /**
  * Voice use cases: a join token for the building's room, and removing a deleted account from it.
  *
- * <p>Not a component: {@code voice-infra}'s configuration creates it only when {@code loft.features.voice} is on
- * ({@code com.jeeklee.loft.voice.application.VoiceFeature}), so with the flag off no voice bean exists.
  */
+@Service
 @RequiredArgsConstructor
 public class VoiceService {
 

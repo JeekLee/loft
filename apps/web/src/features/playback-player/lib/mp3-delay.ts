@@ -1,4 +1,3 @@
-import { clientEnv } from "@/shared/config/client-env";
 import { measureDecoderOffset } from "@/shared/lib/codec-delay";
 import fixture44100 from "@/shared/lib/codec-delay/mp3-44100.mp3?url";
 import fixture48000 from "@/shared/lib/codec-delay/mp3-48000.mp3?url";
@@ -40,6 +39,6 @@ export function mp3DecoderDelay(sampleRate: number): Promise<number> {
 
 // Fire-and-forget: neither a slow network nor a native flush can block import or render.
 // The app's 48k path is prewarmed; other rates are measured only when actually loaded.
-if (clientEnv.features.perform && typeof (globalThis as { AudioDecoder?: unknown }).AudioDecoder === "function") {
+if (typeof (globalThis as { AudioDecoder?: unknown }).AudioDecoder === "function") {
   void mp3DecoderDelay(48000);
 }

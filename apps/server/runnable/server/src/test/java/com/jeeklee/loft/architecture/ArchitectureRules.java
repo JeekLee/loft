@@ -99,10 +99,6 @@ public final class ArchitectureRules {
 
     private static final RuleSet PRODUCTION = forRoot(ROOT_PACKAGE);
 
-    /** ADR-0041; named exceptions live in docs/ARCHITECTURE_EXCEPTIONS.md. */
-    static final Set<String> SERVICE_STEREOTYPE_EXCEPTIONS =
-            Set.of(ROOT_PACKAGE + ".voice.application.service.VoiceService");
-
     public static final ArchRule NO_AUTOWIRED = noAutowired(ROOT_PACKAGE);
     public static final ArchRule APPLICATION_BEANS_ARE_SERVICES = applicationBeansAreServices(ROOT_PACKAGE);
     public static final ArchRule BEANS_USE_LOMBOK_CONSTRUCTORS = beansUseLombokConstructors(ROOT_PACKAGE);
@@ -125,7 +121,7 @@ public final class ArchitectureRules {
                 .should(new ArchCondition<JavaClass>("annotate application beans @Service (ADR-0041)") {
                     @Override
                     public void check(JavaClass type, ConditionEvents events) {
-                        if (!applicationBean(type) || SERVICE_STEREOTYPE_EXCEPTIONS.contains(type.getName())) return;
+                        if (!applicationBean(type)) return;
                         events.add(new SimpleConditionEvent(
                                 type,
                                 type.isAnnotatedWith("org.springframework.stereotype.Service"),
@@ -242,7 +238,7 @@ public final class ArchitectureRules {
                 .because("QueryDSL types belong only in ..infrastructure.. (ADR-0037)");
     }
 
-    /** Application roles follow ADR-0040; world actor and root feature constants are explicit exceptions. */
+    /** Application roles follow ADR-0040; the world actor is an explicit exception. */
     public static final ArchRule APPLICATION_SERVICES_ARE_BEANS = applicationRole("service");
 
     public static final ArchRule APPLICATION_RECORDS_ARE_DTOS = applicationRole("record");
@@ -325,23 +321,8 @@ public final class ArchitectureRules {
                                             expected =
                                                     "world.application.actor with WorldActor as its only public type";
                                     } else if (role.isEmpty()) {
-                                        boolean feature = type.getSimpleName().endsWith("Feature")
-                                                && type.getModifiers().contains(JavaModifier.PUBLIC)
-                                                && !type.isInterface()
-                                                && !type.isEnum()
-                                                && !type.isRecord()
-                                                && type.getModifiers().contains(JavaModifier.FINAL)
-                                                && type.getFields().stream()
-                                                        .allMatch(f -> f.getModifiers()
-                                                                .containsAll(Set.of(
-                                                                        JavaModifier.STATIC, JavaModifier.FINAL)))
-                                                && type.getConstructors().stream()
-                                                        .allMatch(c ->
-                                                                c.getModifiers().contains(JavaModifier.PRIVATE))
-                                                && type.getMethods().isEmpty();
-                                        if (!feature)
-                                            expected =
-                                                    "application.dto/enums/exception/service or interface-only port/repository/dao; root only permits final *Feature constants with private constructors";
+                                        expected =
+                                                "application.dto/enums/exception/service or interface-only port/repository/dao";
                                     } else if (!Set.of(
                                                     ".service",
                                                     ".dto",

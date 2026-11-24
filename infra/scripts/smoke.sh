@@ -94,8 +94,8 @@ dev="$(status_of -X POST -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $
 [ "$dev" = 401 ] && pass "POST /api/dev/login anonymous -> 401" || fail "POST /api/dev/login anonymous -> $dev (want 401; never 2xx)"
 
 # Voice join token (M3, VOC-): the security chain answers before routing, so an anonymous caller (valid CSRF pair)
-# gets 401 COM-401 whether loft.features.voice is on (controller exists) or off (no controller; signed-in users
-# would get 404). Never a token without a session. Verified on a local stack with both flag values (V10 report).
+# gets 401 COM-401 without a session, including on retained rollback images.
+
 voice_body="$(curl -s --max-time 10 -w '\n%{http_code}' -X POST -H "X-XSRF-TOKEN: $xsrf" -b "XSRF-TOKEN=$xsrf" \
   "$base/api/voice/token")"
 voice="$(tail -n 1 <<<"$voice_body")"
@@ -155,8 +155,7 @@ if [ "$mode" != rollback ]; then
   if [ "$gathering_status" = 401 ] && grep -q '"code":"COM-401"' <<<"$gathering_body"; then pass "GET /api/gatherings anonymous -> 401 COM-401"
   else fail "GET /api/gatherings anonymous -> $gathering_status (want 401 COM-401)"; fi
 fi
-# Voice/perform/messages/events/neon are build-time gates (Dockerfile ARG/ENV; .dockerignore excludes .env.production).
-# The voice token path also occurs in off builds, so check the emitted flag value too.
+# Launched feature clients are unconditional in new bundles and also present in rollback bundles.
 if [ -n "$asset" ]; then
   # Fetch entry and modulepreloaded shared chunks: Vite can move the inlined flags into a shared chunk.
   entry=""
@@ -166,24 +165,6 @@ if [ -n "$asset" ]; then
   # End emitted bundle fetch
   if grep -q '/api/admin/studio-applications' <<<"$entry"; then pass "$asset has the admin studio screens"
   else fail "$asset lacks the admin studio screens"; fi
-  if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_VOICE=true"
-  else fail "$asset is built with voice off (want VITE_FEATURE_VOICE=true)"; fi
-  for flag in PERFORM MESSAGES STUDIO_EVENTS; do
-    if grep -Eq "VITE_FEATURE_$flag:"'[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_$flag=true"
-    elif [ "$flag" = PERFORM ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_PERFORM:' <<<"$entry"; then
-      pass "rollback: VITE_FEATURE_PERFORM absent in pre-M6 bundle; skipping only perform flag check"
-    elif [ "$flag" = MESSAGES ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_MESSAGES:' <<<"$entry"; then
-      pass "rollback: VITE_FEATURE_MESSAGES absent in pre-M22 bundle; skipping only messages flag check"
-    elif [ "$flag" = STUDIO_EVENTS ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_STUDIO_EVENTS:' <<<"$entry"; then
-      pass "rollback: VITE_FEATURE_STUDIO_EVENTS absent in pre-M23 bundle; skipping only studio_events flag check"
-    else fail "$asset is built with $flag off (want VITE_FEATURE_$flag=true)"; fi
-  done
-  # Neon may be true or false; old rollback bundles may omit its flag entirely.
-  if grep -Eq 'VITE_FEATURE_STUDIO_NEON:[`"'"'"'](true|false)[`"'"'"']' <<<"$entry"; then
-    pass "$asset has an independently configured VITE_FEATURE_STUDIO_NEON"
-  elif [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_STUDIO_NEON:' <<<"$entry"; then
-    pass "rollback: VITE_FEATURE_STUDIO_NEON absent in pre-M23 bundle; skipping neon flag check"
-  else fail "$asset lacks a valid VITE_FEATURE_STUDIO_NEON value"; fi
   if grep -q '/api/voice/token' <<<"$entry"; then pass "$asset has the voice client (/api/voice/token)"
   else fail "$asset lacks the voice client (/api/voice/token)"; fi
 fi

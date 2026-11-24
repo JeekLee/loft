@@ -91,8 +91,7 @@ class WorldOutboundTest {
                 public void joinRefused(ParticipantId user, ConnectionId connection) {
                     joinRefusals.add(connection);
                 }
-            },
-            true);
+            });
 
     @AfterEach
     void stop() {
@@ -152,8 +151,7 @@ class WorldOutboundTest {
                                                 com.jeeklee.loft.protocol.v1.PlaybackState.getDefaultInstance())
                                         .build());
                     }
-                },
-                true);
+                });
         ConnectionId to = holder[0].open(socket("stage"), FAST_USER);
         var info = new FloorInfo(FLOOR, 1, "studio");
         var snapshot = new FloorSnapshot(1, FAST_USER, info, List.of(), List.of(), null);
@@ -535,34 +533,6 @@ class WorldOutboundTest {
                         ServerMessage.BodyCase.VOICE_AUDIBLE_SET,
                         ServerMessage.BodyCase.SNAPSHOT,
                         ServerMessage.BodyCase.VOICE_AUDIBLE_SET);
-    }
-
-    @Test
-    void withVoiceOffNoAudibleSetReachesTheWire() throws Exception {
-        WorldOutbound dark = new WorldOutbound(
-                new WorldMessages("loft"),
-                (socket, message) -> delivered
-                        .computeIfAbsent(socket.getId(), k -> new CopyOnWriteArrayList<>())
-                        .add(message),
-                io,
-                RESYNC_DEPTH,
-                CLOSE_DEPTH,
-                new WorldOutbound.Listener() {
-                    @Override
-                    public void resync(ParticipantId user, ConnectionId connection) {}
-
-                    @Override
-                    public void overflow(WebSocketSession socket) {}
-                },
-                false);
-        ConnectionId listener = dark.open(socket("listener"), SLOW_USER);
-
-        dark.audibleSet(new AudibleSet(SLOW_USER, listener, Set.of(FAST_USER), Set.of(), 1, FLOOR, null));
-        dark.reply(listener, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
-
-        await().atMost(Duration.ofSeconds(10)).until(() -> to(listener).size() == 1);
-        Thread.sleep(100);
-        assertThat(to(listener)).extracting(ServerMessage::getBodyCase).containsExactly(ServerMessage.BodyCase.ERROR);
     }
 
     static final ParticipantId BLOCKED_USER = new ParticipantId("0190f0f0-0000-7000-8000-000000000003");

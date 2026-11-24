@@ -11,8 +11,6 @@ import { t } from "@/shared/lib/i18n";
 
 import { QueueAddDialog } from "./QueueAddDialog";
 
-vi.mock("@/shared/config/features", () => ({ features: { perform: false } }));
-
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 const server = setupServer(http.get("*/api/studios/:studioId/queue/soundcloud/resolve", ({ request }) =>

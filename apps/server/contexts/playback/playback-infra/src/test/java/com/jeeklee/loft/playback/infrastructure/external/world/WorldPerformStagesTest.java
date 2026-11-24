@@ -32,7 +32,7 @@ class WorldPerformStagesTest {
 
     @Test
     void beginAndEndReachTheWorldStage() {
-        var stages = new WorldPerformStages(world, true);
+        var stages = new WorldPerformStages(world);
         stages.begin(ChannelId.studio(STUDIO), ITEM, SINGER);
         stages.end(ChannelId.studio(STUDIO), ITEM);
         assertThat(stage)
@@ -42,9 +42,8 @@ class WorldPerformStagesTest {
     }
 
     @Test
-    void disabledStagesAndTheHallReachNothing() {
-        new WorldPerformStages(world, false).begin(ChannelId.studio(STUDIO), ITEM, SINGER);
-        var stages = new WorldPerformStages(world, true);
+    void theHallReachesNothing() {
+        var stages = new WorldPerformStages(world);
         stages.begin(ChannelId.HALL, ITEM, SINGER);
         stages.end(ChannelId.HALL, ITEM);
         assertThat(stage).isEmpty();

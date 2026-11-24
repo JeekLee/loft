@@ -24,7 +24,6 @@ function accompaniment() {
   chunks.push(Buffer.from(encoder.flush()));
   return Buffer.concat(chunks);
 }
-test.skip(process.env.VITE_FEATURE_PERFORM !== "true", "F9 is opt-in until the M6 rollout");
 test.use({ viewport: { width: 390, height: 844 }, launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] } });
 for (const width of [390, 1280]) test(`right-panel performer/listener talkback at ${width}px`, async ({
   page,

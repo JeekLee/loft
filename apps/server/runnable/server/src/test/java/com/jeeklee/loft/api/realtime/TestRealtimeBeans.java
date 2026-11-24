@@ -1,6 +1,5 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.playback.application.port.PlaybackMetrics;
 import com.jeeklee.loft.playback.application.service.PerformMarginService;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
@@ -34,39 +33,6 @@ final class TestRealtimeBeans {
             Consumer<WebSocketSession> closeSlow,
             Clock clock,
             WorldMetrics metrics) {
-        return worldRuntime(maps, properties, sender, closeSlow, clock, metrics, false);
-    }
-
-    static WorldRuntime worldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            boolean voice) {
-        return worldRuntime(maps, properties, sender, closeSlow, clock, WorldMetrics.NONE, voice);
-    }
-
-    static WorldRuntime worldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            WorldMetrics metrics,
-            boolean voice) {
-        return worldRuntime(maps, properties, sender, closeSlow, clock, metrics, voice, false);
-    }
-
-    static WorldRuntime worldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            WorldMetrics metrics,
-            boolean voice,
-            boolean perform) {
         return worldRuntime(
                 maps,
                 properties,
@@ -74,8 +40,6 @@ final class TestRealtimeBeans {
                 closeSlow,
                 clock,
                 metrics,
-                voice,
-                perform,
                 com.jeeklee.loft.world.application.port.StudioBans.UNAVAILABLE);
     }
 
@@ -86,25 +50,9 @@ final class TestRealtimeBeans {
             Consumer<WebSocketSession> closeSlow,
             Clock clock,
             WorldMetrics metrics,
-            boolean voice,
-            boolean perform,
             com.jeeklee.loft.world.application.port.StudioBans bans) {
-        return worldRuntime(maps, properties, sender, closeSlow, clock, metrics, voice, perform, bans, false);
-    }
-
-    static WorldRuntime worldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            WorldMetrics metrics,
-            boolean voice,
-            boolean perform,
-            com.jeeklee.loft.world.application.port.StudioBans bans,
-            boolean studioNeon) {
-        var runtime = new WorldRuntime(new WorldRuntime.Inputs(
-                maps, properties, sender, closeSlow, clock, metrics, voice, perform, bans, studioNeon));
+        var runtime =
+                new WorldRuntime(new WorldRuntime.Inputs(maps, properties, sender, closeSlow, clock, metrics, bans));
         runtime.afterPropertiesSet();
         return runtime;
     }
@@ -206,8 +154,7 @@ final class TestRealtimeBeans {
                 TestRealtimeBeans.studioEntryRequests(passwords),
                 friendVisits,
                 ownStudios,
-                org.mockito.Mockito.mock(com.jeeklee.loft.studio.application.service.StudioEventService.class),
-                new FeatureProperties(false, false, false, false));
+                org.mockito.Mockito.mock(com.jeeklee.loft.studio.application.service.StudioEventService.class));
         gateway.afterPropertiesSet();
         return gateway;
     }

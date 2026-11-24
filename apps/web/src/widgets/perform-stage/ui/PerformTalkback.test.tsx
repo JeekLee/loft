@@ -16,12 +16,10 @@ import { t } from "@/shared/lib/i18n";
 
 import { PerformTalkback, PerformTurnNotice } from "./PerformTalkback";
 
-const flag = vi.hoisted(() => ({ perform: true }));
-vi.mock("@/shared/config/features", () => ({ features: flag }));
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
-  flag.perform = true;
+
 });
 const SONG = "song";
 const NOW = () => 1000;
@@ -98,14 +96,7 @@ describe("performer talkback block", () => {
     act(() => s.world.store.setState({ selfUserId: "listener" }));
     expect(screen.queryByRole("switch")).toBeNull();
   });
-  it("hides all perform UI with the flag off", () => {
-    flag.perform = false;
-    const s = setup();
-    act(() => s.perform.store.setState({ turnItemId: "song" }));
-    expect(screen.queryByRole("region")).toBeNull();
-    expect(screen.queryByText(t("perform.turn"))).toBeNull();
-    expect(screen.queryByText(t("perform.status.singing", { name: "Me" }))).toBeNull();
-  });
+
 });
 
 it("centers the status beneath the talkback switch", () => {

@@ -10,13 +10,7 @@ try {
   if (!entry) throw new Error("no emitted entry chunk");
   const preloads = [...html.matchAll(/<link\b(?=[^>]*\brel="modulepreload")[^>]*\bhref="(\/assets\/[^"?]+\.js)"/gu)]
     .map((match) => match[1]);
-  const bundle = [entry, ...preloads].map((asset) => readFileSync(path.join(dist, asset.slice(1)), "utf8")).join("\n");
-  const enabled = (flag) => new RegExp(`${flag}:["'\x60]true["'\x60]`, "u").test(bundle);
-  for (const flag of ["VOICE", "PERFORM", "MESSAGES", "STUDIO_EVENTS"]) {
-    if (!enabled(`VITE_FEATURE_${flag}`)) throw new Error(`${flag} must be on`);
-  }
-  // Neon may be disabled without disabling the launched events feature.
-  if (!/VITE_FEATURE_STUDIO_NEON:["'\x60](true|false)["'\x60]/u.test(bundle)) throw new Error("STUDIO_NEON must be true or false");
+  for (const asset of [entry, ...preloads]) readFileSync(path.join(dist, asset.slice(1)), "utf8");
   const scriptFiles = readdirSync(path.join(dist, "assets"), { recursive: true }).filter((asset) => asset.endsWith(".js"));
   const allScripts = scriptFiles.map((asset) => readFileSync(path.join(dist, "assets", asset), "utf8")).join("\n");
   if (!allScripts.includes("/api/gatherings")) throw new Error("studio events client must be present");
@@ -40,7 +34,7 @@ try {
   for (const surface of ["data-shell-hud", "data-shell-controls", "inventory-window-marker", "settings-window-content"]) {
     if (!allScripts.includes(surface)) throw new Error(`shipped UI surface ${surface} must be present`);
   }
-  console.log("production bundle: voice/perform/messages/events on; neon independently configured; HUD/settings/inventory and the decoder worker shipped; build-time-gated dev hooks absent");
+  console.log("production bundle: launched features unconditional; HUD/settings/inventory and the decoder worker shipped; build-time-gated dev hooks absent");
 } catch (error) {
   console.error(`production bundle: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;

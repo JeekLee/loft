@@ -1,5 +1,4 @@
 import { openMicrophoneStream } from "@/entities/voice";
-import { clientEnv } from "@/shared/config/client-env";
 import { keepAudioClockAlive, sharedAudio, type SharedAudio, type SongAnchor } from "@/shared/lib/audio";
 import { stamp } from "@/shared/lib/perform-audio/opus-padding";
 import { recordClientEvent } from "@/shared/lib/telemetry";
@@ -139,7 +138,7 @@ export function startPerformSender(options: PerformSenderOptions) {
     timeout = setTimeout(() => fail(new Error("PRF-lock: markers not detected")), 5000);
   };
   const ready = (async () => {
-    if (!clientEnv.features.perform) { stop(); return false; }
+
     try {
       if (!Number.isFinite(options.calibratedLatencyMs) || options.calibratedLatencyMs < 0) throw new Error("PRF-latency: invalid calibration");
       const ctx = audio.context();
@@ -184,6 +183,6 @@ export function startPerformSender(options: PerformSenderOptions) {
     } catch (error) { fail(error); return false; }
   })();
   const stats = () => ({ locked: K !== null, k: K, stamped, stopped });
-  if (clientEnv.features.perform && !stopped) offDebug = attachPerformDebug("sender", stats);
+  if (!stopped) offDebug = attachPerformDebug("sender", stats);
   return { ready, stop, stats };
 }

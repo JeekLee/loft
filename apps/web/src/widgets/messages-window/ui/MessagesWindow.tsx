@@ -19,7 +19,6 @@ import { useMenuKeyboard } from "@/shared/ui/menu";
 import { OverlayPanel } from "@/shared/ui/overlay-panel";
 import { showToast } from "@/shared/ui/toast";
 import { tokens } from "@/shared/ui/tokens";
-import { features } from "@/shared/config/features";
 import { GatheringInviteCard } from "./GatheringInviteCard";
 import "./messages-window.css";
 
@@ -275,7 +274,7 @@ function Bubbles({ conversationId, counterpart, name, phone, now }: { conversati
 
 function Bubble({ message, own, read, time, ordinal, name, phone }: { message: MessageItem; own: boolean; read: boolean; time: string; ordinal: number; name: string; phone: boolean }) {
   const { t } = useTranslation();
-  const text = features.studioEvents && message.kind === "GATHERING_INVITE" && message.gatheringId ? <GatheringInviteCard gatheringId={message.gatheringId} body={message.body} /> : <p style={{ maxWidth: "72%" }} className={`message-bubble-text border px-3 py-2 text-sm leading-normal ${own ? "border-primary/50 bg-primary/20" : "border-border bg-surface-raised"}`}>{message.body || (message.kind === "GATHERING_INVITE" ? t("message.invite.label") : "")}</p>;
+  const text = message.kind === "GATHERING_INVITE" && message.gatheringId ? <GatheringInviteCard gatheringId={message.gatheringId} body={message.body} /> : <p style={{ maxWidth: "72%" }} className={`message-bubble-text border px-3 py-2 text-sm leading-normal ${own ? "border-primary/50 bg-primary/20" : "border-border bg-surface-raised"}`}>{message.body || (message.kind === "GATHERING_INVITE" ? t("message.invite.label") : "")}</p>;
   return <div data-message-id={message.id} data-own={own || undefined} className={`group flex flex-col ${own ? "items-end" : "items-start"}`}>
     {own ? text : <div className="flex w-full items-center gap-1">{text}<BubbleMenu message={message} name={name} phone={phone} label={ordinal > 1 ? t("message.bubbleMenuForNth", { time, n: ordinal }) : t("message.bubbleMenuFor", { time })} /></div>}
     <time dateTime={message.createdAt} className="mt-1 text-xs text-text-muted">{own && read ? t("message.ownTime", { time }) : time}</time>

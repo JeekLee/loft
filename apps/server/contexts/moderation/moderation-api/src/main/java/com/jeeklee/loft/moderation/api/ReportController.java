@@ -10,14 +10,12 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.security.Principal;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /** {@code POST /api/reports}. */
 @RestController
-@ConditionalOnProperty(name = ModerationFeature.PROPERTY, havingValue = "true")
 @RequiredArgsConstructor
 public class ReportController implements ReportApi {
 

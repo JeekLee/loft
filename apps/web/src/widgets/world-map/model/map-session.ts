@@ -1,4 +1,3 @@
-import { features } from "@/shared/config/features";
 import { withEasels } from "./easels";
 import { type AvatarManifest, loadAvatarManifest } from "@/entities/avatar";
 import type { World, WorldFloor } from "@/entities/world";
@@ -99,7 +98,7 @@ export function createMapSession(options: {
       try {
         const [sourceMap, avatars] = await Promise.all([loadMap(floor.mapId), loadManifest()]);
         if (disposed || current !== generation) return;
-        const map = withEasels(sourceMap, floor.number, features.studioEvents);
+        const map = withEasels(sourceMap, floor.number);
         await renderer.prepare(map, avatars);
         if (disposed || current !== generation) return;
         manifest = avatars;

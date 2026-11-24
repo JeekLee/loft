@@ -4,11 +4,9 @@ import com.jeeklee.loft.studio.application.service.*;
 import java.time.Clock;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@ConditionalOnProperty(name = "loft.features.studio-events", havingValue = "true")
 @RequiredArgsConstructor
 public class StudioEaselController implements StudioEaselApi {
     private final StudioEaselQueries queries;

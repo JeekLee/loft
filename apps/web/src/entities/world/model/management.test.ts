@@ -2,7 +2,6 @@ import { create, ServerMessageSchema, StudioExitReason } from "@loft/protocol";
 import { afterEach, expect, it, vi } from "vitest";
 import { worldMessages as m } from "@/shared/api/mocks";
 import { createWorld } from "./world";
-vi.mock("@/shared/config/features", () => ({ features: { } }));
 afterEach(() => vi.restoreAllMocks());
 function setup() {
   const send = vi.fn();

@@ -3,7 +3,6 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.social.application.dto.ConversationSummary;
 import com.jeeklee.loft.social.application.dto.Counterpart;
@@ -52,7 +51,7 @@ class WorldMessagePusherTest {
 
     @Test
     void sendsTheReceiversViewDirectlyToAllTheirConnections() {
-        new WorldMessagePusher(world, new FeatureProperties(false, false, true, false)).changed(user, change);
+        new WorldMessagePusher(world).changed(user, change);
         var sent = ArgumentCaptor.forClass(ServerMessage.class);
         verify(outbound).toUser(eq(new ParticipantId(user.toString())), sent.capture());
         var m = sent.getValue();
@@ -85,7 +84,7 @@ class WorldMessagePusherTest {
                 List.of(),
                 null,
                 0);
-        new WorldMessagePusher(world, new FeatureProperties(false, false, true, false)).changed(user, tombstone);
+        new WorldMessagePusher(world).changed(user, tombstone);
         var sent = ArgumentCaptor.forClass(ServerMessage.class);
         verify(outbound).toUser(any(), sent.capture());
         var changed = sent.getValue().getMessagesChanged();
@@ -96,16 +95,9 @@ class WorldMessagePusherTest {
     }
 
     @Test
-    void dropsEverythingWhileTheFlagIsOff() {
-        new WorldMessagePusher(world, new FeatureProperties(false, false, false, false)).changed(user, change);
-        verifyNoInteractions(outbound);
-    }
-
-    @Test
     void neverThrows() {
         when(outbound.toUser(any(), any())).thenThrow(new IllegalStateException("closed"));
-        assertThatCode(() -> new WorldMessagePusher(world, new FeatureProperties(false, false, true, false))
-                        .changed(user, change))
+        assertThatCode(() -> new WorldMessagePusher(world).changed(user, change))
                 .doesNotThrowAnyException();
     }
 }

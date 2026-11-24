@@ -10,7 +10,6 @@ import { createBrowserVoice, installVoiceDebugHook, type Voice, VoiceProvider } 
 import { createWorld, type World, WorldProvider } from "@/entities/world";
 import { CalibrationHost } from "@/features/perform-calibration";
 import { clientEnv } from "@/shared/config/client-env";
-import { features } from "@/shared/config/features";
 import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { i18n } from "@/shared/lib/i18n";
 
@@ -29,19 +28,19 @@ interface ProvidersProps {
   queryClient?: QueryClient;
   /** `null` disables the socket (tests). */
   createRealtimeClient?: CreateRealtimeClient | null;
-  /** Tests pass their own (or `null`); the app creates the LiveKit one when `features.voice` is on. */
+  /** Tests pass their own (or `null`); the app creates the LiveKit one when the browser supports voice. */
   createVoice?: CreateVoice;
   /** F7 transport remains injectable until it merges; F5/F6/F8 use their real modules. */
   performVoice?: PerformVoicePorts;
   performCalibration?: PerformCalibration;
 }
 
-/** Builds the voice session for a world (`null`: voice off). */
+/** Builds the voice session for a world (`null`: voice unavailable). */
 export type CreateVoice = (world: World, queryClient: QueryClient) => Voice | null;
 
-/** Real clock, randomness, LiveKit and Web Audio are injected here. Off (no voice code runs) unless `features.voice`. */
+/** Real clock, randomness, LiveKit and Web Audio are injected here. Created when the browser supports voice. */
 const createDefaultVoice: CreateVoice = (world, queryClient) =>
-  features.voice && detectBrowserSupport(globalThis).voice.supported
+  detectBrowserSupport(globalThis).voice.supported
     ? createBrowserVoice({
         positions: world.store,
         // 401/403 from the token endpoint: re-check the session; a 401 there sends the guard to /login.
@@ -123,12 +122,12 @@ export function Providers({
   const [playback] = useState(() => createDefaultPlayback(client));
   usePlaybackDebugHook(playback);
   useEffect(() => {
-    if (!clientEnv.isDev || !features.perform || !playback) return;
+    if (!clientEnv.isDev || !playback) return;
     const offHook = installPerformTestHooks(playback.session), offTrace = installPerformTrace(playback.session, voice);
     return () => { offTrace(); offHook(); };
   }, [playback, voice]);
-  const [perform] = useState(() => (features.perform ? createPerform(performCalibration ?? createBrowserPerformCalibration(voice)) : null));
-  const [performAudio] = useState(() => features.perform && playback ? createBrowserPerformAudio(playback.session, voice, performVoice) : undefined);
+  const [perform] = useState(() => createPerform(performCalibration ?? createBrowserPerformCalibration(voice)));
+  const [performAudio] = useState(() => playback ? createBrowserPerformAudio(playback.session, voice, performVoice) : undefined);
   return (
     <QueryClientProvider client={client}>
       <I18nextProvider i18n={i18n}>
@@ -144,7 +143,7 @@ export function Providers({
                   perform={perform}
                   performAudio={performAudio}
                 />
-                {clientEnv.features.perform ? <CalibrationHost now={() => Date.now()} /> : null}
+                <CalibrationHost now={() => Date.now()} />
                 <BulletinFeed />
                 {children}
               </PerformProvider>

@@ -52,17 +52,16 @@ class WorldVoiceWiringTest {
     static final ParticipantId SOL_ID = new ParticipantId(SOL.value());
 
     private final Map<String, List<ServerMessage>> sent = new ConcurrentHashMap<>();
-    private WorldRuntime runtime = runtime(true);
+    private WorldRuntime runtime = runtime();
 
-    private WorldRuntime runtime(boolean voice) {
+    private WorldRuntime runtime() {
         return TestRealtimeBeans.worldRuntime(
                 maps(openFloor()),
                 new WorldProperties(50, Duration.ofSeconds(10), 200, 1000, 10_000, Duration.ofSeconds(10)),
                 (socket, message) -> sent.computeIfAbsent(socket.getId(), k -> new CopyOnWriteArrayList<>())
                         .add(message),
                 socket -> {},
-                Clock.systemUTC(),
-                voice);
+                Clock.systemUTC());
     }
 
     @AfterEach
@@ -150,21 +149,11 @@ class WorldVoiceWiringTest {
     }
 
     @Test
-    void twoPeopleOnSpawnsHearEachOtherAndWithVoiceOffNoSetIsSent() throws Exception {
+    void twoPeopleOnSpawnsHearEachOther() throws Exception {
         WorldGateway gateway = gateway(user -> Set.of());
         joinBoth(gateway);
         await().atMost(Duration.ofSeconds(3)).until(() -> latestSet("luna").contains(SOL.value()));
         await().atMost(Duration.ofSeconds(3)).until(() -> latestSet("sol").contains(LUNA.value()));
-
-        runtime.stop();
-        sent.clear();
-        runtime = runtime(false);
-        WorldGateway dark = gateway(user -> Set.of());
-        joinBoth(dark);
-        await().atMost(Duration.ofSeconds(3))
-                .until(() -> to("luna").stream().anyMatch(ServerMessage::hasPresenceJoined));
-        Thread.sleep(500); // > two audible-set cycles
-        assertThat(sent.values().stream().flatMap(List::stream)).noneMatch(ServerMessage::hasVoiceAudibleSet);
     }
 
     // --- 1: blocks before the join

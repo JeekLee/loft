@@ -132,7 +132,6 @@ public final class WorldActor {
     private final Map<String, FloorState> rooms = new LinkedHashMap<>();
 
     private final Map<String, NeonSign> neons = new LinkedHashMap<>();
-    private final boolean studioNeonEnabled;
 
     private final StudioDirectoryState directory = new StudioDirectoryState();
     private final WorldMaps maps;
@@ -173,10 +172,6 @@ public final class WorldActor {
         this(settings, maps, outbox, connections, scheduler, clock, mailbox, metrics, Runnable::run);
     }
 
-    /**
-     * {@code occupancyEvents}: where {@link OccupancyFeed} listeners run (M5 P6). Production passes a world-owned
-     * single thread; the shorter constructors run them inline (tests on a same-thread mailbox).
-     */
     public WorldActor(
             WorldSettings settings,
             WorldMaps maps,
@@ -187,20 +182,6 @@ public final class WorldActor {
             Executor mailbox,
             WorldMetrics metrics,
             Executor occupancyEvents) {
-        this(settings, maps, outbox, connections, scheduler, clock, mailbox, metrics, occupancyEvents, false);
-    }
-
-    public WorldActor(
-            WorldSettings settings,
-            WorldMaps maps,
-            WorldOutbox outbox,
-            WorldConnections connections,
-            WorldScheduler scheduler,
-            Clock clock,
-            Executor mailbox,
-            WorldMetrics metrics,
-            Executor occupancyEvents,
-            boolean perform) {
         this(
                 settings,
                 maps,
@@ -211,7 +192,6 @@ public final class WorldActor {
                 mailbox,
                 metrics,
                 occupancyEvents,
-                perform,
                 com.jeeklee.loft.world.application.port.StudioBans.UNAVAILABLE);
     }
 
@@ -225,64 +205,9 @@ public final class WorldActor {
             Executor mailbox,
             WorldMetrics metrics,
             Executor occupancyEvents,
-            boolean perform,
             com.jeeklee.loft.world.application.port.StudioBans bans) {
-        this(
-                settings,
-                maps,
-                outbox,
-                connections,
-                scheduler,
-                clock,
-                mailbox,
-                metrics,
-                occupancyEvents,
-                perform,
-                bans,
-                false);
-    }
-
-    public WorldActor(
-            WorldSettings settings,
-            WorldMaps maps,
-            WorldOutbox outbox,
-            WorldConnections connections,
-            WorldScheduler scheduler,
-            Clock clock,
-            Executor mailbox,
-            boolean studioNeon) {
-        this(
-                settings,
-                maps,
-                outbox,
-                connections,
-                scheduler,
-                clock,
-                mailbox,
-                WorldMetrics.NONE,
-                Runnable::run,
-                false,
-                com.jeeklee.loft.world.application.port.StudioBans.UNAVAILABLE,
-                studioNeon);
-    }
-
-    public WorldActor(
-            WorldSettings settings,
-            WorldMaps maps,
-            WorldOutbox outbox,
-            WorldConnections connections,
-            WorldScheduler scheduler,
-            Clock clock,
-            Executor mailbox,
-            WorldMetrics metrics,
-            Executor occupancyEvents,
-            boolean perform,
-            com.jeeklee.loft.world.application.port.StudioBans bans,
-            boolean studioNeon) {
-        this.studioNeonEnabled = studioNeon;
         this.bans = bans;
-        this.stages = new WorldStages(
-                perform, clock, rooms, members, this::reply, this::broadcast, pending::add, pending::add);
+        this.stages = new WorldStages(clock, rooms, members, this::reply, this::broadcast, pending::add, pending::add);
         this.roomRegistry = new RoomRegistry(occupancyEvents, maps.hall().id());
         this.metrics = metrics;
         this.settings = settings;
@@ -1510,7 +1435,7 @@ public final class WorldActor {
 
     private void studioSign(String id, NeonSign sign) {
         StudioEntry studio = directory.get(id);
-        if (!studioNeonEnabled || studio == null) return;
+        if (studio == null) return;
         var before = neons.getOrDefault(id, NeonSign.OFF);
         if (before == sign) return;
         if (sign == NeonSign.OFF) neons.remove(id);
@@ -1520,7 +1445,6 @@ public final class WorldActor {
     }
 
     private List<StudioNeon> neonsOn(FloorId floor) {
-        if (!studioNeonEnabled) return List.of();
         return neons.entrySet().stream()
                 .filter(e -> {
                     StudioEntry studio = directory.get(e.getKey());

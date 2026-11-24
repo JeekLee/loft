@@ -413,7 +413,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
                 }
                 channels.save(next);
             }
-            int boost = stages.enabled() ? slot.boostMs : 0;
+            int boost = slot.boostMs;
             if (!Objects.equals(slot.playing, nextTimeline.nowPlaying())) {
                 boost = nextTimeline.playing() ? slot.margins.nextBoost(boost) : 0;
                 if (nextTimeline.playing()) {
@@ -437,7 +437,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
             endStage(channel, slot);
             slot.margins = new PerformMargins(slot.lastReports);
             NowPlaying started = applied.timeline().nowPlaying();
-            if (stages.enabled() && !channel.isHall() && started != null) {
+            if (!channel.isHall() && started != null) {
                 QueueItem item = applied.channel().item(started.itemId());
                 if (item.perform() && audience.isInside(item.addedBy(), channel)) {
                     stages.begin(channel, item.id(), item.addedBy());
@@ -481,7 +481,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
     /** Reports touch existing memory only: never initialize a channel or access storage. */
     public void reportMargin(
             ChannelId channel, MemberId reporter, String itemId, long chunks, long lateChunks, int min, int p01) {
-        if (!stages.enabled() || channel.isHall()) {
+        if (channel.isHall()) {
             return;
         }
         Slot slot = slots.get(channel);

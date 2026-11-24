@@ -1,4 +1,3 @@
-import { clientEnv } from "@/shared/config/client-env";
 import type { CalibratedLatency, CalibrationDevices } from "./storage";
 
 type Request = { devices: CalibrationDevices; resolve: (result: CalibratedLatency | null) => void };
@@ -14,7 +13,7 @@ export function closeCalibration(result: CalibratedLatency | null) {
 }
 /** Resolves on dialog close. null means cancelled (or feature disabled); skip returns method 'estimate'. */
 export function openCalibration(devices: CalibrationDevices): Promise<CalibratedLatency | null> {
-  if (!clientEnv.features.perform) return Promise.resolve(null);
+
   if (request) return Promise.resolve(null);
   return new Promise((resolve) => {
     request = { devices: { ...devices }, resolve };

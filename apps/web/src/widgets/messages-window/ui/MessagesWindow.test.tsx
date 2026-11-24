@@ -8,8 +8,6 @@ import { applyMessagesChanged, messageApi, type ConversationSummary, type Conver
 import { createWorld, WorldProvider } from "@/entities/world";
 import { activeWindowStore, openMessages } from "@/features/game-shell";
 import { closeReport, reportStore } from "@/features/report-user";
-import { features } from "@/shared/config/features";
-import { gatheringApi } from "@/entities/gathering";
 import { ApiError } from "@/shared/api/http";
 import { worldMessages as m } from "@/shared/api/mocks";
 import { moderationApi } from "@/shared/api/moderation";
@@ -318,17 +316,4 @@ describe("쪽지함 window (⑤)", () => {
     await waitFor(() => expect(read).toHaveBeenCalledWith("c1", "m3"));
   });
 
-});
-
-describe('event invitation fallback', () => {
-  it.each(['제목', ''])('flag off keeps an invite as ordinary text (%s), without fetching its gathering', async body => {
-    const old = features.studioEvents; Object.assign(features, { studioEvents: false });
-    try {
-      const detail = vi.spyOn(gatheringApi, 'detail');
-      setup({ thread: { items: [{ ...item('m1', 'luna', body), kind: 'GATHERING_INVITE', gatheringId: 'g1' }] } });
-      act(() => openMessages({ conversationId: 'c1' }));
-      const text = await screen.findByText(body || '이벤트 초대', { selector: 'p' });
-      expect(text.className).toContain('message-bubble-text'); expect(detail).not.toHaveBeenCalled();
-    } finally { Object.assign(features, { studioEvents: old }); }
-  });
 });

@@ -10,7 +10,6 @@ import { openReportDoorPhoto, ReportDialogHost } from "@/features/report-user";
 import { StudioAnnouncements } from "@/features/studio-announcement";
 import { StudioPasswordDialog } from "@/features/studio-entry";
 
-import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 
 import { NotificationInbox } from "@/widgets/notification-inbox";
@@ -46,7 +45,7 @@ export function HomePage() {
   const hasStudioNotifications = (notifications.data?.items.length ?? 0) > 0;
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);
-  const performing = features.perform && stage !== null && stage.performerUserId === self;
+  const performing = stage !== null && stage.performerUserId === self;
   const inStudio = useWorldState((s) => s.studio !== null);
 
   const studioName = useWorldState(s => s.studio?.name);
@@ -58,7 +57,7 @@ export function HomePage() {
   return (
     <>
       <WorldLayout openPanelSignal={friendsSignal} closePanelSignal={entrySuccess}
-        hud={<GameHud connection={<ConnectionIndicator />} messages={features.messages ? <MessagesHudButton /> : null} notification={<NotificationInbox onOpenFriends={() => setFriendsSignal(n => n + 1)} />} />}
+        hud={<GameHud connection={<ConnectionIndicator />} messages={<MessagesHudButton />} notification={<NotificationInbox onOpenFriends={() => setFriendsSignal(n => n + 1)} />} />}
         summary={title ?? (inStudio ? studioName : floorNumber === 1 ? t("shell.hall") : t("shell.people", { count: people }))}
         miniPlayer={onOpen => <MiniPlayer onOpen={onOpen} />}
         panelTitle={t(inStudio ? "shell.studioPanel" : floorNumber === 1 ? "shell.hallPanel" : "world.people.tab")}
@@ -66,9 +65,9 @@ export function HomePage() {
         map={insets => <WorldMap onPersonClicked={(userId, anchor) => setPersonClick({ userId, anchor })} safeInsets={insets} onReportDoorPhoto={openReportDoorPhoto} />}
         overlay={
           <div className="flex flex-col items-center gap-2">
-            {features.perform ? <PerformAlertToast /> : null}
+            {<PerformAlertToast />}
             <StartAudioPill />
-            {features.perform ? <PerformTurnNotice /> : null}
+            {<PerformTurnNotice />}
           </div>
         }
         notices={<WorldNotice hasPersistent={hasStudioNotifications} persistent={<StudioNoticeCards />} />}
@@ -86,7 +85,7 @@ export function HomePage() {
       <ElevatorDialog />
       <StudioPasswordDialog />
       <ReportDialogHost />
-      {features.messages ? <MessagesWindow /> : null}
+      {<MessagesWindow />}
     </>
   );
 }

@@ -10,14 +10,6 @@ import { Providers } from "./providers";
 
 beforeEach(stubChromiumCapabilities);
 
-const flags = vi.hoisted(() => ({ voice: false }));
-vi.mock("@/shared/config/features", () => ({
-  features: {
-    get voice() {
-      return flags.voice;
-    },
-  },
-}));
 
 afterEach(() => {
   cleanup();
@@ -42,17 +34,9 @@ function renderProviders() {
   return { voice: () => seen, tokenFetches };
 }
 
-describe("VITE_FEATURE_VOICE (ruling R17)", () => {
-  it("off: no voice session, no token fetch, no test hook", () => {
-    flags.voice = false;
-    const { voice, tokenFetches } = renderProviders();
-    expect(voice()).toBeNull();
-    expect(tokenFetches()).toEqual([]);
-    expect("__loftVoice" in window).toBe(false);
-  });
+describe("launched voice session", () => {
 
   it("on: a voice session that stays idle until the world join, with the test hook outside production", () => {
-    flags.voice = true;
     const { voice, tokenFetches } = renderProviders();
     expect(voice()).not.toBeNull();
     expect(voice()?.store.getState().status).toBe("off");
@@ -63,7 +47,6 @@ describe("VITE_FEATURE_VOICE (ruling R17)", () => {
 });
 
 it("missing voice capability creates no LiveKit session even when voice is enabled", () => {
-  flags.voice = true;
   vi.stubGlobal("RTCPeerConnection", undefined);
   const { voice, tokenFetches } = renderProviders();
   expect(voice()).toBeNull();

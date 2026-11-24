@@ -27,7 +27,6 @@ import org.jspecify.annotations.Nullable;
 /** Stage commands and effects, invoked only by the world actor on its mailbox. */
 final class WorldStages {
     private static final System.Logger LOG = System.getLogger(WorldStages.class.getName());
-    private final boolean perform;
     private final Clock clock;
     private final Stages stages;
     private final Map<String, FloorState> rooms;
@@ -38,7 +37,6 @@ final class WorldStages {
     private final Consumer<StageChange> changes;
 
     WorldStages(
-            boolean perform,
             Clock clock,
             Map<String, FloorState> rooms,
             Map<ParticipantId, Member> members,
@@ -46,7 +44,6 @@ final class WorldStages {
             BiConsumer<FloorState, FloorEvent> broadcast,
             Consumer<PerformState> emit,
             Consumer<StageChange> changes) {
-        this.perform = perform;
         this.clock = clock;
         this.stages = new Stages(clock.millis());
         this.rooms = rooms;
@@ -58,12 +55,12 @@ final class WorldStages {
     }
 
     void baseline(FloorState room, ConnectionId connection) {
-        if (perform) publishStage(room, List.of(connection));
+        publishStage(room, List.of(connection));
     }
 
     @Nullable
     Stage stageOf(FloorState room) {
-        return perform && room.room != null ? stages.get(room.room.studioId()) : null;
+        return room.room != null ? stages.get(room.room.studioId()) : null;
     }
 
     boolean isPerformer(Member member) {
@@ -72,7 +69,6 @@ final class WorldStages {
     }
 
     void beginStage(WorldCommand.BeginStage c, Instant now) {
-        if (!perform) return;
         FloorState room = rooms.get(c.studioId());
         Member member = members.get(c.performer());
         if (room == null || member == null || member.floor != room) {
@@ -116,7 +112,6 @@ final class WorldStages {
     }
 
     void endStage(String studioId, String itemId, Instant now) {
-        if (!perform) return;
         Stage stage = stages.get(studioId);
         if (stage == null || !stage.itemId().equals(itemId)) return;
         stages.remove(studioId);
@@ -142,7 +137,7 @@ final class WorldStages {
     @Nullable
     Member stageCaller(ParticipantId user, ConnectionId connection) {
         Member member = members.get(user);
-        return perform && member != null && connection.equals(member.connection) ? member : null;
+        return member != null && connection.equals(member.connection) ? member : null;
     }
 
     void talkback(WorldCommand.TalkbackHold c, Instant now) {
@@ -178,7 +173,6 @@ final class WorldStages {
     }
 
     void expireTalkback(Instant now) {
-        if (!perform) return;
         for (FloorState room : rooms.values()) {
             Stage stage = stageOf(room);
             if (stage != null) changeStage(room, stage.expire(now));
@@ -214,7 +208,7 @@ final class WorldStages {
     }
 
     void stageChanged(FloorState room) {
-        if (!perform || room.room == null) return;
+        if (room.room == null) return;
         room.hearingChanged = true;
         List<ConnectionId> recipients = room.members.values().stream()
                 .map(m -> m.connection)

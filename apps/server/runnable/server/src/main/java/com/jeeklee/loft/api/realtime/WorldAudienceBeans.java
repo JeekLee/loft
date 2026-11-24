@@ -54,7 +54,6 @@ class WorldAudienceBeans {
             RealtimeConnections connections,
             java.time.Clock clock,
             io.micrometer.core.instrument.MeterRegistry meters,
-            com.jeeklee.loft.api.config.FeatureProperties features,
             com.jeeklee.loft.world.application.port.StudioBans bans) {
         return new WorldRuntime.Inputs(
                 maps.load(),
@@ -63,10 +62,7 @@ class WorldAudienceBeans {
                 socket -> connections.close(socket, org.springframework.web.socket.CloseStatus.SESSION_NOT_RELIABLE),
                 clock,
                 new MicrometerWorldMetrics(meters),
-                features.voice(),
-                features.perform(),
-                bans,
-                features.studioNeon());
+                bans);
     }
 
     @Bean

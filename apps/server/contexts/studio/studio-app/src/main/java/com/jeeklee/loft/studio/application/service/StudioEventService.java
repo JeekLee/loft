@@ -32,9 +32,6 @@ public class StudioEventService {
     @org.springframework.beans.factory.annotation.Qualifier("studioEventClock")
     private final Clock clock;
 
-    @org.springframework.beans.factory.annotation.Value("${loft.features.messages:false}")
-    private final boolean messagesEnabled;
-
     @Transactional(readOnly = true)
     public String ownedVenue(UUID actor) {
         return venues.ownedActive(new MemberId(actor.toString()))
@@ -98,7 +95,7 @@ public class StudioEventService {
                 command.title(),
                 command.description(),
                 StudioEventSchedule.form(command.date(), command.start(), command.end()),
-                !admin && messagesEnabled && command.notifyFriends(),
+                !admin && command.notifyFriends(),
                 command.clientId(),
                 now);
         checkSchedule(gathering, now);

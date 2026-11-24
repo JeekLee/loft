@@ -34,8 +34,7 @@ class WorldActorStageTest extends WorldActorTestBase {
                 clock,
                 Runnable::run,
                 com.jeeklee.loft.world.application.port.WorldMetrics.NONE,
-                Runnable::run,
-                true);
+                Runnable::run);
         actor.start();
         actor.tell(new WorldCommand.LoadDirectory(List.of(publicStudio(2)), List.of(FLOOR_2)));
         room(1, "a");
@@ -295,17 +294,10 @@ class WorldActorStageTest extends WorldActorTestBase {
     }
 
     @Test
-    void disabled_stage_is_inert_and_room_close_clears_stage() {
+    void room_close_clears_stage() {
         setupStage();
         actor.tell(new WorldCommand.StudioClosed("public-2"));
         assertThat(state().itemId()).isEmpty();
-        actor.stop();
-        actor = new WorldActor(settings, maps(), outbox, connections, scheduler, clock, Runnable::run);
-        outbox.clear();
-        actor.tell(new WorldCommand.BeginStage("public-2", "item", user(2)));
-        actor.tell(new WorldCommand.TalkbackHold(user(2), conn("b"), true));
-        actor.tell(new WorldCommand.SetTalkbackEnabled(user(2), conn("b"), false));
-        assertThat(outbox.performStates()).isEmpty();
     }
 
     private com.jeeklee.loft.world.application.dto.Whereabouts locate(int n) {

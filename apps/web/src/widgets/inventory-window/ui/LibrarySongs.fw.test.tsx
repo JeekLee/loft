@@ -14,8 +14,6 @@ import { libraryApi } from "@/shared/api/library";
 import { uploadsApi } from "@/shared/api/uploads";
 import { t } from "@/shared/lib/i18n";
 import { LibrarySongs } from "./LibrarySongs";
-const flags = vi.hoisted(() => ({ perform: false }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 vi.mock("@/shared/lib/media", () => ({ usePhoneLayout: () => "desktop", useTouchPrimary: () => false }));
 const STUDIO = "public-1";
 const server = setupServer();

@@ -3,7 +3,6 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import java.time.*;
 import org.junit.jupiter.api.Test;
@@ -18,7 +17,7 @@ class WorldStudioEventPusherTest {
         var clock = mock(Clock.class);
         var now = Instant.parse("2026-11-19T12:00:00Z");
         when(clock.instant()).thenReturn(now);
-        var pusher = new WorldStudioEventPusher(world, new FeatureProperties(true, true, true, false, true), clock);
+        var pusher = new WorldStudioEventPusher(world, clock);
         pusher.changed();
         pusher.changed();
         pusher.flush();
@@ -37,17 +36,5 @@ class WorldStudioEventPusherTest {
                 .containsExactly(1L, 2L);
         assertThat(messages.getAllValues())
                 .allSatisfy(m -> assertThat(m.getSeq()).isZero());
-    }
-
-    @Test
-    void flagOffNeverQueues() {
-        var world = mock(WorldRuntime.class);
-        var pusher = new WorldStudioEventPusher(
-                world,
-                new FeatureProperties(false, false, false, false, false),
-                Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
-        pusher.changed();
-        pusher.flush();
-        verifyNoInteractions(world);
     }
 }

@@ -1,6 +1,5 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
-import { clientEnv } from "@/shared/config/client-env";
 import type { SharedAudio, SongAnchor } from "@/shared/lib/audio";
 import { stamp } from "@/shared/lib/perform-audio/opus-padding";
 import { recordClientEvent } from "@/shared/lib/telemetry";
@@ -55,7 +54,6 @@ function graph(timestampOffset = 0, deferredDecode = false, throwsDecode = false
   const { workers, live } = stubDecoderWorker(workerHasDecoder ? { AudioDecoder: FakeDecoder, EncodedAudioChunk: globalThis.EncodedAudioChunk } : {});
   return { audio, ctx, open, nodes, track, inputTrack, decoders, outputs, workers, live };
 }
-beforeEach(() => { vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true }); });
 it("receiver never decodes an unstamped frame, places stamped PCM via the shared anchor and unmutes fallback", async () => {
   vi.useFakeTimers(); const g = graph();
   let tap: ((f: RTCEncodedAudioFrame) => void) | null = null;
@@ -154,12 +152,6 @@ it("stop during publication waits for unpublish before restoring mic and never l
   await vi.waitFor(() => expect(g.track.stop).toHaveBeenCalledOnce());
   published.resolve(async () => { order.push("unpublish"); }); await s.ready; await cleanup;
   expect(order).toEqual(["unpublish", "restore"]); expect(g.track.stop).toHaveBeenCalledOnce();
-});
-it("flag off creates no audio graph, microphone acquisition, transforms or publications", async () => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: false });
-  const g = graph(); const transport = { hooks: { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() }, suspendMicrophone: vi.fn(), publishTrack: vi.fn() };
-  const s = startPerformSender({ transport, anchor0: anchor, calibratedLatencyMs: 0, audio: g.audio, openMicrophone: g.open });
-  expect(await s.ready).toBe(false); expect(g.open).not.toHaveBeenCalled(); expect(transport.publishTrack).not.toHaveBeenCalled();
 });
 it("awaits shared mic lease release on stop and reports restoration failure", async () => {
   const g = graph(); let reject!: (error: Error) => void;
@@ -294,7 +286,6 @@ it("drains already received PCM without disconnecting the ring, and authorizatio
 });
 
 it("a script worker failure restores ordinary NetEq output and disposes aligned ownership", async () => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   const g = graph(), mute = vi.fn(), onError = vi.fn();
   let broken: (() => void) | undefined;
   const hooks = { setSenderTransform() {}, setReceiverTap: vi.fn((_id: string, _name: string, fn: unknown, error?: () => void) => {

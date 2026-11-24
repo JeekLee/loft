@@ -12,9 +12,6 @@ import { createStudioMock, createStudioAnnouncementMock, createPlaybackMock, wor
 import { createPerform, PerformProvider } from "@/entities/perform";
 import { t } from "@/shared/lib/i18n";
 import palette from "../../../../public/assets/art/palette.json";
-vi.mock("@/shared/config/features", () => ({
-  features: { },
-}));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
@@ -82,7 +79,7 @@ async function tab(name: string) {
 }
 it("renders design within the studio category with five cards and the current marker", async () => {
   setup();
-  expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["기본 관리", "디자인", "문 꾸미기", "기본 재생목록", "큐 권한", "단골", "내보내기", "공지"]);
+  expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["기본 관리", "디자인", "문 꾸미기", "기본 재생목록", "큐 권한", "단골", "내보내기", "공지", "이벤트"]);
   await tab("디자인");
   expect(await screen.findByRole("button", { name: /기본.*지금 디자인/u })).toHaveProperty("disabled", true);
   expect(screen.getByRole("button", { name: /리스닝 룸/u })).toBeTruthy();

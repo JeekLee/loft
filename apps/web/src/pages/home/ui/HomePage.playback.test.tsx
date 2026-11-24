@@ -25,8 +25,6 @@ import { HomePage } from "./HomePage";
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
 // Keep the perform capability gate off in these playback layout cases.
-const flags = vi.hoisted(() => ({ voice: true, perform: false }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 afterEach(() => {
   cleanup();

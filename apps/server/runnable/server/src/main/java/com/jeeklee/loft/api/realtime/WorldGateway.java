@@ -5,7 +5,6 @@ import com.jeeklee.loft.identity.application.event.NicknameChangedEvent;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
-import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.social.application.port.FriendVisits;
 import com.jeeklee.loft.studio.application.service.StudioEventService;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
@@ -81,7 +80,6 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
     private final FriendVisits friendVisits;
     private final OwnStudios ownStudios;
     private final StudioEventService gatherings;
-    private final com.jeeklee.loft.api.config.FeatureProperties features;
 
     /**
      * The connection each user joined with (or is joining with). A join the actor refuses for capacity is removed
@@ -170,10 +168,6 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
             join(socket, user, connection);
             return;
         }
-        if (kind == ClientMessage.BodyCase.VISIT_GATHERING_STUDIO && !features.studioEvents()) {
-            world.outbound().direct(connection, ServerMessages.error(CommonErrorCode.INVALID_REQUEST));
-            return;
-        }
         if ((kind == ClientMessage.BodyCase.TALKBACK_HOLD || kind == ClientMessage.BodyCase.SET_TALKBACK_ENABLED)
                 && !connection.equals(current.get(user))) return;
         if (!connection.equals(current.get(user))) {
@@ -198,10 +192,6 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
         }
         if (kind == ClientMessage.BodyCase.VISIT_GATHERING_STUDIO) {
             var gatheringService = gatherings;
-            if (!features.studioEvents() || gatheringService == null) {
-                world.outbound().direct(connection, ServerMessages.error(CommonErrorCode.INVALID_REQUEST));
-                return;
-            }
             studioEntries.visitGathering(
                     user,
                     connection,

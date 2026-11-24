@@ -13,8 +13,6 @@ import { t } from "@/shared/lib/i18n";
 import { NowPlaying } from "@/widgets/now-playing";
 import { PlayQueue } from "@/widgets/play-queue";
 
-const flags = vi.hoisted(() => ({ }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
 afterEach(cleanup);

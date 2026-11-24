@@ -3,7 +3,6 @@ import { render, screen, act, cleanup, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createStore } from 'zustand';
-import { features } from '@/shared/config/features';
 import type { Gathering } from '@/entities/gathering';
 import { EaselBoard } from './EaselBoard';
 import { activeWindowStore, openEasel } from '@/features/game-shell';
@@ -61,13 +60,4 @@ it('keeps the intro without a photo and has no report action', async () => {
   expect(screen.getByText('작업실 소개 · 주인 루나#1234')).not.toBeNull();
   expect(screen.queryByRole('button', { name: '문 사진 신고' })).toBeNull();
   expect(screen.queryByRole('img', { name: '문 사진 미리보기' })).toBeNull();
-});
-it('has no window or easel read when studio events are off', () => {
-  const enabled = features.studioEvents;
-  Object.assign(features, { studioEvents: false });
-  try {
-    mount();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(reads).toBe(0);
-  } finally { Object.assign(features, { studioEvents: enabled }); }
 });

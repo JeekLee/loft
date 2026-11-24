@@ -14,7 +14,6 @@ import {
 } from "@/entities/avatar";
 import { boardUnreadStore } from "@/entities/bulletin";
 import { emoteEmoji, worldNoticeKey, type World, type WorldFloor, type WorldPerson, type WorldState } from "@/entities/world";
-import { features } from "@/shared/config/features";
 import { t } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color, font, presenceOpacity } from "@/shared/ui/tokens";
@@ -24,7 +23,7 @@ import { createNeonFlicker, neonLayout } from "../model/studio-neon";
 import { routePersonClick } from "../model/person-hit";
 
 import { createDoorIntroDisclosure } from "../model/door-intro-disclosure";
-import { createDoorPhotos, layoutDoorIntro, visibleDoorIntro } from "../model/door-photo";
+import { createDoorPhotos, visibleDoorIntro } from "../model/door-photo";
 import { attachNotificationBadge } from "../model/notification-badge";
 
 import { frameCamera, horizontalFollowOffset, pixelAlignedScroll } from "../model/camera-frame";
@@ -453,7 +452,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   private loadTileTextures(map: MapModel, extra: TileImage[] = []): Promise<void> {
     let queued = 0;
-    for (const image of [...map.tiles.values(), ...extra, ...(features.studioEvents && map.doors.some(d => d.target.startsWith("studio:")) ? [EASEL_IMAGE] : [])]) {
+    for (const image of [...map.tiles.values(), ...extra, ...(map.doors.some(d => d.target.startsWith("studio:")) ? [EASEL_IMAGE] : [])]) {
       const key = tileKey(image);
       if (this.textures.exists(key)) continue;
       if (image.kind === "frame") {
@@ -522,7 +521,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         this.addTile(gid, (i % layer.width) * map.tile, Math.floor(i / layer.width) * map.tile, depth, map);
       });
     });
-    for (const p of easelPlacements(map, floor.number, features.studioEvents)) {
+    for (const p of easelPlacements(map, floor.number)) {
       const image = this.add.image(p.x, p.y, tileKey(EASEL_IMAGE)).setOrigin(0.5, 1).setDepth(DEPTH.sorted + p.y);
       this.mapObjects.push(image);
       this.easelObjects.push({ slot: p.slot, image });
@@ -845,7 +844,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   /** Emissive pixel signs, sized in map pixels above their door props. */
   private updateNeons(state: WorldState, map: MapModel) {
-    const signs = features.studioNeon && !state.studio ? neonLayout(map, state.slots, state.neons) : [];
+    const signs = !state.studio ? neonLayout(map, state.slots, state.neons) : [];
     const ids = signs.map(sign => sign.studioId);
     this.neonFlicker ??= createNeonFlicker({ now: this.options.world.now, random: this.options.random ?? Math.random });
     this.neonFlicker.retain(ids);
@@ -967,83 +966,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   }
 
   private updateDoorIntro() {
-    if (features.studioEvents) { this.destroyIntro(); return; }
-    const hint = this.session?.controller()?.hint() ?? null;
-    const slotNumber = hint?.kind === "door" ? Number(hint.target.split(":")[1]) : 0;
-    const data = visibleDoorIntro(hint, this.options.world.store.getState().slots[slotNumber]);
-    const door = this.doorObjects.get(slotNumber);
-    if (!data || !door) { this.destroyIntro(); return; }
-    if (!this.intro) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.dataset.doorPhotoReport = "";
-      // Canvas owns the visible pixel text; the native control supplies keyboard and screen-reader access.
-      Object.assign(button.style, { position: "absolute", opacity: "0", width: "44px", height: "44px" });
-      const description = document.createElement("p");
-      description.className = "sr-only";
-      description.id = "loft-door-intro";
-      button.setAttribute("aria-describedby", description.id);
-      this.options.parent.append(button, description);
-      button.addEventListener("click", event => {
-        event.stopPropagation();
-        const current = this.intro?.data;
-        if (current && current.photoVersion > 0) this.options.onReportDoorPhoto?.(current.studioId, current.photoVersion);
-      });
-      this.intro = { background: this.add.graphics().setDepth(DEPTH.prompt - 1),
-        text: this.makeText(10).setOrigin(0, 0.5).setDepth(DEPTH.prompt),
-        report: this.makeText(10, { color: color.text.muted }).setOrigin(0.5).setDepth(DEPTH.prompt),
-        button, description, disclosure: createDoorIntroDisclosure(this.options.parent), fullRect: null, data, slot: slotNumber, layoutKey: "", width: 0, height: 0, x: 0, y: 0 };
-    }
-    const pill = this.intro;
-    pill.data = data; pill.slot = slotNumber;
-    const hasPhoto = data.photoVersion > 0;
-    const camera = this.cameras.main;
-    const maxText = Math.max(0, Math.min(this.scale.width <= 767 ? 250 : 280, camera.width - 32 - 16 - (hasPhoto ? 52 : 0)));
-    const reportLabel = t("world.map.reportDoorPhoto");
-    const readLabel = t("world.map.readDoorIntro");
-    const layoutKey = JSON.stringify([data.intro, hasPhoto, this.zoom, maxText, reportLabel, readLabel]);
-    if (pill.layoutKey !== layoutKey) {
-      pill.layoutKey = layoutKey;
-      pill.description.textContent = data.intro;
-      pill.disclosure.update(data.intro, readLabel);
-      pill.button.setAttribute("aria-label", reportLabel);
-      pill.button.title = data.intro;
-      pill.button.hidden = !hasPhoto;
-      pill.report.setText(reportLabel).setVisible(hasPhoto).setScale(1 / this.zoom);
-      pill.text.setScale(1 / this.zoom);
-      pill.text.setText(fitText(data.intro, maxText, text => { pill.text.setText(text); return pill.text.width; }));
-      pill.width = 16 + (data.intro ? Math.max(44, pill.text.width) : 0) + (hasPhoto ? (data.intro ? 8 : 0) + 44 : 0);
-      pill.height = hasPhoto ? 54 : 25;
-    }
-    const point = layoutDoorIntro({ x: door.sprite.prop.x + door.sprite.prop.width / 2, y: door.sprite.prop.y }, pill, camera.worldView, this.zoom, this.overlayBlockers());
-    pill.x = point.x; pill.y = point.y;
-    const { x, y } = point;
-    pill.background.clear().fillStyle(hex(color.surface.raised)).lineStyle(1 / this.zoom, hex((document.activeElement === pill.button || document.activeElement === pill.disclosure.button) ? color.primary.DEFAULT : color.border.DEFAULT));
-    pill.background.fillRect(x, y, pill.width / this.zoom, pill.height / this.zoom).strokeRect(x, y, pill.width / this.zoom, pill.height / this.zoom);
-    pill.text.setPosition(x + 8 / this.zoom, y + pill.height / 2 / this.zoom);
-    const buttonX = x + (pill.width - 52) / this.zoom;
-    pill.report.setPosition(buttonX + 22 / this.zoom, y + pill.height / 2 / this.zoom);
-    if (hasPhoto && data.intro) pill.background.lineStyle(1 / this.zoom, hex(color.text.muted)).lineBetween(buttonX, y + 5 / this.zoom, buttonX, y + (pill.height - 5) / this.zoom);
-    const canvas = this.game.canvas.getBoundingClientRect();
-    const parent = this.options.parent.getBoundingClientRect();
-    Object.assign(pill.button.style, { left: `${canvas.left - parent.left + camera.x + (buttonX - camera.worldView.x) * this.zoom}px`,
-      top: `${canvas.top - parent.top + camera.y + (y - camera.worldView.y) * this.zoom + 5}px` });
-    const localPoint = (px: number, py: number) => ({
-      left: `${canvas.left - parent.left + camera.x + (px - camera.worldView.x) * this.zoom}px`,
-      top: `${canvas.top - parent.top + camera.y + (py - camera.worldView.y) * this.zoom}px`,
-    });
-    Object.assign(pill.disclosure.button.style, localPoint(x + 8 / this.zoom, y + (pill.height - 44) / 2 / this.zoom),
-      { width: `${Math.max(0, pill.width - (hasPhoto ? 68 : 16))}px` });
-    pill.fullRect = null;
-    if (!pill.disclosure.detail.hidden) {
-      const detail = pill.disclosure.detail;
-      detail.style.width = `${Math.min(320, camera.width - 32)}px`;
-      const size = { width: detail.offsetWidth, height: detail.offsetHeight };
-      const position = layoutDoorIntro({ x: x + pill.width / 2 / this.zoom, y }, size, camera.worldView, this.zoom,
-        [...this.overlayBlockers(), { x, y, width: pill.width / this.zoom, height: pill.height / this.zoom }]);
-      Object.assign(detail.style, localPoint(position.x, position.y));
-      pill.fullRect = { ...position, width: size.width / this.zoom, height: size.height / this.zoom };
-    }
+    this.destroyIntro();
   }
 
   private interactionFeedback() {

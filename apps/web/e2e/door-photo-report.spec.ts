@@ -1,16 +1,14 @@
-import { studioEventsOff } from "./support/studio-events-flag";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { Facing, StudioSlotState } from "@loft/protocol";
-import { fakeWorld, gotoFixture, gotoWorld } from "./support";
+import { fakeWorld, gotoFixture, gotoWorld, mapView, walkTo, waitForPrompt } from "./support";
 
 test.use({ hasTouch: true });
 
 for (const width of [1920, 412]) {
   test(`door photo report and admin removal at ${width}px`, async ({ page }) => {
-    await studioEventsOff(page);
     await page.setViewportSize({ width, height: width === 412 ? 915 : 1080 });
     let version = 7;
     const photo = await readFile(new URL("./fixtures/door-photo.png", import.meta.url));
@@ -31,16 +29,22 @@ for (const width of [1920, 412]) {
     await page.route("**/api/admin/studios/room/door-photo", r => { version = 0; return r.fulfill({ status: 204 }); });
     await page.route("**/api/admin/reports?*", r => r.fulfill({ json: { items: [{ id: "reported", reporterId: "me", reporterName: "하늘", targetId: "owner", targetName: "루나#1234", reason: "SPAM", detail: "문 사진에 광고가 있어요.", context: { targetNickname: "루나#1234", capturedAt: "2026-11-06T10:00:00Z", floorId: null, targetPosition: null, reporterPosition: null }, createdAt: "2026-11-06T10:00:00Z", subject: { kind: "DOOR_PHOTO", studioId: "room", studioName: "새벽작업실", floor: 2, slot: 1, photoVersion: 3, currentPhotoVersion: version, message: null } }, { id: "member-report", reporterId: "spring", reporterName: "봄", targetId: "garam", targetName: "가람", reason: "HARASSMENT", detail: null, context: { targetNickname: "가람", capturedAt: "2026-11-06T09:00:00Z", floorId: null, targetPosition: null, reporterPosition: null }, createdAt: "2026-11-06T09:00:00Z", subject: { kind: "MEMBER", studioId: null, studioName: null, floor: null, slot: null, photoVersion: null, currentPhotoVersion: 0, message: null } }], nextCursor: null } }));
     await fakeWorld(page, {
-      snapshot: () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "2", number: 2, mapId: "floor-template" }, presences: [{ userId: "me", displayName: "하늘", tag: "0001", x: 144, y: 112, facing: Facing.UP, appearance: avatar.default }], slots: [{ slot: 1, studioId: "room", name: "새벽작업실", state: StudioSlotState.OCCUPIED, plateColor: "SKY", intro: "새벽까지 천천히, 같이 곡을 만들어요.", photoVersion: 7n }] }),
+      snapshot: () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "2", number: 2, mapId: "floor-template" }, presences: [{ userId: "me", displayName: "하늘", tag: "0001", x: 144, y: 144, facing: Facing.UP, appearance: avatar.default }], slots: [{ slot: 1, studioId: "room", name: "새벽작업실", state: StudioSlotState.OCCUPIED, plateColor: "SKY", intro: "새벽까지 천천히, 같이 곡을 만들어요.", photoVersion: 7n }] }),
     });
+    await page.route("**/api/studios/room/easel", r => r.fulfill({ json: { studioId: "room", name: "새벽작업실", floor: 2, slot: 1, intro: "문 사진", owner: { userId: "owner", displayName: "루나", tag: "1234" }, photoVersion: 7, announcements: [], nextChangeAt: null, serverNow: new Date().toISOString() } }));
+    await page.route("**/api/studios/room/gatherings*", r => r.fulfill({ json: { items: [], nextChangeAt: null, serverNow: new Date().toISOString() } }));
     await gotoWorld(page, { mapId: "floor-template" });
+    await expect.poll(async () => (await mapView(page))?.easels.length).toBeGreaterThan(0);
+    await walkTo(page, { x: 176, y: 112 });
+    await waitForPrompt(page, ko.world.map.boardPrompt);
+    await page.keyboard.press("e");
     await expect(page.locator("canvas")).toBeVisible();
     await page.evaluate(async () => {
       const doc = (globalThis as unknown as { document: { fonts: { ready: Promise<unknown> } } }).document;
       await doc.fonts.ready;
     });
     // Stand at the photographed door and use its accessible DOM action.
-    const reportAction = page.getByRole("button", { name: ko.world.map.reportDoorPhoto, exact: true });
+    const reportAction = page.getByRole("button", { name: ko.easel.report, exact: true });
     await expect(reportAction).toBeVisible();
     if (width === 1920) {
       await reportAction.focus();

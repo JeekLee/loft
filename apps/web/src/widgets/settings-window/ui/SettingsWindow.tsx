@@ -8,7 +8,6 @@ import { settingsTabs, useSettingsWindow, type SettingsTab } from "@/features/ga
 import { LogoutButton } from "@/features/logout";
 import { NicknameForm } from "@/features/nickname-form";
 import { CalibrationSettingsRow } from "@/features/perform-calibration";
-import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -107,12 +106,12 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
             submitLabel={t("settings.nickname.submit")} onSaved={renamed} />
           <p role="status" className="text-sm text-live">{renamedTo !== null ? t("settings.nickname.renamed", { display: renamedTo }) : null}</p>
         </Section>
-        {features.voice ? <Section title={t("settings.mic.heading")}><MicSection calibration={false} /></Section> : null}
+        {<Section title={t("settings.mic.heading")}><MicSection calibration={false} /></Section>}
       </div> : null}
       {shell.tab === "friends" ? <FriendSettingsSection /> : null}
       {shell.tab === "notifications" ? <NotificationSettingsSection /> : null}
-      {shell.tab === "blocks" && features.voice ? <Section title={t("settings.blocks.heading")} hideHeading><BlockListSection /></Section> : null}
-      {shell.tab === "perform" && features.perform ? <Section title={t("settingsWindow.calibration")}><CalibrationSettingsRow /></Section> : null}
+      {shell.tab === "blocks" ? <Section title={t("settings.blocks.heading")} hideHeading><BlockListSection /></Section> : null}
+      {shell.tab === "perform" ? <Section title={t("settingsWindow.calibration")}><CalibrationSettingsRow /></Section> : null}
       {shell.tab === "account" ? <>
         <Section title={t("settingsWindow.google")}>
           <p className="break-all text-sm text-text-muted">{t("settings.account.signedInAs", { email: viewer.email })}</p>

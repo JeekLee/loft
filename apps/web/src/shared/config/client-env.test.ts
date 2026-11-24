@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clientEnv, resolveClientEnv, resolveFeatures } from "./client-env";
+import { clientEnv, resolveClientEnv } from "./client-env";
 
 describe("resolveClientEnv", () => {
   it("uses VITE_WS_URL when it is set", () => {
@@ -19,6 +19,15 @@ describe("resolveClientEnv", () => {
     const env = resolveClientEnv({ VITE_WS_URL: "" }, "https://loft.example");
 
     expect(env.wsUrl).toBe("wss://loft.example/ws");
+  });
+});
+
+describe("clientEnv.isProduction", () => {
+  it("is true only in the production mode", () => {
+    vi.stubEnv("MODE", "production");
+    expect(clientEnv.isProduction).toBe(true);
+    vi.stubEnv("MODE", "development");
+    expect(clientEnv.isProduction).toBe(false);
   });
 });
 
@@ -70,54 +79,4 @@ describe("clientEnv", () => {
     vi.stubEnv("MODE", "development");
     expect(clientEnv.isTest).toBe(false);
   });
-});
-
-describe("resolveFeatures (LiveKit and capability switches)", () => {
-
-  it("voice (M3, ruling R17) is its own flag, off unless exactly \"true\"", () => {
-    expect(resolveFeatures({}).voice).toBe(false);
-    expect(resolveFeatures({ VITE_FEATURE_VOICE: "yes" }).voice).toBe(false);
-    expect(resolveFeatures({ VITE_FEATURE_VOICE: "true" }).voice).toBe(true);
-    vi.stubEnv("VITE_FEATURE_VOICE", "true");
-    expect(clientEnv.features.voice).toBe(true);
-    vi.stubEnv("VITE_FEATURE_VOICE", "");
-    expect(clientEnv.features.voice).toBe(false);
-  });
-});
-
-describe("clientEnv.isProduction", () => {
-  it("is true only in the production mode", () => {
-    vi.stubEnv("MODE", "production");
-    expect(clientEnv.isProduction).toBe(true);
-    vi.stubEnv("MODE", "development");
-    expect(clientEnv.isProduction).toBe(false);
-  });
-
-  it("messages (M22 R4) is its own flag, off unless exactly \"true\"", () => {
-    expect(resolveFeatures({}).messages).toBe(false);
-    expect(resolveFeatures({ VITE_FEATURE_MESSAGES: "1" }).messages).toBe(false);
-    expect(resolveFeatures({ VITE_FEATURE_MESSAGES: "true" }).messages).toBe(true);
-    vi.stubEnv("VITE_FEATURE_MESSAGES", "true");
-    expect(clientEnv.features.messages).toBe(true);
-    vi.stubEnv("VITE_FEATURE_MESSAGES", "");
-    expect(clientEnv.features.messages).toBe(false);
-  });
-
-  it("perform (M5 ruling R12) is its own flag, off unless exactly \"true\"", () => {
-    expect(resolveFeatures({}).perform).toBe(false);
-    expect(resolveFeatures({ VITE_FEATURE_PERFORM: "1" }).perform).toBe(false);
-    expect(resolveFeatures({ VITE_FEATURE_PERFORM: "true" }).perform).toBe(true);
-  });
-});
-
-it("studioNeon is independently opt-in", () => {
-  expect(resolveFeatures({}).studioNeon).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_NEON: "1" }).studioNeon).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_NEON: "true" }).studioNeon).toBe(true);
-});
-
-it("studioEvents is independently opt-in", () => {
-  expect(resolveFeatures({}).studioEvents).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_EVENTS: "1" }).studioEvents).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_EVENTS: "true" }).studioEvents).toBe(true);
 });

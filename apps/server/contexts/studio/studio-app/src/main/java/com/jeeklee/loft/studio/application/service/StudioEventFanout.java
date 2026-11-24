@@ -5,7 +5,6 @@ import com.jeeklee.loft.studio.domain.model.event.StudioEvent;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventState;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
@@ -20,17 +19,10 @@ public class StudioEventFanout {
     @org.springframework.beans.factory.annotation.Qualifier("studioEventClock")
     private final Clock clock;
 
-    @Value("${loft.features.messages:false}")
-    private final boolean messages;
-
-    @Value("${loft.features.studio-events:false}")
-    private final boolean events;
-
     @Transactional(propagation = Propagation.NEVER)
     public StudioEvent deliver(StudioEvent created) {
         var owner = created.ownerId();
-        if (!(messages && events) || owner == null || !owner.equals(created.createdBy()) || !created.notifyFriends())
-            return created;
+        if (owner == null || !owner.equals(created.createdBy()) || !created.notifyFriends()) return created;
         // This read commits before any send. Never hold a gathering DB connection across recipient transactions.
         var current = queries.get(created.id().value());
         var state = current.state(clock.instant());

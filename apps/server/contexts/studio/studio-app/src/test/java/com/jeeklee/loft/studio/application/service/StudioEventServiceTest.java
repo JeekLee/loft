@@ -32,7 +32,7 @@ class StudioEventServiceTest {
     final StudioEventInvitationRedactor redactor = mock(StudioEventInvitationRedactor.class);
     final StudioEventFriends friends = mock(StudioEventFriends.class);
     StudioEventService service =
-            new StudioEventService(memory, venues, members, changes, redactor, new StudioEventIds(clock), clock, true);
+            new StudioEventService(memory, venues, members, changes, redactor, new StudioEventIds(clock), clock);
 
     @BeforeEach
     void setup() {
@@ -158,13 +158,6 @@ class StudioEventServiceTest {
         clock.now = NOW.plusSeconds(43);
         service.end(OWNER, g.id().value(), false, 0);
         assertThat(create("21:00", "21:30").state(clock.instant())).isEqualTo(StudioEventState.LIVE);
-    }
-
-    @Test
-    void messagesFlagOffIgnoresNotifyFriends() {
-        service = new StudioEventService(
-                memory, venues, members, changes, redactor, new StudioEventIds(clock), clock, false);
-        assertThat(create("22:00", "23:00").notifyFriends()).isFalse();
     }
 
     @Test

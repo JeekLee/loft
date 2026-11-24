@@ -18,8 +18,6 @@ import { t } from "@/shared/lib/i18n";
 
 import { PlayQueue } from "./PlayQueue";
 
-const flags = vi.hoisted(() => ({ }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 // The dialog's preview loads the real IFrame API through this loader: never in tests.

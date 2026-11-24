@@ -10,14 +10,12 @@ import type { LibraryItem } from "@/entities/library";
 import { createPerform, PerformProvider } from "@/entities/perform";
 import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
 import { QueueAddDialog } from "./QueueAddDialog";
-const flags = vi.hoisted(() => ({ perform: false }));
 const snapshot = vi.hoisted(() => ({ current: null as import("@/entities/playback").PlaybackState | null }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 vi.mock("@/entities/playback", async importOriginal => ({ ...await importOriginal<typeof import("@/entities/playback")>(), usePlaybackState: () => snapshot.current }));
 const STUDIO = "public-1";
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { cleanup(); server.resetHandlers(); snapshot.current = null; flags.perform = false; });
+afterEach(() => { cleanup(); server.resetHandlers(); snapshot.current = null; });
 afterAll(() => server.close());
 const song = (id: string, folder: string, playable = true): LibraryItem => ({ id, source: "SOUNDCLOUD", uploadId: null, trackId: id, url: `https://soundcloud.com/a/${id}`, title: id, artist: "Artist", durationMs: 120000, artworkUrl: null, hasCover: false, playable, folderIds: [folder], folderAddedAt: {}, addedAt: "2026-11-07" });
 function setup(items = [song("First", "a"), song("Second", "b"), song("Dead", "a", false)], calibration = { getLatency: () => 120 as number | null, open: async () => true }) {
@@ -62,7 +60,7 @@ it("dims waiting and playing queue sources", async () => {
   expect(screen.getAllByText("✓ 이미 들어 있어요")).toHaveLength(2);
 });
 it("clears selection and submits perform through the calibrated single enqueue path", async () => {
-  stubChromiumCapabilities(); flags.perform = true;
+  stubChromiumCapabilities();
   let calibrated = false;
   const open = vi.fn(async () => { calibrated = true; return true; });
   const onClose = setup([{ ...song("My mp3", "a"), source: "UPLOAD", uploadId: "u" }], { getLatency: () => calibrated ? 120 : null, open });

@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import { useInputDevices } from "@/entities/voice";
-import { clientEnv } from "@/shared/config/client-env";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 
@@ -13,7 +12,7 @@ export function CalibrationSettingsRow() {
   const { selectedId } = useInputDevices();
   const { t } = useTranslation();
   const [, refresh] = useState(0);
-  if (!clientEnv.features.perform) return null;
+
   const devices = currentCalibrationDevices(selectedId);
   const result = getCalibratedLatency(devices);
   return (

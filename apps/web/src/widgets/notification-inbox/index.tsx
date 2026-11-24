@@ -4,7 +4,6 @@ import { acknowledgeNotificationVisit, subscribeNotificationPushes, notification
 import { refreshFriends, useFriendMutations } from "@/entities/friend";
 import { useVisitPerformingFriend } from "@/features/friend-visit";
 import { openMessages } from "@/features/game-shell";
-import { features } from "@/shared/config/features";
 import { useMyStudio } from "@/entities/studio";
 import { useWorld, useWorldState } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -30,7 +29,7 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   const bell = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLElement>(null);
   const id = useId();
-  const items = notificationItems(query.data).filter(shown);
+  const items = notificationItems(query.data);
   // The set is a snapshot of loaded ids at open. Push arrivals never enter it.
   const eligible = useRef(new Set<string>());
   const attempted = useRef(new Set<string>());
@@ -66,7 +65,7 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
     const offFetch = client.getQueryCache().subscribe(event => {
       if (!openRef.current || event.type !== "updated" || event.query.queryKey.length !== notificationsQueryKey.length || event.query.queryKey.some((key: unknown, index: number) => key !== notificationsQueryKey[index]) || event.action.type !== "success" || event.action.manual) return;
       const data = event.query.state.data as typeof query.data;
-      markRef.current(notificationItems(data).filter(shown).filter(item => !item.read && !arrivals.current.has(item.id)).map(item => item.id));
+      markRef.current(notificationItems(data).filter(item => !item.read && !arrivals.current.has(item.id)).map(item => item.id));
     });
     return () => { offPush(); offFetch(); };
   }, [client]);
@@ -101,7 +100,6 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
 }
 
 // M22 R4: with the messages flag off the server creates no message items; never show (or mark read) one anyway.
-const shown = (item: NotificationItem): boolean => features.messages || item.kind !== "MESSAGE_RECEIVED";
 const icons = { STUDIO_APPROVED: "M1 5h2v2h2V5h2V3h2V1H7v2H5v2H3V3H1z", STUDIO_REJECTED: "M1 1h2v2h2V1h2v2H5v2h2v2H5V5H3v2H1V5h2V3H1z", STUDIO_REVOKED: "M3 0h2v5H3zM3 7h2v2H3z", FRIEND_REQUEST_RECEIVED: "M3 0h2v3h3v2H5v3H3V5H0V3h3z", FRIEND_REQUEST_ACCEPTED: "M0 1h3v1h2V1h3v4H6v2H5v1H3V7H2V5H0z", FRIEND_PERFORM_STARTED: "M5 0h4v2H7v6H6V9H2V6h3z", MESSAGE_RECEIVED: "M0 2h10v1H0zM0 3h1v5H0zM9 3h1v5H9zM0 8h10v1H0zM1 3h1v1H1zM2 4h2v1H2zM4 5h2v1H4zM6 4h2v1H6zM8 3h1v1H8z" };
 const colors = { STUDIO_APPROVED: "text-live", STUDIO_REJECTED: "text-danger", STUDIO_REVOKED: "text-warm", FRIEND_REQUEST_RECEIVED: "text-primary", FRIEND_REQUEST_ACCEPTED: "text-accent", FRIEND_PERFORM_STARTED: "text-live", MESSAGE_RECEIVED: "text-message" };
 function NotificationRow({ item, emphasized, onClose, onOpenFriends }: { item: NotificationItem; emphasized: boolean; onClose: () => void; onOpenFriends: () => void }) {

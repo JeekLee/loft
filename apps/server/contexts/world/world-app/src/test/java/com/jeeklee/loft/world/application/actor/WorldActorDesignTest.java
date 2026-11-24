@@ -76,7 +76,6 @@ class WorldActorDesignTest extends WorldActorTestBase {
                 mailbox,
                 WorldMetrics.NONE,
                 Runnable::run,
-                true,
                 StudioBans.UNAVAILABLE);
         actor.tell(new WorldCommand.LoadDirectory(List.of(publicStudio(2)), List.of(FLOOR_2)));
     }

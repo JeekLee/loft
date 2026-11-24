@@ -15,7 +15,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /** Committed states are ordered on one dedicated executor; neither debounce nor world runs under a channel lock. */
@@ -24,14 +23,11 @@ import org.springframework.stereotype.Component;
 public final class WorldStudioSigns implements StudioSignFeed, DisposableBean {
     private final StudioSignBeans.SignThreads threads;
 
-    @Value("${loft.features.studio-neon:false}")
-    private final boolean enabled;
-
     private final StudioSignBeans.Debounce debounce;
 
     @Override
     public void publish(PlaybackStateView state) {
-        if (enabled && !state.channelId().isHall()) {
+        if (!state.channelId().isHall()) {
             threads.executor()
                     .execute(() -> state.channelId()
                             .studioId()

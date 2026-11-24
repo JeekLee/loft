@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.*;
 
 /**
  * 쪽지 (M22, ruling R10). Own data only; a conversation the caller is not in is 404 MSG-009 like an unknown one.
- * Exists only while {@code loft.features.messages} is on (404 COM-404 otherwise).
  */
 @Tag(name = "Messages")
 @SecurityRequirement(name = "session")

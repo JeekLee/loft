@@ -11,11 +11,9 @@ import { PeoplePanel } from "./PeoplePanel";
 import { PersonPopover } from "./PersonPopover";
 
 vi.mock("@/entities/avatar", () => ({ AvatarPreview: () => null, useAvatarManifest: () => ({ data: undefined }) }));
-const flags = vi.hoisted(() => ({ features: { voice: true, perform: false, messages: true } }));
-vi.mock("@/shared/config/features", () => flags);
 const layout = vi.hoisted(() => ({ phone: false }));
 vi.mock("@/shared/lib/media", () => ({ usePhoneLayout: () => layout.phone ? "portrait" : "desktop" }));
-afterEach(() => { cleanup(); layout.phone = false; flags.features.messages = true; activeWindowStore.setState({ active: null }); });
+afterEach(() => { cleanup(); layout.phone = false; activeWindowStore.setState({ active: null }); });
 
 function setup(target: "popover" | "panel", userId = "luna") {
   const world = createWorld({ now: () => 0 });
@@ -54,23 +52,6 @@ describe("✉ 쪽지 보내기 entry points (R22)", () => {
 
   it("never offers to message myself", () => {
     setup("popover", "me");
-    expect(screen.queryByText("✉ 쪽지 보내기")).toBeNull();
-  });
-
-  it("flag off: no item and no 친구 아님 chip (R4)", () => {
-    flags.features.messages = false;
-    setup("popover");
-    const dialog = screen.getByRole("dialog", { name: "루나#2620" });
-    expect(within(dialog).queryByText("✉ 쪽지 보내기")).toBeNull();
-    expect(within(dialog).queryByText("친구 아님")).toBeNull();
-    expect(within(dialog).getAllByRole("button")[0]!.textContent).toBe("친구 신청");
-  });
-
-  it("flag off: the people ⋯ menu starts with the relationship action (R4)", () => {
-    flags.features.messages = false;
-    setup("panel");
-    fireEvent.click(screen.getByRole("button", { name: "루나 메뉴" }));
-    expect(screen.getAllByRole("menuitem")[0]!.textContent).toBe("친구 신청");
     expect(screen.queryByText("✉ 쪽지 보내기")).toBeNull();
   });
 });

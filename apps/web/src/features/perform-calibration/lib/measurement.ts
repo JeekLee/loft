@@ -1,5 +1,5 @@
 import { openMicrophoneStream } from "@/entities/voice";
-import { IS_PRODUCTION_BUILD, clientEnv } from "@/shared/config/client-env";
+import { IS_PRODUCTION_BUILD } from "@/shared/config/client-env";
 import { sharedAudio, type SharedAudio } from "@/shared/lib/audio";
 
 import { chirp, detectLatency } from "../model/dsp";
@@ -11,7 +11,7 @@ type DebugWindow = { __loftCalibration?: { loopbackDelayMs: number | null } };
 
 /** Hook state contains only a delay; the actual graph still traverses the recorder and DSP. */
 export function installCalibrationDebugHook(): () => void {
-  if (IS_PRODUCTION_BUILD || !clientEnv.features.perform) return () => {};
+  if (IS_PRODUCTION_BUILD) return () => {};
   const target = globalThis as DebugWindow;
   const hook = { loopbackDelayMs: null as number | null };
   target.__loftCalibration = hook;

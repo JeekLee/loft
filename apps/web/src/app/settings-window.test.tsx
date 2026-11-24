@@ -6,15 +6,13 @@ import { type Voice, type VoiceState } from "@/entities/voice";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import { activeWindowStore, openSettings } from "@/features/game-shell";
 import { createBulletinMock, createFriendsMock, createIdentityMock, createModerationMock, createPlaybackMock, createStudioMock, mockViewers } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
-
-vi.hoisted(() => vi.stubEnv("VITE_FEATURE_PERFORM", "true"));
 
 const mounted = vi.hoisted(() => ({ count: 0 }));
 vi.mock("@/pages/home", async () => {
@@ -24,7 +22,6 @@ vi.mock("@/pages/home", async () => {
     return <div data-testid="world" />;
   } };
 });
-beforeEach(() => vi.stubEnv("VITE_FEATURE_PERFORM", "true"));
 const server = setupServer();
 const requests: string[] = [];
 beforeAll(() => {

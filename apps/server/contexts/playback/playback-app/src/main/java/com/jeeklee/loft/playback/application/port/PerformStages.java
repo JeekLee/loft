@@ -6,18 +6,11 @@ import com.jeeklee.loft.playback.domain.model.common.MemberId;
 
 /** Playback's stage lifecycle. Called under its channel lock: enqueue only, never block or perform I/O. */
 public interface PerformStages {
-    boolean enabled();
-
     void begin(ChannelId channel, ItemId item, MemberId performer);
 
     void end(ChannelId channel, ItemId item);
 
-    PerformStages DISABLED = new PerformStages() {
-        @Override
-        public boolean enabled() {
-            return false;
-        }
-
+    PerformStages NONE = new PerformStages() {
         @Override
         public void begin(ChannelId channel, ItemId item, MemberId performer) {}
 
