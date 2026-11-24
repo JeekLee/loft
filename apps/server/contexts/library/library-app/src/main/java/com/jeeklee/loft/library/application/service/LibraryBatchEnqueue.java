@@ -3,7 +3,7 @@ package com.jeeklee.loft.library.application.service;
 import com.jeeklee.loft.library.application.port.LibraryPlayback;
 import com.jeeklee.loft.library.application.port.LibraryPlayback.Target;
 import com.jeeklee.loft.library.domain.exception.LibraryErrorCode;
-import com.jeeklee.loft.library.domain.model.library.LibraryItem;
+import com.jeeklee.loft.library.domain.model.library.LibraryEntry;
 import com.jeeklee.loft.shared.exception.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -43,12 +43,12 @@ public class LibraryBatchEnqueue {
         var skipped = new ArrayList<Skipped>();
         for (UUID id : ids) {
             try {
-                LibraryItem item = library.forEnqueue(owner, id);
+                LibraryEntry item = library.forEnqueue(owner, id);
                 LibraryPlayback.Queued queued;
                 try {
                     queued = playback.enqueueUnlessPresent(owner, admin, studio, item, target);
                 } catch (AbstractException e) {
-                    if (item.source() == LibraryItem.Source.SOUNDCLOUD
+                    if (item.source() == LibraryEntry.Source.SOUNDCLOUD
                             && e.errorCode().getCode().equals("PLY-014"))
                         library.markUnplayable(owner, id, item.refreshRevision());
                     throw e;

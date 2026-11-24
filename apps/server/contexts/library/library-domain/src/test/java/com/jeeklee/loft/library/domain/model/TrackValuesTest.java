@@ -8,9 +8,9 @@ import com.jeeklee.loft.library.domain.model.track.AudioFacts;
 import com.jeeklee.loft.library.domain.model.track.Cover;
 import com.jeeklee.loft.library.domain.model.track.CoverFormat;
 import com.jeeklee.loft.library.domain.model.track.StorageQuota;
-import com.jeeklee.loft.library.domain.model.track.Track;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
 import com.jeeklee.loft.library.domain.model.track.TrackTitle;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -54,10 +54,10 @@ class TrackValuesTest {
         TrackId id = new TrackId("0190a000-0000-7000-8000-000000000001");
         MemberId owner = new MemberId("0190a000-0000-7000-8000-0000000000aa");
 
-        assertThat(Track.trackOf("uploads/" + owner + "/" + id + ".mp3")).contains(id);
-        assertThat(Track.trackOf("covers/" + id + "-" + TOKEN + ".png")).contains(id);
-        assertThat(Track.trackOf("covers/" + id + ".png")).isEmpty();
-        assertThat(Track.trackOf("elsewhere/" + id + ".mp3")).isEmpty();
+        assertThat(UploadTrack.trackOf("uploads/" + owner + "/" + id + ".mp3")).contains(id);
+        assertThat(UploadTrack.trackOf("covers/" + id + "-" + TOKEN + ".png")).contains(id);
+        assertThat(UploadTrack.trackOf("covers/" + id + ".png")).isEmpty();
+        assertThat(UploadTrack.trackOf("elsewhere/" + id + ".mp3")).isEmpty();
     }
 
     @Test
@@ -90,7 +90,7 @@ class TrackValuesTest {
     void uploadKnowsItsObjectKeysAndStoredBytes() {
         TrackId id = new TrackId("0190a000-0000-7000-8000-000000000001");
         MemberId owner = new MemberId("0190a000-0000-7000-8000-0000000000aa");
-        Track upload = Track.create(
+        UploadTrack upload = UploadTrack.create(
                 id,
                 owner,
                 TrackTitle.of("song"),
@@ -103,7 +103,7 @@ class TrackValuesTest {
         assertThat(upload.objectKeys()).containsExactly("uploads/" + owner + "/" + id + ".mp3");
         assertThat(upload.storedBytes()).isEqualTo(5 * MIB);
 
-        Track covered = upload.replaceCover(new Cover(CoverFormat.WEBP, 100, TOKEN));
+        UploadTrack covered = upload.replaceCover(new Cover(CoverFormat.WEBP, 100, TOKEN));
         assertThat(covered.objectKeys())
                 .containsExactly("uploads/" + owner + "/" + id + ".mp3", "covers/" + id + "-" + TOKEN + ".webp");
         assertThat(covered.storedBytes()).isEqualTo(5 * MIB + 100);

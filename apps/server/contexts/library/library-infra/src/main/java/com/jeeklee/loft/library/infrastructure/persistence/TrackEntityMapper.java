@@ -4,22 +4,56 @@ import com.jeeklee.loft.library.domain.model.common.MemberId;
 import com.jeeklee.loft.library.domain.model.track.AudioFacts;
 import com.jeeklee.loft.library.domain.model.track.Cover;
 import com.jeeklee.loft.library.domain.model.track.CoverFormat;
+import com.jeeklee.loft.library.domain.model.track.SoundCloudTrack;
 import com.jeeklee.loft.library.domain.model.track.Track;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
 import com.jeeklee.loft.library.domain.model.track.TrackTitle;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import org.jspecify.annotations.Nullable;
 
-/** {@link Track} ↔ {@link TrackJpaEntity}. */
+/** Immutable Track hierarchy ↔ joined JPA entities. */
 final class TrackEntityMapper {
 
     private TrackEntityMapper() {}
 
-    static TrackJpaEntity toEntity(Track upload) {
+    static SoundCloudTrackJpaEntity toEntity(SoundCloudTrack track) {
+        return new SoundCloudTrackJpaEntity(
+                track.id().uuid(),
+                track.owner().uuid(),
+                track.soundCloudId(),
+                track.url(),
+                track.title(),
+                track.artist(),
+                track.durationMs(),
+                track.artworkUrl(),
+                track.playable(),
+                track.refreshRevision(),
+                track.createdAt());
+    }
+
+    static Track toDomain(TrackJpaEntity row) {
+        if (row instanceof UploadTrackJpaEntity upload) return toDomain(upload);
+        SoundCloudTrackJpaEntity sc = (SoundCloudTrackJpaEntity) row;
+        return new SoundCloudTrack(
+                TrackId.of(sc.id()),
+                MemberId.of(sc.ownerId()),
+                sc.soundCloudId(),
+                sc.url(),
+                sc.title(),
+                sc.artist(),
+                sc.durationMs(),
+                sc.artworkUrl(),
+                sc.playable(),
+                sc.refreshRevision(),
+                sc.createdAt());
+    }
+
+    static UploadTrackJpaEntity toEntity(UploadTrack upload) {
         Cover cover = upload.cover();
-        return new TrackJpaEntity(
+        return new UploadTrackJpaEntity(
                 upload.id().uuid(),
                 upload.owner().uuid(),
-                upload.title().value(),
+                upload.title(),
                 upload.durationMs(),
                 upload.sizeBytes(),
                 cover == null ? null : cover.format(),
@@ -30,14 +64,14 @@ final class TrackEntityMapper {
                 upload.createdAt());
     }
 
-    private static @Nullable Cover cover(TrackJpaEntity row) {
+    private static @Nullable Cover cover(UploadTrackJpaEntity row) {
         CoverFormat format = row.coverFormat();
         String token = row.coverToken();
         return format == null || token == null ? null : new Cover(format, row.coverBytes(), token);
     }
 
-    static Track toDomain(TrackJpaEntity row) {
-        return new Track(
+    static UploadTrack toDomain(UploadTrackJpaEntity row) {
+        return new UploadTrack(
                 TrackId.of(row.id()),
                 MemberId.of(row.ownerId()),
                 new TrackTitle(row.title()),

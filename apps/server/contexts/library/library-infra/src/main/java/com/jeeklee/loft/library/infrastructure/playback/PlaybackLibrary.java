@@ -1,7 +1,7 @@
 package com.jeeklee.loft.library.infrastructure.playback;
 
 import com.jeeklee.loft.library.application.port.LibraryPlayback;
-import com.jeeklee.loft.library.domain.model.library.LibraryItem;
+import com.jeeklee.loft.library.domain.model.library.LibraryEntry;
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.playback.application.service.*;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
@@ -50,11 +50,11 @@ class PlaybackLibrary implements LibraryPlayback {
 
     @Override
     public @Nullable Queued enqueueUnlessPresent(
-            UUID owner, boolean admin, String studio, LibraryItem item, Target target) {
+            UUID owner, boolean admin, String studio, LibraryEntry item, Target target) {
         Actor actor = actors.actor(new MemberId(owner.toString()), admin);
         ChannelId channel = ChannelId.studio(studio);
         var outcome = target == Target.QUEUE
-                ? (item.source() == LibraryItem.Source.SOUNDCLOUD
+                ? (item.source() == LibraryEntry.Source.SOUNDCLOUD
                         ? queue.addSoundCloudUnlessPresent(
                                 actor, channel, Objects.requireNonNull(item.url()), OptionalInt.of(item.durationMs()))
                         : queue.addUploadUnlessPresent(
@@ -62,7 +62,7 @@ class PlaybackLibrary implements LibraryPlayback {
                                 channel,
                                 new UploadId(
                                         Objects.requireNonNull(item.uploadId()).toString())))
-                : (item.source() == LibraryItem.Source.SOUNDCLOUD
+                : (item.source() == LibraryEntry.Source.SOUNDCLOUD
                         ? playlist.addSoundCloud(
                                 actor,
                                 channel,
@@ -83,10 +83,10 @@ class PlaybackLibrary implements LibraryPlayback {
     }
 
     @Override
-    public Queued enqueue(UUID owner, boolean sessionAdmin, String studio, LibraryItem item, boolean perform) {
+    public Queued enqueue(UUID owner, boolean sessionAdmin, String studio, LibraryEntry item, boolean perform) {
         Actor actor = actors.actor(new MemberId(owner.toString()), sessionAdmin);
         ChannelId channel = ChannelId.studio(studio);
-        ItemView view = item.source() == LibraryItem.Source.SOUNDCLOUD
+        ItemView view = item.source() == LibraryEntry.Source.SOUNDCLOUD
                 ? queue.addSoundCloud(
                         actor, channel, Objects.requireNonNull(item.url()), OptionalInt.of(item.durationMs()))
                 : queue.addUpload(

@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
-/** Track write intents: recorded before put and claimed in the row transaction. */
+/** UploadTrack write intents: recorded before put and claimed in the row transaction. */
 public interface TrackWriteJournal {
     void record(String key, Instant startedAt);
 

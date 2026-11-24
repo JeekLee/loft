@@ -3,6 +3,7 @@ package com.jeeklee.loft.library.domain.model.library;
 import static com.jeeklee.loft.library.domain.exception.LibraryErrorCode.*;
 
 import com.jeeklee.loft.library.domain.exception.LibraryErrorCode;
+import com.jeeklee.loft.library.domain.model.track.SoundCloudTrack;
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Instant;
@@ -11,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 
 /** One owner's collection. Every mutation runs under the repository's owner lock. */
 @CheckReturnValue
-public record Library(List<LibraryFolder> folders, List<LibraryItem> items) {
+public record Library(List<LibraryFolder> folders, List<LibraryEntry> items) {
     public static final int MAX_ITEMS = 1000, MAX_FOLDERS = 200, MAX_DEPTH = 10, FOLDER_NAME_MAX = 40;
 
     public Library {
@@ -26,7 +27,7 @@ public record Library(List<LibraryFolder> folders, List<LibraryItem> items) {
                 .orElseThrow(() -> ExceptionCreator.create(NOT_FOUND));
     }
 
-    public LibraryItem item(UUID id) {
+    public LibraryEntry item(UUID id) {
         return items.stream()
                 .filter(i -> i.id().equals(id))
                 .findFirst()
@@ -122,7 +123,7 @@ public record Library(List<LibraryFolder> folders, List<LibraryItem> items) {
                         .toList());
     }
 
-    public Map<UUID, Instant> memberships(LibraryItem item, Collection<UUID> ids, boolean union, Instant now) {
+    public Map<UUID, Instant> memberships(LibraryEntry item, Collection<UUID> ids, boolean union, Instant now) {
         ids.forEach(id -> {
             var unused = folder(id);
         });
@@ -132,41 +133,31 @@ public record Library(List<LibraryFolder> folders, List<LibraryItem> items) {
         return next;
     }
 
-    public Library saveSoundCloud(LibraryItem incoming, Collection<UUID> folderIds, Instant now) {
+    public Library saveSoundCloud(LibraryEntry incoming, Collection<UUID> folderIds, Instant now) {
         duration(incoming.durationMs());
-        LibraryItem old = items.stream()
+        LibraryEntry old = items.stream()
                 .filter(i ->
-                        Objects.equals(i.trackId(), incoming.trackId()) && i.source() == LibraryItem.Source.SOUNDCLOUD)
+                        Objects.equals(i.trackId(), incoming.trackId()) && i.source() == LibraryEntry.Source.SOUNDCLOUD)
                 .findFirst()
                 .orElse(null);
         if (old == null && items.size() >= MAX_ITEMS) throw ExceptionCreator.create(LibraryErrorCode.MAX_ITEMS);
-        LibraryItem saved = new LibraryItem(
-                old == null ? incoming.id() : old.id(),
-                incoming.source(),
-                null,
-                incoming.trackId(),
-                incoming.url(),
-                incoming.title(),
-                incoming.artist(),
-                incoming.durationMs(),
-                incoming.artworkUrl(),
-                true,
-                old == null ? incoming.addedAt() : old.addedAt(),
-                old == null ? Map.of() : old.memberships(),
-                old == null ? 0 : Math.incrementExact(old.refreshRevision()));
+        LibraryEntry saved = old == null
+                ? incoming
+                : new LibraryEntry(
+                        old.saved(), ((SoundCloudTrack) old.track()).refresh((SoundCloudTrack) incoming.track()));
         return put(saved.withMemberships(memberships(saved, folderIds, true, now)));
     }
 
-    public Library put(LibraryItem item) {
-        List<LibraryItem> next = new ArrayList<>(
+    public Library put(LibraryEntry item) {
+        List<LibraryEntry> next = new ArrayList<>(
                 items.stream().filter(i -> !i.id().equals(item.id())).toList());
         next.add(item);
         return new Library(folders, next);
     }
 
     public Library remove(UUID id) {
-        LibraryItem item = item(id);
-        if (item.source() == LibraryItem.Source.UPLOAD) throw ExceptionCreator.create(DELETE_UPLOAD);
+        LibraryEntry item = item(id);
+        if (item.source() == LibraryEntry.Source.UPLOAD) throw ExceptionCreator.create(DELETE_UPLOAD);
         return new Library(
                 folders, items.stream().filter(i -> !i.id().equals(id)).toList());
     }

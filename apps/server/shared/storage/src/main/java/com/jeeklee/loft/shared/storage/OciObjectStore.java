@@ -14,7 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * {@link ObjectStore} on OCI Object Storage ({@code loft.storage.kind=oci}, production; M5 plan P3). The bucket stays
  * private. A read URL is an object-scoped ObjectRead pre-authenticated request (PAR) that lives {@code ttl} (1 h from
- * {@code UploadQueries}); while a key's PAR has at least {@link #REUSE_MIN_LEFT} left it is handed out again instead of
+ * {@code TrackQueries}); while a key's PAR has at least {@link #REUSE_MIN_LEFT} left it is handed out again instead of
  * making a new one, so a busy song does not create a PAR per listener. {@link #deleteExpiredPars()} (daily, {@link
  * OciParCleanup}) removes expired PARs named {@link #PAR_NAME_PREFIX} and nothing else.
  *

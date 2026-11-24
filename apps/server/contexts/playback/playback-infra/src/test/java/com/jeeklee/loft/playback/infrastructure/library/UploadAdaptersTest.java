@@ -8,8 +8,8 @@ import com.jeeklee.loft.library.application.testing.InMemoryTrackRepository;
 import com.jeeklee.loft.library.domain.model.track.AudioFacts;
 import com.jeeklee.loft.library.domain.model.track.Cover;
 import com.jeeklee.loft.library.domain.model.track.CoverFormat;
-import com.jeeklee.loft.library.domain.model.track.Track;
 import com.jeeklee.loft.library.domain.model.track.TrackTitle;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;
 import com.jeeklee.loft.playback.application.port.UploadLookup.UploadRef;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
@@ -63,8 +63,8 @@ class UploadAdaptersTest {
         assertThat(media.forUpload(new UploadId(GONE))).isEmpty();
     }
 
-    private Track upload(String id, Cover cover) {
-        return Track.create(
+    private UploadTrack upload(String id, Cover cover) {
+        return UploadTrack.create(
                 new com.jeeklee.loft.library.domain.model.track.TrackId(id),
                 new com.jeeklee.loft.library.domain.model.common.MemberId(LUNA),
                 TrackTitle.of("노래"),

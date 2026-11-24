@@ -1,6 +1,6 @@
 package com.jeeklee.loft.library.application.service;
 
-import com.jeeklee.loft.library.application.event.TrackDeleted;
+import com.jeeklee.loft.library.application.event.UploadTrackDeleted;
 import com.jeeklee.loft.library.application.port.Mp3Probe;
 import com.jeeklee.loft.library.application.port.ProbedMp3;
 import com.jeeklee.loft.library.application.port.TrackFileException;
@@ -13,10 +13,10 @@ import com.jeeklee.loft.library.domain.model.common.MemberId;
 import com.jeeklee.loft.library.domain.model.track.Cover;
 import com.jeeklee.loft.library.domain.model.track.CoverFormat;
 import com.jeeklee.loft.library.domain.model.track.StorageQuota;
-import com.jeeklee.loft.library.domain.model.track.Track;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
 import com.jeeklee.loft.library.domain.model.track.TrackLimits;
 import com.jeeklee.loft.library.domain.model.track.TrackTitle;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
@@ -152,7 +152,7 @@ public class TrackService {
             StagedCover finalCover = sentCover != null ? sentCover : tagCover(probed, staged);
             TrackTitle title = sentTitle != null ? sentTitle : derivedTitle(probed, filename);
 
-            Track upload = Track.create(
+            UploadTrack upload = UploadTrack.create(
                     ids.next(),
                     owner,
                     title,
@@ -195,9 +195,9 @@ public class TrackService {
     /** Changes the title of the owner's upload; a missing title stays as it is. */
     public TrackView update(MemberId owner, TrackId id, TrackMeta meta) {
         TrackTitle title = meta.title() == null ? null : TrackTitle.of(meta.title());
-        Track saved = transaction.execute(status -> {
+        UploadTrack saved = transaction.execute(status -> {
             uploads.lockOwner(owner);
-            Track upload = owned(owner, id);
+            UploadTrack upload = owned(owner, id);
             if (title != null) {
                 upload = upload.rename(title);
             }
@@ -213,25 +213,25 @@ public class TrackService {
      * @throws AbstractException {@code UPL-003}, {@code UPL-004}, {@code UPL-007}, {@code UPL-008}
      */
     public TrackView replaceCover(MemberId owner, TrackId id, CoverInput cover) {
-        Track current = owned(owner, id);
+        UploadTrack current = owned(owner, id);
         List<Path> staged = new ArrayList<>(1);
         try {
             StagedCover next = stageCover(cover.data(), staged);
-            Track preview = current.replaceCover(next.cover());
+            UploadTrack preview = current.replaceCover(next.cover());
             StorageQuota.requireRoom(uploads.usedBytes(owner), preview.storedBytes() - current.storedBytes());
             // A fresh key (Cover.token): the live cover is never overwritten, and no queued removal names this key.
             String newKey = preview.coverKey().orElseThrow();
             List<String> journaled = List.of(newKey);
             List<String> stored = new ArrayList<>(1);
             List<String> released = new ArrayList<>(1);
-            Track saved;
+            UploadTrack saved;
             journal(journaled);
             try {
                 put(newKey, next.file(), next.format().contentType(), stored);
                 saved = transaction.execute(status -> {
                     uploads.lockOwner(owner);
-                    Track fresh = owned(owner, id);
-                    Track changed = fresh.replaceCover(next.cover());
+                    UploadTrack fresh = owned(owner, id);
+                    UploadTrack changed = fresh.replaceCover(next.cover());
                     StorageQuota.requireRoom(uploads.usedBytes(owner), changed.storedBytes() - fresh.storedBytes());
                     uploads.update(changed);
                     fresh.coverKey().ifPresent(released::add);
@@ -253,7 +253,7 @@ public class TrackService {
     }
 
     /**
-     * Deletes the owner's upload and publishes {@link TrackDeleted}; its objects are removed after commit (only
+     * Deletes the owner's upload and publishes {@link UploadTrackDeleted}; its objects are removed after commit (only
      * this upload's: older queued removals are the sweeper's).
      *
      * @throws AbstractException {@code UPL-004} no such upload of {@code owner}
@@ -267,12 +267,12 @@ public class TrackService {
         removeObjects(released);
     }
 
-    /** Deletes every upload of {@code owner} (their account is gone); one {@link TrackDeleted} each. */
+    /** Deletes every upload of {@code owner} (their account is gone); one {@link UploadTrackDeleted} each. */
     public int deleteAllOf(MemberId owner) {
         List<String> released = new ArrayList<>();
         Integer removed = transaction.execute(status -> {
             uploads.lockOwner(owner);
-            List<Track> all = uploads.byOwner(owner);
+            List<UploadTrack> all = uploads.byOwner(owner);
             all.forEach(upload -> released.addAll(remove(upload)));
             return all.size();
         });
@@ -294,15 +294,15 @@ public class TrackService {
         removals.removeObjects(keys);
     }
 
-    /** Removes the row, queues its objects and publishes {@link TrackDeleted}; returns the queued keys. */
-    private List<String> remove(Track upload) {
+    /** Removes the row, queues its objects and publishes {@link UploadTrackDeleted}; returns the queued keys. */
+    private List<String> remove(UploadTrack upload) {
         uploads.remove(upload.id());
         uploads.queueObjectRemoval(upload.objectKeys());
-        events.publishEvent(new TrackDeleted(upload.id(), upload.owner()));
+        events.publishEvent(new UploadTrackDeleted(upload.id(), upload.owner()));
         return upload.objectKeys();
     }
 
-    private Track owned(MemberId owner, TrackId id) {
+    private UploadTrack owned(MemberId owner, TrackId id) {
         return uploads.find(id)
                 .filter(upload -> upload.ownedBy(owner))
                 .orElseThrow(() -> ExceptionCreator.create(TrackErrorCode.UPLOAD_NOT_FOUND));

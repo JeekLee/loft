@@ -4,7 +4,7 @@ import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
-/** Registers library's Track JPA entities and Spring Data repositories (per-BC convention, {@code IdentityJpaConfig}). */
+/** Registers library's Track hierarchy JPA entities and Spring Data repositories (per-BC convention, {@code IdentityJpaConfig}). */
 @Configuration(proxyBeanMethods = false)
 @EntityScan(basePackageClasses = TrackJpaEntity.class)
 @EnableJpaRepositories(basePackageClasses = JpaTrackRepository.class)

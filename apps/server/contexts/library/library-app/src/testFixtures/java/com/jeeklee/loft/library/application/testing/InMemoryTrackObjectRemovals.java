@@ -4,7 +4,7 @@ import com.jeeklee.loft.library.application.port.TrackFileException;
 import com.jeeklee.loft.library.application.port.TrackFiles;
 import com.jeeklee.loft.library.application.port.TrackObjectRemovals;
 import com.jeeklee.loft.library.application.repository.TrackRepository;
-import com.jeeklee.loft.library.domain.model.track.Track;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import java.util.List;
 
 /** In-memory removal port for application tests; shared storage is tested in its own module. */
@@ -60,7 +60,7 @@ public class InMemoryTrackObjectRemovals implements TrackObjectRemovals {
     }
 
     private boolean inUse(String key) {
-        return Track.trackOf(key)
+        return UploadTrack.trackOf(key)
                 .flatMap(uploads::find)
                 .map(upload -> upload.objectKeys().contains(key))
                 .orElse(false);

@@ -486,7 +486,14 @@ class LibraryApiIT {
         assertThat(tree(replaced).path("folderIds")).hasSize(1);
         assertThat(send("DELETE", "/items/" + id + "/folders/" + b, null).statusCode())
                 .isEqualTo(204);
+        UUID trackId = jdbc.queryForObject("select track_id from loft.library_tracks where id=?::uuid", UUID.class, id);
         assertThat(send("DELETE", "/items/" + id, null).statusCode()).isEqualTo(204);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.soundcloud_tracks where id=?", Integer.class, trackId))
+                .isZero();
+        assertThat(jdbc.queryForObject("select count(*) from loft.tracks where id=?", Integer.class, trackId))
+                .isZero();
+
         assertThat(tree(http.get(BASE, session)).path("items")).isEmpty();
     }
 
@@ -501,11 +508,23 @@ class LibraryApiIT {
                     400,
                     "LIB-010");
         code(save(List.of(UUID.randomUUID().toString())), 404, "LIB-001");
-        List<Object[]> rows = new ArrayList<>();
-        for (int i = 0; i < 1000; i++) rows.add(new Object[] {UUID.randomUUID(), owner, "" + i});
-        jdbc.batchUpdate(
-                "INSERT INTO loft.library_item(id,owner_id,source,track_id,url,title,duration_ms,playable,created_at) VALUES (?,?,'SOUNDCLOUD',?,'https://soundcloud.com/a/b','t',120000,true,now())",
-                rows);
+        for (int i = 0; i < 1000; i++) {
+            UUID id = UUID.randomUUID();
+            jdbc.update(
+                    "INSERT INTO loft.tracks(id,owner_id,kind,title,duration_ms,created_at) VALUES (?,?::uuid,'SOUNDCLOUD','t',120000,now())",
+                    id,
+                    owner);
+            jdbc.update(
+                    "INSERT INTO loft.soundcloud_tracks(id,owner_id,soundcloud_id,url,playable) VALUES (?,?::uuid,?,'https://soundcloud.com/a/b',true)",
+                    id,
+                    owner,
+                    "" + i);
+            jdbc.update(
+                    "INSERT INTO loft.library_tracks(id,owner_id,track_id,created_at) VALUES (?,?,?,now())",
+                    UUID.randomUUID(),
+                    owner,
+                    id);
+        }
         code(save(List.of()), 409, "LIB-007");
         when(soundcloud.lookup(any()))
                 .thenReturn(new SoundCloudMetadata.TrackInfo("0", "https://soundcloud.com/a/b", "t", "a", null));
@@ -535,6 +554,27 @@ class LibraryApiIT {
         code(send("PUT", "/items/" + id + "/folders", Map.of("folderIds", List.of())), 404, "LIB-001");
         code(send("POST", "/items/" + id + "/enqueue", Map.of("studioId", "public-1")), 404, "LIB-001");
         code(save(List.of(f)), 404, "LIB-001");
+        var theirs = save(List.of());
+        assertThat(theirs.statusCode()).isEqualTo(201);
+        String theirItem = tree(theirs).path("id").asText();
+        assertThat(theirItem).isNotEqualTo(id);
+        UUID mineTrack =
+                jdbc.queryForObject("select track_id from loft.library_tracks where id=?::uuid", UUID.class, id);
+        UUID theirTrack =
+                jdbc.queryForObject("select track_id from loft.library_tracks where id=?::uuid", UUID.class, theirItem);
+        assertThat(theirTrack).isNotEqualTo(mineTrack);
+        library.markUnplayable(UUID.fromString(owner), UUID.fromString(id), 0);
+        assertThat(tree(http.get(BASE, other))
+                        .path("items")
+                        .get(0)
+                        .path("playable")
+                        .asBoolean())
+                .isTrue();
+        assertThat(send("DELETE", "/items/" + theirItem, null).statusCode()).isEqualTo(204);
+        assertThat(jdbc.queryForObject("select count(*) from loft.tracks where id=?", Integer.class, theirTrack))
+                .isZero();
+        assertThat(jdbc.queryForObject("select count(*) from loft.tracks where id=?", Integer.class, mineTrack))
+                .isEqualTo(1);
         session = mine;
         assertThat(tree(http.get(BASE, session)).path("items")).hasSize(1);
     }
@@ -572,8 +612,9 @@ class LibraryApiIT {
                 new TrackMeta("원래"),
                 null);
         String uid = upload.uploadId().value();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM loft.library_item WHERE owner_id=?", Integer.class, owner))
-                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM loft.library_tracks WHERE owner_id=?", Integer.class, owner))
+                .isEqualTo(1);
         String f = folder("mp3", null);
         var bag = tree(http.get(BASE, session));
         assertThat(bag.path("items")).hasSize(1);
@@ -611,10 +652,12 @@ class LibraryApiIT {
                         .statusCode())
                 .isEqualTo(204);
         assertThat(jdbc.queryForObject(
-                        "SELECT count(*) FROM loft.library_item WHERE upload_id=?::uuid", Integer.class, uid))
+                        "SELECT count(*) FROM loft.library_tracks WHERE track_id=?::uuid", Integer.class, uid))
                 .isZero();
         assertThat(jdbc.queryForObject(
-                        "SELECT count(*) FROM loft.library_membership WHERE item_id=?::uuid", Integer.class, item))
+                        "SELECT count(*) FROM loft.library_membership WHERE library_track_id=?::uuid",
+                        Integer.class,
+                        item))
                 .isZero();
     }
 

@@ -8,9 +8,9 @@ import com.jeeklee.loft.library.application.service.TrackService;
 import com.jeeklee.loft.library.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.library.domain.model.common.MemberId;
 import com.jeeklee.loft.library.domain.model.track.AudioFacts;
-import com.jeeklee.loft.library.domain.model.track.Track;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
 import com.jeeklee.loft.library.domain.model.track.TrackTitle;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.support.IntegrationTest;
 import java.io.ByteArrayInputStream;
@@ -51,7 +51,7 @@ class UploadQuotaConcurrencyIT {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(status -> {
             for (int i = 0; i < 10; i++) {
-                repository.add(Track.create(
+                repository.add(UploadTrack.create(
                         new TrackId(String.format("0190a000-0000-7000-8000-%012d", i)),
                         LUNA,
                         TrackTitle.of("seed " + i),

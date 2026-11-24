@@ -44,14 +44,20 @@ class LibraryPersistenceIT {
                 "INSERT INTO loft.library_folder(id,owner_id,name,depth,created_at) SELECT md5('matrix-folder-'||n)::uuid,?,'folder-'||n,1,'2026-11-07T00:00:00Z'::timestamptz FROM generate_series(1,200) n",
                 owner.toString());
         jdbc.update(
-                "INSERT INTO loft.library_item(id,owner_id,source,track_id,url,title,duration_ms,playable,created_at) SELECT md5('matrix-item-'||n)::uuid,?,'SOUNDCLOUD',n::text,'https://soundcloud.com/a/b','track-'||n,120000,true,'2026-11-07T00:00:00Z'::timestamptz FROM generate_series(1,1000) n",
+                "INSERT INTO loft.tracks(id,owner_id,kind,title,duration_ms,created_at) SELECT md5('matrix-track-'||n)::uuid,?::uuid,'SOUNDCLOUD','track-'||n,120000,'2026-11-07T00:00:00Z'::timestamptz FROM generate_series(1,1000) n",
                 owner.toString());
         jdbc.update(
-                "INSERT INTO loft.library_membership(item_id,folder_id,created_at) SELECT i.id,f.id,'2026-11-07T00:00:00Z'::timestamptz FROM loft.library_item i CROSS JOIN loft.library_folder f WHERE i.owner_id=? AND f.owner_id=?",
+                "INSERT INTO loft.soundcloud_tracks(id,owner_id,soundcloud_id,url,playable) SELECT md5('matrix-track-'||n)::uuid,?::uuid,n::text,'https://soundcloud.com/a/b',true FROM generate_series(1,1000) n",
+                owner.toString());
+        jdbc.update(
+                "INSERT INTO loft.library_tracks(id,owner_id,track_id,created_at) SELECT md5('matrix-item-'||n)::uuid,?,md5('matrix-track-'||n)::uuid,'2026-11-07T00:00:00Z'::timestamptz FROM generate_series(1,1000) n",
+                owner.toString());
+        jdbc.update(
+                "INSERT INTO loft.library_membership(library_track_id,folder_id,created_at) SELECT i.id,f.id,'2026-11-07T00:00:00Z'::timestamptz FROM loft.library_tracks i CROSS JOIN loft.library_folder f WHERE i.owner_id=? AND f.owner_id=?",
                 owner.toString(),
                 owner.toString());
         String foldersVersion = version("library_folder"),
-                itemsVersion = version("library_item"),
+                itemsVersion = version("library_tracks"),
                 membershipsVersion = version("library_membership");
         UUID first = jdbc.queryForObject("SELECT id FROM loft.library_folder WHERE name='folder-1'", UUID.class);
         long start = System.nanoTime();
@@ -62,7 +68,7 @@ class LibraryPersistenceIT {
         assertThat(renamed.id()).isEqualTo(first);
         assertThat(renamed.createdAt()).isEqualTo(java.time.Instant.parse("2026-11-07T00:00:00Z"));
         assertThat(countVersion("library_folder", foldersVersion)).isEqualTo(199);
-        assertThat(countVersion("library_item", itemsVersion)).isEqualTo(1000);
+        assertThat(countVersion("library_tracks", itemsVersion)).isEqualTo(1000);
         assertThat(countVersion("library_membership", membershipsVersion)).isEqualTo(200000);
         var upload = uploads.upload(
                 new com.jeeklee.loft.library.domain.model.common.MemberId(owner.toString()),
@@ -73,11 +79,11 @@ class LibraryPersistenceIT {
         UUID second = jdbc.queryForObject("SELECT id FROM loft.library_folder WHERE name='folder-2'", UUID.class);
         var unused = library.rename(owner, second, "after upload");
         assertThat(jdbc.queryForObject(
-                        "SELECT count(*) FROM loft.library_item WHERE upload_id=?::uuid",
+                        "SELECT count(*) FROM loft.library_tracks WHERE track_id=?::uuid",
                         Integer.class,
                         upload.uploadId().value()))
                 .isEqualTo(1);
-        assertThat(countVersion("library_item", itemsVersion)).isEqualTo(1000);
+        assertThat(countVersion("library_tracks", itemsVersion)).isEqualTo(1000);
         assertThat(countVersion("library_membership", membershipsVersion)).isEqualTo(200000);
         assertThat(countVersion("library_folder", foldersVersion)).isEqualTo(198);
         assertThat(jdbc.queryForObject(
@@ -85,7 +91,7 @@ class LibraryPersistenceIT {
                         Integer.class))
                 .isEqualTo(200000);
         assertThat(jdbc.queryForObject(
-                        "SELECT count(*) FROM loft.library_item WHERE source='SOUNDCLOUD' AND id=md5('matrix-item-'||track_id)::uuid AND created_at='2026-11-07T00:00:00Z'::timestamptz",
+                        "SELECT count(*) FROM loft.library_tracks l JOIN loft.soundcloud_tracks s ON s.id=l.track_id WHERE l.id=md5('matrix-item-'||s.soundcloud_id)::uuid AND l.created_at='2026-11-07T00:00:00Z'::timestamptz",
                         Integer.class))
                 .isEqualTo(1000);
         assertThat(jdbc.queryForObject(
