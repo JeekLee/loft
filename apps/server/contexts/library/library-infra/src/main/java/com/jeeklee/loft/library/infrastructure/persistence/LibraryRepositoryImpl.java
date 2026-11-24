@@ -31,6 +31,16 @@ class LibraryRepositoryImpl implements LibraryRepository {
     }
 
     @Override
+    public void deleteAccount(UUID owner) {
+        // Never bulk-delete uploads: their objects and playback events belong to TrackService.
+        jdbc.update("DELETE FROM loft.tracks WHERE owner_id=? AND kind='SOUNDCLOUD'", owner);
+        jdbc.update("DELETE FROM loft.library_tracks WHERE owner_id=?", owner.toString());
+        // The self-referencing folder FK is deferred; deleting the whole tree is atomic.
+        jdbc.update("DELETE FROM loft.library_folder WHERE owner_id=?", owner.toString());
+        jdbc.update("DELETE FROM loft.library_owner WHERE owner_id=?", owner.toString());
+    }
+
+    @Override
     public Library load(UUID owner) {
         String key = owner.toString();
         List<LibraryFolder> folders = jdbc.query(

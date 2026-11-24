@@ -7,6 +7,9 @@ import java.util.UUID;
 public interface LibraryRepository {
     void lock(UUID owner);
 
+    /** Removes collection data and SoundCloud tracks under the owner lock; uploads must be removed first. */
+    void deleteAccount(UUID owner);
+
     Library load(UUID owner);
 
     /** Persists only differences from the snapshot loaded under the same owner lock. */

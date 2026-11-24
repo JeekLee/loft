@@ -1,6 +1,7 @@
 package com.jeeklee.loft.library.infrastructure.identity;
 
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
+import com.jeeklee.loft.library.application.service.LibraryAccountDeletion;
 import com.jeeklee.loft.library.application.service.TrackService;
 import com.jeeklee.loft.library.domain.model.common.MemberId;
 import lombok.extern.slf4j.Slf4j;
@@ -9,8 +10,9 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * A deleted account's uploads go with it: rows, objects, and one {@code UploadTrackDeleted} each (so playback drops their
- * queue items). Runs after the delete commits; {@link TrackService#deleteAllOf} writes in its own transaction.
+ * Deletes uploads first (objects, removal queue and playback events), then the remaining library data.
+ * Both use cases commit independently after identity commits. Collection cleanup never acquires an upload lock;
+ * replay safely retries either phase after failure (ADR-0036).
  */
 @Slf4j
 @Component
@@ -18,20 +20,24 @@ class TrackAccountDeletionCleanup {
 
     private final TrackService uploads;
 
-    TrackAccountDeletionCleanup(TrackService uploads) {
+    private final LibraryAccountDeletion library;
+
+    TrackAccountDeletionCleanup(TrackService uploads, LibraryAccountDeletion library) {
         this.uploads = uploads;
+        this.library = library;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {
         try {
             int removed = uploads.deleteAllOf(new MemberId(event.userId().value()));
+            library.delete(java.util.UUID.fromString(event.userId().value()));
             if (removed > 0) {
                 log.info("Account deleted, {} upload(s) removed", removed);
             }
         } catch (RuntimeException e) {
-            // The delete has committed and the client got its answer. The rows stay owned by an id nobody uses again.
-            log.error("Account deleted but its uploads could not be removed", e);
+            // Identity has committed. Replay the event to retry both idempotent phases; no automatic retry/outbox.
+            log.error("Account deleted but its library could not be removed", e);
         }
     }
 }
