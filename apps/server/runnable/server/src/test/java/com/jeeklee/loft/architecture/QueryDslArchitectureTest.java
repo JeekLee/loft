@@ -20,17 +20,17 @@ class QueryDslArchitectureTest {
 
     @Test
     void jdbcTemplateViolationFailsTheBan() {
-        jdbcViolation(com.jeeklee.archfixture.library.infrastructure.repository.UsesJdbcTemplate.class);
+        jdbcViolation(com.jeeklee.archfixture.track.infrastructure.repository.UsesJdbcTemplate.class);
     }
 
     @Test
     void jdbcClientViolationFailsTheBan() {
-        jdbcViolation(com.jeeklee.archfixture.library.infrastructure.repository.UsesJdbcClient.class);
+        jdbcViolation(com.jeeklee.archfixture.track.infrastructure.repository.UsesJdbcClient.class);
     }
 
     @Test
     void namedJdbcViolationFailsTheBan() {
-        jdbcViolation(com.jeeklee.archfixture.library.infrastructure.repository.UsesNamedJdbc.class);
+        jdbcViolation(com.jeeklee.archfixture.track.infrastructure.repository.UsesNamedJdbc.class);
     }
 
     private void jdbcViolation(Class<?> fixture) {
@@ -43,7 +43,7 @@ class QueryDslArchitectureTest {
     @Test
     void querydslInApplicationFailsPlacementRule() {
         var classes =
-                new ClassFileImporter().importClasses(com.jeeklee.archfixture.library.application.LeaksQuerydsl.class);
+                new ClassFileImporter().importClasses(com.jeeklee.archfixture.track.application.LeaksQuerydsl.class);
         var result = ArchitectureRules.querydslOnlyInInfrastructure("com.jeeklee.archfixture")
                 .evaluate(classes);
         assertThat(result.hasViolation()).isTrue();
@@ -54,8 +54,8 @@ class QueryDslArchitectureTest {
     void querydslInInfrastructurePassesAndPlainApplicationPasses() {
         var classes = new ClassFileImporter()
                 .importClasses(
-                        com.jeeklee.archfixture.library.infrastructure.dao.UsesQuerydsl.class,
-                        com.jeeklee.archfixture.library.application.PlainApplication.class);
+                        com.jeeklee.archfixture.track.infrastructure.dao.UsesQuerydsl.class,
+                        com.jeeklee.archfixture.track.application.PlainApplication.class);
         assertThat(ArchitectureRules.querydslOnlyInInfrastructure("com.jeeklee.archfixture")
                         .evaluate(classes)
                         .hasViolation())

@@ -3,7 +3,6 @@ package com.jeeklee.loft.studio.api;
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.library.application.service.TrackService;
 import com.jeeklee.loft.shared.storage.ImageObjects;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
 import com.jeeklee.loft.studio.application.service.*;
@@ -13,6 +12,7 @@ import com.jeeklee.loft.studio.domain.model.studio.Studio;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.track.application.service.TrackService;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import javax.imageio.ImageIO;

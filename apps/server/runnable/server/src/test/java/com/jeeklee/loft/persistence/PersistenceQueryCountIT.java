@@ -3,10 +3,10 @@ package com.jeeklee.loft.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.library.application.service.LibraryService;
 import com.jeeklee.loft.social.application.repository.SocialRepository;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.support.*;
+import com.jeeklee.loft.track.application.service.LibraryService;
 import java.lang.reflect.*;
 import java.sql.*;
 import java.util.UUID;
@@ -55,7 +55,7 @@ class PersistenceQueryCountIT {
         var folder = library.createFolder(owner, "folder", null);
         library.saveSoundCloud(
                 owner,
-                new com.jeeklee.loft.library.application.port.LibraryPlayback.Resolved(
+                new com.jeeklee.loft.track.application.port.TrackPlayback.Resolved(
                         "https://soundcloud.com/a/b", "count-track", "count", "artist", null),
                 120000,
                 java.util.List.of(folder.id()));

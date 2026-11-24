@@ -23,7 +23,7 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 
 ## 명령
 
-업로드 곡은 library의 `UploadTrack` 애그리거트가 소유한다(ADR-0035·0036). `Track`은 `UploadTrack`·`SoundCloudTrack`의 sealed 인터페이스이며 `LibraryTrack`은 곡 id와 폴더 소속을 담는다. 객체 저장소는 `shared:storage` 인프라다. 별도 upload BC/모듈은 없으며 기존 `/api/uploads`·UPL 오류 계약은 유지한다.
+업로드 곡은 track의 `UploadTrack` 애그리거트가 소유한다(ADR-0035·0036·0039). `Track`은 `UploadTrack`·`SoundCloudTrack`의 sealed 인터페이스이며 `LibraryTrack`은 곡 id와 폴더 소속을 담는다. 객체 저장소는 `shared:storage` 인프라다. 별도 upload BC/모듈은 없으며 기존 `/api/uploads`·UPL 오류 계약은 유지한다.
 
 - pnpm 10 은 `corepack pnpm` 으로 쓴다(`packageManager` 고정).
 - 루트: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` (`pnpm -r` 로 각 패키지 실행)
