@@ -78,14 +78,14 @@ public final class ReportEntityMapper {
     }
 
     /** Stored shape of {@link ReportContext}. */
-    public record ContextJson(
+    record ContextJson(
             @Nullable String targetNickname,
             String capturedAt,
             @Nullable String floorId,
             @Nullable PositionJson reporterPosition,
             @Nullable PositionJson targetPosition) {}
 
-    public record PositionJson(double x, double y) {
+    record PositionJson(double x, double y) {
 
         static @Nullable PositionJson of(@Nullable ContextPosition position) {
             return position == null ? null : new PositionJson(position.x(), position.y());
