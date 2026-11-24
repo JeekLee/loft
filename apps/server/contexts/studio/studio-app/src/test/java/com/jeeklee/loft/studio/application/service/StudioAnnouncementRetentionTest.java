@@ -15,8 +15,9 @@ class StudioAnnouncementRetentionTest {
     private final Transactions transactions = new Transactions();
     private final Instant now = Instant.parse("2026-11-11T00:00:00Z");
     private final Instant cutoff = now.minus(Duration.ofDays(30));
-    private final StudioAnnouncementRetention retention =
-            new StudioAnnouncementRetention(announcements, Clock.fixed(now, ZoneOffset.UTC), transactions);
+    private final StudioAnnouncementRetention retention = new StudioAnnouncementRetention(
+            TransactionalSteps.proxy(new StudioAnnouncementRetentionTransactions(announcements), transactions),
+            Clock.fixed(now, ZoneOffset.UTC));
 
     @Test
     void largeHistoryUsesBoundedIndependentTransactionsAndOneClockCutoff() {

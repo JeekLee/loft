@@ -1,16 +1,11 @@
 package com.jeeklee.loft.social.application.service;
 
-import com.jeeklee.loft.social.application.dao.MessageDao;
-import com.jeeklee.loft.social.application.port.MessagePusher;
-import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.conversation.ConversationId;
-import com.jeeklee.loft.social.domain.model.conversation.Participant;
 import com.jeeklee.loft.social.domain.model.message.MessageId;
 import java.util.*;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.*;
 import org.springframework.transaction.support.*;
 
 /**
@@ -25,19 +20,10 @@ public class MessageChanges {
     // virtual threads.
     private final List<ReentrantLock> deliveryLocks =
             IntStream.range(0, 256).mapToObj(ignored -> new ReentrantLock()).toList();
-    private final MessageDao dao;
-    private final MessageViews views;
-    private final MessagePusher pusher;
-    private final TransactionTemplate read;
+    private final MessageChangesTransactions transactions;
 
-    public MessageChanges(
-            MessageDao dao, MessageViews views, MessagePusher pusher, PlatformTransactionManager manager) {
-        this.dao = dao;
-        this.views = views;
-        this.pusher = pusher;
-        read = new TransactionTemplate(manager);
-        read.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        read.setReadOnly(true);
+    public MessageChanges(MessageChangesTransactions transactions) {
+        this.transactions = transactions;
     }
 
     /** A new message: both participants, with the message. */
@@ -101,42 +87,7 @@ public class MessageChanges {
         var lock = deliveryLocks.get(Math.floorMod(id.hashCode(), deliveryLocks.size()));
         lock.lock();
         try {
-            read.executeWithoutResult(s -> {
-                var conversation = dao.conversation(id);
-                if (conversation.isEmpty()) return;
-                var c = conversation.get();
-                var cutoff = views.cutoff();
-                List<MessageItem> items = pending.added.stream()
-                        .map(dao::message)
-                        .flatMap(Optional::stream)
-                        .map(MessageItem::of)
-                        .toList();
-                List<MessagesChange.Redaction> redacted = pending.redacted.stream()
-                        .map(dao::message)
-                        .flatMap(Optional::stream)
-                        .map(m -> new MessagesChange.Redaction(MessageItem.of(m), m.preview()))
-                        .toList();
-                for (UserId user : List.of(c.pair().low(), c.pair().high())) {
-                    if (dao.participant(id, user).isEmpty()) continue;
-                    UserId other = c.pair().counterpartOf(user);
-                    String readUpTo = dao.participant(id, other)
-                            .map(Participant::lastReadMessageId)
-                            .map(MessageId::value)
-                            .orElse(null);
-                    try {
-                        pusher.changed(
-                                user,
-                                new MessagesChange(
-                                        views.summary(user, c),
-                                        items,
-                                        readUpTo,
-                                        dao.unreadConversations(user, cutoff),
-                                        redacted));
-                    } catch (RuntimeException e) {
-                        LOG.log(System.Logger.Level.WARNING, "Message push failed; the next REST fetch restores it", e);
-                    }
-                }
-            });
+            transactions.deliver(id, pending.added, pending.redacted);
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Message push failed; the next REST fetch restores it", e);
         } finally {

@@ -1,14 +1,9 @@
 package com.jeeklee.loft.notification.application.service;
 
-import com.jeeklee.loft.notification.application.repository.NotificationRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Objects;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** Expired history is already invisible: purge only notification rows, without studio locks or delivery events. */
 @Service
@@ -16,16 +11,12 @@ public class NotificationRetention {
     private static final System.Logger LOG = System.getLogger(NotificationRetention.class.getName());
     static final int BATCH_SIZE = 500;
     static final int MAX_BATCHES = 200;
-    private final NotificationRepository notifications;
+    private final NotificationRetentionTransactions transactions;
     private final Clock clock;
-    private final TransactionTemplate batch;
 
-    public NotificationRetention(
-            NotificationRepository notifications, Clock clock, PlatformTransactionManager transactions) {
-        this.notifications = notifications;
+    public NotificationRetention(NotificationRetentionTransactions transactions, Clock clock) {
+        this.transactions = transactions;
         this.clock = clock;
-        this.batch = new TransactionTemplate(transactions);
-        this.batch.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     public record Result(int deleted, int batches) {}
@@ -37,8 +28,7 @@ public class NotificationRetention {
         int batches = 0;
         try {
             while (batches < MAX_BATCHES) {
-                int removed =
-                        Objects.requireNonNull(batch.execute(status -> notifications.purgeBefore(cutoff, BATCH_SIZE)));
+                int removed = transactions.purgeBatch(cutoff, BATCH_SIZE);
                 deleted += removed;
                 batches++;
                 if (removed < BATCH_SIZE) break;

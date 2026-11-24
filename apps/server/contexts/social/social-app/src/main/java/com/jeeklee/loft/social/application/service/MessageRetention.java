@@ -1,12 +1,7 @@
 package com.jeeklee.loft.social.application.service;
 
-import com.jeeklee.loft.social.application.repository.ConversationRepository;
 import java.time.*;
-import java.util.Objects;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Ruling R12: messages older than 90 days, then conversations whose last message is (tombstones included), in short
@@ -17,16 +12,12 @@ public class MessageRetention {
     private static final System.Logger LOG = System.getLogger(MessageRetention.class.getName());
     static final int BATCH_SIZE = 500;
     static final int MAX_BATCHES = 200;
-    private final ConversationRepository conversations;
+    private final MessageRetentionTransactions transactions;
     private final Clock clock;
-    private final TransactionTemplate batch;
 
-    public MessageRetention(
-            ConversationRepository conversations, Clock clock, PlatformTransactionManager transactions) {
-        this.conversations = conversations;
+    public MessageRetention(MessageRetentionTransactions transactions, Clock clock) {
+        this.transactions = transactions;
         this.clock = clock;
-        this.batch = new TransactionTemplate(transactions);
-        this.batch.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     public record Result(int messages, int conversations, int batches) {}
@@ -37,15 +28,13 @@ public class MessageRetention {
         int messages = 0, emptied = 0, batches = 0;
         try {
             while (batches < MAX_BATCHES) {
-                int removed =
-                        Objects.requireNonNull(batch.execute(s -> conversations.purgeMessages(cutoff, BATCH_SIZE)));
+                int removed = transactions.purgeMessages(cutoff, BATCH_SIZE);
                 messages += removed;
                 batches++;
                 if (removed < BATCH_SIZE) break;
             }
             while (batches < MAX_BATCHES) {
-                int removed = Objects.requireNonNull(
-                        batch.execute(s -> conversations.purgeConversations(cutoff, BATCH_SIZE)));
+                int removed = transactions.purgeConversations(cutoff, BATCH_SIZE);
                 emptied += removed;
                 batches++;
                 if (removed < BATCH_SIZE) break;

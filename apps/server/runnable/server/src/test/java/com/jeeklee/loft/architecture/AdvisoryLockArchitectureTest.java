@@ -2,6 +2,7 @@ package com.jeeklee.loft.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.shared.lock.AdvisoryLock;
@@ -14,6 +15,32 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 class AdvisoryLockArchitectureTest {
+    private static final ArchRule NO_PROGRAMMATIC_TRANSACTIONS = noClasses()
+            .that()
+            .resideInAPackage("..application..")
+            .should()
+            .dependOnClassesThat()
+            .belongToAnyOf(
+                    org.springframework.transaction.support.TransactionTemplate.class,
+                    org.springframework.transaction.support.TransactionOperations.class,
+                    org.springframework.transaction.PlatformTransactionManager.class);
+
+    @Test
+    void applicationModulesDeclareTransactionBoundaries() {
+        NO_PROGRAMMATIC_TRANSACTIONS.check(production);
+    }
+
+    @Test
+    void programmaticTransactionRuleRejectsEveryForbiddenType() {
+        var result = NO_PROGRAMMATIC_TRANSACTIONS.evaluate(
+                new ClassFileImporter().importPackages("com.jeeklee.archfixture.programmatic"));
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(result.getFailureReport().getDetails())
+                .anyMatch(detail -> detail.contains("TransactionTemplate"))
+                .anyMatch(detail -> detail.contains("TransactionOperations"))
+                .anyMatch(detail -> detail.contains("PlatformTransactionManager"));
+    }
+
     private final JavaClasses production = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .withImportOption(

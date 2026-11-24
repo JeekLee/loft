@@ -12,7 +12,6 @@ import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import java.time.Instant;
 import java.util.OptionalInt;
 import java.util.UUID;
-import org.springframework.transaction.support.TransactionOperations;
 
 /** The playback app wired on fakes, a virtual clock and a virtual scheduler. */
 final class PlaybackFixture {
@@ -61,7 +60,7 @@ final class PlaybackFixture {
                 publisher,
                 scheduler,
                 clock,
-                TransactionOperations.withoutTransaction(),
+                new PlaybackChannelTransactions(channels),
                 new com.jeeklee.loft.playback.application.port.PerformStages() {
                     @Override
                     public boolean enabled() {

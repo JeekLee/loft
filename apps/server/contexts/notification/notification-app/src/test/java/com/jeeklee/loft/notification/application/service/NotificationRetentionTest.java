@@ -15,8 +15,9 @@ class NotificationRetentionTest {
     private final Transactions transactions = new Transactions();
     private final Instant now = Instant.parse("2026-11-11T00:00:00Z");
     private final Instant cutoff = now.minus(Duration.ofDays(30));
-    private final NotificationRetention retention =
-            new NotificationRetention(notifications, Clock.fixed(now, ZoneOffset.UTC), transactions);
+    private final NotificationRetention retention = new NotificationRetention(
+            TransactionalSteps.proxy(new NotificationRetentionTransactions(notifications), transactions),
+            Clock.fixed(now, ZoneOffset.UTC));
 
     @Test
     void largeHistoryUsesBoundedIndependentTransactionsAndOneClockCutoff() {

@@ -59,6 +59,9 @@ class QueueServiceIT {
     PlatformTransactionManager transactionManager;
 
     @Autowired
+    com.jeeklee.loft.playback.application.service.PlaybackChannelTransactions channelTransactions;
+
+    @Autowired
     StudioDirectoryView studios;
 
     @Autowired
@@ -318,7 +321,7 @@ class QueueServiceIT {
                 }
             };
             engine = new PlaybackEngine(
-                    repository, audience, uploads, (channel, state) -> {}, scheduler, clock, transactionManager);
+                    repository, audience, uploads, (channel, state) -> {}, scheduler, clock, channelTransactions);
             queue = new QueueService(
                     engine,
                     studios,

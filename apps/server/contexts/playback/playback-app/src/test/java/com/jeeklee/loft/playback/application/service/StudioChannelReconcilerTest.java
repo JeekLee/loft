@@ -13,7 +13,6 @@ import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
-import org.springframework.transaction.support.TransactionOperations;
 
 /** TD-024: leftover queues of ended studios are cleared later; live, public and unknown-state ones never. */
 class StudioChannelReconcilerTest {
@@ -127,7 +126,7 @@ class StudioChannelReconcilerTest {
     }
 
     private StudioChannelReconciler reconcilerOver(StudioDirectoryView studios) {
-        return new StudioChannelReconciler(f.channels, studios, f.queue, TransactionOperations.withoutTransaction());
+        return new StudioChannelReconciler(studios, f.queue, new PlaybackChannelTransactions(f.channels));
     }
 
     private void store(ChannelId... channels) {

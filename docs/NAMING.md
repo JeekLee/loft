@@ -389,7 +389,7 @@ ADR-0035의 고정 wire 예외: library의 `TrackErrorCode`는 기존 UPL-001…
 
 `shared.lock.AdvisoryLock` + `LockNamespace`는 JDK-only `shared:kernel`의 선언이다. `shared:setting:database` → `shared:kernel` 의존만 허용하며 `shared.setting.database.lock`의 `AdvisoryLockAspect`·`PgAdvisoryLocks`·설정은 기술 인프라다(`shared.storage`처럼 infra/조립 루트만 참조). 커널 패키지/클래스패스 검사에서 이 인프라 패키지는 제외한다. Spring/SpEL은 database 모듈에만 둔다.
 
-기존 트랜잭션 안에서 public bean 메서드에 `@AdvisoryLock(namespace = ..., key = "#owner.value()")`를 쓴다. 트랜잭션 advice → lock advice 순서를 명시하고 활성 트랜잭션이 없으면 즉시 실패한다. 키는 PostgreSQL `hashtextextended(namespace + ':' + key, 0)` bigint 하나이며 namespace는 `upload-owner`·`social`·`block`·`message-user`·`studio-event`다. 여러 쪽지 사용자는 계산된 bigint 오름차순(ADR-0030), 이벤트는 client → owner(조건부) → venue 순서다. SQL은 `PgAdvisoryLocks`에만 두고 앱은 annotation 또는 기존 포트를 쓴다. 업로드 `lockOwner`는 PR 2까지 같은 위치의 programmatic 포트로 남긴다.
+기존 트랜잭션 안에서 public bean 메서드에 `@AdvisoryLock(namespace = ..., key = "#owner.value()")`를 쓴다. 트랜잭션 advice → lock advice 순서를 명시하고 활성 트랜잭션이 없으면 즉시 실패한다. 키는 PostgreSQL `hashtextextended(namespace + ':' + key, 0)` bigint 하나이며 namespace는 `upload-owner`·`social`·`block`·`message-user`·`studio-event`다. 여러 쪽지 사용자는 계산된 bigint 오름차순(ADR-0030), 이벤트는 client → owner(조건부) → venue 순서다. SQL은 `PgAdvisoryLocks`에만 두고 앱은 annotation 또는 기존 포트를 쓴다. 업로드는 `UploadTrackTransactions`의 owner 쓰기 단계에 annotation을 쓴다.
 
 ## Transaction step services (ADR-0038)
 
@@ -398,6 +398,16 @@ ADR-0035의 고정 wire 예외: library의 `TrackErrorCode`는 기존 UPL-001…
   `@Transactional` method per transaction step, preserving propagation and boundaries. Referenced
   only by that BC's `application.service..`, through the injected proxy; never by API/infra or another BC.
 - Current names: library `UploadTrackTransactions`; studio `StudioDoorTransactions`,
-  `StudioDesignTransactions`, `StudioAllocationTransactions` (password-lock step only).
+  `StudioDesignTransactions`, `StudioAllocationTransactions` (password-lock step only),
+  `StudioEventRetentionTransactions`, `StudioAnnouncementRetentionTransactions`; social
+  `MessageRetentionTransactions`, `MessageChangesTransactions`, `StudioEventInvitationTransactions`;
+  notification `NotificationRetentionTransactions`, `NotificationChangesTransactions`; playback
+  `PlaybackChannelTransactions` (generic apply/read callbacks and reconciler page reads).
+- Retention loops stay in the facade; each batch and invitation recipient has a REQUIRES_NEW step.
+  Changes delivery keeps its memory lock outside the REQUIRES_NEW read-only step, including push enqueueing.
+  Playback keeps slot lock → REQUIRES_NEW transaction → commit → memory/publication → unlock;
+  reconciler page reads alone use REQUIRED read-only transactions.
+- BC app modules must not reference TransactionTemplate, TransactionOperations or
+  PlatformTransactionManager (ArchUnit).
 - Single-transaction use cases may keep annotated `*Service` methods. Transaction steps contain
   business rules and use ports; they are not repository adapters.
