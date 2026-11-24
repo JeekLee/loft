@@ -13,7 +13,7 @@ import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-/** Exercises V36 against both legacy sources, nested folders and an upload not yet reconciled into the bag. */
+/** Exercises V36 against both legacy sources and the states repaired by owner-scoped upload reconciliation. */
 @IntegrationTest
 class TrackHierarchyMigrationIT {
     private static final String DATABASE = "loft_track_hierarchy_migration_check";
@@ -24,6 +24,9 @@ class TrackHierarchyMigrationIT {
     private static final UUID SC_ITEM = UUID.fromString("0190a000-0000-7000-8000-000000000005");
     private static final UUID TOP = UUID.fromString("0190a000-0000-7000-8000-000000000006");
     private static final UUID CHILD = UUID.fromString("0190a000-0000-7000-8000-000000000007");
+
+    private static final UUID STALE_ITEM = UUID.fromString("0190a000-0000-7000-8000-000000000008");
+    private static final UUID WRONG_OWNER_ITEM = UUID.fromString("0190a000-0000-7000-8000-000000000009");
 
     @Autowired
     JdbcConnectionDetails connection;
@@ -83,7 +86,46 @@ class TrackHierarchyMigrationIT {
         var foldersBefore = jdbc.queryForList("select * from loft.library_folder order by id");
         var membersBefore = jdbc.queryForList(
                 "select item_id as library_track_id,folder_id,created_at from loft.library_membership order by item_id,folder_id");
+        // V18 has no upload FK or upload-owner consistency constraint. The old read path
+        // removed both cases, even when a different owner had an item for the same upload.
+        jdbc.update(
+                "insert into loft.library_item(id,owner_id,source,upload_id,title,duration_ms,playable,created_at) values (?, ?,'UPLOAD',?,'deleted upload',61000,true,'2026-11-05T10:03:00Z'),(?,?,'UPLOAD',?,'wrong owner',61000,true,'2026-11-05T10:03:00Z')",
+                STALE_ITEM,
+                OWNER.toString(),
+                UUID.fromString("0190a000-0000-7000-8000-000000000010"),
+                WRONG_OWNER_ITEM,
+                "0190a000-0000-7000-8000-000000000011",
+                UPLOAD);
+        jdbc.update(
+                "insert into loft.library_membership values (?, ?,'2026-11-05T10:05:00Z'),(?,?,'2026-11-05T10:06:00Z'),(?,?,'2026-11-05T10:07:00Z')",
+                STALE_ITEM,
+                TOP,
+                STALE_ITEM,
+                CHILD,
+                WRONG_OWNER_ITEM,
+                CHILD);
         flyway(ds).load().migrate();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.library_tracks where id in (?,?)",
+                        Integer.class,
+                        STALE_ITEM,
+                        WRONG_OWNER_ITEM))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.library_membership where library_track_id in (?,?)",
+                        Integer.class,
+                        STALE_ITEM,
+                        WRONG_OWNER_ITEM))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.library_tracks l left join loft.tracks t on t.id=l.track_id where t.id is null or l.owner_id<>t.owner_id::text",
+                        Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.library_membership m left join loft.library_tracks l on l.id=m.library_track_id left join loft.library_folder f on f.id=m.folder_id where l.id is null or f.id is null",
+                        Integer.class))
+                .isZero();
+
         assertThat(
                         jdbc.queryForList(
                                 "select u.id,t.owner_id,t.title,t.duration_ms,u.size_bytes,u.cover_format,u.cover_bytes,u.cover_token,u.encoder_delay_samples,u.encoder_padding_samples,t.created_at from loft.upload_tracks u join loft.tracks t using(id) order by u.id"))
