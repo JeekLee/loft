@@ -3,7 +3,7 @@ package com.jeeklee.loft.library.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.library.application.event.TrackDeleted;
+import com.jeeklee.loft.library.application.event.UploadTrackDeleted;
 import com.jeeklee.loft.library.application.support.MutableClock;
 import com.jeeklee.loft.library.application.support.RecordingEvents;
 import com.jeeklee.loft.library.application.testing.FakeTrackFiles;
@@ -13,9 +13,9 @@ import com.jeeklee.loft.library.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.library.application.testing.StubMp3Probe;
 import com.jeeklee.loft.library.domain.model.common.MemberId;
 import com.jeeklee.loft.library.domain.model.track.AudioFacts;
-import com.jeeklee.loft.library.domain.model.track.Track;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
 import com.jeeklee.loft.library.domain.model.track.TrackTitle;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -398,8 +398,7 @@ class TrackServiceTest {
                         LUNA, mp3(1), "b.mp3", TrackMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(10)))),
                 "UPL-003");
 
-        assertThat(uploads.byOwner(LUNA))
-                .noneMatch(upload -> upload.title().value().equals("b"));
+        assertThat(uploads.byOwner(LUNA)).noneMatch(upload -> upload.title().equals("b"));
         // Neither the immediate delete nor the removal queue took them: the durable intents name both objects.
         assertThat(journal.intents())
                 .hasSize(2)
@@ -473,7 +472,7 @@ class TrackServiceTest {
         assertCode(() -> service.delete(MIRO, view.uploadId()), "UPL-004");
         service.delete(LUNA, view.uploadId());
 
-        assertThat(events.events()).containsExactly(new TrackDeleted(view.uploadId(), LUNA));
+        assertThat(events.events()).containsExactly(new UploadTrackDeleted(view.uploadId(), LUNA));
         assertThat(uploads.find(view.uploadId())).isEmpty();
         assertThat(objects.objects()).isEmpty();
         assertThat(uploads.removalQueue()).isEmpty();
@@ -509,7 +508,8 @@ class TrackServiceTest {
         assertThat(uploads.byOwner(MIRO)).hasSize(1);
         assertThat(events.events())
                 .containsExactlyInAnyOrder(
-                        new TrackDeleted(first.uploadId(), LUNA), new TrackDeleted(second.uploadId(), LUNA));
+                        new UploadTrackDeleted(first.uploadId(), LUNA),
+                        new UploadTrackDeleted(second.uploadId(), LUNA));
         assertThat(objects.objects()).hasSize(1);
     }
 
@@ -522,7 +522,7 @@ class TrackServiceTest {
     }
 
     private void seed(MemberId owner, long bytes) {
-        uploads.add(Track.create(
+        uploads.add(UploadTrack.create(
                 new TrackId("0190a000-0000-7000-8000-" + String.format("%012x", bytes)),
                 owner,
                 TrackTitle.of("seed"),

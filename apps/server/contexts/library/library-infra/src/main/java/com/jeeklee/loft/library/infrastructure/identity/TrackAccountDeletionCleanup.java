@@ -9,7 +9,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * A deleted account's uploads go with it: rows, objects, and one {@code TrackDeleted} each (so playback drops their
+ * A deleted account's uploads go with it: rows, objects, and one {@code UploadTrackDeleted} each (so playback drops their
  * queue items). Runs after the delete commits; {@link TrackService#deleteAllOf} writes in its own transaction.
  */
 @Slf4j

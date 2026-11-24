@@ -5,7 +5,7 @@ import com.jeeklee.loft.shared.exception.ErrorType;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
-/** Track errors with the fixed upload wire contract (ADR-0035) ({@code UPL-} prefix, M5 plan error table). Messages are client-safe. */
+/** UploadTrack errors with the fixed upload wire contract (ADR-0035) ({@code UPL-} prefix, M5 plan error table). Messages are client-safe. */
 @Getter
 @RequiredArgsConstructor
 public enum TrackErrorCode implements ErrorCode {

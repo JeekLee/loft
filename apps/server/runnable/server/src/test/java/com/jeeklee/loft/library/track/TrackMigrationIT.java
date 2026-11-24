@@ -55,7 +55,7 @@ class TrackMigrationIT {
         var queueBefore = jdbc.queryForList("select * from loft.storage_object_removals");
         var journalBefore = jdbc.queryForList("select * from loft.storage_write_intents");
 
-        flyway(dataSource).load().migrate();
+        flyway(dataSource).target("35").load().migrate();
 
         assertThat(jdbc.queryForList("select * from loft.library_tracks")).isEqualTo(before);
         assertThat(jdbc.queryForList("select * from loft.storage_object_removals"))

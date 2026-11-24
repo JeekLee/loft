@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jeeklee.loft.library.application.testing.InMemoryTrackRepository;
 import com.jeeklee.loft.library.domain.model.common.MemberId;
 import com.jeeklee.loft.library.domain.model.track.AudioFacts;
-import com.jeeklee.loft.library.domain.model.track.Track;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
 import com.jeeklee.loft.library.domain.model.track.TrackTitle;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +16,7 @@ class TrackStoredObjectReferencesTest {
     void protectsOnlyKeysOfLiveUploadRows() {
         var uploads = new InMemoryTrackRepository();
         var references = new TrackStoredObjectReferences(uploads);
-        Track upload = Track.create(
+        UploadTrack upload = UploadTrack.create(
                 new TrackId("0190a000-0000-7000-8000-000000000001"),
                 new MemberId("0190a000-0000-7000-8000-0000000000aa"),
                 TrackTitle.of("song"),

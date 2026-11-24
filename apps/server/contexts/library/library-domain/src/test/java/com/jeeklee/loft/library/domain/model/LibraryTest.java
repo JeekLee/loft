@@ -2,9 +2,11 @@ package com.jeeklee.loft.library.domain.model;
 
 import static org.assertj.core.api.Assertions.*;
 
+import com.jeeklee.loft.library.domain.model.common.MemberId;
+import com.jeeklee.loft.library.domain.model.library.*;
 import com.jeeklee.loft.library.domain.model.library.Library;
 import com.jeeklee.loft.library.domain.model.library.LibraryFolder;
-import com.jeeklee.loft.library.domain.model.library.LibraryItem;
+import com.jeeklee.loft.library.domain.model.track.*;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -67,14 +69,17 @@ class LibraryTest {
         Library l = new Library(List.of(), List.of())
                 .createFolder(a, "a", null, NOW)
                 .createFolder(b, "b", null, NOW);
-        LibraryItem first = sc("123", "old");
+        LibraryEntry first = sc("123", "old");
         l = l.saveSoundCloud(first, List.of(a), NOW);
         l = l.put(l.item(first.id()).unplayable());
         Instant later = NOW.plusSeconds(2);
         l = l.saveSoundCloud(sc("123", "new"), List.of(a, b), later);
         assertThat(l.items()).hasSize(1);
-        LibraryItem saved = l.items().getFirst();
+        LibraryEntry saved = l.items().getFirst();
         assertThat(saved.id()).isEqualTo(first.id());
+        assertThat(saved.saved().track()).isEqualTo(first.saved().track());
+        assertThat(saved.track().createdAt()).isEqualTo(first.track().createdAt());
+        assertThat(saved.addedAt()).isEqualTo(first.addedAt());
         assertThat(saved.title()).isEqualTo("new");
         assertThat(saved.playable()).isTrue();
         assertThat(saved.memberships()).containsEntry(a, NOW).containsEntry(b, later);
@@ -90,7 +95,7 @@ class LibraryTest {
 
     @Test
     void itemCapStillAllowsDedupeButUploadsCountTowardSaveCap() {
-        List<LibraryItem> items = new ArrayList<>();
+        List<LibraryEntry> items = new ArrayList<>();
         for (int i = 0; i < 1000; i++) items.add(sc("" + i, "t"));
         Library full = new Library(List.of(), items);
         assertThatThrownBy(() -> full.saveSoundCloud(sc("extra", "t"), List.of(), NOW))
@@ -99,19 +104,12 @@ class LibraryTest {
                 .hasSize(1000);
     }
 
-    private static LibraryItem sc(String id, String title) {
-        return new LibraryItem(
-                UUID.randomUUID(),
-                LibraryItem.Source.SOUNDCLOUD,
-                null,
-                id,
-                "https://soundcloud.com/a/b",
-                title,
-                "artist",
-                1000,
-                null,
-                true,
-                NOW,
-                Map.of());
+    private static LibraryEntry sc(String id, String title) {
+        TrackId track = TrackId.of(UUID.randomUUID());
+        MemberId owner = MemberId.of(UUID.fromString("0190a000-0000-7000-8000-000000000001"));
+        return new LibraryEntry(
+                new LibraryTrack(LibraryTrackId.of(UUID.randomUUID()), owner, track, NOW, Map.of()),
+                new SoundCloudTrack(
+                        track, owner, id, "https://soundcloud.com/a/b", title, "artist", 1000, null, true, 0, NOW));
     }
 }

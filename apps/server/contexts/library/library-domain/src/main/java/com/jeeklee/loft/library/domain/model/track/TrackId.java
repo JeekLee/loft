@@ -3,7 +3,7 @@ package com.jeeklee.loft.library.domain.model.track;
 import com.jeeklee.loft.shared.id.Uuids;
 import java.util.UUID;
 
-/** Identity of an {@link Track}: a UUID v7 (time-ordered) in lowercase canonical form; a string in JSON. */
+/** Identity of a {@link Track}: a lowercase canonical UUID; uploads retain their time-ordered UUID v7 ids. */
 public record TrackId(String value) {
 
     public TrackId {

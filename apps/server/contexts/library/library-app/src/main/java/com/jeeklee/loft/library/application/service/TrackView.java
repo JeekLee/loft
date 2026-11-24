@@ -1,8 +1,8 @@
 package com.jeeklee.loft.library.application.service;
 
 import com.jeeklee.loft.library.domain.model.common.MemberId;
-import com.jeeklee.loft.library.domain.model.track.Track;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
@@ -24,11 +24,11 @@ public record TrackView(
         Instant createdAt,
         @Nullable String coverKey) {
 
-    static TrackView of(Track upload) {
+    static TrackView of(UploadTrack upload) {
         return new TrackView(
                 upload.id(),
                 upload.owner(),
-                upload.title().value(),
+                upload.title(),
                 upload.durationMs(),
                 upload.sizeBytes(),
                 upload.cover() != null,

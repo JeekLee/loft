@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jeeklee.loft.library.application.event.TrackDeleted;
+import com.jeeklee.loft.library.application.event.UploadTrackDeleted;
 import com.jeeklee.loft.library.application.service.TrackMedia;
 import com.jeeklee.loft.library.application.service.TrackQueries;
 import com.jeeklee.loft.library.application.testing.Mp3Fixtures;
@@ -145,9 +145,9 @@ class UploadApiIT {
         assertThat(http.send("DELETE", "/api/uploads/" + id, luna, null, true).statusCode())
                 .isEqualTo(204);
         assertThat(recorder.events())
-                .filteredOn(TrackDeleted.class::isInstance)
+                .filteredOn(UploadTrackDeleted.class::isInstance)
                 .singleElement()
-                .extracting(event -> ((TrackDeleted) event).uploadId())
+                .extracting(event -> ((UploadTrackDeleted) event).uploadId())
                 .isEqualTo(new TrackId(id));
         assertThat(Multipart.getBytes(port, audioUrl).statusCode()).isEqualTo(404);
         assertThat(JSON.readTree(http.get("/api/me/uploads", luna).body()).get("items"))
@@ -292,7 +292,9 @@ class UploadApiIT {
                 .isEqualTo(204);
 
         assertThat(queries.find(new TrackId(id))).isEmpty();
-        assertThat(recorder.events()).filteredOn(TrackDeleted.class::isInstance).hasSize(1);
+        assertThat(recorder.events())
+                .filteredOn(UploadTrackDeleted.class::isInstance)
+                .hasSize(1);
         assertThat(Multipart.getBytes(port, audio).statusCode()).isEqualTo(404);
     }
 

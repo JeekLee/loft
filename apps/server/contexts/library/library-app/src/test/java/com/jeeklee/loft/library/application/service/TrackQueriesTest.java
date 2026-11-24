@@ -10,9 +10,9 @@ import com.jeeklee.loft.library.domain.model.common.MemberId;
 import com.jeeklee.loft.library.domain.model.track.AudioFacts;
 import com.jeeklee.loft.library.domain.model.track.Cover;
 import com.jeeklee.loft.library.domain.model.track.CoverFormat;
-import com.jeeklee.loft.library.domain.model.track.Track;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
 import com.jeeklee.loft.library.domain.model.track.TrackTitle;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -81,7 +81,7 @@ class TrackQueriesTest {
         assertThat(media.expiresAt()).isEqualTo(clock.instant().plus(Duration.ofMinutes(45)));
     }
 
-    private static Track upload(TrackId id, MemberId owner, Cover cover, Instant at) {
-        return Track.create(id, owner, TrackTitle.of("t"), new AudioFacts(1_000, null, null), 1_000, cover, at);
+    private static UploadTrack upload(TrackId id, MemberId owner, Cover cover, Instant at) {
+        return UploadTrack.create(id, owner, TrackTitle.of("t"), new AudioFacts(1_000, null, null), 1_000, cover, at);
     }
 }

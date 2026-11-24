@@ -1,6 +1,6 @@
 package com.jeeklee.loft.playback.infrastructure.library;
 
-import com.jeeklee.loft.library.application.event.TrackDeleted;
+import com.jeeklee.loft.library.application.event.UploadTrackDeleted;
 import com.jeeklee.loft.playback.application.service.QueueService;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import org.springframework.stereotype.Component;
@@ -23,7 +23,7 @@ class LibraryQueueCleanup {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    void on(TrackDeleted event) {
+    void on(UploadTrackDeleted event) {
         try {
             queues.removeUpload(new UploadId(event.uploadId().value()));
         } catch (RuntimeException e) {

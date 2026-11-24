@@ -2,8 +2,8 @@ package com.jeeklee.loft.library.application.testing;
 
 import com.jeeklee.loft.library.application.repository.TrackRepository;
 import com.jeeklee.loft.library.domain.model.common.MemberId;
-import com.jeeklee.loft.library.domain.model.track.Track;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -17,7 +17,7 @@ import java.util.Set;
 /** {@link TrackRepository} in memory (no transactions: the lock only records that it was taken). */
 public final class InMemoryTrackRepository implements TrackRepository {
 
-    private final Map<TrackId, Track> uploads = new LinkedHashMap<>();
+    private final Map<TrackId, UploadTrack> uploads = new LinkedHashMap<>();
     private final Set<String> removalQueue = new LinkedHashSet<>();
     private final List<MemberId> locks = new ArrayList<>();
     private int finds;
@@ -37,33 +37,33 @@ public final class InMemoryTrackRepository implements TrackRepository {
     public long usedBytes(MemberId owner) {
         return uploads.values().stream()
                 .filter(u -> u.ownedBy(owner))
-                .mapToLong(Track::storedBytes)
+                .mapToLong(UploadTrack::storedBytes)
                 .sum();
     }
 
     @Override
-    public void add(Track upload) {
+    public void add(UploadTrack upload) {
         if (uploads.putIfAbsent(upload.id(), upload) != null) {
             throw new IllegalStateException("duplicate " + upload.id());
         }
     }
 
     @Override
-    public Optional<Track> find(TrackId id) {
+    public Optional<UploadTrack> find(TrackId id) {
         finds++;
         return Optional.ofNullable(uploads.get(id));
     }
 
     @Override
-    public List<Track> byOwner(MemberId owner) {
+    public List<UploadTrack> byOwner(MemberId owner) {
         return uploads.values().stream()
                 .filter(u -> u.ownedBy(owner))
-                .sorted(Comparator.comparing(Track::createdAt).reversed())
+                .sorted(Comparator.comparing(UploadTrack::createdAt).reversed())
                 .toList();
     }
 
     @Override
-    public void update(Track upload) {
+    public void update(UploadTrack upload) {
         if (uploads.replace(upload.id(), upload) == null) {
             throw new IllegalStateException("missing " + upload.id());
         }

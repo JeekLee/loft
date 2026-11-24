@@ -2,16 +2,19 @@ package com.jeeklee.loft.library.infrastructure.persistence;
 
 import com.jeeklee.loft.library.application.repository.TrackRepository;
 import com.jeeklee.loft.library.domain.model.common.MemberId;
-import com.jeeklee.loft.library.domain.model.track.Track;
 import com.jeeklee.loft.library.domain.model.track.TrackId;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import com.jeeklee.loft.shared.storage.ObjectRemovalQueue;
 import jakarta.persistence.EntityManager;
+import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** JPA adapter for {@link TrackRepository} over {@code loft.library_tracks} and {@code loft.storage_object_removals}. */
+/** JPA adapter for {@link TrackRepository} over the joined upload tables and {@code loft.storage_object_removals}. */
 @Repository
 class TrackRepositoryImpl implements TrackRepository {
 
@@ -21,8 +24,11 @@ class TrackRepositoryImpl implements TrackRepository {
     private final ObjectRemovalQueue removals;
     private final JpaTrackRepository jpa;
     private final EntityManager entityManager;
+    private final JdbcTemplate jdbc;
 
-    TrackRepositoryImpl(JpaTrackRepository jpa, EntityManager entityManager, ObjectRemovalQueue removals) {
+    TrackRepositoryImpl(
+            JpaTrackRepository jpa, EntityManager entityManager, ObjectRemovalQueue removals, JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.removals = removals;
         this.jpa = jpa;
         this.entityManager = entityManager;
@@ -47,26 +53,34 @@ class TrackRepositoryImpl implements TrackRepository {
     }
 
     @Override
-    public void add(Track upload) {
+    public void add(UploadTrack upload) {
         entityManager.persist(TrackEntityMapper.toEntity(upload));
         entityManager.flush();
+        lockLibraryOwner(upload.owner().uuid());
+        // The bag entry is part of the upload transaction: a committed upload is always visible in the bag.
+        jdbc.update(
+                "insert into loft.library_tracks(id,owner_id,track_id,created_at) values (?,?,?,?)",
+                UUID.randomUUID(),
+                upload.owner().value(),
+                upload.id().uuid(),
+                Timestamp.from(upload.createdAt()));
     }
 
     @Override
-    public Optional<Track> find(TrackId id) {
+    public Optional<UploadTrack> find(TrackId id) {
         return jpa.findById(id.uuid()).map(TrackEntityMapper::toDomain);
     }
 
     @Override
-    public List<Track> byOwner(MemberId owner) {
+    public List<UploadTrack> byOwner(MemberId owner) {
         return jpa.findByOwnerNewestFirst(owner.uuid()).stream()
                 .map(TrackEntityMapper::toDomain)
                 .toList();
     }
 
     @Override
-    public void update(Track upload) {
-        TrackJpaEntity row = jpa.findById(upload.id().uuid())
+    public void update(UploadTrack upload) {
+        UploadTrackJpaEntity row = jpa.findById(upload.id().uuid())
                 .orElseThrow(() -> new IllegalStateException("upload " + upload.id() + " is not stored"));
         row.apply(TrackEntityMapper.toEntity(upload));
         entityManager.flush();
@@ -74,8 +88,17 @@ class TrackRepositoryImpl implements TrackRepository {
 
     @Override
     public void remove(TrackId id) {
-        jpa.deleteById(id.uuid());
+        jpa.findById(id.uuid()).ifPresent(row -> {
+            lockLibraryOwner(row.ownerId());
+            jpa.delete(row);
+        });
         entityManager.flush();
+    }
+
+    /** Upload mutations share the collection lock, so its JDBC/JPA snapshot cannot straddle a commit. */
+    private void lockLibraryOwner(UUID owner) {
+        jdbc.update("insert into loft.library_owner(owner_id) values (?) on conflict do nothing", owner.toString());
+        jdbc.queryForList("select owner_id from loft.library_owner where owner_id=? for update", owner.toString());
     }
 
     @Override

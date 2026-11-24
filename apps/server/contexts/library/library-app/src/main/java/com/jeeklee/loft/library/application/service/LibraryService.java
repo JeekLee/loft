@@ -5,9 +5,8 @@ import static com.jeeklee.loft.library.domain.exception.LibraryErrorCode.*;
 import com.jeeklee.loft.library.application.port.LibraryPlayback.Resolved;
 import com.jeeklee.loft.library.application.repository.LibraryRepository;
 import com.jeeklee.loft.library.domain.model.common.MemberId;
-import com.jeeklee.loft.library.domain.model.library.Library;
-import com.jeeklee.loft.library.domain.model.library.LibraryFolder;
-import com.jeeklee.loft.library.domain.model.library.LibraryItem;
+import com.jeeklee.loft.library.domain.model.library.*;
+import com.jeeklee.loft.library.domain.model.track.*;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.time.Instant;
@@ -17,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Collection transactions serialize by owner, including reconciliation of pre-M14 uploads. */
+/** Collection transactions serialize by owner, while uploads create their bag entry atomically. */
 @Service
 public class LibraryService {
     private final LibraryRepository repository;
@@ -48,33 +47,7 @@ public class LibraryService {
     private Loaded current(UUID owner) {
         repository.lock(owner);
         Library library = repository.load(owner);
-        Library original = library;
-        List<TrackSummary> live = liveTracks(owner);
-        Set<UUID> ids = new HashSet<>();
-        live.forEach(u -> ids.add(u.id()));
-        library = new Library(
-                library.folders(),
-                library.items().stream()
-                        .filter(i -> i.source() != LibraryItem.Source.UPLOAD || ids.contains(i.uploadId()))
-                        .toList());
-        for (var u : live) {
-            boolean exists = library.items().stream().anyMatch(i -> u.id().equals(i.uploadId()));
-            if (!exists)
-                library = library.put(new LibraryItem(
-                        UUID.randomUUID(),
-                        LibraryItem.Source.UPLOAD,
-                        u.id(),
-                        null,
-                        null,
-                        u.title(),
-                        null,
-                        u.durationMs(),
-                        null,
-                        true,
-                        u.createdAt(),
-                        Map.of()));
-        }
-        return new Loaded(original, library, live);
+        return new Loaded(library, library, liveTracks(owner));
     }
 
     @Transactional
@@ -87,16 +60,16 @@ public class LibraryService {
         return new LibraryView(
                 l.folders(),
                 l.items().stream()
-                        .sorted(Comparator.comparing(LibraryItem::addedAt)
+                        .sorted(Comparator.comparing(LibraryEntry::addedAt)
                                 .reversed()
-                                .thenComparing(LibraryItem::id))
+                                .thenComparing(LibraryEntry::id))
                         .map(i -> view(i, i.uploadId() == null ? null : live.get(i.uploadId())))
                         .toList(),
                 new LibraryView.Limits(
                         Library.MAX_ITEMS, Library.MAX_FOLDERS, Library.MAX_DEPTH, Library.FOLDER_NAME_MAX));
     }
 
-    private LibraryView.Item view(UUID owner, LibraryItem i) {
+    private LibraryView.Item view(UUID owner, LibraryEntry i) {
         TrackSummary u = i.uploadId() == null
                 ? null
                 : liveTracks(owner).stream()
@@ -106,7 +79,7 @@ public class LibraryService {
         return view(i, u);
     }
 
-    private LibraryView.Item view(LibraryItem i, @Nullable TrackSummary u) {
+    private LibraryView.Item view(LibraryEntry i, @Nullable TrackSummary u) {
         return new LibraryView.Item(
                 i.id(),
                 i.source().name(),
@@ -164,22 +137,25 @@ public class LibraryService {
         Loaded loaded = current(owner);
         Library l = loaded.library();
         boolean created = l.items().stream().noneMatch(i -> track.trackId().equals(i.trackId()));
-        LibraryItem incoming = new LibraryItem(
-                UUID.randomUUID(),
-                LibraryItem.Source.SOUNDCLOUD,
-                null,
-                track.trackId(),
-                track.url(),
-                track.title(),
-                track.artist(),
-                duration,
-                track.artworkUrl(),
-                true,
-                clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS),
-                Map.of());
+        Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        TrackId trackId = TrackId.of(UUID.randomUUID());
+        LibraryEntry incoming = new LibraryEntry(
+                new LibraryTrack(LibraryTrackId.of(UUID.randomUUID()), MemberId.of(owner), trackId, now, Map.of()),
+                new SoundCloudTrack(
+                        trackId,
+                        MemberId.of(owner),
+                        track.trackId(),
+                        track.url(),
+                        track.title(),
+                        track.artist(),
+                        duration,
+                        track.artworkUrl(),
+                        true,
+                        0,
+                        now));
         l = l.saveSoundCloud(incoming, folders, clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS));
         repository.save(owner, loaded.before(), l);
-        LibraryItem saved = l.items().stream()
+        LibraryEntry saved = l.items().stream()
                 .filter(i -> track.trackId().equals(i.trackId()))
                 .findFirst()
                 .orElseThrow();
@@ -190,7 +166,7 @@ public class LibraryService {
     public LibraryView.Item saveUpload(UUID owner, UUID upload, List<UUID> folders) {
         Loaded loaded = current(owner);
         Library l = loaded.library();
-        LibraryItem item = l.items().stream()
+        LibraryEntry item = l.items().stream()
                 .filter(i -> upload.equals(i.uploadId()))
                 .findFirst()
                 .orElseThrow(() -> ExceptionCreator.create(NOT_FOUND));
@@ -204,7 +180,7 @@ public class LibraryService {
     public LibraryView.Item folders(UUID owner, UUID id, List<UUID> folders) {
         Loaded loaded = current(owner);
         Library l = loaded.library();
-        LibraryItem item = l.item(id);
+        LibraryEntry item = l.item(id);
         item = item.withMemberships(
                 l.memberships(item, folders, false, clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS)));
         repository.save(owner, loaded.before(), l.put(item));
@@ -216,7 +192,7 @@ public class LibraryService {
         Loaded loaded = current(owner);
         Library l = loaded.library();
         var unused = l.folder(folder);
-        LibraryItem i = l.item(id);
+        LibraryEntry i = l.item(id);
         Map<UUID, java.time.Instant> m = new HashMap<>(i.memberships());
         m.remove(folder);
         repository.save(owner, loaded.before(), l.put(i.withMemberships(m)));
@@ -230,10 +206,10 @@ public class LibraryService {
     }
 
     @Transactional
-    public LibraryItem forEnqueue(UUID owner, UUID id) {
+    public LibraryEntry forEnqueue(UUID owner, UUID id) {
         Loaded loaded = current(owner);
         Library l = loaded.library();
-        LibraryItem i = l.item(id);
+        LibraryEntry i = l.item(id);
         if (!i.playable()) throw ExceptionCreator.create(UNPLAYABLE);
         repository.save(owner, loaded.before(), l);
         return i;
@@ -247,19 +223,5 @@ public class LibraryService {
                 .filter(i -> i.id().equals(id) && i.refreshRevision() == expectedRefreshRevision)
                 .findFirst()
                 .ifPresent(i -> repository.save(owner, l, l.put(i.unplayable())));
-    }
-
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void uploadDeleted(UUID owner, UUID upload) {
-        repository.lock(owner);
-        Library l = repository.load(owner);
-        repository.save(
-                owner,
-                l,
-                new Library(
-                        l.folders(),
-                        l.items().stream()
-                                .filter(i -> !upload.equals(i.uploadId()))
-                                .toList()));
     }
 }

@@ -1,6 +1,7 @@
 # ADR-0035: Upload dissolved — tracks to library, storage to shared
 
 - Status: Accepted (2026-11-23)
+- Follow-up: [ADR-0036](0036-track-hierarchy-and-library-track.md) supersedes the upload-only Track name, upload table name, lazy reconciliation and AFTER_COMMIT bag cleanup below.
 - Extends [ADR-0011](0011-per-bc-modules-connectors-pattern.md) and the partnership pattern in [ADR-0034](0034-studio-absorbs-gathering.md).
 
 ## Context

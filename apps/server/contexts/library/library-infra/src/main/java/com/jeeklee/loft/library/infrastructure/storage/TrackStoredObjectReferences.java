@@ -1,7 +1,7 @@
 package com.jeeklee.loft.library.infrastructure.storage;
 
 import com.jeeklee.loft.library.application.repository.TrackRepository;
-import com.jeeklee.loft.library.domain.model.track.Track;
+import com.jeeklee.loft.library.domain.model.track.UploadTrack;
 import com.jeeklee.loft.shared.storage.StoredObjectReferences;
 import org.springframework.stereotype.Component;
 
@@ -15,7 +15,7 @@ class TrackStoredObjectReferences implements StoredObjectReferences {
 
     @Override
     public boolean inUse(String key) {
-        return Track.trackOf(key)
+        return UploadTrack.trackOf(key)
                 .flatMap(uploads::find)
                 .map(upload -> upload.objectKeys().contains(key))
                 .orElse(false);

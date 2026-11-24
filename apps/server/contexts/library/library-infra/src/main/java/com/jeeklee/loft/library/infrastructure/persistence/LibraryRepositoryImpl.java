@@ -1,9 +1,10 @@
 package com.jeeklee.loft.library.infrastructure.persistence;
 
 import com.jeeklee.loft.library.application.repository.LibraryRepository;
-import com.jeeklee.loft.library.domain.model.library.Library;
-import com.jeeklee.loft.library.domain.model.library.LibraryFolder;
-import com.jeeklee.loft.library.domain.model.library.LibraryItem;
+import com.jeeklee.loft.library.domain.model.common.MemberId;
+import com.jeeklee.loft.library.domain.model.library.*;
+import com.jeeklee.loft.library.domain.model.track.*;
+import jakarta.persistence.EntityManager;
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
@@ -16,8 +17,11 @@ import org.springframework.stereotype.Repository;
 class LibraryRepositoryImpl implements LibraryRepository {
     private final JdbcTemplate jdbc;
 
-    LibraryRepositoryImpl(JdbcTemplate jdbc) {
+    private final EntityManager entityManager;
+
+    LibraryRepositoryImpl(JdbcTemplate jdbc, EntityManager entityManager) {
         this.jdbc = jdbc;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -39,32 +43,36 @@ class LibraryRepositoryImpl implements LibraryRepository {
                 key);
         Map<UUID, Map<UUID, Instant>> memberships = new HashMap<>();
         jdbc.query(
-                "SELECT m.* FROM loft.library_membership m JOIN loft.library_item i ON i.id=m.item_id WHERE i.owner_id=?",
+                "SELECT m.* FROM loft.library_membership m JOIN loft.library_tracks i ON i.id=m.library_track_id WHERE i.owner_id=?",
                 (org.springframework.jdbc.core.RowCallbackHandler) r -> {
-                    UUID id = UUID.fromString(r.getString("item_id"));
+                    UUID id = UUID.fromString(r.getString("library_track_id"));
                     memberships
                             .computeIfAbsent(id, k -> new HashMap<>())
                             .put(UUID.fromString(r.getString("folder_id")), time(r, "created_at"));
                 },
                 key);
-        List<LibraryItem> items = jdbc.query(
-                "SELECT * FROM loft.library_item WHERE owner_id=?",
+        Map<TrackId, Track> tracks = new HashMap<>();
+        entityManager
+                .createQuery("select t from TrackJpaEntity t where t.ownerId = :owner", TrackJpaEntity.class)
+                .setParameter("owner", owner)
+                .getResultList()
+                .forEach(row -> {
+                    Track track = TrackEntityMapper.toDomain(row);
+                    tracks.put(track.id(), track);
+                });
+        List<LibraryEntry> items = jdbc.query(
+                "SELECT * FROM loft.library_tracks WHERE owner_id=?",
                 (r, n) -> {
                     UUID id = UUID.fromString(r.getString("id"));
-                    return new LibraryItem(
-                            id,
-                            LibraryItem.Source.valueOf(r.getString("source")),
-                            uuid(r.getString("upload_id")),
-                            r.getString("track_id"),
-                            r.getString("url"),
-                            r.getString("title"),
-                            r.getString("artist"),
-                            r.getInt("duration_ms"),
-                            r.getString("artwork_url"),
-                            r.getBoolean("playable"),
-                            time(r, "created_at"),
-                            memberships.getOrDefault(id, Map.of()),
-                            r.getLong("refresh_revision"));
+                    TrackId track = TrackId.of(UUID.fromString(r.getString("track_id")));
+                    return new LibraryEntry(
+                            new LibraryTrack(
+                                    LibraryTrackId.of(id),
+                                    MemberId.of(owner),
+                                    track,
+                                    time(r, "created_at"),
+                                    memberships.getOrDefault(id, Map.of())),
+                            Objects.requireNonNull(tracks.get(track)));
                 },
                 key);
         return new Library(folders, items);
@@ -77,7 +85,7 @@ class LibraryRepositoryImpl implements LibraryRepository {
         Map<UUID, LibraryFolder> oldFolders = new HashMap<>(), nextFolders = new HashMap<>();
         before.folders().forEach(f -> oldFolders.put(f.id(), f));
         after.folders().forEach(f -> nextFolders.put(f.id(), f));
-        Map<UUID, LibraryItem> oldItems = new HashMap<>(), nextItems = new HashMap<>();
+        Map<UUID, LibraryEntry> oldItems = new HashMap<>(), nextItems = new HashMap<>();
         before.items().forEach(i -> oldItems.put(i.id(), i));
         after.items().forEach(i -> nextItems.put(i.id(), i));
 
@@ -89,7 +97,12 @@ class LibraryRepositoryImpl implements LibraryRepository {
                 .filter(id -> !nextFolders.containsKey(id))
                 .forEach(id -> deletedFolders.add(new Object[] {id, key}));
         // Cascades remove only memberships whose item/folder actually disappeared.
-        jdbc.batchUpdate("DELETE FROM loft.library_item WHERE id=? AND owner_id=?", deletedItems);
+        jdbc.batchUpdate("DELETE FROM loft.library_tracks WHERE id=? AND owner_id=?", deletedItems);
+        oldItems.values().stream()
+                .filter(i -> !nextItems.containsKey(i.id()) && i.track() instanceof SoundCloudTrack)
+                .forEach(i -> entityManager.remove(entityManager.getReference(
+                        SoundCloudTrackJpaEntity.class, i.track().id().uuid())));
+        entityManager.flush();
         jdbc.batchUpdate("DELETE FROM loft.library_folder WHERE id=? AND owner_id=?", deletedFolders);
 
         List<Object[]> insertedFolders = new ArrayList<>(), changedFolders = new ArrayList<>();
@@ -110,44 +123,24 @@ class LibraryRepositoryImpl implements LibraryRepository {
         jdbc.batchUpdate(
                 "UPDATE loft.library_folder SET parent_id=?,name=?,depth=? WHERE id=? AND owner_id=?", changedFolders);
 
-        List<Object[]> insertedItems = new ArrayList<>(), changedItems = new ArrayList<>();
+        List<Object[]> insertedItems = new ArrayList<>();
         List<Object[]> insertedMemberships = new ArrayList<>(),
                 changedMemberships = new ArrayList<>(),
                 deletedMemberships = new ArrayList<>();
-        for (LibraryItem item : after.items()) {
-            LibraryItem old = oldItems.get(item.id());
+        for (LibraryEntry item : after.items()) {
+            LibraryEntry old = oldItems.get(item.id());
+            if (item.track() instanceof SoundCloudTrack sc
+                    && (old == null || !old.track().equals(sc))) {
+                SoundCloudTrackJpaEntity changed = TrackEntityMapper.toEntity(sc);
+                if (old == null) entityManager.persist(changed);
+                else
+                    Objects.requireNonNull(entityManager.find(
+                                    SoundCloudTrackJpaEntity.class, sc.id().uuid()))
+                            .apply(changed);
+            }
             if (old == null) {
-                insertedItems.add(new Object[] {
-                    item.id(),
-                    key,
-                    item.source().name(),
-                    item.uploadId(),
-                    item.trackId(),
-                    item.url(),
-                    item.title(),
-                    item.artist(),
-                    item.durationMs(),
-                    item.artworkUrl(),
-                    item.playable(),
-                    Timestamp.from(item.addedAt()),
-                    item.refreshRevision()
-                });
-            } else if (!old.withMemberships(Map.of()).equals(item.withMemberships(Map.of()))) {
-                changedItems.add(new Object[] {
-                    item.source().name(),
-                    item.uploadId(),
-                    item.trackId(),
-                    item.url(),
-                    item.title(),
-                    item.artist(),
-                    item.durationMs(),
-                    item.artworkUrl(),
-                    item.playable(),
-                    Timestamp.from(item.addedAt()),
-                    item.refreshRevision(),
-                    item.id(),
-                    key
-                });
+                insertedItems.add(
+                        new Object[] {item.id(), key, item.saved().track().uuid(), Timestamp.from(item.addedAt())});
             }
             Map<UUID, Instant> previous = old == null ? Map.of() : old.memberships();
             item.memberships().forEach((folder, at) -> {
@@ -160,18 +153,18 @@ class LibraryRepositoryImpl implements LibraryRepository {
                     .filter(folder -> !item.memberships().containsKey(folder) && nextFolders.containsKey(folder))
                     .forEach(folder -> deletedMemberships.add(new Object[] {item.id(), folder}));
         }
+        // JPA Track inserts must reach the database before JDBC writes their foreign keys.
+        entityManager.flush();
         jdbc.batchUpdate(
-                "INSERT INTO loft.library_item(id,owner_id,source,upload_id,track_id,url,title,artist,duration_ms,artwork_url,playable,created_at,refresh_revision) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                insertedItems);
+                "INSERT INTO loft.library_tracks(id,owner_id,track_id,created_at) VALUES (?,?,?,?)", insertedItems);
         jdbc.batchUpdate(
-                "UPDATE loft.library_item SET source=?,upload_id=?,track_id=?,url=?,title=?,artist=?,duration_ms=?,artwork_url=?,playable=?,created_at=?,refresh_revision=? WHERE id=? AND owner_id=?",
-                changedItems);
-        jdbc.batchUpdate("DELETE FROM loft.library_membership WHERE item_id=? AND folder_id=?", deletedMemberships);
+                "DELETE FROM loft.library_membership WHERE library_track_id=? AND folder_id=?", deletedMemberships);
         jdbc.batchUpdate(
-                "INSERT INTO loft.library_membership(item_id,folder_id,created_at) VALUES (?,?,?)",
+                "INSERT INTO loft.library_membership(library_track_id,folder_id,created_at) VALUES (?,?,?)",
                 insertedMemberships);
         jdbc.batchUpdate(
-                "UPDATE loft.library_membership SET created_at=? WHERE item_id=? AND folder_id=?", changedMemberships);
+                "UPDATE loft.library_membership SET created_at=? WHERE library_track_id=? AND folder_id=?",
+                changedMemberships);
     }
 
     private static @Nullable UUID uuid(@Nullable String s) {

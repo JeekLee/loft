@@ -63,7 +63,7 @@ class UploadOrphanRecoveryIT {
 
     @AfterEach
     void dropTriggers() {
-        jdbc.execute("drop trigger if exists td024_upload_insert on loft.library_tracks");
+        jdbc.execute("drop trigger if exists td024_upload_insert on loft.upload_tracks");
         jdbc.execute("drop function if exists loft.td024_upload_insert()");
         jdbc.execute("drop trigger if exists td024_intent_delete on loft.storage_write_intents");
         jdbc.execute("drop function if exists loft.td024_intent_delete()");
@@ -89,6 +89,8 @@ class UploadOrphanRecoveryIT {
             String key = intents.getFirst();
             assertThat(key).startsWith("uploads/").endsWith(".mp3");
             assertThat(status(key)).as("written").isEqualTo(200);
+            assertThat(count("upload_tracks")).isZero();
+            assertThat(count("tracks")).isZero();
             assertThat(count("library_tracks")).isZero();
 
             assertThat(images.reconcile())
@@ -105,6 +107,8 @@ class UploadOrphanRecoveryIT {
             HttpResponse<String> late = upload.get(20, TimeUnit.SECONDS);
             assertThat(late.statusCode()).as(late.body()).isEqualTo(503);
             assertThat(JSON.readTree(late.body()).get("code").asText()).isEqualTo("UPL-008");
+            assertThat(count("upload_tracks")).isZero();
+            assertThat(count("tracks")).isZero();
             assertThat(count("library_tracks")).isZero();
             assertThat(intents()).isEmpty();
             assertThat(status(key)).isEqualTo(404);
@@ -137,6 +141,8 @@ class UploadOrphanRecoveryIT {
 
             HttpResponse<String> failed = upload.get(20, TimeUnit.SECONDS);
             assertThat(failed.statusCode()).as(failed.body()).isEqualTo(500);
+            assertThat(count("upload_tracks")).isZero();
+            assertThat(count("tracks")).isZero();
             assertThat(count("library_tracks")).isZero();
             assertThat(intents()).isEmpty();
             assertThat(count("storage_object_removals")).isZero();
@@ -202,7 +208,7 @@ class UploadOrphanRecoveryIT {
         jdbc.execute("create function loft.td024_upload_insert() returns trigger language plpgsql as $$ begin " + body
                 + " return new; end $$");
         jdbc.execute(
-                "create trigger td024_upload_insert before insert on loft.library_tracks for each row execute function"
+                "create trigger td024_upload_insert before insert on loft.upload_tracks for each row execute function"
                         + " loft.td024_upload_insert()");
     }
 
@@ -210,8 +216,8 @@ class UploadOrphanRecoveryIT {
     private List<String> storedObjects() {
         return jdbc.queryForList(
                 "select object_key from (select 'uploads/' || owner_id || '/' || id || '.mp3' as object_key from"
-                        + " loft.library_tracks union all select 'covers/' || id || '-' || cover_token || '.' ||"
-                        + " lower(cover_format) from loft.library_tracks where cover_token is not null) k order by 1",
+                        + " loft.upload_tracks u join loft.tracks t using(id) union all select 'covers/' || id || '-' || cover_token || '.' ||"
+                        + " lower(cover_format) from loft.upload_tracks where cover_token is not null) k order by 1",
                 String.class);
     }
 
