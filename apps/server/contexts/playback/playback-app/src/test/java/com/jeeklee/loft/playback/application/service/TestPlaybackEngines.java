@@ -67,7 +67,7 @@ public final class TestPlaybackEngines {
                 scheduler,
                 clock,
                 transactions,
-                PerformStages.DISABLED,
+                PerformStages.NONE,
                 PlaybackMetrics.NONE);
     }
 }

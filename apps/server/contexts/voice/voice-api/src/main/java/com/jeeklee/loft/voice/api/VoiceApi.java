@@ -15,8 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 
 /**
  * Voice (M3): a LiveKit join token for the building's room (Ruling R14). Needs the session cookie and the CSRF
- * header, and a finished onboarding. 10 calls per minute per user (Ruling R11). While {@code loft.features.voice}
- * is off the path does not exist (404 {@code COM-404}). {@link VoiceController} implements it. Error bodies are the common {@code
+ * header, and a finished onboarding. 10 calls per minute per user (Ruling R11). {@link VoiceController} implements it. Error bodies are the common {@code
  * ErrorResponse} ({@code com.jeeklee.loft.api.config.OpenApiConfig} registers the schema).
  */
 @Tag(name = "voice", description = "Proximity voice (LiveKit)")

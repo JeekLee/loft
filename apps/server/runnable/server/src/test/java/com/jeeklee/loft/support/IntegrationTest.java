@@ -31,15 +31,9 @@ import org.springframework.context.annotation.Import;
             "spring.datasource.hikari.minimum-idle=0",
             "spring.security.oauth2.client.registration.google.client-id=test-client-id",
             "spring.security.oauth2.client.registration.google.client-secret=test-client-secret",
-            // Voice on (Ruling R17: on in tests). No LiveKit by default: tokens are signed locally and the removal
+            // No LiveKit by default: tokens are signed locally and the removal
             // on account delete fails fast against the closed port (counted, logged). VoiceLiveKitIT overrides the
             // URL with a real LiveKit container.
-            "loft.features.voice=true",
-            "loft.features.perform=true",
-            // M22 messages on in tests (ruling R4); MessageFeatureFlagIT turns it off.
-            "loft.features.messages=true",
-            "loft.features.studio-neon=true",
-            "loft.features.studio-events=true",
             "loft.voice.livekit.url=ws://127.0.0.1:9",
             "loft.voice.livekit.api-key=test-livekit-key",
             "loft.voice.livekit.api-secret=test-livekit-secret-for-integration-tests",

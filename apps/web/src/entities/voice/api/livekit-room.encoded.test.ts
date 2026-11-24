@@ -3,7 +3,6 @@ import { EngineEvent } from "livekit-client";
 import { beforeEach, expect, it, vi } from "vitest";
 import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
 
-import { clientEnv } from "@/shared/config/client-env";
 
 import { createEncodedAudioRegistry } from "../model/encoded-audio";
 import type { VoiceRoomEvents } from "../model/ports";
@@ -35,24 +34,7 @@ vi.mock("livekit-client", async (original) => {
 });
 const events = () => Object.fromEntries(["publicationsChanged", "trackSubscribed", "trackUnsubscribed", "participantLeft", "micChanged", "activeSpeakers", "reconnecting", "reconnected", "disconnected"].map((key) => [key, vi.fn()])) as unknown as VoiceRoomEvents;
 
-it("flag off preserves Room options and never touches RTP endpoints", async () => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: false });
-  const registry = createEncodedAudioRegistry();
-  const pipelines = registry.createScope();
-  vi.spyOn(registry, "createScope").mockReturnValue(pipelines);
-  const attach = vi.spyOn(pipelines, "attachSender");
-  const room = createLiveKitRoom(events(), {} as AudioContext, registry);
-  const sdkRoom = sdk.rooms.at(-1)!;
-  await room.connect("ws://test", "token");
-  expect(sdkRoom.options).not.toHaveProperty("rtcConfig");
-  expect(sdkRoom.connect).toHaveBeenCalledWith("ws://test", "token", { autoSubscribe: false });
-  sdkRoom.listeners.get("localTrackPublished")?.({ trackName: "voice", track: { sender: {} } });
-  expect(attach).not.toHaveBeenCalled();
-  room.disconnect();
-});
-
 it("flag on installs on publish/subscribe/reconnect, releases routes and disconnects pipelines", async () => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   const registry = createEncodedAudioRegistry();
   const pipelines = registry.createScope();
   vi.spyOn(registry, "createScope").mockReturnValue(pipelines);
@@ -89,7 +71,6 @@ it("flag on installs on publish/subscribe/reconnect, releases routes and disconn
 });
 
 it("stale room cleanup cannot stop replacement room pipelines or shared hooks", async () => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   vi.stubGlobal("RTCEncodedAudioFrame", class {
     data: ArrayBuffer;
     constructor(original: RTCEncodedAudioFrame) { this.data = original.data.slice(0); }
@@ -158,7 +139,6 @@ it("stale room cleanup cannot stop replacement room pipelines or shared hooks", 
 });
 
 it("publishes mono perform without DTX/RED and unpublishes exactly once without stopping caller's track", async () => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   const room = createLiveKitRoom(events(), {} as AudioContext);
   const track = { stop: vi.fn() } as unknown as MediaStreamTrack;
   const cleanup = await room.publishPerformTrack!(track);
@@ -170,7 +150,6 @@ it("publishes mono perform without DTX/RED and unpublishes exactly once without 
 });
 
 it("removes the ordinary microphone publication before publishing perform (one remote output per identity)", async () => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   const room = createLiveKitRoom(events(), {} as AudioContext);
   const local = sdk.rooms.at(-1)!.localParticipant;
   const microphone = {} as MediaStreamTrack;
@@ -182,7 +161,6 @@ it("removes the ordinary microphone publication before publishing perform (one r
 });
 
 it("awaits concurrent unpublish and permits retry after rejection", async () => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   const room = createLiveKitRoom(events(), {} as AudioContext);
   const local = sdk.rooms.at(-1)!.localParticipant;
   const cleanup = await room.publishPerformTrack!({} as MediaStreamTrack);
@@ -197,7 +175,6 @@ it("awaits concurrent unpublish and permits retry after rejection", async () => 
 });
 
 it.each(["RTCRtpSender", "RTCRtpReceiver"])("missing %s legacy API keeps ordinary voice connect free of the per-PC flag", async (api) => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   vi.stubGlobal(api, { prototype: {} });
   vi.stubGlobal("RTCRtpScriptTransform", function () {});
   const registry = createEncodedAudioRegistry();
@@ -218,7 +195,6 @@ it.each(["RTCRtpSender", "RTCRtpReceiver"])("missing %s legacy API keeps ordinar
 });
 
 it("missing decoder keeps pass-through on every receiver when the legacy PC flag is set", async () => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   vi.stubGlobal("AudioDecoder", undefined);
   const registry = createEncodedAudioRegistry();
   const pipelines = registry.createScope();
@@ -236,7 +212,6 @@ it("missing decoder keeps pass-through on every receiver when the legacy PC flag
 
 
 it("prepares standard audio receivers at the native track event before LiveKit subscription routing", () => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   vi.stubGlobal("RTCRtpReceiver", { prototype: {} });
   vi.stubGlobal("RTCRtpScriptTransform", class {});
   const registry = createEncodedAudioRegistry(), scope = registry.createScope();
@@ -261,7 +236,6 @@ it("prepares standard audio receivers at the native track event before LiveKit s
 });
 
  it("retires two transport generations on one engine and ignores a saved old callback", () => {
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   vi.stubGlobal("RTCRtpReceiver", { prototype: {} });
   vi.stubGlobal("RTCRtpScriptTransform", class {});
   const workers: { onerror?: () => void; terminate: ReturnType<typeof vi.fn> }[] = [];

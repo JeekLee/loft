@@ -72,8 +72,6 @@ docker() { return 1; }
 kill() { :; }
 storage_smoke() { echo "storage $1 ${2:-missing-mode}" >>"$smoke_calls"; }
 hall_playlist_smoke() { echo "hall $1" >>"$smoke_calls"; }
-# env flag parsing is production code, too.
-source "$here/../lib/server-flags.sh"
 # The smoke must probe storage in either mode.
 smoke test-tag 'test version'
 mode=rollback

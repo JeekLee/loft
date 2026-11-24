@@ -10,7 +10,7 @@ const VoiceContext = createContext<Voice | null>(null);
 /** Inert state for readers outside a voice session (feature flag off): mic off, nobody speaking. */
 const inertStore = createVoiceStore();
 
-/** Provides the voice session the composition root created (`null` when `features.voice` is off). */
+/** Provides the voice session the composition root created (`null` when voice is unavailable). */
 export function VoiceProvider({ voice, children }: { voice: Voice | null; children: ReactNode }) {
   return <VoiceContext.Provider value={voice}>{children}</VoiceContext.Provider>;
 }

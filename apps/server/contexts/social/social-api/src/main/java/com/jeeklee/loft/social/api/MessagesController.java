@@ -7,11 +7,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@ConditionalOnProperty(name = MessageFeature.PROPERTY, havingValue = "true")
 @RequiredArgsConstructor
 public class MessagesController implements MessagesApi {
     private final MessageService messages;

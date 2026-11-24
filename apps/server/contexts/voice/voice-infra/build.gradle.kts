@@ -7,7 +7,7 @@ dependencies {
     // Display names and the world id come from world's application layer (CONTEXT_MAP: voice -> world).
     implementation(project(":world:world-app"))
     implementation(libs.spring.context)
-    // @ConfigurationProperties and @ConditionalOnProperty (loft.features.voice).
+    // Required LiveKit @ConfigurationProperties binding.
     implementation(libs.spring.boot.autoconfigure)
     implementation(libs.livekit.server)
     implementation(libs.micrometer.core)

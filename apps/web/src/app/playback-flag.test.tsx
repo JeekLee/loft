@@ -7,12 +7,6 @@ import { type PlaybackSession, usePlayback } from "@/entities/playback";
 
 import { Providers } from "./providers";
 
-vi.mock("@/shared/config/features", () => ({
-  features: {
-    voice: false,
-  },
-}));
-
 afterEach(() => {
   cleanup();
   delete (window as { __loftPlayback?: unknown }).__loftPlayback;

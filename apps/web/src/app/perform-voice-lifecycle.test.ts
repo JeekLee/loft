@@ -8,7 +8,6 @@ import { createPerform } from "@/entities/perform";
 import type { PlaybackSession, PlaybackStoreState } from "@/entities/playback";
 import { createVoiceSession, type VoiceSessionOptions } from "@/entities/voice";
 import { createWorld } from "@/entities/world";
-import { clientEnv } from "@/shared/config/client-env";
 import { sharedAudio } from "@/shared/lib/audio";
 import { showToast } from "@/shared/ui/toast";
 
@@ -22,7 +21,6 @@ vi.mock("@/shared/lib/codec-delay", () => ({ opusDecoderAdjustment: async () => 
 const finalizers: (() => void)[] = [];
 beforeEach(() => {
   vi.useFakeTimers(); vi.mocked(showToast).mockClear();
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
 });
 afterEach(async () => { finalizers.splice(0).forEach((f) => f()); await vi.advanceTimersByTimeAsync(0); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const flush = () => vi.advanceTimersByTimeAsync(0);

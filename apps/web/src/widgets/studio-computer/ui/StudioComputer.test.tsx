@@ -4,17 +4,15 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { StudioKind } from "@loft/protocol";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { activeWindowStore, openComputer } from "@/features/game-shell";
 import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { StudioComputer } from "./StudioComputer";
-const flags = vi.hoisted(() => ({ studioEvents: false }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { cleanup(); flags.studioEvents = false; server.resetHandlers(); activeWindowStore.setState({ active: null }); });
+afterEach(() => { cleanup(); server.resetHandlers(); activeWindowStore.setState({ active: null }); });
 afterAll(() => server.close());
 function setup(owner = "self", kind = StudioKind.ALLOCATED, deleted = false, infoError = false) {
   const mock = createStudioMock({ self: { userId: owner, name: deleted ? null : "루나", tag: deleted ? null : "1234" }, studio: { name: "달빛", floor: 2, slot: 3 } });
@@ -31,7 +29,7 @@ function setup(owner = "self", kind = StudioKind.ALLOCATED, deleted = false, inf
 it("owner sees management with rename, lock, D and return confirmation", async () => {
   setup();
   expect(await screen.findByRole("dialog", { name: "작업실 관리" })).toBeTruthy();
-  expect(screen.getAllByRole("tab")).toHaveLength(8);
+  expect(screen.getAllByRole("tab")).toHaveLength(9);
   const name = await screen.findByLabelText(t("computer.renameLabel"));
   fireEvent.change(name, { target: { value: "새 이름" } });
   fireEvent.click(screen.getByRole("button", { name: t("studio.owner.rename.submit") }));
@@ -150,7 +148,7 @@ it("computer validates passwords and removes a saved secret from the mutation ca
 });
 
 it("events flag moves notices under 알리기 and adds live 새 while off keeps eight tabs", async () => {
-  flags.studioEvents = true;
+
   server.use(http.get("*/api/me/studio/gatherings", () => HttpResponse.json({ items: [{ id: "live", state: "LIVE", startsAt: "2026-11-19T12:00:00Z", endsAt: "2026-11-19T14:00:00Z" }], serverNow: "2026-11-19T13:00:00Z", nextChangeAt: null })));
   setup();
   expect(await screen.findByRole("tab", { name: "이벤트 새" })).toBeTruthy();

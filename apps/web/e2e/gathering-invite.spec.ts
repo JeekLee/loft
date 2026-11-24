@@ -131,9 +131,7 @@ for (const width of [1920, 412]) {
       if (state !== 'ended') await expect(page.locator('[data-message-thread]')).not.toContainText(base.title);
       await capture(page, `${state}-${width}`); expect(server.state.unexpected).toEqual([]);
     });
-    for (const redacted of [false, true]) test(`flag off text fallback (redacted=${redacted}) without detail fetch`, async ({ page }) => {
-      const server = backend(); if (redacted) server.state.messages[0]!.body = ''; await setup(page, server, 'flag=off'); await openCardText(page, redacted ? '이벤트 초대' : base.title); expect(server.state.calls).not.toContain('GET /api/gatherings/invite-event'); expect(server.state.unexpected).toEqual([]);
-    });
+
     for (const history of [false, true]) for (const outcome of ['scheduled', 'cancelled', 'takedown', '404'] as const) test(`held ${outcome} resolution preserves the last visible message (history=${history})`, async ({ page }) => {
       const { server } = await setup(page);
       const invite = server.state.messages[0]!;
@@ -213,4 +211,3 @@ for (const width of [1920, 412]) {
     });
   });
 }
-async function openCardText(page: Page, title: string) { await page.getByRole('button', { name: /^쪽지함 ·/ }).click(); await page.getByRole('button', { name: /새벽/ }).click(); await expect(page.locator('.message-bubble-text')).toHaveText(title); await expect(page.locator('[data-invite-state]')).toHaveCount(0); }

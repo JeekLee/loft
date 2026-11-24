@@ -4,21 +4,20 @@ import { availableInteraction, hitTarget } from './interaction';
 import { loadTestMap } from './testing/maps';
 const map = await loadTestMap('floor-template');
 const ctx = { occupied: new Set<string>(), seatedOn: null };
-it('places one non-colliding easel right of each 2F+ door, never on 1F or flag off', () => {
-  expect(easelPlacements(map, 1, true)).toEqual([]);
-  expect(easelPlacements(map, 2, false)).toEqual([]);
-  const placements = easelPlacements(map, 2, true);
+it('places one non-colliding easel right of each 2F+ door, never on 1F', () => {
+  expect(easelPlacements(map, 1)).toEqual([]);
+  const placements = easelPlacements(map, 2);
   expect(placements).toHaveLength(map.doors.filter(d => d.target.startsWith('studio:')).length);
   for (const p of placements) {
     const door = map.doors.find(d => d.slot === p.slot)!;
     expect(p.x).toBe(door.rect.x + door.rect.width + map.tile / 2);
     expect(p.y).toBe(door.rect.y);
   }
-  expect(withEasels(map, 2, true).collision).toBe(map.collision);
+  expect(withEasels(map, 2).collision).toBe(map.collision);
 });
 it('selects the nearest easel, keeps door E and resolves an equal distance in favour of the door', () => {
-  const decorated = withEasels(map, 2, true);
-  const p = easelPlacements(map, 2, true)[0]!;
+  const decorated = withEasels(map, 2);
+  const p = easelPlacements(map, 2)[0]!;
   const door = map.doors.find(d => d.slot === p.slot)!;
   expect(availableInteraction(decorated, { x: door.rect.x + door.rect.width / 2, y: door.rect.y + 8 }, ctx)).toEqual({ kind: 'door', target: door.target });
   expect(availableInteraction(decorated, { x: p.x, y: p.y + 8 }, ctx)).toEqual({ kind: 'easel', slot: p.slot });

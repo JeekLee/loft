@@ -17,15 +17,6 @@ server:
         secure: false
 
 loft:
-  features:
-    perform: true
-    # M22 messages (ruling R4).
-    messages: true
-    studio-neon: true
-
-    studio-events: true
-    # M3 voice and safety endpoints (ruling R17).
-    voice: true
   voice:
     livekit:
       # Placeholders until e2e:live starts a LiveKit container (M3 V9 sets LOFT_VOICE_LIVEKIT_*). Tokens are only

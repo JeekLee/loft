@@ -1,11 +1,9 @@
 import { create, NeonSign, ServerMessageSchema } from "@loft/protocol";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { worldMessages as m } from "@/shared/api/mocks";
 import { createWorld } from "./world";
 
-const flags = vi.hoisted(() => ({ studioNeon: true }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
-afterEach(() => { flags.studioNeon = true; });
+afterEach(() => {  });
 const neon = (seq: number, sign = NeonSign.LIVE, floorId = "1") => create(ServerMessageSchema, {
   seq: BigInt(seq), scope: { worldId: "loft", floorId },
   body: { case: "studioNeonChanged", value: { neon: { studioId: "public-1", sign } } },
@@ -47,12 +45,8 @@ it("clears signs on changing floor and ignores snapshots and pushes when disable
   world.receive(m.snapshot({ seq: 1, selfUserId: "me", floorId: "2", presences: [] }));
   expect(state().neons).toEqual({});
   world.dispose();
-  flags.studioNeon = false;
-  const off = setup();
-  off.world.receive(neon(6));
-  expect(off.state().seq).toBe(6n);
-  expect(off.state().neons).toEqual({});
-  off.world.dispose();
+
+
 });
 
 it("room snapshots clear floor signs even if a malformed room snapshot includes neons", () => {

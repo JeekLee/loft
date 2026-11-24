@@ -5,19 +5,15 @@ import com.jeeklee.loft.social.application.event.ConversationRead;
 import com.jeeklee.loft.social.application.event.MessageSent;
 import com.jeeklee.loft.social.application.event.MessagesForgotten;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * The message BC's events → MESSAGE_RECEIVED inbox items (M22 R15). Storage joins the send or read transaction
- * (BEFORE_COMMIT): a rolled-back send leaves no item, and {@code NotificationChanges} pushes once after commit. Only
- * while {@code loft.features.messages} is on (ruling R4: no message item can be created while off, not even by an
- * in-process send).
+ * (BEFORE_COMMIT): a rolled-back send leaves no item, and {@code NotificationChanges} pushes once after commit.
  */
 @Component
-@ConditionalOnProperty(name = "loft.features.messages", havingValue = "true")
 @RequiredArgsConstructor
 class MessageNotificationSource {
     private final MessageNotifications notifications;

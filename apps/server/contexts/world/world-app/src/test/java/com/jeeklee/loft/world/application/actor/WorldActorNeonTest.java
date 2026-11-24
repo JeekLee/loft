@@ -20,8 +20,7 @@ class WorldActorNeonTest extends WorldActorTestBase {
                 connections,
                 scheduler,
                 clock,
-                Runnable::run,
-                true);
+                Runnable::run);
         actor.start();
     }
 
@@ -72,16 +71,6 @@ class WorldActorNeonTest extends WorldActorTestBase {
         actor.tell(new WorldCommand.EnterStudio(
                 user(1), conn("hall"), "neon", com.jeeklee.loft.world.application.dto.EntryGrant.NONE));
         assertThat(freshSnapshot(1, "hall").studio()).isNotNull();
-        assertThat(freshSnapshot(1, "hall").neons()).isEmpty();
-    }
-
-    @Test
-    void disabledFlagLeavesSnapshotsEmptyAndEmitsNothing() {
-        actor.tell(new WorldCommand.LoadDirectory(List.of(publicStudio(1)), List.of(FLOOR_2)));
-        join(1, "hall");
-        outbox.clear();
-        actor.tell(new WorldCommand.SetStudioSign("public-1", NeonSign.LIVE));
-        assertThat(outbox.broadcasts()).isEmpty();
         assertThat(freshSnapshot(1, "hall").neons()).isEmpty();
     }
 }

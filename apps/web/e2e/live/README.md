@@ -27,8 +27,8 @@ A plain run tests what production ships, with no external service:
 
 | what | default | where |
 |---|---|---|
-| voice | on (`VITE_FEATURE_VOICE=true`, `e2e` profile turns the server flag on) | `playwright.live.config.ts` |
-| perform | on (`VITE_FEATURE_PERFORM=true`; production since M20b). `perform.spec.ts` and `perform-ending.spec.ts` always run | `playwright.live.config.ts` |
+| voice | always on (`e2e` supplies LiveKit settings) | `playwright.live.config.ts` |
+| perform | always on (ADR-0042). `perform.spec.ts` and `perform-ending.spec.ts` always run | `playwright.live.config.ts` |
 | SoundCloud lookups | the in-process fake provider (`soundcloud-provider.ts`): oEmbed and one `on.soundcloud.com` short link, wired through the server's own `loft.playback.soundcloud.*` transport overrides, so the server code path is the production one. `library.spec.ts` runs; `queue-library`/`library-save` save the fake's fixture track | `support/live-env.ts` |
 | browser GPU | none: Chromium renders WebGL with SwiftShader; the Firefox that perform.spec launches itself runs Mesa llvmpipe (`SOFTWARE_GL_ENV`) with a test-env CPU budget: `LP_NUM_THREADS=2` and `layout.frame_rate=30` (perform audio does not run on rAF, so what is asserted is unchanged; `firefoxLaunchOptions`). On this host a GPU-memory shortage (unified memory shared with other workloads) killed a GPU-using Firefox mid-test (L1, ruling T16) | `support/live-env.ts` |
 | SoundCloud widget | stubbed in the page (`mockSoundCloud`, `w.soundcloud.com` routed) | the specs |

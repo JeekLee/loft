@@ -55,8 +55,6 @@ esac
 
 root="$(git rev-parse --show-toplevel)" || die "not inside a git repository"
 cd "$root"
-# shellcheck source=SCRIPTDIR/lib/server-flags.sh
-. infra/scripts/lib/server-flags.sh
 # shellcheck source=SCRIPTDIR/lib/playback-smoke.sh
 . infra/scripts/lib/playback-smoke.sh
 
@@ -168,15 +166,6 @@ wait_stack_healthy() {
   fi
 }
 
-# Report launched flags, neon and storage kind; unreadable env warns, enforced flags off/invalid fail.
-# Rollback tolerates absent perform (pre-M6), messages (pre-M22) and events/neon (pre-M23) entries.
-server_flags() {
-  local id status=0
-  id="$(remote "$compose ${profiles[*]} ps -q server" 2>/dev/null)" || id=""
-  server_flags_report "$host" "$id" "$mode" || status=$?
-  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_VOICE, LOFT_FEATURES_PERFORM, LOFT_FEATURES_MESSAGES and LOFT_FEATURES_STUDIO_EVENTS must be true in the container (check $remote_dir/.env.prod)"
-}
-
 # smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
 # when the tunnel is armed.
 smoke() {
@@ -239,7 +228,7 @@ for svc in server web; do
   running="\$running \$svc=\${img:-none}"
 done
 echo "running:\$running"
-# The running server's shipped flags (neon is an independent kill switch).
+# Retained rollback-image launch variables, reported for diagnostics only.
 id="\$($compose ps -q server 2>/dev/null | head -n 1)"
 flags="\$( [ -z "\$id" ] || docker inspect --format '{{json .Config.Env}}' "\$id" 2>/dev/null \
   | grep -o '"LOFT_FEATURES_[A-Z_]*=[^"]*"' | tr -d '"' | sort | paste -sd ' ' -)"
@@ -292,7 +281,6 @@ if [ "$mode" = rollback ]; then
   remote "set -e; umask 077; f=$remote_dir/.env.prod; { grep -v '^LOFT_IMAGE_TAG=' \$f; echo LOFT_IMAGE_TAG=$rollback_tag; } >\$f.tmp && chmod 0600 \$f.tmp && mv -f \$f.tmp \$f"
   up_stack
   wait_stack_healthy
-  server_flags
   smoke "$rollback_tag" "rolled-back $rollback_tag"
   report
   note "rolled back to $rollback_tag. The next normal deploy runs main's SHA again."
@@ -337,16 +325,10 @@ creds="$(env_value LOFT_CLOUDFLARED_CREDENTIALS)"
 for key in LOFT_GOOGLE_CLIENT_ID LOFT_GOOGLE_CLIENT_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (Google OAuth client; see infra/.env.prod.example)"
 done
-# M3 voice (Ruling R17, on since M3 shipped, R24). The LiveKit pair is required: the flag comes from compose.prod.yml's
-# default (true), not from this file, and a server with voice on refuses to start without it. Prod has both keys since M7 (the
-# `livekit` service uses them too). Names only, never values.
+# LiveKit settings are required unconditionally (ADR-0042); the LiveKit service shares this key pair.
+# Names only, never values.
 for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
-  [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (LiveKit key pair; the server needs it once voice is on)"
-done
-# Voice/perform/messages/events must match the web image's build-time gates; unset uses compose's true default.
-for key in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM LOFT_FEATURES_MESSAGES LOFT_FEATURES_STUDIO_EVENTS; do
-  [ "$(env_flag_state "$(env_value "$key")")" = on ] \
-    || die "$key in $env_file must be true or unset (the web image has it on at build time; turning it off needs a code change: apps/web/Dockerfile and compose.prod.yml)"
+  [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (LiveKit key pair; the server requires it at startup)"
 done
 # Uploads must go to the OCI bucket in production: `local`
 # would keep them in the server container's tmp dir (lost on every deploy), so only `oci` or unset (compose default oci).
@@ -472,7 +454,6 @@ EOF
 read_markers
 up_stack
 wait_stack_healthy
-server_flags
 smoke "$commit" "the new version"
 
 # --- Report ---

@@ -1,6 +1,5 @@
 import { gatheringApi, gatheringKeys } from "@/entities/gathering";
 import { GatheringManagement } from "@/features/manage-gathering";
-import { features } from "@/shared/config/features";
 import { AnnouncementManagement } from "@/features/studio-announcement-management";
 import { Modal } from "@/shared/ui/modal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,7 +28,7 @@ export function StudiosTab() {
   const query = useQuery(studiosQuery());
   const [flash, setFlash] = useFlash();
   const [revoking, setRevoking] = useState<AdminStudio | null>(null);
-  const counts = useQuery({ queryKey: gatheringKeys.counts, queryFn: ({ signal }) => gatheringApi.counts(signal), enabled: features.studioEvents });
+  const counts = useQuery({ queryKey: gatheringKeys.counts, queryFn: ({ signal }) => gatheringApi.counts(signal), enabled: true });
   const [gatherings, setGatherings] = useState<AdminStudio | null>(null);
   const [announcements, setAnnouncements] = useState<AdminStudio | null>(null);
   const allocated = query.data?.filter((studio) => studio.kind === "ALLOCATED");
@@ -87,7 +86,7 @@ export function StudiosTab() {
                 </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
-                  {features.studioEvents && (counts.data?.[studio.id] ?? 0) > 0 ? <button type="button" className="min-h-11 px-3 text-sm text-primary underline" onClick={() => setGatherings(studio)}>{t("gathering.link", { count: counts.data?.[studio.id] })}</button> : null}
+                  {(counts.data?.[studio.id] ?? 0) > 0 ? <button type="button" className="min-h-11 px-3 text-sm text-primary underline" onClick={() => setGatherings(studio)}>{t("gathering.link", { count: counts.data?.[studio.id] })}</button> : null}
                   {studio.announcementCount > 0 ? <button type="button" className="min-h-11 px-3 text-sm text-primary underline" onClick={() => setAnnouncements(studio)}>{t("studioAnnouncement.link", { count: studio.announcementCount })}</button> : null}
                   <DoorPhotoRemoval studioId={studio.id} name={studio.name} version={studio.doorPhotoVersion} short />
                   <button
@@ -107,7 +106,7 @@ export function StudiosTab() {
           </ul>
         )}
       </ListState>
-      {gatherings && features.studioEvents ? <Modal closeInHeader title={t("gathering.moderationTitle", { name: gatherings.name })} onClose={() => setGatherings(null)}><GatheringManagement studioId={gatherings.id} /></Modal> : null}
+      {gatherings ? <Modal closeInHeader title={t("gathering.moderationTitle", { name: gatherings.name })} onClose={() => setGatherings(null)}><GatheringManagement studioId={gatherings.id} /></Modal> : null}
       {announcements ? <Modal closeInHeader title={t("studioAnnouncement.moderationTitle", { name: announcements.name })} onClose={() => setAnnouncements(null)}><AnnouncementManagement studioId={announcements.id} mode={ANNOUNCEMENT_MODE} /></Modal> : null}
       {revoking !== null ? (
         <ReasonDialog

@@ -43,14 +43,6 @@ class ArchitectureTest {
     }
 
     @Test
-    void serviceStereotypeExceptionsAreRegistered() throws IOException {
-        String register = Files.readString(CONTEXT_MAP.resolveSibling("ARCHITECTURE_EXCEPTIONS.md"));
-        for (String exception : ArchitectureRules.SERVICE_STEREOTYPE_EXCEPTIONS) {
-            assertThat(register).contains(exception);
-        }
-    }
-
-    @Test
     void importsProductionClassesButNotTestFixtures() {
         // Every rule allows an empty "should", so an import that silently finds nothing would pass everything.
         assertThat(PRODUCTION_CLASSES.contain("com.jeeklee.loft.api.LoftApplication"))

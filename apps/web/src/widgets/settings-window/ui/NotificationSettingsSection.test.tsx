@@ -3,11 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createNotificationMock } from "@/shared/api/mocks";
 import { NotificationSettingsSection } from "./NotificationSettingsSection";
-const flags = vi.hoisted(() => ({ features: { voice: true, perform: true, messages: true } }));
-vi.mock("@/shared/config/features", () => flags);
 const server = setupServer();
 type Receive = "EVERYONE" | "FRIENDS" | "NOBODY";
 /**
@@ -36,7 +34,7 @@ function messageSettings(initial: Receive = "EVERYONE", { put, get, reload }: { 
 }
 const deferred = () => { let release!: () => void; const promise = new Promise<void>(resolve => { release = resolve; }); return { promise, release }; };
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { cleanup(); server.resetHandlers(); Object.assign(flags.features, { perform: true, messages: true }); });
+afterEach(() => { cleanup(); server.resetHandlers(); });
 afterAll(() => server.close());
 const mount = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -158,10 +156,7 @@ describe("쪽지 받기 (M22 R20b)", () => {
 
   it.each([
     [true, true, true, true],
-    [true, false, true, false],
-    [false, true, false, true],
-  ])("perform %s × messages %s: perform switch %s, 쪽지 받기 %s", async (perform, messages, showsSwitch, showsRadios) => {
-    Object.assign(flags.features, { perform, messages });
+  ])("perform %s × messages %s: perform switch %s, 쪽지 받기 %s", async (_perform, _messages, showsSwitch, showsRadios) => {
     server.use(...createNotificationMock().handlers);
     messageSettings();
     mount();

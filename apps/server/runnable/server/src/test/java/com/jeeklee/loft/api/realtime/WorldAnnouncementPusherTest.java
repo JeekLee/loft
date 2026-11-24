@@ -3,7 +3,6 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
@@ -21,11 +20,10 @@ class WorldAnnouncementPusherTest {
         Instant now = Instant.parse("2026-11-19T12:00:00Z");
         final WorldAnnouncementPusher pusher;
 
-        Context(boolean enabled) {
+        Context() {
             when(world.outbound()).thenReturn(outbound);
             when(clock.instant()).thenAnswer(invocation -> now);
-            pusher = new WorldAnnouncementPusher(
-                    world, new FeatureProperties(false, false, false, false, enabled), clock);
+            pusher = new WorldAnnouncementPusher(world, clock);
         }
 
         void changed(String id) {
@@ -47,7 +45,7 @@ class WorldAnnouncementPusherTest {
 
     @Test
     void mutationBurstsDeduplicateAndSendAtMostOncePerSecond() {
-        var context = new Context(true);
+        var context = new Context();
         for (int i = 0; i < 100; i++) context.changed("room");
         verifyNoInteractions(context.outbound);
         context.pusher.flush();
@@ -67,7 +65,7 @@ class WorldAnnouncementPusherTest {
 
     @Test
     void manyStudiosAndBulkTakedownsProduceOneGlobalBatch() {
-        var context = new Context(true);
+        var context = new Context();
         var ids = new ArrayList<String>();
         for (int i = 0; i < 100; i++) {
             String id = "room-" + i;
@@ -87,7 +85,7 @@ class WorldAnnouncementPusherTest {
 
     @Test
     void changesDuringFlushSurviveForTheNextWindow() {
-        var context = new Context(true);
+        var context = new Context();
         var sends = new AtomicInteger();
         doAnswer(invocation -> {
                     if (sends.getAndIncrement() == 0) {
@@ -110,15 +108,5 @@ class WorldAnnouncementPusherTest {
                 .containsExactly("room");
         assertThat(messages.getLast().getStudioAnnouncementsChanged().getStudioIdsList())
                 .containsExactly("room", "later");
-    }
-
-    @Test
-    void flagOffNeverCollectsOrQueuesHints() {
-        var context = new Context(false);
-        for (int i = 0; i < 100; i++) context.changed("room-" + i);
-        context.pusher.flush();
-        context.now = context.now.plusSeconds(1);
-        context.pusher.flush();
-        verifyNoInteractions(context.world, context.outbound);
     }
 }

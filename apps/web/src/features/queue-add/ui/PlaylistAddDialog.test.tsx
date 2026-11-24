@@ -9,8 +9,6 @@ import { createLibraryMock, createStudioPlaylistMock } from "@/shared/api/mocks"
 import { playlistQueryKey } from "@/shared/api/playback";
 import { t } from "@/shared/lib/i18n";
 import { PlaylistAddDialog } from "./PlaylistAddDialog";
-const flags = vi.hoisted(() => ({ perform: true }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 const STUDIO = "public-1";
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));

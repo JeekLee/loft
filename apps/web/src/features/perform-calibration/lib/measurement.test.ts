@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SharedAudio } from "@/shared/lib/audio";
-import { createCalibrationMeasurement, installCalibrationDebugHook } from "./measurement";
+import { createCalibrationMeasurement } from "./measurement";
 
 const node = () => ({ connect: vi.fn(), disconnect: vi.fn() });
 function setup(addModule: () => Promise<void> = vi.fn(async () => { throw new Error("worklet load failed"); })) {
@@ -47,11 +47,5 @@ describe("calibration input lifecycle", () => {
     const { audio, getUserMedia } = setup();
     await expect(createCalibrationMeasurement({ outputDeviceId: "other" }, audio).measure(new AbortController().signal)).rejects.toThrow("Output device changed");
     expect(getUserMedia).not.toHaveBeenCalled();
-  });
-  it("installs no debug hook while perform is off", () => {
-    vi.stubEnv("VITE_FEATURE_PERFORM", "false");
-    const remove = installCalibrationDebugHook();
-    expect("__loftCalibration" in globalThis).toBe(false);
-    remove();
   });
 });

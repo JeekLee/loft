@@ -18,7 +18,7 @@ public class NotificationAccountDeletion {
      * The deleted user's own inbox and preferences go. Items about them in other inboxes stay and render neutral
      * (no name, no action), but message items lose their preview (M22 R30) and are pushed to their recipients. The
      * message BC's {@code MessagesForgotten} does the same under its locks (R32, closes the in-flight-send window); this
-     * idempotent pass is the fallback for the messages flag off (no consumer) and a message cleanup that gave up.
+     * idempotent pass is the fallback for a message cleanup that gave up.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void delete(UUID user) {

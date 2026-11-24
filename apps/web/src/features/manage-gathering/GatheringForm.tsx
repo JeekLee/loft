@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useId, useRef, useState, type FormEvent, type CSSProperties } from 'react';
 import { deriveGatheringState, gatheringKindKeys, kstParts, systemNow, type Gathering, type GatheringFormValue, type gatheringManagementApi } from '@/entities/gathering';
-import { features } from '@/shared/config/features';
 import { useTranslation } from '@/shared/lib/i18n';
 import { buttonClass } from '@/shared/ui/button';
 import { Modal } from '@/shared/ui/modal';
@@ -20,7 +19,7 @@ export function GatheringForm({ item, items = [], friendCount, admin = false, ap
   const [clientId] = useState(() => crypto.randomUUID());
   const [value, setValue] = useState<GatheringFormValue>(() => ({ title: item?.title ?? '', kind: item?.kind ?? 'PERFORMANCE', description: item?.description ?? '', date: kstParts(item?.startsAt ?? now()).slice(0, 10), start: item ? kstParts(item.startsAt).slice(11, 16) : '', end: item ? kstParts(item.scheduledEndsAt).slice(11, 16) : '', notifyFriends: false }));
   const [touched, setTouched] = useState(false);
-  const save = useMutation({ mutationFn: async () => { if (item) await api.edit(item.id, { ...normalizeGathering(value), version: item.version }); else await api.create({ ...normalizeGathering(value), notifyFriends: !admin && features.messages && friendCount > 0 && value.notifyFriends, clientId }); }, onSuccess: onSaved, onError: onStale });
+  const save = useMutation({ mutationFn: async () => { if (item) await api.edit(item.id, { ...normalizeGathering(value), version: item.version }); else await api.create({ ...normalizeGathering(value), notifyFriends: !admin && friendCount > 0 && value.notifyFriends, clientId }); }, onSuccess: onSaved, onError: onStale });
   const currentNow = now();
   const currentItem = item ? { ...item, state: deriveGatheringState(item, currentNow) } : null;
   const validation = validateGathering(value, currentNow, currentItem, items);
@@ -56,7 +55,7 @@ export function GatheringForm({ item, items = [], friendCount, admin = false, ap
         </div>
         <p className="text-xs leading-relaxed text-text-muted">{t('gathering.scheduleHint')}</p>
       </fieldset>
-      {!item && !admin && features.messages ? <label className="flex min-h-11 items-start gap-3 border-t border-border pt-4 text-sm">
+      {!item && !admin ? <label className="flex min-h-11 items-start gap-3 border-t border-border pt-4 text-sm">
         <input type="checkbox" checked={!!value.notifyFriends} disabled={save.isPending || friendCount === 0} onChange={event => setValue({ ...value, notifyFriends: event.target.checked })} aria-describedby={`${id}-notify-hint`} className="size-5 shrink-0 accent-primary" />
         <span>{t('gathering.notify')}<span id={`${id}-notify-hint`} className="mt-1 block text-xs leading-relaxed text-text-muted">{t(friendCount === 0 ? 'gathering.noFriends' : 'gathering.notifyHint', { count: friendCount })}</span></span>
       </label> : null}

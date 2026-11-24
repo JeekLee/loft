@@ -11,9 +11,6 @@ import { StudioComputer } from "@/widgets/studio-computer";
 import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import palette from "../../../../public/assets/art/palette.json";
-vi.mock("@/shared/config/features", () => ({
-  features: { },
-}));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
@@ -76,9 +73,9 @@ function setup({ regulars = 0, guests = true } = {}) {
 async function tab(name: string) {
   fireEvent.click(screen.getByRole("tab", { name }));
 }
-it("has all eight tabs and saves plate and code-point-counted intro", async () => {
+it("has all nine tabs and saves plate and code-point-counted intro", async () => {
   const { mock } = setup();
-  expect(screen.getAllByRole("tab")).toHaveLength(8);
+  expect(screen.getAllByRole("tab")).toHaveLength(9);
   expect(screen.queryByRole("tab", { name: t("management.tabs.announcements") })).not.toBeNull();
   await tab(t("management.tabs.door"));
   fireEvent.click(await screen.findByRole("radio", { name: /하늘/u }));

@@ -154,7 +154,7 @@ LiveKit 로그의 WARN 은 `error reading data channel` 만(구독자 수 × 5 �
 
 ## M6 perform + 재생 동시 부하
 
-명령: `LOFT_PERFORM_LOAD=true VITE_FEATURE_PERFORM=true corepack pnpm e2e:live perform-load.spec.ts`. 기존 live harness 의 임시 PostgreSQL·로컬 LiveKit·실제 서버와 Chromium 을 사용하고 끝나면 컨테이너를 지운다. 이 opt-in 실행만 서버를 dev,e2e 프로필로 띄워 기존 부하 도구와 같은 로컬 metrics 를 노출한다(127.0.0.1 바인딩). 일반 live 는 e2e 프로필을 유지한다. 일반 `e2e:live` 에서는 이 3분 시나리오를 명시적으로 건너뛴다.
+명령: `LOFT_PERFORM_LOAD=true corepack pnpm e2e:live perform-load.spec.ts`. 기존 live harness 의 임시 PostgreSQL·로컬 LiveKit·실제 서버와 Chromium 을 사용하고 끝나면 컨테이너를 지운다. 이 opt-in 실행만 서버를 dev,e2e 프로필로 띄워 기존 부하 도구와 같은 로컬 metrics 를 노출한다(127.0.0.1 바인딩). 일반 live 는 e2e 프로필을 유지한다. 일반 `e2e:live` 에서는 이 3분 시나리오를 명시적으로 건너뛴다.
 
 R26 에 따라 작업실 4개×8 봇 + 1층 홀10 봇(기존 M5 부하 42명)을 그대로 두고, **다섯 번째 전용 작업실에 실제 공연자/청중 브라우저 2개**를 둔다(합계44명). 각 일반 작업실 큐는 사람당 15초 mp3 두 곡, 홀은 반복 플레이리스트다. 공연자는 실제 정밀 mp3 반주 anchor 에 맞춘 합성 비프를 송출하고 청중 최종 master 믹스를 180초 동안 녹음한다.
 

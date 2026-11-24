@@ -1,7 +1,6 @@
 import { useId, useMemo, useState, useSyncExternalStore } from "react";
 
 import { useWorldState, type WorldPerson } from "@/entities/world";
-import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 
 import { RelationChip } from "./PersonActions";
@@ -12,7 +11,7 @@ import { BlockedBadge, MutedMark, PersonMic } from "./PersonVoice";
  * Right panel outside a studio (spec §8 B안, user decisions): only the 사람 tab — no chat tab, no chat
  * history (speech bubbles only). People on the same floor by name only; the `#tag` shows on hover,
  * keyboard focus or a tap (nothing essential is hover-only). Selects `people`, never `positions`, so
- * movement doesn't re-render it. With voice on (M3 V7, `VITE_FEATURE_VOICE`) each row also shows the mic
+ * movement doesn't re-render it. Each row also shows the mic
  * (꺼짐 / 켜짐 / 말하는 중), "차단됨" for someone I block, and — except on my own row — the `⋯` menu.
  */
 export function PeoplePanel() {
@@ -132,11 +131,11 @@ function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
 
   return (
     <div className="flex items-center gap-1">
-      {features.voice ? <PersonMic userId={person.userId} /> : null}
+      {<PersonMic userId={person.userId} />}
       <div className="min-w-0 flex-1">{nameButton}</div>
       {self ? null : (
         <>
-          {features.voice ? <><MutedMark userId={person.userId} /><BlockedBadge userId={person.userId} /></> : null}
+          {<><MutedMark userId={person.userId} /><BlockedBadge userId={person.userId} /></>}
           <PersonMenu person={person} />
         </>
       )}

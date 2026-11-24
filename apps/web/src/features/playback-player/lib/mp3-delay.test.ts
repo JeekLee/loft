@@ -7,8 +7,7 @@ vi.mock("./mp3-frames", () => ({ splitMp3: () => [{ data: new Uint8Array([1]) }]
 const response = () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) });
 beforeEach(async () => {
   vi.resetModules();
-  const { clientEnv } = await import("@/shared/config/client-env");
-  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
+  await import("@/shared/config/client-env");
   vi.stubGlobal("AudioDecoder", function () {});
   vi.mocked(measureDecoderOffset).mockReset().mockResolvedValue(1105);
 });

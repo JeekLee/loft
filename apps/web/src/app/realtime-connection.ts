@@ -11,7 +11,6 @@ import type { Voice } from "@/entities/voice";
 import { bindWorldSession, type World } from "@/entities/world";
 import { createSocketClient, type SocketClient } from "@/shared/api/realtime";
 import { clientEnv } from "@/shared/config/client-env";
-import { features } from "@/shared/config/features";
 
 import { bindNotificationsSession } from "./notifications-binding";
 import { bindFriendsSession } from "./friends-binding";
@@ -39,7 +38,7 @@ const createDefaultClient: CreateRealtimeClient = () =>
  * re-checked, the client stays stopped and the connection store offers `useHere()`, which resumes it.
  * The `world` is bound to each client: JoinWorld on every open (re-join + Snapshot after a reconnect), reset
  * when the client stops. Notification changes refresh the viewer's studio query.
- * The `voice` session (M3, `null` when `features.voice` is off) follows the world: it starts on the join, fails
+ * The `voice` session (M3, `null` when voice is unavailable) follows the world: it starts on the join, fails
  * closed while the socket is down, and leaves on a 4409 takeover and whenever this effect tears down (logout,
  * account deleted, any 401, unmount) — `bindVoiceSession`.
  * The `playback` engine (M5) follows the world's place and takes
@@ -61,12 +60,12 @@ export function useRealtimeConnection(
     if (!active || createClient === null) return;
     const client = createClient();
     const unbind = bindConnectionStore(client);
-    const unbindEasel = features.studioEvents ? bindEaselSession(queryClient, client) : () => {};
-    const unbindGatherings = features.studioEvents ? bindGatheringsSession(queryClient, client) : () => {};
+    const unbindEasel = bindEaselSession(queryClient, client);
+    const unbindGatherings = bindGatheringsSession(queryClient, client);
     const unbindFriends = bindFriendsSession(queryClient, client);
     const unbindNotifications = bindNotificationsSession(queryClient, client);
     // M22 R4: no message cache work at all with the flag off.
-    const unbindMessages = features.messages ? bindMessagesSession(queryClient, client) : () => {};
+    const unbindMessages = bindMessagesSession(queryClient, client);
     const unbindWorld = world ? bindWorldSession(world, client) : () => {};
     // After the world binding: voice reads the world state the Snapshot just produced.
     const unbindVoice = world && voice ? bindVoiceSession(voice, world, client) : () => {};

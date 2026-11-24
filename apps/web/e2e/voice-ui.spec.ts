@@ -7,7 +7,7 @@ import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 import { fakeWorld, gotoWorld } from "./support";
 
-// Hermetic (no server), M3 V7: with VITE_FEATURE_VOICE on (dev server), at phone width (390×844, user decision
+// Hermetic (no server), M3 V7: with the launched voice UI (dev server), at phone width (390×844, user decision
 // msg_7f62e830f4f5) the mic button sits next to the emote bar and the people drawer's ⋯ menu opens, both
 // touch-sized and without horizontal overflow. No LiveKit here: the token endpoint answers 404 (voice
 // unavailable), which is one of the mic button's states.

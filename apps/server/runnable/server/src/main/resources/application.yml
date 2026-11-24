@@ -104,20 +104,6 @@ springdoc:
   writer-with-order-by-keys: true
 
 loft:
-  features:
-    # LiveKit-dependent switches: a bare jar starts without LiveKit configuration.
-    perform: ${LOFT_FEATURES_PERFORM:false}
-    # M3 voice and safety (ruling R17). Gates /api/me/blocks/**, /api/reports, /api/admin/reports and /api/voice/token
-    # (404 while off) and every LiveKit call. HTTP rate limits are not gated. The default stays false so a bare jar
-    # without LiveKit settings starts (ruling R24); production turns it on through compose.prod.yml
-    # (${LOFT_FEATURES_VOICE:-true}, matching the web image's VITE_FEATURE_VOICE=true), dev and e2e through their profiles.
-    voice: ${LOFT_FEATURES_VOICE:false}
-    # M22 messages (ruling R4): every message endpoint (404 while off) and every MessagesChanged push. Dark until the
-    # LAUNCH commit; dev and e2e turn it on through their profiles.
-    messages: ${LOFT_FEATURES_MESSAGES:false}
-    studio-neon: ${LOFT_FEATURES_STUDIO_NEON:false}
-
-    studio-events: ${LOFT_FEATURES_STUDIO_EVENTS:false}
   playback:
     soundcloud:
       oembed-url: https://soundcloud.com/oembed
@@ -162,7 +148,7 @@ loft:
     mailbox-capacity: 10000
   voice:
     livekit:
-      # Read and checked only when loft.features.voice=true (then a missing value stops the startup). Never commit or
+      # Required and checked in every profile; a missing value stops startup. Never commit or
       # print the key and secret; production values live in infra/.env.prod.
       # url: what browsers connect to (wss://lk.loft.jeeklee.com); returned with each token, not built into the web.
       url: ${LOFT_VOICE_LIVEKIT_URL:}

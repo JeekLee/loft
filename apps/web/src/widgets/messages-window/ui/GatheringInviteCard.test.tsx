@@ -7,7 +7,6 @@ import { gatheringApi, gatheringKeys, refreshGatherings, type Gathering, type Ga
 import { createWorld, WorldProvider } from '@/entities/world';
 import { activeWindowStore } from '@/features/game-shell';
 import { ApiError } from '@/shared/api/http';
-import { features } from '@/shared/config/features';
 import { GatheringInviteCard } from './GatheringInviteCard';
 const BODY = '보낼 때 제목';
 const NOW = Date.parse('2026-11-19T12:30:00Z');
@@ -22,7 +21,7 @@ function setup(value: GatheringDetail | Promise<GatheringDetail> = item, body = 
   return { ...view, load, visit, wrapper };
 }
 beforeEach(() => { client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }); vi.spyOn(Date, 'now').mockReturnValue(NOW); useConnectionStore.setState({ clockOffsetMs: 0 }); activeWindowStore.setState({ active: null }); });
-afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); vi.useRealTimers(); Object.assign(features, { studioEvents: true }); });
+afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
 it('scheduled: renders current detail, kind, place and opens board focused on the event', async () => {
   setup(); await screen.findByText(item.title); expect(screen.getByText(/3층 2번/).textContent).toContain('비밀 작업실'); expect(screen.getByText(item.description)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '이벤트 보기 ›' })); expect(activeWindowStore.getState().active).toEqual({ kind: 'board', tab: 'gatherings', focusGatheringId: 'g1' });

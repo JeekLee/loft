@@ -1,6 +1,5 @@
 import { usePerform, usePerformState } from "@/entities/perform";
 import { useWorldState } from "@/entities/world";
-import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 
 export function PerformTalkback() {
@@ -9,7 +8,7 @@ export function PerformTalkback() {
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);
   const people = useWorldState((s) => s.people);
-  if (!features.perform || !stage || stage.performerUserId !== self) return null;
+  if (!stage || stage.performerUserId !== self) return null;
   return (
     <section aria-label={t("perform.talkback.region")} className="rounded-lg bg-bg p-3 text-center">
       <label className="flex min-h-10 items-center justify-center gap-2 text-sm text-text">
@@ -41,7 +40,7 @@ export function PerformTurnNotice() {
   const { t } = useTranslation();
   const perform = usePerform();
   const item = usePerformState((s) => s.turnItemId);
-  if (!features.perform || !item) return null;
+  if (!item) return null;
   return (
     <div
       role="status"

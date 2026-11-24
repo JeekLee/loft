@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import { usePerform, usePerformState } from "@/entities/perform";
 import { useVoice } from "@/entities/voice";
 import { useWorldState } from "@/entities/world";
-import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { SpeechIcon } from "@/shared/ui/icons";
@@ -32,7 +31,7 @@ export function TalkbackButton({ compact = false, labelled = false }: { compact?
   const self = useWorldState((s) => s.selfUserId);
   const voice = useVoice();
   const inStudio = useWorldState((s) => s.studio !== null);
-  if (!features.perform || !perform || !voice || !inStudio || stage?.performerUserId === self) return null;
+  if (!perform || !voice || !inStudio || stage?.performerUserId === self) return null;
   return <HoldButton compact={compact} labelled={labelled} key={stage?.itemId ?? "idle"} enabled={stage?.talkbackEnabled ?? false} hasStage={stage !== null} perform={perform} voice={voice} />;
 }
 

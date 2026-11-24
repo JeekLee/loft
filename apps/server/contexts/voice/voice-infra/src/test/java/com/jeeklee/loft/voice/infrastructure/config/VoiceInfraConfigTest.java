@@ -11,36 +11,26 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-/** The flag decides everything (Ruling R17): off = no voice bean and no LiveKit settings needed. */
+/** LiveKit settings are required; the service is registered unconditionally. */
 class VoiceInfraConfigTest {
 
     final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(VoiceInfraConfig.class)
+            .withUserConfiguration(VoiceInfraConfig.class, VoiceService.class)
             .withBean(Clock.class, Clock::systemUTC)
             .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
             .withBean(ParticipantProfiles.class, () -> participant -> Optional.empty());
 
     @Test
-    void offByDefaultWithoutAnyLiveKitSetting() {
+    void withoutLiveKitSettingsStopsTheStartupNamingTheProperty() {
         runner.run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context).doesNotHaveBean(VoiceService.class);
-            assertThat(context).doesNotHaveBean(LiveKitProperties.class);
-        });
-    }
-
-    @Test
-    void onWithoutLiveKitSettingsStopsTheStartupNamingTheProperty() {
-        runner.withPropertyValues("loft.features.voice=true").run(context -> {
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("loft.voice.livekit.url");
         });
     }
 
     @Test
-    void onWithSettingsHasTheVoiceUseCase() {
+    void withSettingsHasTheVoiceUseCase() {
         runner.withPropertyValues(
-                        "loft.features.voice=true",
                         "loft.voice.livekit.url=wss://lk.example.test",
                         "loft.voice.livekit.api-key=k",
                         "loft.voice.livekit.api-secret=s")

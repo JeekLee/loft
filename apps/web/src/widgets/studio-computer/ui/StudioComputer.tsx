@@ -1,6 +1,5 @@
 import { GatheringManagement } from "@/features/manage-gathering";
 import { gatheringKeys, gatheringManagementApi, useGatheringQuery, deriveGatheringState, systemNow } from "@/entities/gathering";
-import { features } from "@/shared/config/features";
 import { AnnouncementManagement } from "@/features/studio-announcement-management";
 import { StudioPlaylistEditor, StudioPlaylistPreview } from "@/features/studio-playlist";
 import { PlaylistAddDialog } from "@/features/queue-add";
@@ -29,7 +28,7 @@ export function StudioComputer() {
   const { t } = useTranslation();
   const gatherings = useGatheringQuery(gatheringKeys.owner, signal => gatheringManagementApi().list(signal), state.open && studio?.kind === StudioKind.ALLOCATED && studio.ownerUserId === self);
   const live = gatherings.data?.items.some(item => deriveGatheringState(item, systemNow(), gatherings.data?.clockOffset ?? 0) === "LIVE");
-  const groups = features.studioEvents ? [...managementTabGroups.filter(group => group.id !== "announcements"), { id: "inform" as const, tabs: ["announcements", "gatherings"] as (ManagementTab | "gatherings")[] }] : managementTabGroups;
+  const groups = [...managementTabGroups.filter(group => group.id !== "announcements"), { id: "inform" as const, tabs: ["announcements", "gatherings"] as (ManagementTab | "gatherings")[] }];
   useWorldWindowShortcut("computer");
   useEffect(() => { if (state.open && !studio) state.closeComputer(); }, [state.open, state.closeComputer, studio]);
   if (!state.open || !studio) return null;
@@ -54,7 +53,7 @@ function Owner({ studio, active, onReturned }: { studio: WorldStudio; active: Ma
   return <>
     {adding ? <PlaylistAddDialog studioId={studio.studioId} mode={PLAYLIST_MODE} onClose={() => setAdding(false)} loadSoundCloudApi={loadSoundCloudApi} /> : null}
     {active === "door" ? <p className="text-sm text-text-muted">{t("management.photo.doorHint")}</p> : null}
-    {active === "gatherings" && features.studioEvents ? <GatheringManagement /> : active === "announcements" ? <AnnouncementManagement studioId={studio.studioId} /> : active === "design" ? <DesignManagement studioId={studio.studioId} /> : active === "playlist" ? <StudioPlaylistEditor studioId={studio.studioId} onAdd={() => setAdding(true)} /> : active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
+    {active === "gatherings" ? <GatheringManagement /> : active === "announcements" ? <AnnouncementManagement studioId={studio.studioId} /> : active === "design" ? <DesignManagement studioId={studio.studioId} /> : active === "playlist" ? <StudioPlaylistEditor studioId={studio.studioId} onAdd={() => setAdding(true)} /> : active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
     {stale ? <p role="alert" className="text-sm text-danger">{stale}</p> : null}
     {stale && mine.data?.studio === null ? null : <StudioOwnerPanel studio={{ design, id: studio.studioId, name: studio.name, locked: studio.locked, floor: Number(studio.floorId), slot: studio.slot, intro: "", plateColor: null, doorIntro: "", doorPhotoVersion: 0 }} onReturned={onReturned} onStale={setStale}
       beforeReturn={<section className="computer-delay"><StudioDelaySetting studioId={studio.studioId} /></section>} />}

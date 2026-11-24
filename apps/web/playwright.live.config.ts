@@ -97,7 +97,7 @@ export default defineConfig({
         LOGGING_LOGBACK_ROLLINGPOLICY_CLEAN_HISTORY_ON_START: "true",
         // The admin of the studio scenarios (M4 S8): dev login with this email becomes ADMIN, as in production.
         LOFT_ADMIN_BOOTSTRAP_EMAIL: E2E_ADMIN_EMAIL,
-        // M3 V9: the run's throwaway LiveKit (e2e-live.sh). The e2e profile turns loft.features.voice on.
+        // M3 V9: the run's throwaway LiveKit (e2e-live.sh). The e2e profile supplies required LiveKit settings.
         LOFT_VOICE_LIVEKIT_URL: required("LOFT_VOICE_LIVEKIT_URL"),
         LOFT_VOICE_LIVEKIT_API_KEY: required("LOFT_VOICE_LIVEKIT_API_KEY"),
         LOFT_VOICE_LIVEKIT_API_SECRET: required("LOFT_VOICE_LIVEKIT_API_SECRET"),
@@ -112,8 +112,6 @@ export default defineConfig({
       // both on, so a plain e2e:live tests what users get.
       env: {
         LOFT_DEV_BACKEND_URL: backendURL,
-        VITE_FEATURE_VOICE: "true",
-        VITE_FEATURE_PERFORM: "true",
       },
     },
   ],

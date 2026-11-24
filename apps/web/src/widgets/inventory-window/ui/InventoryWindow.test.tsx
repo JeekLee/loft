@@ -21,9 +21,6 @@ mockViewers,
 import { t } from "@/shared/lib/i18n";
 import { tokens } from "@/shared/ui/tokens";
 import { InventoryWindow, InventoryWindowHost } from "./InventoryWindow";
-vi.mock("@/shared/config/features", () => ({
-  features: { },
-}));
 const legacyLocation = ["/settings#my-uploads"];
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));

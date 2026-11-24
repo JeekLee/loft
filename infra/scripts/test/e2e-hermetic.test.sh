@@ -18,7 +18,7 @@ has_pair() { # consecutive argv lines "$2" then "$3"
 }
 
 # --- argv (print mode) ---
-out="$(env -i PATH="$PATH" HOME="$HOME" LANG=ko_KR.utf8 TZ=Asia/Seoul LOFT_E2E_PORT=5312 VITE_FEATURE_PERFORM=true \
+out="$(env -i PATH="$PATH" HOME="$HOME" LANG=ko_KR.utf8 TZ=Asia/Seoul LOFT_E2E_PORT=5312 VITE_FEATURE_FUTURE=true \
   SECRET_TOKEN=nope LOFT_DB_PASSWORD=nope LOFT_E2E_HERMETIC_PRINT=1 \
   bash "$script" --cpus 0-3 e2e/notices.spec.ts --repeat-each=3 --trace=retain-on-failure --workers 1 -g "a b" 2>/dev/null)"
 [ "$(sed -n 1,2p <<<"$out" | tr '\n' ' ')" = "docker run " ] || fail "argv starts with docker run"
@@ -34,8 +34,8 @@ tail_args="$(sed -n '/^playwright$/,$p' <<<"$out")"
 [ "$tail_args" = "$(printf '%s\n' playwright test e2e/notices.spec.ts --repeat-each=3 --trace=retain-on-failure \
   --workers 1 -g "a b")" ] || fail "playwright args passed through in order: $tail_args"
 has_pair "$out" --env LOFT_E2E_PORT "LOFT_E2E_* env by name"
-has_pair "$out" --env VITE_FEATURE_PERFORM "VITE_FEATURE_* env by name"
-! grep -Eq 'LOFT_E2E_PORT=|VITE_FEATURE_PERFORM=|5312' <<<"$out" || fail "caller values never on the docker argv"
+has_pair "$out" --env VITE_FEATURE_FUTURE "VITE_FEATURE_* env by name"
+! grep -Eq 'LOFT_E2E_PORT=|VITE_FEATURE_FUTURE=|5312' <<<"$out" || fail "caller values never on the docker argv"
 has_pair "$out" --env CHOKIDAR_USEPOLLING=true "CHOKIDAR default"
 has_pair "$out" --env TZ=Asia/Seoul "host TZ"
 has_pair "$out" --env LANG=ko_KR.utf8 "host LANG"

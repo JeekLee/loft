@@ -2,7 +2,6 @@ import type { PerformMarginReport } from "@loft/protocol";
 
 import type { ListenerAlignment } from "@/entities/perform";
 import type { EncodedAudioHooks } from "@/entities/voice";
-import { clientEnv } from "@/shared/config/client-env";
 import { keepAudioClockAlive, sharedAudio, type SharedAudio, type SongAnchor } from "@/shared/lib/audio";
 import { opusDecoderAdjustment } from "@/shared/lib/codec-delay";
 import { read } from "@/shared/lib/perform-audio/opus-padding";
@@ -116,7 +115,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
     }
   }, 5);
   const ready = (async () => {
-    if (!clientEnv.features.perform) { stop(); return false; }
+
     try {
       const ctx = audio.context();
       if (ctx.sampleRate !== 48000) throw new Error("PRF-audio: 48 kHz required");
@@ -185,7 +184,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
     } catch (error) { fail(error); return false; }
   })();
   const stats = () => ({ ...margins.stats(), decoderThread: decoder?.thread ?? null, untagged, decoded, decoderResyncs, pendingMetadata: metadata.length, drops: { ...drops }, dropped: untagged + Object.values(drops).reduce((a, b) => a + b, 0), reorderWaitMs: queue.waitMs(), stopped });
-  if (clientEnv.features.perform && !stopped) offDebug = attachPerformDebug("receiver", stats);
+  if (!stopped) offDebug = attachPerformDebug("receiver", stats);
   return { ready, stop, stats, drain: () => {
     // Retain the ring/anchor and authorization subscription; only already received frames may drain.
     if (!attached) { stop(); return; }

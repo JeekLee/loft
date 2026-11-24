@@ -58,4 +58,4 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 
 ## Bean style (ADR-0041)
 
-Application service beans use `@Service`; constructor dependencies are `private final` fields with `@RequiredArgsConstructor`. Main code must not use `@Autowired`, setter/field injection or test-seam constructors. Factories supply derived dependencies; lifecycle hooks register callbacks after injection. `Qualifier` and `Value` are copied to Lombok constructor parameters. Keep feature conditions and proxy boundaries. Named exceptions and rule boundaries are maintained in the [architecture exceptions register](docs/ARCHITECTURE_EXCEPTIONS.md).
+Application service beans use `@Service`; constructor dependencies are `private final` fields with `@RequiredArgsConstructor`. Main code must not use `@Autowired`, setter/field injection or test-seam constructors. Factories supply derived dependencies; lifecycle hooks register callbacks after injection. `Qualifier` and `Value` are copied to Lombok constructor parameters. Keep profile restrictions and proxy boundaries. Named exceptions and rule boundaries are maintained in the [architecture exceptions register](docs/ARCHITECTURE_EXCEPTIONS.md).

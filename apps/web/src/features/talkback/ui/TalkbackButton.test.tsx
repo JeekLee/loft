@@ -13,12 +13,10 @@ import { clearToasts, toastStore } from "@/shared/ui/toast";
 import { TalkbackButton } from "./TalkbackButton";
 
 const TYPING = "typing";
-const flag = vi.hoisted(() => ({ perform: true }));
-vi.mock("@/shared/config/features", () => ({ features: flag }));
 afterEach(() => {
   cleanup();
   clearToasts();
-  flag.perform = true;
+
 });
 function setup(on = false) {
   const perform = createPerform();
@@ -112,7 +110,7 @@ describe("talkback hold UI", () => {
     fireEvent.keyDown(window, { code: "KeyT" });
     expect(s.hold.mock.calls).toHaveLength(2);
   });
-  it("hides for performer and flag off, disables without a stage", () => {
+  it("hides for performer and disables without a stage", () => {
     const s = setup();
     act(() => s.world.store.setState({ selfUserId: "other" }));
     expect(screen.queryByRole("button")).toBeNull();
@@ -123,9 +121,7 @@ describe("talkback hold UI", () => {
     fireEvent.keyDown(window, { code: "KeyT" });
     fireEvent.pointerDown(screen.getByRole("button"), { button: 0 });
     expect(s.hold).not.toHaveBeenCalled();
-    flag.perform = false;
-    act(() => s.perform.receive({ ...s.stage, version: 3n }));
-    expect(screen.queryByRole("button")).toBeNull();
+
   });
 });
 

@@ -30,7 +30,6 @@ class WorldActorKickTest extends WorldActorTestBase {
                 Runnable::run,
                 WorldMetrics.NONE,
                 Runnable::run,
-                false,
                 (studio, target, minutes) -> {
                     var write = new CompletableFuture<Instant>();
                     writes.add(write);

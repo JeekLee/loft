@@ -1,6 +1,5 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.social.application.dto.ConversationSummary;
 import com.jeeklee.loft.social.application.dto.MessageItem;
@@ -16,18 +15,17 @@ import org.springframework.stereotype.Component;
 /**
  * {@code MessagesChanged} (230) through the per-socket outbound queues: direct, seq 0, every connection of the user
  * including unjoined tabs (ruling R11). Called after commit by message-app's {@code MessageChanges}; queues and
- * returns. Drops everything while {@code loft.features.messages} is off (ruling R4).
+ * returns.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class WorldMessagePusher implements MessagePusher {
     private final WorldRuntime world;
-    private final FeatureProperties features;
 
     @Override
     public void changed(UserId user, MessagesChange change) {
-        if (!features.messages()) return;
+
         try {
             world.outbound()
                     .toUser(

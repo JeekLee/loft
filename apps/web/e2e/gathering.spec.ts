@@ -226,17 +226,3 @@ test('scheduled cap disables creation while a live event does not count', async 
   await openEvents(page, 1920); await expect(page.getByRole('button', { name: '+ 이벤트 만들기' })).toBeDisabled();
   await expect(page.getByText('예정 5개 · 최대 5개')).toBeVisible(); fixture.assertStubbed();
 });
-for (const width of [1920, 412]) for (const view of ['owner', 'board', 'admin']) test(`${width}px flag off retains the existing ${view} navigation and makes no gathering calls`, async ({ page }) => {
-  await page.setViewportSize({ width, height: width === 1920 ? 1080 : 892 });
-  const fixture = await setup(page, view, { query: '&flag=off' });
-  await expect(page.getByRole('dialog').or(page.getByRole('heading', { name: '관리자', exact: true }))).toBeVisible();
-  await expect(page.getByRole('tab', { name: /이벤트/ })).toHaveCount(0);
-  if (view === 'owner') {
-    const nav = page.locator('.game-window-grouped-nav');
-    if (width === 412) await nav.getByRole('button', { name: '공지', exact: true }).click();
-    else await nav.getByRole('tab', { name: '공지', exact: true }).click();
-    await expect(page.getByRole('button', { name: '+ 공지 쓰기' })).toBeVisible();
-    await expect(nav.getByText('알리기', { exact: true })).toHaveCount(0);
-  }
-  expect(fixture.calls.filter(call => call.path.includes('gatherings'))).toEqual([]); fixture.assertStubbed();
-});

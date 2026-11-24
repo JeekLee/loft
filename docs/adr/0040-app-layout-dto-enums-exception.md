@@ -4,6 +4,12 @@
 
 Accepted — 2026-11-24.
 
+## Subsequent decision
+
+ADR-0042 removes the five launched flags. VoiceService is now an unconditional `@Service`,
+and the root `*Feature` allowance and VoiceService stereotype exception below are retired.
+Profile and transaction boundaries remain unchanged.
+
 ## Context
 
 Application services mixed Spring beans with data records, ports mixed interfaces with their

@@ -14,14 +14,6 @@ springdoc:
     enabled: true
 
 loft:
-  features:
-    perform: true
-    # M22 messages (ruling R4).
-    messages: true
-    studio-neon: true
-
-    studio-events: true
-    voice: true
   voice:
     livekit:
       # infra/compose.dev.yml's LiveKit; key and secret are infra/.env's (pnpm dev:server exports them).

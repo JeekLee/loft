@@ -33,7 +33,7 @@ function fakeVoice(canPlaybackAudio: boolean) {
 const pill = () => screen.queryByRole("button", { name: t("voice.startAudio") });
 
 describe("StartAudioPill with playback (one pill for voice and music)", () => {
-  it("shows while music is blocked even when voice is off (voice flag off: no session)", async () => {
+  it("shows while music is blocked without a voice session (e.g. unsupported capabilities)", async () => {
     render(
       <VoiceProvider voice={null}>
         <StartAudioPill />

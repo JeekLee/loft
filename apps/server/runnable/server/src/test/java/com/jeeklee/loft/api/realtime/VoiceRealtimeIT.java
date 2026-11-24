@@ -30,7 +30,7 @@ import org.springframework.test.context.TestPropertySource;
 
 /**
  * M3 V5 end to end: real sockets, the real world actor, runtime and outbound queues, moderation's real block
- * endpoints, voice on ({@code loft.features.voice=true}, as in every IT). Same context as {@link WorldRealtimeIT}
+ * endpoints, unconditional voice. Same context as {@link WorldRealtimeIT}
  * (same profile and properties: no extra Spring context, KI-008), so it empties the world the same way after each
  * test. Positions on the framed hall (M2b): spawns (144,144) and (176,144), 32 px apart (heard); (48,112) and (240,144)
  * are 194.6 px apart (beyond the 192 px leave radius).

@@ -2,13 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { StudioKind, StudioSlotState } from '@loft/protocol';
 import { expect, test, type Page } from './hermetic-fixtures';
 import { fakeWorld, gotoWorld, mapView, waitForCameraSettled, waitForMap, waitForPrompt, walkTo } from './support';
-import { studioEventsOff } from './support/studio-events-flag';
 import avatar from '../public/assets/art/avatar/avatar-manifest.json' with { type: 'json' };
 import ko from '../src/shared/lib/i18n/ko.json' with { type: 'json' };
 
 test.use({ hasTouch: true });
-async function setup(page: Page, width: number, { intro = true, locked = false, off = false, atDoor = false, photoVersion = 1 } = {}) {
-  if (off) await studioEventsOff(page);
+async function setup(page: Page, width: number, { intro = true, locked = false, atDoor = false, photoVersion = 1 } = {}) {
   await page.setViewportSize({ width, height: width === 412 ? 915 : 1080 });
   const unexpected: string[] = [];
   const photo = await readFile(new URL('./fixtures/door-photo.png', import.meta.url));
@@ -37,7 +35,7 @@ async function setup(page: Page, width: number, { intro = true, locked = false, 
   // A request which reaches the closed backend is always a missing fixture, never silently ignored.
   page.on('response', response => { if (response.url().includes('/api/') && response.status() >= 500) unexpected.push(response.url()); });
   const room = { studioId: 'room', name: '비밀 작업실', ownerUserId: 'owner', locked, kind: StudioKind.ALLOCATED, floorId: '2', slot: 1 };
-  const person = { userId: 'me', displayName: '하늘', tag: '0001', appearance: avatar.default, x: atDoor ? 160 : 144, y: off || atDoor ? 112 : 144 };
+  const person = { userId: 'me', displayName: '하늘', tag: '0001', appearance: avatar.default, x: atDoor ? 160 : 144, y: atDoor ? 112 : 144 };
   const corridor = { seq: 1n, selfUserId: 'me', floor: { floorId: '2', number: 2, mapId: 'floor-template' }, presences: [person], slots: [{ slot: 1, studioId: 'room', name: room.name, state: locked ? StudioSlotState.LOCKED : StudioSlotState.OCCUPIED, intro: data.intro ?? '', photoVersion: BigInt(photoVersion) }, { slot: 2, state: StudioSlotState.EMPTY }, { slot: 3, state: StudioSlotState.EMPTY }, { slot: 4, state: StudioSlotState.EMPTY }] };
   let inside = false;
   const inRoom = () => ({ ...corridor, studio: room, floor: { ...corridor.floor, mapId: 'studio' }, presences: [{ ...person, x: 208, y: 112 }], slots: [] });
@@ -162,13 +160,5 @@ for (const width of [1920, 412]) {
     if (process.env.LOFT_EASEL_EVIDENCE) await page.screenshot({ path: `${process.env.LOFT_EASEL_EVIDENCE}/④-no-photo-${width}.png` });
     expect(state.unexpected).toEqual([]);
   });
-  test(`${width}px flag off keeps the old bubble with no easels`, async ({ page }) => {
-    const state = await setup(page, width, { off: true });
-    await waitForPrompt(page, ko.world.map.openPrompt);
-    await expect.poll(async () => (await mapView(page))?.doorIntro?.fullText).toBe(state.data.intro);
-    expect((await mapView(page))?.easels).toEqual([]);
-    await expect(page.getByRole('button', { name: ko.world.map.reportDoorPhoto })).toBeVisible();
-    await page.keyboard.press('e'); await waitForMap(page, 'studio');
-    expect(state.reads()).toBe(0); expect(state.unexpected).toEqual([]);
-  });
+
 }

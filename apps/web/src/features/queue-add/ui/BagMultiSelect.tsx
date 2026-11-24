@@ -6,7 +6,6 @@ import { playbackErrorKey, usePlaybackState } from "@/entities/playback";
 import { myUploadsQueryOptions } from "@/entities/upload";
 import { libraryApi, type BatchSkipReason, type EnqueueBatchResult } from "@/shared/api/library";
 import { playlistApi, playlistQueryKey } from "@/shared/api/playback";
-import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { usePhoneLayout } from "@/shared/lib/media";
@@ -128,7 +127,7 @@ export function BagMultiSelect({ studioId, target, onClose, renderUploadForm, up
               </label>
               {already(item) ? <span className="text-xs text-live">{t("playback.multiAdd.already")}</span> : null}
               {item.source === "SOUNDCLOUD" && item.url ? <SoundCloudCredit url={item.url} compact /> : null}
-              {target === "QUEUE" && features.perform && item.source === "UPLOAD" ? <div data-bag-perform className="flex flex-col"><button type="button" disabled={disabled || pending || perform.performUnavailable} onClick={() => void addPerform(item)} className="min-h-12 rounded-lg border border-border px-3 text-sm text-primary disabled:opacity-60">{t("playback.multiAdd.perform")}</button>{perform.performUnavailable ? <span className="text-xs text-text-muted">{t("perform.phoneOnly")}</span> : null}</div> : null}
+              {target === "QUEUE" && item.source === "UPLOAD" ? <div data-bag-perform className="flex flex-col"><button type="button" disabled={disabled || pending || perform.performUnavailable} onClick={() => void addPerform(item)} className="min-h-12 rounded-lg border border-border px-3 text-sm text-primary disabled:opacity-60">{t("playback.multiAdd.perform")}</button>{perform.performUnavailable ? <span className="text-xs text-text-muted">{t("perform.phoneOnly")}</span> : null}</div> : null}
             </li>;
           })}
         </ul>}

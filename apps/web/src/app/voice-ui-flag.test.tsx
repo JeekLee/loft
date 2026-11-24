@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,17 +15,9 @@ import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
 
-// VITE_FEATURE_VOICE per test (ruling R17): off = the production build today.
+// Launched voice UI remains available with an injected voice session.
 beforeEach(stubChromiumCapabilities);
 
-const flags = vi.hoisted(() => ({ voice: false }));
-vi.mock("@/shared/config/features", () => ({
-  features: {
-    get voice() {
-      return flags.voice;
-    },
-  },
-}));
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 const server = setupServer();
@@ -75,7 +67,7 @@ function renderApp(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <Providers queryClient={queryClient} createRealtimeClient={null} createVoice={() => (flags.voice ? fakeVoice() : null)}>
+    <Providers queryClient={queryClient} createRealtimeClient={null} createVoice={() => (fakeVoice())}>
       <RouterProvider router={router} />
     </Providers>,
   );
@@ -90,30 +82,8 @@ const section = (key: "settings.mic.heading" | "settings.blocks.heading") => scr
 // The people tab's voice parts need a joined world (no socket here): PeoplePanel.voice.test.tsx and
 // PeoplePanel.flag-off.test.tsx cover them on and off.
 describe("voice UI flag (M3 V7, ruling R17)", () => {
-  it("off: home has no mic button and no 소리 켜기; the emote bar is as before", async () => {
-    flags.voice = false;
-    renderApp("/");
-    await home();
-    expect(screen.getByRole("toolbar", { name: t("world.emote.bar") })).toBeTruthy();
-    expect(micButton()).toBeNull();
-    expect(startAudio()).toBeNull();
-    await waitFor(() => expect(requests).toContain("GET /api/me"));
-    expect(requests).not.toContain("GET /api/me/blocks");
-    expect(requests).not.toContain("POST /api/voice/token");
-  });
-
-  it("off: settings has no 마이크 or 차단 목록 and never fetches the block list", async () => {
-    flags.voice = false;
-    renderApp("/settings");
-    await settingsTitle();
-    await waitFor(() => expect(requests).toContain("GET /api/me"));
-    expect(section("settings.mic.heading")).toBeNull();
-    expect(section("settings.blocks.heading")).toBeNull();
-    expect(requests).not.toContain("GET /api/me/blocks");
-  });
 
   it("on: the mic button next to the emote bar and 소리 켜기 while playback is blocked", async () => {
-    flags.voice = true;
     renderApp("/");
     await home();
     expect(micButton()).toBeTruthy();
@@ -121,7 +91,6 @@ describe("voice UI flag (M3 V7, ruling R17)", () => {
   });
 
   it("on: settings has 마이크 and 차단 목록", async () => {
-    flags.voice = true;
     renderApp("/settings");
     await settingsTitle();
     expect(section("settings.mic.heading")).toBeTruthy();

@@ -8,8 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * LiveKit connection settings ({@code loft.voice.livekit.*}). Bound and checked only when {@code
- * loft.features.voice=true} ({@code VoiceInfraConfig}); then a missing or malformed value stops the server at startup
+ * LiveKit connection settings ({@code loft.voice.livekit.*}). Required in every profile; a missing or malformed value stops the server at startup
  * with the property's name (never its value). Production values come from {@code LOFT_VOICE_LIVEKIT_*} in the env
  * file; the {@code dev} profile points at {@code infra/compose.dev.yml}'s LiveKit.
  *
@@ -69,8 +68,7 @@ public record LiveKitProperties(
 
     private static String require(@Nullable String value, String name) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(
-                    PREFIX + name + " must be set when loft.features.voice=true (LOFT_VOICE_LIVEKIT_*)");
+            throw new IllegalArgumentException(PREFIX + name + " must be set (LOFT_VOICE_LIVEKIT_*)");
         }
         return value.trim();
     }

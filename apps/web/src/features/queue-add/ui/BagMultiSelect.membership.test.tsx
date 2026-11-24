@@ -10,7 +10,6 @@ import { playlistQueryKey } from "@/shared/api/playback";
 import type { LibraryItem } from "@/entities/library";
 import { BagMultiSelect } from "./BagMultiSelect";
 const snapshot = vi.hoisted(() => ({ current: null as import("@/entities/playback").PlaybackState | null }));
-vi.mock("@/shared/config/features", () => ({ features: { perform: false } }));
 vi.mock("@/entities/playback", async importOriginal => ({ ...await importOriginal<typeof import("@/entities/playback")>(), usePlaybackState: () => snapshot.current }));
 const STUDIO = "public-1";
 const server = setupServer();

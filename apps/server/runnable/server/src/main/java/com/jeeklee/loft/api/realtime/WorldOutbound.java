@@ -45,8 +45,7 @@ import org.springframework.web.socket.WebSocketSession;
  * frame is built once for all of them like any broadcast.
  *
  * <p><b>Audible sets (M3 V5)</b> go to the listener's own connection only, as a direct message ({@code seq = 0},
- * never dropped by a resync), and only while voice is on ({@code loft.features.voice}, Ruling R17); off, nothing
- * reaches the wire. The actor produces a set only in a tick after the command that sent the listener's
+ * never dropped by a resync). The actor produces a set only in a tick after the command that sent the listener's
  * Snapshot/FloorChanged/StudioEntered, and each socket's queue is FIFO, so the set always follows the baseline it
  * belongs to on the wire (the client resets its set version on those, V6).
  */
@@ -86,8 +85,6 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
     private final int resyncDepth;
     private final int closeDepth;
     private final Listener listener;
-    /** {@code loft.features.voice}: audible sets reach clients only while it is on (Ruling R17). */
-    private final boolean voice;
 
     private final Map<ConnectionId, Outlet> outlets = new ConcurrentHashMap<>();
     /** Old connection → the one that took it over (a second tab, 4409); see {@link #replace}. */
@@ -95,17 +92,6 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
 
     public WorldOutbound(
             WorldMessages messages, Sender sender, Executor io, int resyncDepth, int closeDepth, Listener listener) {
-        this(messages, sender, io, resyncDepth, closeDepth, listener, false);
-    }
-
-    public WorldOutbound(
-            WorldMessages messages,
-            Sender sender,
-            Executor io,
-            int resyncDepth,
-            int closeDepth,
-            Listener listener,
-            boolean voice) {
         if (resyncDepth < 1 || closeDepth <= resyncDepth) {
             throw new IllegalArgumentException("Need 1 <= resyncDepth < closeDepth");
         }
@@ -115,7 +101,6 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         this.resyncDepth = resyncDepth;
         this.closeDepth = closeDepth;
         this.listener = listener;
-        this.voice = voice;
     }
 
     /** Starts delivering to {@code socket} (an open, logged-in socket of {@code user}); returns its connection id. */
@@ -236,9 +221,6 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
 
     @Override
     public void audibleSet(AudibleSet update) {
-        if (!voice) {
-            return; // R17: voice is dark, nothing on the wire
-        }
         Outlet outlet = outlets.get(update.connection());
         if (outlet != null) {
             outlet.offer(messages.audibleSet(update), Kind.DIRECT);

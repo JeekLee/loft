@@ -1,6 +1,5 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.world.application.actor.WorldActor;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.dto.WorldMaps;
@@ -50,7 +49,7 @@ import org.springframework.web.socket.WebSocketSession;
  */
 @Slf4j
 @Component
-@EnableConfigurationProperties({WorldProperties.class, FeatureProperties.class})
+@EnableConfigurationProperties(WorldProperties.class)
 // Owned actor state is initialized by Spring before publication (ARCHITECTURE_EXCEPTIONS: lifecycle-state).
 @RequiredArgsConstructor(onConstructor_ = @SuppressWarnings("NullAway.Init"))
 public class WorldRuntime
@@ -244,10 +243,7 @@ public class WorldRuntime
             Consumer<WebSocketSession> closeSlow,
             Clock clock,
             WorldMetrics metrics,
-            boolean voice,
-            boolean perform,
-            com.jeeklee.loft.world.application.port.StudioBans bans,
-            boolean studioNeon) {}
+            com.jeeklee.loft.world.application.port.StudioBans bans) {}
 
     @Override
     public void afterPropertiesSet() {
@@ -257,10 +253,7 @@ public class WorldRuntime
         var closeSlow = inputs.closeSlow();
         var clock = inputs.clock();
         var metrics = inputs.metrics();
-        var voice = inputs.voice();
-        var perform = inputs.perform();
         var bans = inputs.bans();
-        var studioNeon = inputs.studioNeon();
         this.mailboxCapacity = properties.mailboxCapacity();
         WorldSettings defaults = WorldSettings.defaults();
         WorldSettings settings = new WorldSettings(
@@ -282,12 +275,7 @@ public class WorldRuntime
                 properties.leaveGrace());
         this.messages = new WorldMessages(settings.worldId(), settings.hearing());
         this.outbound = new WorldOutbound(
-                messages,
-                sender,
-                io,
-                properties.resyncDepth(),
-                properties.closeDepth(),
-                new WorldOutbound.Listener() {
+                messages, sender, io, properties.resyncDepth(), properties.closeDepth(), new WorldOutbound.Listener() {
                     @Override
                     public void resync(ParticipantId user, ConnectionId connection) {
                         tell(new WorldCommand.RequestSnapshot(user, connection));
@@ -312,22 +300,10 @@ public class WorldRuntime
                     public void stageChanged(com.jeeklee.loft.world.application.dto.StageChange change) {
                         stageChanges.accept(change);
                     }
-                },
-                voice);
+                });
         // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
         // migration seeds floor 2, so it always exists).
         this.actor = new WorldActor(
-                settings,
-                maps,
-                outbound,
-                outbound,
-                this::schedule,
-                clock,
-                mailbox,
-                metrics,
-                occupancy,
-                perform,
-                bans,
-                studioNeon);
+                settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics, occupancy, bans);
     }
 }

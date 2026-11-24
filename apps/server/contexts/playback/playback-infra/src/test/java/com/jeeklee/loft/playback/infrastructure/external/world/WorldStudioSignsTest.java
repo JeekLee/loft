@@ -33,29 +33,20 @@ class WorldStudioSignsTest {
     }
 
     @Test
-    void disabledFeedAndHallAreInertWhileStudioPublicationOnlyEnqueues() {
+    void hallIsInertWhileStudioPublicationOnlyEnqueues() {
         List<String> calls = new ArrayList<>();
         var world = (com.jeeklee.loft.world.application.port.StudioSigns) (id, sign) -> calls.add(id);
-        var disabledExecutor = new CapturingExecutor();
         var enabledExecutor = new CapturingExecutor();
-        var disabled = new WorldStudioSigns(
-                new StudioSignBeans.SignThreads(disabledExecutor),
-                false,
-                new StudioSignBeans.Debounce(WorldStudioSigns.debounce(world, Clock.systemUTC(), disabledExecutor)));
         var enabled = new WorldStudioSigns(
                 new StudioSignBeans.SignThreads(enabledExecutor),
-                true,
                 new StudioSignBeans.Debounce(WorldStudioSigns.debounce(world, Clock.systemUTC(), enabledExecutor)));
         try {
-            disabled.publish(live(ChannelId.studio("public-1")));
             enabled.publish(live(ChannelId.HALL));
-            assertThat(disabledExecutor.enqueued).isEmpty();
             assertThat(enabledExecutor.enqueued).isEmpty();
             enabled.publish(live(ChannelId.studio("public-1")));
             assertThat(enabledExecutor.enqueued).hasSize(1);
             assertThat(calls).isEmpty();
         } finally {
-            disabled.destroy();
             enabled.destroy();
         }
     }

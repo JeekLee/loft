@@ -1,15 +1,14 @@
 import { useId } from "react";
 import { useNotificationPreferences, useUpdateNotificationPreferences } from "@/entities/notification";
 import { useMessageSettings, useUpdateMessageSettings, type MessageReceive } from "@/entities/message";
-import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { tokens } from "@/shared/ui/tokens";
 
 /** Settings › 알림 (mockup ⑥): the friend studio perform alert switch (perform) and 쪽지 받기 (messages, R20b). */
 export function NotificationSettingsSection() {
   return <section className="flex flex-col border border-border bg-surface px-4 [&>*+*]:border-t [&>*+*]:border-border">
-    {features.perform ? <FriendPerformSetting /> : null}
-    {features.messages ? <MessageReceiveSetting /> : null}
+    {<FriendPerformSetting />}
+    {<MessageReceiveSetting />}
   </section>;
 }
 

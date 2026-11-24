@@ -7,7 +7,6 @@ import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.world.application.port.PerformStage;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,23 +20,13 @@ import org.springframework.stereotype.Component;
 public class WorldPerformStages implements PerformStages {
     private final PerformStage stage;
 
-    @Value("${loft.features.perform:false}")
-    private final boolean enabled;
-
-    @Override
-    public boolean enabled() {
-        return enabled;
-    }
-
     @Override
     public void begin(ChannelId channel, ItemId item, MemberId performer) {
-        if (enabled)
-            channel.studioId()
-                    .ifPresent(studio -> stage.begin(studio, item.value(), new ParticipantId(performer.value())));
+        channel.studioId().ifPresent(studio -> stage.begin(studio, item.value(), new ParticipantId(performer.value())));
     }
 
     @Override
     public void end(ChannelId channel, ItemId item) {
-        if (enabled) channel.studioId().ifPresent(studio -> stage.end(studio, item.value()));
+        channel.studioId().ifPresent(studio -> stage.end(studio, item.value()));
     }
 }

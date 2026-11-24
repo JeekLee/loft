@@ -44,11 +44,7 @@ services:
       LOFT_GOOGLE_CLIENT_SECRET: ${LOFT_GOOGLE_CLIENT_SECRET:?set LOFT_GOOGLE_CLIENT_SECRET in infra/.env.prod (Google OAuth client secret)}
       # First ADMIN (verified Google email, case-insensitive). Empty = nobody.
       LOFT_ADMIN_BOOTSTRAP_EMAIL: ${LOFT_ADMIN_BOOTSTRAP_EMAIL:-}
-      # M3 voice and safety (Ruling R17, on since M3 shipped, R24). Production's source of truth: application.yml stays
-      # false so a bare jar without LiveKit starts. deploy.sh refuses LOFT_FEATURES_VOICE=false in .env.prod: the web
-      # image has voice on at build time (VITE_FEATURE_VOICE, apps/web/Dockerfile), and turning it off needs both changed.
-      # On = the server refuses to start without the three LiveKit values below (LiveKitProperties names the missing
-      # property, never its value); deploy.sh requires them before shipping.
+      # These five launch variables only serve rollback images; remove once 30729f68/1617c099/50366065 are pruned.
       LOFT_FEATURES_VOICE: ${LOFT_FEATURES_VOICE:-true}
       # What browsers connect to (returned with every join token; not built into the web bundle). Caddy on the VM
       # terminates TLS for this name (infra/livekit/README.md).
@@ -57,15 +53,11 @@ services:
       # over https, i.e. through Caddy on the VM's own public IP (KI-026).
       LOFT_VOICE_LIVEKIT_API_URL: ${LOFT_VOICE_LIVEKIT_API_URL:-}
       # The same key pair the `livekit` service runs with. Optional at interpolation time like the livekit service's
-      # (compose interpolates everything); the server checks them only when the flag is on.
+      # (compose interpolates everything); the server requires them at startup.
       LOFT_VOICE_LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LOFT_VOICE_LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
-      # M6 final rollout: paired with the web image; bare application.yml stays false.
       LOFT_FEATURES_PERFORM: ${LOFT_FEATURES_PERFORM:-true}
-      # M22 LAUNCH (쪽지, ADR-0030): paired with the web image's VITE_FEATURE_MESSAGES; bare application.yml stays false.
-      # Off = every message route 404s and the inbox hides MESSAGE_RECEIVED items (kill switch); deploy.sh refuses false.
       LOFT_FEATURES_MESSAGES: ${LOFT_FEATURES_MESSAGES:-true}
-      # M23 LAUNCH: events required on; neon remains an independent kill switch.
       LOFT_FEATURES_STUDIO_EVENTS: ${LOFT_FEATURES_STUDIO_EVENTS:-true}
       LOFT_FEATURES_STUDIO_NEON: ${LOFT_FEATURES_STUDIO_NEON:-true}
       # Uploads live in the private OCI bucket (M5 P3). The server authenticates as the VM's instance principal (policy

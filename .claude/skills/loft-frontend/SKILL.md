@@ -79,9 +79,9 @@ description: Use when writing or reviewing code under apps/web
 
 ## 음성 (M3 V6)
 
-- 슬라이스는 `src/entities/voice`(feature 가 아니라 entity: V7 의 마이크 버튼(feature)·맵 링·사람 탭(widget)이 모두 읽어야 해서). `livekit-client` 는 이 슬라이스 안에서만 import(lint `no-restricted-imports`, `test/lint-boundaries.test.ts`). 실제로 쓰는 곳은 `api/livekit-room.ts` 하나이고 지연 로드 청크다(플래그가 꺼져 있으면 받지도 않음). 결정은 전부 `model/voice-session.ts`(LiveKit 없음, 가짜 `VoiceRoom`·`AudioOutput`·`InputDevices` 로 단위 테스트).
-- 플래그 `VITE_FEATURE_VOICE`(`features.voice`, Ruling R17): 꺼져 있으면 `Providers` 가 세션을 만들지 않는다(`useVoice()` = `null`, 토큰 요청·LiveKit 연결 없음). `.env.development`·`.env.test` 에서 켬. 운영 이미지는 `apps/web/Dockerfile` 빌드 단계의 `ARG VITE_FEATURE_VOICE=true`/`ENV` 로 켬(M3 F1, 판정 R24, `.env.production` 금지 — `test/feature-flags.test.ts`).
-- 수명: `app/voice-binding.ts` 가 월드에 묶는다. JoinWorld → Snapshot(`joining`→`joined`) 에서 `worldJoined`(토큰 `POST /api/voice/token` → `Room.connect(url, token, { autoSubscribe: false })`), 소켓 끊김 = `worldOffline`(fail closed, LiveKit 은 유지), 장소 이동 = `floorChanged`(월드 store 의 범위 키 `currentScopeKey` = `floor:<id>`/`studio:<id>` 가 바뀔 때. 작업실 출입은 문의 층 id 를 그대로 두므로 층 id 로 판단하지 않는다, M4 최종 리뷰 I1), 입장 거절·바인딩 해제(로그아웃·탈퇴·401·언마운트)·4409 = `leave`. `VoiceAudibleSet` 은 월드 store 의 `inCurrentScope` 가 참일 때만 넘긴다(층이면 floor_id, 작업실 방이면 studio_id·floor_id 비움). 토큰 401/403 → viewer 재확인, 404 → `unavailable`(서버 플래그 꺼짐), 나머지 → 백오프(429 는 `Retry-After` 이상, `ApiError.retryAfterMs`). LiveKit `DUPLICATE_IDENTITY` 는 다시 들어가지 않는다(다음 입장까지 `replaced`).
+- 슬라이스는 `src/entities/voice`(feature 가 아니라 entity: V7 의 마이크 버튼(feature)·맵 링·사람 탭(widget)이 모두 읽어야 해서). `livekit-client` 는 이 슬라이스 안에서만 import(lint `no-restricted-imports`, `test/lint-boundaries.test.ts`). 실제로 쓰는 곳은 `api/livekit-room.ts` 하나이고 지연 로드 청크다(세션이 필요할 때 로드). 결정은 전부 `model/voice-session.ts`(LiveKit 없음, 가짜 `VoiceRoom`·`AudioOutput`·`InputDevices` 로 단위 테스트).
+- Voice·perform·messages·studio-events·studio-neon은 항상 제공한다(ADR-0042). 브라우저 능력 검사·사용자 설정은 유지한다.
+- 수명: `app/voice-binding.ts` 가 월드에 묶는다. JoinWorld → Snapshot(`joining`→`joined`) 에서 `worldJoined`(토큰 `POST /api/voice/token` → `Room.connect(url, token, { autoSubscribe: false })`), 소켓 끊김 = `worldOffline`(fail closed, LiveKit 은 유지), 장소 이동 = `floorChanged`(월드 store 의 범위 키 `currentScopeKey` = `floor:<id>`/`studio:<id>` 가 바뀔 때. 작업실 출입은 문의 층 id 를 그대로 두므로 층 id 로 판단하지 않는다, M4 최종 리뷰 I1), 입장 거절·바인딩 해제(로그아웃·탈퇴·401·언마운트)·4409 = `leave`. `VoiceAudibleSet` 은 월드 store 의 `inCurrentScope` 가 참일 때만 넘긴다(층이면 floor_id, 작업실 방이면 studio_id·floor_id 비움). 토큰 401/403 → viewer 재확인, 404 → `unavailable`(이전 서버와의 호환 처리), 나머지 → 백오프(429 는 `Retry-After` 이상, `ApiError.retryAfterMs`). LiveKit `DUPLICATE_IDENTITY` 는 다시 들어가지 않는다(다음 입장까지 `replaced`).
 - 강제(Ruling R18/R19, V1 스파이크): 허용 목록 = 구독 = 최신 집합 S(대칭). 연결 전·직후·마이크 전에 `setTrackSubscriptionPermissions(false, [])`, 새 `version` 마다 S 허용 + S(개인 음소거 제외) 구독. 월드 끊김·(재)입장/층 이동 뒤 첫 집합 전·LiveKit 전체 재연결(`RoomEvent.Reconnecting`) 동안은 닫힘. 전체 재연결이 끝나면 그동안 월드 소켓이 살아 있었을 때만 현재 집합을 다시 건다(서버는 바뀔 때만 보내므로).
 - 소리: 공유 `AudioContext` 하나, 사람마다 `MediaStreamSource(원본 트랙) → GainNode`(`lib/web-audio-output.ts`). 이득 = `distanceGain`(같은 방 1, 아니면 `clamp((leave-d)/(leave-full),0,1)`), 월드 store 위치로 100ms 마다(React 렌더 없음). 개인 음소거 = 이득 0 + 구독 해제, `localStorage` `loft.voice.muted.<내 userId>`. 입력 장치 `loft.voice.inputDevice`(사라지면 기본값).
 - V7 이 쓰는 것: `useVoice()`(`enableMic`/`disableMic`/`selectInputDevice`/`setMuted`/`startAudio`, `store`), `useMicState()`(`off|pending|on|denied|unavailable|error`, 입장 때 off·R9), `useParticipantMic(id)`(off/on/speaking, 말하는 중은 나와 구독 중인 사람만·R10), `useCanPlaybackAudio()`(false 면 "소리 켜기"), `useInputDevices()`, `useIsMuted(id)`. 맵 링은 React 없이 `useVoice()?.store.subscribe` 로 `participants[id].level` 을 읽는다.
@@ -141,9 +141,9 @@ description: Use when writing or reviewing code under apps/web
 
 ## M20b 출시 플래그 정리
 
-작업실·재생·작업실 관리·친구·가방 라이브러리·기본 재생목록·작업실 디자인·작업실 공지는 항상 제공한다. 해당 웹 환경 플래그와 꺼짐 전용 업로드 그리드·단건 가방 추가 경로는 제거했다. 현재 가방은 `LibrarySongs`, 큐 추가는 `BagMultiSelect`를 쓴다. `voice`·`perform` 및 브라우저 능력·SoundCloud 대체 경로와 `/settings?tab=studio` 재지정은 유지한다.
+작업실·재생·작업실 관리·친구·가방 라이브러리·기본 재생목록·작업실 디자인·작업실 공지는 항상 제공한다. 해당 웹 환경 플래그와 꺼짐 전용 업로드 그리드·단건 가방 추가 경로는 제거했다. 현재 가방은 `LibrarySongs`, 큐 추가는 `BagMultiSelect`를 쓴다. 브라우저 능력·SoundCloud 대체 경로와 `/settings?tab=studio` 재지정은 유지한다.
 
-작업실 관리 OFF 전용 문 아트와 UI는 제거했다(TD-037). 이후 추가된 `messages`·`studio-events`·`studio-neon` 웹 플래그와 LiveKit 설정 의존 `voice`·음성 및 브라우저 능력 의존 `perform`을 유지한다.
+작업실 관리 OFF 전용 문 아트와 UI는 제거했다(TD-037). 이후 출시된 voice·perform·messages·studio-events·studio-neon 플래그도 제거했다(ADR-0042). 브라우저 능력 검사는 유지한다.
 
 ## M23 이벤트·이젤
 

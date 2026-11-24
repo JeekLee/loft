@@ -14,8 +14,6 @@ import { HomePage } from "./HomePage";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
-const flags = vi.hoisted(() => ({ voice: true, perform: false }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 afterEach(cleanup);
 
 const page = (name: string) => <p>{name}</p>;

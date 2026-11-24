@@ -226,8 +226,6 @@
       "loading": "맵을 준비하고 있어요",
       "boardPrompt": "E 또는 탭으로 게시판 보기",
       "computerPrompt": "E 또는 탭으로 컴퓨터 보기",
-      "reportDoorPhoto": "신고",
-      "readDoorIntro": "소개 전문 보기",
       "openPrompt": "E 또는 탭으로 열기",
       "seatPrompt": "E 또는 탭으로 앉기",
       "standPrompt": "E 또는 탭으로 일어나기",

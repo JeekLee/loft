@@ -45,7 +45,6 @@ final class PlaybackFixture {
     private int videos;
 
     final java.util.List<String> stages = new java.util.ArrayList<>();
-    boolean performEnabled;
 
     PlaybackFixture() {
         this(new MutableClock(BOOT), new InMemoryChannels());
@@ -73,11 +72,6 @@ final class PlaybackFixture {
                 clock,
                 new PlaybackChannelTransactions(channels),
                 new com.jeeklee.loft.playback.application.port.PerformStages() {
-                    @Override
-                    public boolean enabled() {
-                        return performEnabled;
-                    }
-
                     @Override
                     public void begin(ChannelId channel, ItemId item, MemberId performer) {
                         stages.add("begin:" + item.value());

@@ -7,9 +7,9 @@ boundaries rather than duplicating its dependency matrix. Effort is a rough engi
 
 | Rule | Exception (class/package/file count) | Why it exists today | How it could be resolved | Effort | ADR |
 | --- | --- | --- | --- | --- | --- |
-| APPLICATION_BEANS_ARE_SERVICES | `com.jeeklee.loft.voice.application.service.VoiceService` (1 class) | Conditional `VoiceInfraConfig.voiceService` preserves flag-off startup; voice-app's compile classpath excludes Boot | Keep this deliberate boundary, or separately approve Boot autoconfigure in app and move condition to `@Service` | Small design change | [0041](adr/0041-bean-style-service-lombok-constructor-injection.md) |
+| APPLICATION_BEANS_ARE_SERVICES | `VoiceService`: **0 remaining exceptions** | Resolved: unconditional `@Service` with `@RequiredArgsConstructor`; voice-app uses spring-context | No work left | Done | [0042](adr/0042-launched-feature-flags-removed.md) |
 | APPLICATION_LAYOUT | `world.application.actor` (1 package; only WorldActor public) | Non-Spring actor engine and tightly coupled internal state are one unit | Preserve deliberate engine boundary; extract only independently useful pure types | Large if split | [0040](adr/0040-app-layout-dto-enums-exception.md) |
-| APPLICATION_LAYOUT | Root final `*Feature` constants classes (currently VoiceFeature, 1 class) | Flags must be accessible without coupling callers to services; private constructors and static final fields only | Keep as explicit convention or introduce an application config role | Small | [0040](adr/0040-app-layout-dto-enums-exception.md) |
+| APPLICATION_LAYOUT | Root `*Feature` constants: **0 remaining classes** | Resolved: launched flags removed; allowance removed | No work left | Done | [0042](adr/0042-launched-feature-flags-removed.md) |
 | APPLICATION_SERVICES_ARE_BEANS | `playback.application.service.StudioSignDebouncer` (1 public non-bean class) | Infra constructs this deterministic helper with its owned scheduler | Move to a dedicated app support role if that role is approved; keep current public API until then | Small | [0040](adr/0040-app-layout-dto-enums-exception.md) |
 | APPLICATION_RECORDS_ARE_DTOS / APPLICATION_ENUMS_ARE_ENUMS / APPLICATION_EXCEPTIONS_HAVE_PACKAGE / APPLICATION_LAYOUT | Nested types (all owners; placement applies only to top-level types) | Sealed results, enum choices and local failures are cohesive with their owner | Keep deliberate convention; promote types only when independently shared | Per-type small | [0040](adr/0040-app-layout-dto-enums-exception.md) |
 | QUERYDSL_ONLY_IN_INFRASTRUCTURE / native SQL convention | `bulletin.infrastructure.repository.jpa.JpaNoticeReaderRepository` (1 grandfathered file) | Existing reader insert/upsert native query predates migration | QueryDSL for portable reads; retain documented PostgreSQL upsert fragment | Small | [0037](adr/0037-infra-layout-by-technical-role.md) |
@@ -46,5 +46,4 @@ library adapters that have since been replaced/renamed; this register lists curr
 
 Suggested resolution order: preserve deliberate boundaries and PostgreSQL semantics; extract
 small upsert fragments first, then portable DAO/retention reads, then event/notification
-adapters, and finally the conversation concurrency paths. Voice's Boot boundary and the actor
-package are design decisions, not cleanup prerequisites.
+adapters, and finally the conversation concurrency paths. The world actor package remains a deliberate design boundary.

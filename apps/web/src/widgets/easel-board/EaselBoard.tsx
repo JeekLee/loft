@@ -5,7 +5,6 @@ import { GatheringRow, gatheringApi, gatheringKeys, useGatheringQuery, deriveGat
 import { useWorld } from '@/entities/world';
 import { closeEasel, useActiveWindow, useWorldWindowShortcut } from '@/features/game-shell';
 import { openReportDoorPhoto } from '@/features/report-user';
-import { features } from '@/shared/config/features';
 import { useTranslation } from '@/shared/lib/i18n';
 import { buttonClass } from '@/shared/ui/button';
 import { GameWindow } from '@/shared/ui/window';
@@ -15,7 +14,7 @@ import './easel.css';
 
 export function EaselBoard({ now = systemNow }: { now?: () => number } = {}) {
   const active = useActiveWindow(s => s.active);
-  if (!features.studioEvents || active?.kind !== 'easel') return null;
+  if (active?.kind !== 'easel') return null;
   return <OpenEasel key={active.studioId} studioId={active.studioId} slot={active.slot} now={now} />;
 }
 function OpenEasel({ studioId, slot, now: readNow }: { studioId: string; slot: number; now: () => number }) {

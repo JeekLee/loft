@@ -31,14 +31,13 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
  * {@code POST /api/voice/token} through the real security chain (session, CSRF, onboarding gate) over a voice use
- * case with fake ports. With voice switched off: {@link VoiceControllerDisabledWebTest}. Against a real LiveKit:
+ * case with fake ports. Against a real LiveKit:
  * {@code VoiceLiveKitIT}.
  */
 @WebMvcTest(controllers = {VoiceController.class, DevLoginController.class})
@@ -52,7 +51,6 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     VoiceControllerWebTest.FakeVoice.class,
 })
 @ActiveProfiles("dev")
-@TestPropertySource(properties = "loft.features.voice=true")
 class VoiceControllerWebTest {
 
     @Autowired
