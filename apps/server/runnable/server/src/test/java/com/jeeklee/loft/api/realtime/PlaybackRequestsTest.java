@@ -16,8 +16,8 @@ import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.PlaybackState;
 import com.jeeklee.loft.protocol.v1.RequestPlayback;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.world.application.dto.AudienceSpace;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
-import com.jeeklee.loft.world.application.port.AudienceSpace;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
@@ -103,7 +103,7 @@ class PlaybackRequestsTest {
 
     @Test
     void margin122UsesPlaybackExecutorAndSpendsTheInboundBudget() throws Exception {
-        var space = new AudienceSpace.Room(new com.jeeklee.loft.world.application.port.RoomId("public-1"));
+        var space = new AudienceSpace.Room(new com.jeeklee.loft.world.application.dto.RoomId("public-1"));
         requests = requests(Optional.of(space));
         var thread = new java.util.concurrent.atomic.AtomicReference<String>();
         org.mockito.Mockito.doAnswer(invocation -> {

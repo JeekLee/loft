@@ -3,7 +3,9 @@ package com.jeeklee.loft.moderation.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.moderation.application.dao.ReportCursor;
+import com.jeeklee.loft.moderation.application.dto.ReportCursor;
+import com.jeeklee.loft.moderation.application.dto.ReportPage;
+import com.jeeklee.loft.moderation.application.dto.ReportView;
 import com.jeeklee.loft.moderation.application.port.ReportableDoorPhotos;
 import com.jeeklee.loft.moderation.application.support.FakeMembers;
 import com.jeeklee.loft.moderation.application.support.InMemoryModeration;

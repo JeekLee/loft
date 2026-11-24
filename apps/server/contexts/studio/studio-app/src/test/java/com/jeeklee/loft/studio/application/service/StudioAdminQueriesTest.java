@@ -2,7 +2,7 @@ package com.jeeklee.loft.studio.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.studio.application.port.MemberName;
+import com.jeeklee.loft.studio.application.dto.MemberName;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
 import com.jeeklee.loft.studio.application.repository.StudioApplicationRepository;
 import com.jeeklee.loft.studio.application.repository.StudioFloorRepository;

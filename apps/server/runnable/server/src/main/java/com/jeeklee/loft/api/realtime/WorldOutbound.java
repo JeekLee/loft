@@ -1,8 +1,8 @@
 package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.protocol.v1.ServerMessage;
-import com.jeeklee.loft.world.application.port.AudibleSet;
-import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.application.dto.AudibleSet;
+import com.jeeklee.loft.world.application.dto.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.WorldConnections;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
 import com.jeeklee.loft.world.domain.event.WorldReply;
@@ -77,7 +77,7 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         default void baseline(ParticipantId user, ConnectionId connection) {}
 
         /** A stage began or ended in the world (M22 FWS). Called on the actor thread: must only hand off. */
-        default void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {}
+        default void stageChanged(com.jeeklee.loft.world.application.dto.StageChange change) {}
     }
 
     private final WorldMessages messages;
@@ -214,7 +214,7 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
 
     @Override
     public void roomBaseline(
-            ConnectionId to, WorldReply reply, com.jeeklee.loft.world.application.port.PerformState state) {
+            ConnectionId to, WorldReply reply, com.jeeklee.loft.world.application.dto.PerformState state) {
         Outlet outlet = outlets.get(to);
         if (outlet == null) return;
         synchronized (outlet) {
@@ -225,12 +225,12 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
     }
 
     @Override
-    public void performState(com.jeeklee.loft.world.application.port.PerformState state) {
+    public void performState(com.jeeklee.loft.world.application.dto.PerformState state) {
         for (ConnectionId to : state.recipients()) direct(to, messages.performState(state));
     }
 
     @Override
-    public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {
+    public void stageChanged(com.jeeklee.loft.world.application.dto.StageChange change) {
         listener.stageChanged(change);
     }
 

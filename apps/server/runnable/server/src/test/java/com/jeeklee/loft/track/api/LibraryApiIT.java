@@ -12,6 +12,8 @@ import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.support.*;
+import com.jeeklee.loft.track.application.dto.CoverInput;
+import com.jeeklee.loft.track.application.dto.TrackMeta;
 import com.jeeklee.loft.track.application.service.*;
 import com.jeeklee.loft.track.application.testing.Mp3Fixtures;
 import java.io.ByteArrayInputStream;
@@ -102,7 +104,7 @@ class LibraryApiIT {
 
     void cleanPublic(String studio) {
         audience.inside(true);
-        var actor = new com.jeeklee.loft.playback.application.service.Actor(
+        var actor = new com.jeeklee.loft.playback.application.dto.Actor(
                 new com.jeeklee.loft.playback.domain.model.common.MemberId(owner), "가방", true);
         var channel = ChannelId.studio(studio);
         for (var item : playlists.get(actor, channel).items()) playlists.remove(actor, channel, item.id());

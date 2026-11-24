@@ -1,7 +1,7 @@
 package com.jeeklee.loft.playback.api.response;
 
-import com.jeeklee.loft.playback.application.service.NowPlayingView;
-import com.jeeklee.loft.playback.application.service.PlaybackStateView;
+import com.jeeklee.loft.playback.application.dto.NowPlayingView;
+import com.jeeklee.loft.playback.application.dto.PlaybackStateView;
 import com.jeeklee.loft.playback.domain.model.channel.QueuePolicy;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;

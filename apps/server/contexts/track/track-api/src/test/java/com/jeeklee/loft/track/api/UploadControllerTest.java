@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.track.api.response.MyUploadsResponse;
 import com.jeeklee.loft.track.api.response.UploadResponse;
-import com.jeeklee.loft.track.application.port.TrackFileException;
-import com.jeeklee.loft.track.application.port.TrackReadUrl;
+import com.jeeklee.loft.track.application.dto.TrackReadUrl;
+import com.jeeklee.loft.track.application.exception.TrackFileException;
 import com.jeeklee.loft.track.application.service.TrackIdGenerator;
 import com.jeeklee.loft.track.application.service.TrackQueries;
 import com.jeeklee.loft.track.application.service.TrackService;

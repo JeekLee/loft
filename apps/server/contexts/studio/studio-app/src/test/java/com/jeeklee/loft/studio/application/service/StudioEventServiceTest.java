@@ -5,6 +5,9 @@ import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.studio.application.dao.StudioEventDao;
+import com.jeeklee.loft.studio.application.dto.StudioEventCommand;
+import com.jeeklee.loft.studio.application.dto.StudioEventItem;
+import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.application.port.*;
 import com.jeeklee.loft.studio.application.repository.StudioEventRepository;
 import com.jeeklee.loft.studio.domain.exception.StudioEventErrorCode;

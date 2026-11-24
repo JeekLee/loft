@@ -1,8 +1,8 @@
 package com.jeeklee.loft.track.infrastructure.external.storage;
 
 import com.jeeklee.loft.shared.storage.ObjectStore;
-import com.jeeklee.loft.track.application.port.TrackFileException;
-import com.jeeklee.loft.track.application.port.TrackReadUrl;
+import com.jeeklee.loft.track.application.dto.TrackReadUrl;
+import com.jeeklee.loft.track.application.exception.TrackFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import org.springframework.stereotype.Component;

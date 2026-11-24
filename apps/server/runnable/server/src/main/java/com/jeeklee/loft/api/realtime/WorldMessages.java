@@ -27,10 +27,10 @@ import com.jeeklee.loft.protocol.v1.StudioSlotUpdated;
 import com.jeeklee.loft.protocol.v1.StudioUpdated;
 import com.jeeklee.loft.protocol.v1.VoiceAudibleSet;
 import com.jeeklee.loft.shared.exception.ErrorCode;
-import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.application.port.AudibleSet;
-import com.jeeklee.loft.world.application.port.FloorBroadcast;
-import com.jeeklee.loft.world.application.port.RoomId;
+import com.jeeklee.loft.world.application.dto.AudibleSet;
+import com.jeeklee.loft.world.application.dto.FloorBroadcast;
+import com.jeeklee.loft.world.application.dto.RoomId;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
@@ -103,7 +103,7 @@ public final class WorldMessages {
                 .build();
     }
 
-    public ServerMessage performState(com.jeeklee.loft.world.application.port.PerformState state) {
+    public ServerMessage performState(com.jeeklee.loft.world.application.dto.PerformState state) {
         return ServerMessage.newBuilder()
                 .setSeq(0)
                 .setScope(studioScope(state.studioId()))

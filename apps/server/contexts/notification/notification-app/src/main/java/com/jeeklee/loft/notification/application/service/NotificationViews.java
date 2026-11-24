@@ -1,5 +1,6 @@
 package com.jeeklee.loft.notification.application.service;
 
+import com.jeeklee.loft.notification.application.dto.NotificationItem;
 import com.jeeklee.loft.notification.application.port.NotificationMembers;
 import com.jeeklee.loft.notification.domain.model.common.UserId;
 import com.jeeklee.loft.notification.domain.model.notification.Notification;

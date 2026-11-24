@@ -3,10 +3,10 @@ package com.jeeklee.loft.world.application.actor;
 import static com.jeeklee.loft.world.application.support.WorldFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.world.application.command.EntryGrant;
-import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.application.port.AudibleSet;
-import com.jeeklee.loft.world.application.port.PerformState;
+import com.jeeklee.loft.world.application.dto.AudibleSet;
+import com.jeeklee.loft.world.application.dto.EntryGrant;
+import com.jeeklee.loft.world.application.dto.PerformState;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.model.common.Facing;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -54,14 +54,14 @@ class WorldActorStageTest extends WorldActorTestBase {
         return outbox.audibleSetsOf(user(n)).getLast();
     }
 
-    static com.jeeklee.loft.world.application.port.StageChange began(String item, int performer) {
-        return new com.jeeklee.loft.world.application.port.StageChange(
-                com.jeeklee.loft.world.application.port.StageChange.Kind.BEGAN, "public-2", item, user(performer));
+    static com.jeeklee.loft.world.application.dto.StageChange began(String item, int performer) {
+        return new com.jeeklee.loft.world.application.dto.StageChange(
+                com.jeeklee.loft.world.application.dto.StageChange.Kind.BEGAN, "public-2", item, user(performer));
     }
 
-    static com.jeeklee.loft.world.application.port.StageChange ended(String item, int performer) {
-        return new com.jeeklee.loft.world.application.port.StageChange(
-                com.jeeklee.loft.world.application.port.StageChange.Kind.ENDED, "public-2", item, user(performer));
+    static com.jeeklee.loft.world.application.dto.StageChange ended(String item, int performer) {
+        return new com.jeeklee.loft.world.application.dto.StageChange(
+                com.jeeklee.loft.world.application.dto.StageChange.Kind.ENDED, "public-2", item, user(performer));
     }
 
     /** M22 FWS (serverB I2): the stage the alerts follow is the world's, begun and ended exactly once. */
@@ -139,7 +139,7 @@ class WorldActorStageTest extends WorldActorTestBase {
         assertThat(hearing(1).audible()).isEmpty();
         assertThat(repliesTo("a")).noneMatch(WorldReply.StudioExited.class::isInstance);
         assertThat(actor.roomMembership().roomOf(user(1)))
-                .contains(new com.jeeklee.loft.world.application.port.RoomId("target"));
+                .contains(new com.jeeklee.loft.world.application.dto.RoomId("target"));
     }
 
     @Test
@@ -308,9 +308,9 @@ class WorldActorStageTest extends WorldActorTestBase {
         assertThat(outbox.performStates()).isEmpty();
     }
 
-    private com.jeeklee.loft.world.application.port.Whereabouts locate(int n) {
+    private com.jeeklee.loft.world.application.dto.Whereabouts locate(int n) {
         var answer = new java.util.concurrent.CompletableFuture<
-                java.util.Map<ParticipantId, com.jeeklee.loft.world.application.port.Whereabouts>>();
+                java.util.Map<ParticipantId, com.jeeklee.loft.world.application.dto.Whereabouts>>();
         actor.tell(new WorldCommand.Locate(java.util.Set.of(user(n)), answer));
         return answer.join().get(user(n));
     }
@@ -325,7 +325,7 @@ class WorldActorStageTest extends WorldActorTestBase {
         actor.tell(new WorldCommand.VisitStudio(user(1), conn("a"), "own", EntryGrant.NONE));
         actor.tell(new WorldCommand.BeginStage("own", "item-own", user(1)));
         assertThat(locate(1).performing())
-                .isEqualTo(new com.jeeklee.loft.world.application.port.Whereabouts.Performing(2, 3));
+                .isEqualTo(new com.jeeklee.loft.world.application.dto.Whereabouts.Performing(2, 3));
         assertThat(locate(2).performing()).as("a listener is not the performer").isNull();
         actor.tell(new WorldCommand.EndStage("own", "item-own"));
         assertThat(locate(1).performing()).isNull();

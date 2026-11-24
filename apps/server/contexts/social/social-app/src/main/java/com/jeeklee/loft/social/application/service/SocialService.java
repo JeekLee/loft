@@ -6,6 +6,7 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.shared.lock.AdvisoryLock;
 import com.jeeklee.loft.shared.lock.LockNamespace;
 import com.jeeklee.loft.social.application.dao.BlockDao;
+import com.jeeklee.loft.social.application.dto.SocialView;
 import com.jeeklee.loft.social.application.event.*;
 import com.jeeklee.loft.social.application.port.*;
 import com.jeeklee.loft.social.application.repository.SocialRepository;

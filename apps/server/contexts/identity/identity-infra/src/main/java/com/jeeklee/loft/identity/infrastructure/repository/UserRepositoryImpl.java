@@ -1,6 +1,6 @@
 package com.jeeklee.loft.identity.infrastructure.repository;
 
-import com.jeeklee.loft.identity.application.repository.NicknameAlreadyTakenException;
+import com.jeeklee.loft.identity.application.exception.NicknameAlreadyTakenException;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
 import com.jeeklee.loft.identity.domain.model.user.User;

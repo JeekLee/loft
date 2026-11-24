@@ -5,6 +5,10 @@ import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.social.application.dto.ConversationSummary;
+import com.jeeklee.loft.social.application.dto.Counterpart;
+import com.jeeklee.loft.social.application.dto.MessageItem;
+import com.jeeklee.loft.social.application.dto.MessagesChange;
 import com.jeeklee.loft.social.application.service.*;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;

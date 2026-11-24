@@ -1,8 +1,8 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.playback.application.service.ItemView;
-import com.jeeklee.loft.playback.application.service.NowPlayingView;
-import com.jeeklee.loft.playback.application.service.PlaybackStateView;
+import com.jeeklee.loft.playback.application.dto.ItemView;
+import com.jeeklee.loft.playback.application.dto.NowPlayingView;
+import com.jeeklee.loft.playback.application.dto.PlaybackStateView;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.protocol.v1.NowPlaying;
 import com.jeeklee.loft.protocol.v1.PlaybackItem;

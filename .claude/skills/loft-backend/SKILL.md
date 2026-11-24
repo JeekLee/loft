@@ -67,7 +67,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - JPA BC의 `config.<Bc>JpaConfig`는 `@Configuration` + `@EntityScan`(자기 `entity` 패키지만) + `@EnableJpaRepositories`(자기 `repository.jpa` 패키지만)를 선언한다. 기준은 `IdentityJpaConfig`. Boot 기본 스캔은 `com.jeeklee.loft.api`에서 시작하므로 명시적 등록이 필요하다. `JPA_CONFIG_PER_BC`가 강제한다. 픽스처는 앱 스캔 밖 `com.jeeklee.archfixture`에 둔다. 패키지를 나누면서 필요한 최소 public 접근만 허용하고 모든 새 패키지에 `@NullMarked` package-info를 둔다.
 - QueryDSL(OpenFeign 7.7)은 infra 전용이다. `loft.infra` 컨벤션에서만 JPA 의존성과 APT(`jakarta` classifier)를 설정한다(JPA artifact는 Jakarta 기본이라 classifier 없음). 단일 `JPAQueryFactory` 빈은 track infra `config.QueryDslConfig`에 있다. Q 클래스는 생성물이며 커밋하지 않는다. 커스텀 fragment는 `repository.jpa.custom.JpaXxxRepositoryCustom` + `.impl.JpaXxxRepositoryCustomImpl`; PostgreSQL 전용 upsert는 여기에, 잠금 helper는 `*RepositoryImpl`에도 허용하며 각 native SQL에 필요한 PostgreSQL 기능을 한 줄 주석으로 쓴다. 기존 social ON CONFLICT와 library owner INSERT/row lock, liveness fence, upload flush/claim 순서를 유지한다. BC의 JdbcTemplate/JdbcClient/NamedParameterJdbcTemplate은 `NO_CONTEXT_JDBC`, QueryDSL 배치는 `QUERYDSL_ONLY_IN_INFRASTRUCTURE`가 금지·강제한다.
 - **애그리거트당 포트 하나**. 유스케이스가 리포지토리 여러 개를 직접 주입받지 않는다(ArchUnit 강제). `[pfplay-platform ADR-002]`
-- 앱 포트 분류: `application.repository`(애그리거트 영속), `application.dao`(읽기 전용 조회 포트 `XxxDao`, 앱 DTO 반환, 구현 `XxxDaoImpl`. 목록·조회 화면은 앞으로 dao 로. 순수 조회가 아닌 기존 코드는 dao 로 다시 쓰지 않는다), `application.port`(외부 호출). `[Connectors]`
+- 앱 포트 분류: `application.repository`(애그리거트 영속), `application.dao`(읽기 전용 조회 포트 `XxxDao`, `application.dto`의 앱 DTO 반환, 구현 `XxxDaoImpl`. 목록·조회 화면은 앞으로 dao 로. 순수 조회가 아닌 기존 코드는 dao 로 다시 쓰지 않는다), `application.port`(외부 호출). `[Connectors]`
 - 불변식의 진실은 **한 곳에만** 둔다. 예: 작업실 주인은 `Studio` 의 단일 필드(분양 애그리거트가 DB 에 저장)이고, 화면의 주인 표시와 잠금 권한은 거기서 파생한다. "1인 1작업실"은 DB 유니크 제약으로 최종 방어한다. `[pfplay-platform: host 이중 진실 버그]`
 - enum 은 `STRING` 으로 저장한다(`@Enumerated(EnumType.STRING)`). ORDINAL 금지(ArchUnit). `[pfplay-platform]`
 - Flyway 마이그레이션이 스키마의 유일한 출처. 운영과 테스트 모두 `ddl-auto: validate`.
@@ -186,3 +186,9 @@ REQUIRES_NEW이며 lockUsers·정책·저장·이벤트 순서를 유지한다. 
 reconciler page 조회만 REQUIRED readOnly이며 studio 조회·clear는 page tx 밖이다.
 모든 BC app에서 TransactionTemplate·TransactionOperations·PlatformTransactionManager 참조를 금지한다(ArchUnit).
 테스트 fixture는 새 bean을 만들며 tx 검증이 필요하면 실제 annotation advice proxy를 쓴다.
+
+## Application layout (ADR-0040)
+
+Use `application.service` for Spring beans and package-private helpers, `dto` for service/port/DAO data carriers (including sealed results and caller contexts), `enums` for app enums and `exception` for app exceptions. `port`, `repository` and `dao` are interface-only; `event` retains event records. All nested types remain with their owner; placement rules apply to top-level types only. World alone keeps its non-Spring actor engine in `application.actor`, with `WorldActor` the only public top-level type. Root final `*Feature` classes contain only static final constants and private constructors. ArchUnit enforces this layout.
+
+The service bean rule recognizes stereotypes and production `@Bean` return types. Its sole public non-bean exception is `playback.application.service.StudioSignDebouncer`, constructed by playback-infra `WorldStudioSigns`.

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.playback.api.response;
 
-import com.jeeklee.loft.playback.application.service.ItemView;
+import com.jeeklee.loft.playback.application.dto.ItemView;
 import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;

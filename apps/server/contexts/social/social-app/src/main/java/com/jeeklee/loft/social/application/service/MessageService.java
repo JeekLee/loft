@@ -5,6 +5,8 @@ import static com.jeeklee.loft.social.domain.exception.MessageErrorCode.*;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.social.application.dao.MessageDao;
+import com.jeeklee.loft.social.application.dto.ConversationSummary;
+import com.jeeklee.loft.social.application.dto.MessageItem;
 import com.jeeklee.loft.social.application.event.*;
 import com.jeeklee.loft.social.application.repository.ConversationRepository;
 import com.jeeklee.loft.social.domain.model.common.UserId;

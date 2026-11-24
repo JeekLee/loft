@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.application.port.DoorPhotoStore;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;

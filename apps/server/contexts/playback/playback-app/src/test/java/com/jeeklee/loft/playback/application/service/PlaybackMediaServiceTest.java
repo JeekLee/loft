@@ -7,6 +7,7 @@ import static com.jeeklee.loft.playback.application.service.PlaybackFixture.BOB;
 import static com.jeeklee.loft.playback.application.service.PlaybackFixture.PUBLIC_1;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.playback.application.dto.ItemView;
 import com.jeeklee.loft.playback.application.port.MediaUrls;
 import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;

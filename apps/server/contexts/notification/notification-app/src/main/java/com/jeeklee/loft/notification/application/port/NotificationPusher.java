@@ -1,6 +1,6 @@
 package com.jeeklee.loft.notification.application.port;
 
-import com.jeeklee.loft.notification.application.service.NotificationItem;
+import com.jeeklee.loft.notification.application.dto.NotificationItem;
 import java.util.*;
 
 public interface NotificationPusher {

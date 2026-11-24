@@ -9,7 +9,7 @@ import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
-import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.ArrayList;

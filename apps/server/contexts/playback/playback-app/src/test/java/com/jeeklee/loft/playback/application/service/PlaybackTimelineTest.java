@@ -8,6 +8,11 @@ import static com.jeeklee.loft.playback.application.service.PlaybackFixture.PUBL
 import static com.jeeklee.loft.playback.application.service.PlaybackFixture.PUBLIC_2;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.playback.application.dto.Actor;
+import com.jeeklee.loft.playback.application.dto.ItemView;
+import com.jeeklee.loft.playback.application.dto.NowPlayingView;
+import com.jeeklee.loft.playback.application.dto.PlaybackStateView;
+import com.jeeklee.loft.playback.application.enums.StudioSign;
 import com.jeeklee.loft.playback.application.support.MutableClock;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;

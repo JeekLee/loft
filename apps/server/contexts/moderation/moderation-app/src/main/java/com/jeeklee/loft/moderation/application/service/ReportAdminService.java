@@ -1,9 +1,12 @@
 package com.jeeklee.loft.moderation.application.service;
 
-import com.jeeklee.loft.moderation.application.dao.ReportCursor;
 import com.jeeklee.loft.moderation.application.dao.ReportDao;
-import com.jeeklee.loft.moderation.application.port.Member;
-import com.jeeklee.loft.moderation.application.port.MemberNickname;
+import com.jeeklee.loft.moderation.application.dto.Member;
+import com.jeeklee.loft.moderation.application.dto.MemberNickname;
+import com.jeeklee.loft.moderation.application.dto.ReportCursor;
+import com.jeeklee.loft.moderation.application.dto.ReportPage;
+import com.jeeklee.loft.moderation.application.dto.ReportSubjectView;
+import com.jeeklee.loft.moderation.application.dto.ReportView;
 import com.jeeklee.loft.moderation.application.port.Members;
 import com.jeeklee.loft.moderation.application.port.ReportableDoorPhotos;
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;

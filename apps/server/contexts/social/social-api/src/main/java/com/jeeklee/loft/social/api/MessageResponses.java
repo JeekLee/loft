@@ -1,5 +1,9 @@
 package com.jeeklee.loft.social.api;
 
+import com.jeeklee.loft.social.application.dto.ConversationSummary;
+import com.jeeklee.loft.social.application.dto.Counterpart;
+import com.jeeklee.loft.social.application.dto.MessageItem;
+import com.jeeklee.loft.social.application.dto.Recipient;
 import com.jeeklee.loft.social.application.service.*;
 import com.jeeklee.loft.social.domain.model.message.MessageKind;
 import io.swagger.v3.oas.annotations.media.Schema;

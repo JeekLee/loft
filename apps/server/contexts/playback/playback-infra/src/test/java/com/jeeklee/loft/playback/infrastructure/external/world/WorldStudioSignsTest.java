@@ -2,9 +2,9 @@ package com.jeeklee.loft.playback.infrastructure.external.world;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.playback.application.service.ItemView;
-import com.jeeklee.loft.playback.application.service.NowPlayingView;
-import com.jeeklee.loft.playback.application.service.PlaybackStateView;
+import com.jeeklee.loft.playback.application.dto.ItemView;
+import com.jeeklee.loft.playback.application.dto.NowPlayingView;
+import com.jeeklee.loft.playback.application.dto.PlaybackStateView;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemSource;

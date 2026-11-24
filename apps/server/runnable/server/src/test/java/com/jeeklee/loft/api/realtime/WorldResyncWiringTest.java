@@ -10,7 +10,7 @@ import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.JoinWorld;
 import com.jeeklee.loft.protocol.v1.Move;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
-import com.jeeklee.loft.world.application.port.WorldMaps;
+import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.floor.FloorInfo;

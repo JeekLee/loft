@@ -1,6 +1,6 @@
 package com.jeeklee.loft.studio.api.response;
 
-import com.jeeklee.loft.studio.application.port.MemberName;
+import com.jeeklee.loft.studio.application.dto.MemberName;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;

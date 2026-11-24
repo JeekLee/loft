@@ -12,7 +12,7 @@ import com.jeeklee.loft.protocol.v1.RequestSnapshot;
 import com.jeeklee.loft.protocol.v1.SendChat;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.social.application.event.UserBlocked;
-import com.jeeklee.loft.world.application.port.WorldMaps;
+import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;

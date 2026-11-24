@@ -1,8 +1,8 @@
 package com.jeeklee.loft.identity.application.service;
 
 import com.jeeklee.loft.identity.application.event.NicknameChangedEvent;
+import com.jeeklee.loft.identity.application.exception.NicknameAlreadyTakenException;
 import com.jeeklee.loft.identity.application.port.RandomPort;
-import com.jeeklee.loft.identity.application.repository.NicknameAlreadyTakenException;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
 import com.jeeklee.loft.identity.domain.model.user.Nickname;

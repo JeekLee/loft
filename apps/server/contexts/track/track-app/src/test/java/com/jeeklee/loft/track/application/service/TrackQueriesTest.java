@@ -2,7 +2,10 @@ package com.jeeklee.loft.track.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.track.application.port.TrackReadUrl;
+import com.jeeklee.loft.track.application.dto.MyTracks;
+import com.jeeklee.loft.track.application.dto.TrackMedia;
+import com.jeeklee.loft.track.application.dto.TrackReadUrl;
+import com.jeeklee.loft.track.application.dto.TrackView;
 import com.jeeklee.loft.track.application.support.MutableClock;
 import com.jeeklee.loft.track.application.testing.FakeTrackFiles;
 import com.jeeklee.loft.track.application.testing.InMemoryTrackRepository;

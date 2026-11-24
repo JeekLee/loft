@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import com.jeeklee.loft.shared.exception.AbstractException;
-import com.jeeklee.loft.track.application.port.ProbedMp3;
+import com.jeeklee.loft.track.application.dto.ProbedMp3;
 import com.jeeklee.loft.track.application.testing.Mp3Fixtures;
 import java.io.IOException;
 import java.nio.file.Files;

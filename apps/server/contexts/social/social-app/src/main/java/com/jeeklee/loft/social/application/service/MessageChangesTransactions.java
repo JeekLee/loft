@@ -1,6 +1,8 @@
 package com.jeeklee.loft.social.application.service;
 
 import com.jeeklee.loft.social.application.dao.MessageDao;
+import com.jeeklee.loft.social.application.dto.MessageItem;
+import com.jeeklee.loft.social.application.dto.MessagesChange;
 import com.jeeklee.loft.social.application.port.MessagePusher;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.conversation.ConversationId;

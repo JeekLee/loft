@@ -1,6 +1,6 @@
 package com.jeeklee.loft.studio.api.response;
 
-import com.jeeklee.loft.studio.application.service.AllocatedStudio;
+import com.jeeklee.loft.studio.application.dto.AllocatedStudio;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** {@code POST /api/admin/studio-applications/{id}/approve}: the new studio and where it sits. */

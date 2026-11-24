@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.protocol.v1.*;
 import com.jeeklee.loft.social.MessageItSupport;
+import com.jeeklee.loft.studio.application.dto.StudioEventCommand;
 import com.jeeklee.loft.studio.application.service.*;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventKind;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventSchedule;

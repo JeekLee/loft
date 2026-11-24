@@ -1,6 +1,6 @@
 package com.jeeklee.loft.bulletin.api.response;
 
-import com.jeeklee.loft.bulletin.application.service.NoticeView;
+import com.jeeklee.loft.bulletin.application.dto.NoticeView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 

@@ -12,10 +12,10 @@ import static com.jeeklee.loft.world.application.support.WorldFixtures.user;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.shared.exception.ErrorCode;
-import com.jeeklee.loft.world.application.command.EntryGrant;
-import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.application.port.FloorBroadcast;
-import com.jeeklee.loft.world.application.port.RoomId;
+import com.jeeklee.loft.world.application.dto.EntryGrant;
+import com.jeeklee.loft.world.application.dto.FloorBroadcast;
+import com.jeeklee.loft.world.application.dto.RoomId;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.StudioEntryError;
@@ -847,8 +847,8 @@ class WorldActorStudioTest extends WorldActorTestBase {
         advance(settings.tickPeriod().multipliedBy(settings.audibleEveryTicks()));
     }
 
-    private com.jeeklee.loft.world.application.port.AudibleSet lastSet(int user) {
-        List<com.jeeklee.loft.world.application.port.AudibleSet> sets = outbox.audibleSetsOf(user(user));
+    private com.jeeklee.loft.world.application.dto.AudibleSet lastSet(int user) {
+        List<com.jeeklee.loft.world.application.dto.AudibleSet> sets = outbox.audibleSetsOf(user(user));
         assertThat(sets).as("audible sets of %d", user).isNotEmpty();
         return sets.get(sets.size() - 1);
     }
@@ -887,13 +887,13 @@ class WorldActorStudioTest extends WorldActorTestBase {
                     public void broadcast(FloorBroadcast broadcast) {}
 
                     @Override
-                    public void audibleSet(com.jeeklee.loft.world.application.port.AudibleSet update) {}
+                    public void audibleSet(com.jeeklee.loft.world.application.dto.AudibleSet update) {}
 
                     @Override
-                    public void performState(com.jeeklee.loft.world.application.port.PerformState state) {}
+                    public void performState(com.jeeklee.loft.world.application.dto.PerformState state) {}
 
                     @Override
-                    public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {}
+                    public void stageChanged(com.jeeklee.loft.world.application.dto.StageChange change) {}
                 },
                 connections,
                 scheduler,

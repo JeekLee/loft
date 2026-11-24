@@ -1,6 +1,6 @@
 package com.jeeklee.loft.social.api;
 
-import com.jeeklee.loft.social.application.service.BlockedMember;
+import com.jeeklee.loft.social.application.dto.BlockedMember;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;

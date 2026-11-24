@@ -1,6 +1,6 @@
 package com.jeeklee.loft.playback.api.response;
 
-import com.jeeklee.loft.playback.application.service.NowPlayingView;
+import com.jeeklee.loft.playback.application.dto.NowPlayingView;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** The playing item: its position is {@code serverNow - startedAtServerMs - delayMs} (negative: not started yet). */

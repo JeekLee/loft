@@ -4,6 +4,7 @@ import static com.jeeklee.loft.playback.application.service.PlaybackAssertions.a
 import static com.jeeklee.loft.playback.application.service.PlaybackFixture.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.playback.application.dto.ItemView;
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.channel.ItemSource;

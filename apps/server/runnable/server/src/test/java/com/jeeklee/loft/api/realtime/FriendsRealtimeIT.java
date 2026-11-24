@@ -11,7 +11,7 @@ import com.jeeklee.loft.studio.application.service.StudioRegularsService;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
-import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.util.ArrayList;
@@ -220,7 +220,7 @@ class FriendsRealtimeIT {
         friends(guest, b);
         var occupancy = new java.util.concurrent.CopyOnWriteArrayList<String>();
         world.occupancy().subscribe((space, occupied) -> {
-            if (space instanceof com.jeeklee.loft.world.application.port.AudienceSpace.Room room) {
+            if (space instanceof com.jeeklee.loft.world.application.dto.AudienceSpace.Room room) {
                 String id = room.room().studioId();
                 if (id.equals(oldRoom) || id.equals(newRoom)) occupancy.add(id + ":" + occupied);
             }

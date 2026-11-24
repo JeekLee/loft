@@ -1,5 +1,6 @@
 package com.jeeklee.loft.studio.application.service;
 
+import com.jeeklee.loft.studio.application.dto.StudioEventCommand;
 import com.jeeklee.loft.studio.domain.model.event.StudioEvent;
 import java.util.UUID;
 import org.springframework.stereotype.Service;

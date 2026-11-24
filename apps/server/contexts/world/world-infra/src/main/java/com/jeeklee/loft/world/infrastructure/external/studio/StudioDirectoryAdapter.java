@@ -1,12 +1,12 @@
 package com.jeeklee.loft.world.infrastructure.external.studio;
 
-import com.jeeklee.loft.studio.application.service.PasswordCheck;
+import com.jeeklee.loft.studio.application.dto.PasswordCheck;
+import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.application.service.StudioAccessService;
 import com.jeeklee.loft.studio.application.service.StudioQueries;
-import com.jeeklee.loft.studio.application.service.StudioView;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
-import com.jeeklee.loft.world.application.command.EntryGrant;
+import com.jeeklee.loft.world.application.dto.EntryGrant;
 import com.jeeklee.loft.world.application.port.OwnStudios;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioPasswords;

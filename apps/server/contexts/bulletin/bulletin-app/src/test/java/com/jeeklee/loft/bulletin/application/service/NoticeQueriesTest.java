@@ -3,6 +3,7 @@ package com.jeeklee.loft.bulletin.application.service;
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.bulletin.application.dao.NoticeDao;
+import com.jeeklee.loft.bulletin.application.dto.NoticeView;
 import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import com.jeeklee.loft.bulletin.domain.model.notice.Notice;
 import com.jeeklee.loft.bulletin.domain.model.notice.NoticeBody;

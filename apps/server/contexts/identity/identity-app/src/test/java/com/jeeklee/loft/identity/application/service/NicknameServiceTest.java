@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.identity.application.event.NicknameChangedEvent;
-import com.jeeklee.loft.identity.application.repository.NicknameAlreadyTakenException;
+import com.jeeklee.loft.identity.application.exception.NicknameAlreadyTakenException;
 import com.jeeklee.loft.identity.application.support.FixedRandom;
 import com.jeeklee.loft.identity.application.support.InMemoryUserRepository;
 import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;

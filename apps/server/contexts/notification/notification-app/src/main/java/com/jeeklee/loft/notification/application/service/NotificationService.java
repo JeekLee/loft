@@ -1,6 +1,7 @@
 package com.jeeklee.loft.notification.application.service;
 
 import com.jeeklee.loft.notification.application.dao.NotificationDao;
+import com.jeeklee.loft.notification.application.dto.NotificationItem;
 import com.jeeklee.loft.notification.application.port.NotificationMembers;
 import com.jeeklee.loft.notification.application.repository.NotificationRepository;
 import com.jeeklee.loft.notification.domain.exception.NotificationErrorCode;

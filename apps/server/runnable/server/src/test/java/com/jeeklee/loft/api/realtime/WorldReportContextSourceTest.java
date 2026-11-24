@@ -2,13 +2,13 @@ package com.jeeklee.loft.api.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.moderation.application.port.Member;
-import com.jeeklee.loft.moderation.application.port.MemberNickname;
+import com.jeeklee.loft.moderation.application.dto.Member;
+import com.jeeklee.loft.moderation.application.dto.MemberNickname;
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
 import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
-import com.jeeklee.loft.world.application.command.WorldCommand;
-import com.jeeklee.loft.world.application.port.WorldMaps;
+import com.jeeklee.loft.world.application.dto.WorldCommand;
+import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
@@ -102,7 +102,7 @@ class WorldReportContextSourceTest {
         runtime.tell(new WorldCommand.Locate(java.util.Set.of(), new CompletableFuture<>() {
             @Override
             public boolean complete(
-                    java.util.Map<ParticipantId, com.jeeklee.loft.world.application.port.Whereabouts> v) {
+                    java.util.Map<ParticipantId, com.jeeklee.loft.world.application.dto.Whereabouts> v) {
                 busy.join(); // the actor is stuck on something else for a while
                 return super.complete(v);
             }

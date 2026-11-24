@@ -4,6 +4,11 @@ import static com.jeeklee.loft.social.domain.exception.MessageErrorCode.*;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.social.application.dao.*;
+import com.jeeklee.loft.social.application.dto.ConversationSummary;
+import com.jeeklee.loft.social.application.dto.Counterpart;
+import com.jeeklee.loft.social.application.dto.ListCursor;
+import com.jeeklee.loft.social.application.dto.MessageItem;
+import com.jeeklee.loft.social.application.dto.Recipient;
 import com.jeeklee.loft.social.application.port.SocialMembers;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.conversation.Conversation;

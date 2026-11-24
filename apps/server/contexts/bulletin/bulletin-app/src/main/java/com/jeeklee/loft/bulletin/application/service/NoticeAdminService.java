@@ -1,5 +1,6 @@
 package com.jeeklee.loft.bulletin.application.service;
 
+import com.jeeklee.loft.bulletin.application.dto.NoticeView;
 import com.jeeklee.loft.bulletin.application.port.BulletinMembers;
 import com.jeeklee.loft.bulletin.application.repository.NoticeRepository;
 import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;

@@ -1,5 +1,6 @@
 package com.jeeklee.loft.playback.application.service;
 
+import com.jeeklee.loft.playback.application.dto.Actor;
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.SoundCloudUrl;

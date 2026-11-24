@@ -32,16 +32,16 @@ class NotificationProtocolRoundTripTest {
 
     @Test
     void friendPerformItemsCarryKindSixAndThePerformOnFieldEight() {
-        var item = WorldNotificationPusher.proto(new com.jeeklee.loft.notification.application.service.NotificationItem(
+        var item = WorldNotificationPusher.proto(new com.jeeklee.loft.notification.application.dto.NotificationItem(
                 "0190a000-0000-7000-8000-000000000001",
                 com.jeeklee.loft.notification.domain.model.notification.NotificationKind.FRIEND_PERFORM_STARTED,
                 java.time.Instant.ofEpochMilli(5),
                 false,
-                new com.jeeklee.loft.notification.application.service.NotificationItem.Actor(
+                new com.jeeklee.loft.notification.application.dto.NotificationItem.Actor(
                         java.util.UUID.fromString("0190a000-0000-7000-8000-000000000002"), "새벽", "0001"),
                 null,
                 null,
-                new com.jeeklee.loft.notification.application.service.NotificationItem.Perform("studio-1", 3, 2, true),
+                new com.jeeklee.loft.notification.application.dto.NotificationItem.Perform("studio-1", 3, 2, true),
                 null));
         assertThat(item.getKind().getNumber()).isEqualTo(6);
         assertThat(item.getPerform())
@@ -60,17 +60,17 @@ class NotificationProtocolRoundTripTest {
 
     @Test
     void messageItemsCarryKindSevenAndTheMessageOnFieldNine() throws Exception {
-        var item = WorldNotificationPusher.proto(new com.jeeklee.loft.notification.application.service.NotificationItem(
+        var item = WorldNotificationPusher.proto(new com.jeeklee.loft.notification.application.dto.NotificationItem(
                 "0190a000-0000-7000-8000-000000000001",
                 com.jeeklee.loft.notification.domain.model.notification.NotificationKind.MESSAGE_RECEIVED,
                 java.time.Instant.ofEpochMilli(5),
                 false,
-                new com.jeeklee.loft.notification.application.service.NotificationItem.Actor(
+                new com.jeeklee.loft.notification.application.dto.NotificationItem.Actor(
                         java.util.UUID.fromString("0190a000-0000-7000-8000-000000000002"), null, null),
                 null,
                 null,
                 null,
-                new com.jeeklee.loft.notification.application.service.NotificationItem.Message(
+                new com.jeeklee.loft.notification.application.dto.NotificationItem.Message(
                         "0190a000-0000-7000-8000-0000000000c1", 3, "안녕 둘째 줄")));
         assertThat(item.getKind().getNumber()).isEqualTo(7);
         assertThat(item.getMessage())

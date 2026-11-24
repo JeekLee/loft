@@ -1,7 +1,7 @@
 package com.jeeklee.loft.moderation.infrastructure.external.context;
 
-import com.jeeklee.loft.moderation.application.port.Member;
-import com.jeeklee.loft.moderation.application.port.MemberNickname;
+import com.jeeklee.loft.moderation.application.dto.Member;
+import com.jeeklee.loft.moderation.application.dto.MemberNickname;
 import com.jeeklee.loft.moderation.application.port.ReportContextSource;
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.moderation.domain.model.report.ReportContext;

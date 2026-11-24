@@ -1,7 +1,7 @@
 package com.jeeklee.loft.world.application.support;
 
-import com.jeeklee.loft.world.application.port.AudibleSet;
-import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.application.dto.AudibleSet;
+import com.jeeklee.loft.world.application.dto.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
@@ -41,7 +41,7 @@ public final class RecordingOutbox implements WorldOutbox {
     }
 
     @Override
-    public void performState(com.jeeklee.loft.world.application.port.PerformState state) {
+    public void performState(com.jeeklee.loft.world.application.dto.PerformState state) {
         log.add(state);
     }
 
@@ -51,21 +51,21 @@ public final class RecordingOutbox implements WorldOutbox {
     }
 
     @Override
-    public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {
+    public void stageChanged(com.jeeklee.loft.world.application.dto.StageChange change) {
         log.add(change);
     }
 
-    public List<com.jeeklee.loft.world.application.port.StageChange> stageChanges() {
+    public List<com.jeeklee.loft.world.application.dto.StageChange> stageChanges() {
         return log.stream()
-                .filter(com.jeeklee.loft.world.application.port.StageChange.class::isInstance)
-                .map(com.jeeklee.loft.world.application.port.StageChange.class::cast)
+                .filter(com.jeeklee.loft.world.application.dto.StageChange.class::isInstance)
+                .map(com.jeeklee.loft.world.application.dto.StageChange.class::cast)
                 .toList();
     }
 
-    public List<com.jeeklee.loft.world.application.port.PerformState> performStates() {
+    public List<com.jeeklee.loft.world.application.dto.PerformState> performStates() {
         return log.stream()
-                .filter(com.jeeklee.loft.world.application.port.PerformState.class::isInstance)
-                .map(com.jeeklee.loft.world.application.port.PerformState.class::cast)
+                .filter(com.jeeklee.loft.world.application.dto.PerformState.class::isInstance)
+                .map(com.jeeklee.loft.world.application.dto.PerformState.class::cast)
                 .toList();
     }
 

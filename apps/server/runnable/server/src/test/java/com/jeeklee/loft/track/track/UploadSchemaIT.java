@@ -3,8 +3,8 @@ package com.jeeklee.loft.track.track;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.support.IntegrationTest;
+import com.jeeklee.loft.track.application.dto.TrackMeta;
 import com.jeeklee.loft.track.application.repository.TrackRepository;
-import com.jeeklee.loft.track.application.service.TrackMeta;
 import com.jeeklee.loft.track.application.service.TrackService;
 import com.jeeklee.loft.track.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.track.domain.model.common.MemberId;

@@ -2,6 +2,7 @@ package com.jeeklee.loft.playback.application.service;
 
 import static org.assertj.core.api.Assertions.*;
 
+import com.jeeklee.loft.playback.application.dto.PlaybackStateView;
 import com.jeeklee.loft.playback.application.support.*;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import java.util.ArrayList;

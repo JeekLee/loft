@@ -2,6 +2,9 @@ package com.jeeklee.loft.social.application.service;
 
 import com.jeeklee.loft.social.application.dao.BlockDao;
 import com.jeeklee.loft.social.application.dao.MessageDao;
+import com.jeeklee.loft.social.application.dto.ConversationSummary;
+import com.jeeklee.loft.social.application.dto.Counterpart;
+import com.jeeklee.loft.social.application.dto.Recipient;
 import com.jeeklee.loft.social.application.port.*;
 import com.jeeklee.loft.social.domain.exception.MessageErrorCode;
 import com.jeeklee.loft.social.domain.model.common.UserId;
