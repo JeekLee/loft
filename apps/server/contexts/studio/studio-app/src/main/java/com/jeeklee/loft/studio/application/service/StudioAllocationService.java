@@ -36,9 +36,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The allocation lifecycle: approve (allocate the lowest free slot, adding a floor when all are full), reject,
@@ -62,7 +60,7 @@ public class StudioAllocationService {
     private final StudioIdGenerator ids;
     private final ApplicationEventPublisher events;
     private final Clock clock;
-    private final TransactionTemplate transaction;
+    private final StudioAllocationTransactions transactions;
 
     public StudioAllocationService(
             StudioRepository studios,
@@ -77,7 +75,7 @@ public class StudioAllocationService {
             StudioIdGenerator ids,
             ApplicationEventPublisher events,
             Clock clock,
-            PlatformTransactionManager transactionManager) {
+            StudioAllocationTransactions transactions) {
         this.studios = studios;
         this.announcements = announcements;
         this.doors = doors;
@@ -90,7 +88,7 @@ public class StudioAllocationService {
         this.ids = ids;
         this.events = events;
         this.clock = clock;
-        this.transaction = new TransactionTemplate(transactionManager);
+        this.transactions = transactions;
     }
 
     /**
@@ -278,10 +276,7 @@ public class StudioAllocationService {
         // while hashing. The transaction below loads the studio again, so a revoke in between still wins.
         owned(owner);
         String hash = hasher.hash(password);
-        transaction.executeWithoutResult(status -> {
-            Studio locked = studios.save(owned(owner).lock(hash));
-            events.publishEvent(new StudioLockChanged(locked.id(), true, locked.lockVersion()));
-        });
+        transactions.lock(owner, hash);
     }
 
     /**

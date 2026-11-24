@@ -1,6 +1,6 @@
 # ADR-0038: Declarative PostgreSQL advisory locks
 
-Status: Accepted (PR 1, 2026-11-24). Transaction facades will extend this decision in PR 2/3.
+Status: Accepted (PR 1/2, 2026-11-24). Remaining programmatic transactions migrate in PR 3.
 
 ## Decision
 
@@ -26,7 +26,7 @@ Namespaces: `upload-owner`, `social`, `block`, `message-user`, `studio-event`.
 Social uses the literal `global` for all eight previously globally serialized mutations.
 Block add/remove use the blocker UUID; the annotation acquires before validation/member lookup,
 slightly extending the hold in the same transaction. Block → social order stays unchanged.
-Upload owner UUID locks remain programmatic until PR 2. Message users use their UUID strings;
+Upload owner UUID locks are annotations on `UploadTrackTransactions` write steps. Message users use their UUID strings;
 studio events preserve their existing client/owner/venue key strings.
 
 `PgAdvisoryLocks.lockAll` computes distinct hashes first and acquires them in ascending signed
@@ -35,7 +35,7 @@ conversation → message → participant row lock levels remain unchanged. Hash 
 serialize extra work, never bypass exclusion. Namespaces separate logical resources; a hash
 collision can conservatively serialize two namespaces too.
 Studio-event client → owner (conditional) → venue order and each programmatic call position
-are unchanged. Upload retains journal → PUT → upload lock → liveness/quota → insert/flush →
+are unchanged. Upload retains journal → PUT → upload lock → quota → liveness in repository add/update → insert/flush →
 library owner row lock → LibraryTrack → claim. Library owner row locking is out of scope.
 
 All sites switch together in one deployment on the single instance: old/new schemes must not
@@ -50,11 +50,32 @@ without a transaction, same-key blocking until commit/rollback after method retu
 keys/namespaces proceeding, and reversed multi-key calls completing without deadlock.
 Existing upload/social/block/message/studio-event concurrency tests remain unchanged.
 
-## PR 2 handoff
+## Facades and transaction steps (PR 2)
 
-Extract short upload database steps into injected `UploadTrackTransactions` bean methods,
-retaining existing propagation, boundaries and cleanup. Add `@AdvisoryLock(namespace =
-LockNamespace.UPLOAD_OWNER, key = "#owner.value()")` to public transactional methods whose
-owner parameter is named `owner`, replacing `lockOwner` there. Keep journal and PUT ahead
-of those calls and library owner row locking inside/after the upload lock. Do not self-invoke.
-PR 1 deliberately leaves all TransactionTemplate/TransactionOperations usage unchanged.
+An orchestration facade calls an injected `<X>Transactions` Spring bean in its own BC's
+`application.service` package. Each public step is one `@Transactional` method with the
+original propagation, read-only flag and boundary. Steps contain that transaction's business
+rules and use repositories/ports; they are application services, not repositories. Only the
+same BC's `application.service..` may reference them (ArchUnit). No self-invocation of advice.
+Simple use cases that already fit a single transaction retain their annotated `*Service` methods.
+
+`TrackService` orchestrates staging, probing, independent journal commits, PUT and cleanup.
+`UploadTrackTransactions` has seven REQUIRES_NEW steps: record, upload, update, replaceCover,
+delete, deleteAllOf and failed-write discard. The five owner mutations acquire UPLOAD_OWNER
+before their original body; journal/discard do not. Quota precedes account liveness, which
+remains inside repository add/update, preserving the actual code order (the initial plan's
+liveness-before-quota shorthand was corrected). Library owner row locks and flushes remain
+in the repository, before LibraryTrack insertion and claim. Cover claim remains after update
+and removal queueing. Failed PUT, claim, quota and deleted-account cleanup stay unchanged;
+immediate object removals remain after transaction completion.
+
+`StudioDoorTransactions` has five REQUIRED steps: plate, intro, put, remove and removeAsAdmin.
+Validation stays in the facade; photo PUT, rollback synchronization, old-photo queueing,
+save/event and confirmation stay inside the put transaction. Read/cache and lifecycle cleanup
+retain their original boundaries. `StudioDesignService` retains its synchronized monitor
+around the two REQUIRED calls to `StudioDesignTransactions`, including commit callbacks
+that update cooldown state. `StudioAllocationTransactions.lock` is REQUIRED after ownership
+precheck and password hashing; other allocation methods keep their existing annotations.
+
+PR 3 migrates retention loops, changes readers, invitation delivery and playback transactions,
+then adds the app-module ban on programmatic transaction types. PR 2 does not add that ban.

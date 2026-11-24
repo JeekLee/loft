@@ -83,7 +83,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - `StudioChannelReconciler`(TD-024)는 studio BC 가 "활성 아님"이라고 답한 작업실의 채널만 지운다. 조회 오류, studio BC 가 거부하는 id, 채널 id 가 아닌 저장값은 경고 후 건너뛰고 지우지 않는다.
   - 탈퇴한 주인의 작업실 반납(`returnStudioOfDeletedAccount`)은 작업실을 찾기 **전에** 분양 잠금(`lockForAllocation`)을 잡는다(TD-015). 순서: 사용자 행 → 분양 잠금 → 작업실 행. 그 사이 회수된 작업실은 아무것도 하지 않는다. 끝나는 작업실의 문 사진·공지·단골·차단은 끝내는 유스케이스가 같은 트랜잭션에서 지운다(`BEFORE_COMMIT` 리스너 안에서 낸 이벤트의 `BEFORE_COMMIT` 리스너는 돌지 않는다).
   - `playback` 의 타임라인은 `PlaybackEngine` 의 채널 잠금 아래에서만 바뀐다(ADR-0015). 잠금 아래에서는 저장(자기 트랜잭션)과 메모리 전이만 하고, 외부 I/O(SoundCloud oEmbed 정보, 추가할 업로드 조회)는 채널 잠금 밖·앞에서 한다. 업로드 추가와 삭제 정리는 업로드별 잠금을 조회부터 채널 커밋까지 공유하고 업로드 → 채널 순서를 지킨다(R40). `PlaybackPublisher` 구현은 큐에 넣고 바로 돌아가며 던지지 않는다(R24). 곡 끝은 `PlaybackScheduler` 포트, 시간은 주입한 `Clock` 만 — 테스트는 가상 시계·가상 스케줄러로 돈다. 큐는 끝난 곡을 끝날 때 지운다(재시작하면 지금 곡이 처음부터, KI-033).
-  - library의 `TrackService`는 검사(형식·길이·용량, 사용자 잠금)를 마친 뒤 객체를 먼저 저장하고 행을 커밋한다. 객체 쓰기(mp3, 커버, 문 사진, 새 종류도)는 모두 PUT **전에** `TrackWriteJournal` 의도를 독립 커밋하고, 업로드 행 트랜잭션이 `lockOwner` → quota 재검사 → add/flush → `claim` 순서로 가져간다(커버 교체는 update·삭제 예약 뒤 claim). 공유 구현은 `shared:storage`, library-app은 자기 포트를 library-infra 어댑터로 연결한다. 정리가 이미 가져갔으면 `UPL-008`(TD-024). 의도 없이 PUT 하지 않는다. 객체 삭제는 커밋 뒤 대기열(`storage_object_removals`)로, 실패하면 다음 정리에서 다시. OCI 호출은 짧은 제한(연결·읽기 타임아웃, ~10초 안 최대 3번, 넘으면 `UPL-008`, R34)을 둔다 — SDK 기본 재시도(~600초)는 Cloudflare 제한을 넘긴다. 읽기 URL(PAR)은 응답의 `GET …/media` 에서만 주고 로그·이벤트·방송에 넣지 않는다(KI-035).
+  - library의 `TrackService`는 검사(형식·길이·용량, 사용자 잠금)를 마친 뒤 객체를 먼저 저장하고 행을 커밋한다. 객체 쓰기(mp3, 커버, 문 사진, 새 종류도)는 모두 PUT **전에** `TrackWriteJournal` 의도를 독립 커밋하고, 업로드 행 트랜잭션이 UPLOAD_OWNER annotation → quota 재검사 → add/update 내부 생존 검사 → add/flush → `claim` 순서로 가져간다(커버 교체는 update·삭제 예약 뒤 claim). 공유 구현은 `shared:storage`, library-app은 자기 포트를 library-infra 어댑터로 연결한다. 정리가 이미 가져갔으면 `UPL-008`(TD-024). 의도 없이 PUT 하지 않는다. 객체 삭제는 커밋 뒤 대기열(`storage_object_removals`)로, 실패하면 다음 정리에서 다시. OCI 호출은 짧은 제한(연결·읽기 타임아웃, ~10초 안 최대 3번, 넘으면 `UPL-008`, R34)을 둔다 — SDK 기본 재시도(~600초)는 Cloudflare 제한을 넘긴다. 읽기 URL(PAR)은 응답의 `GET …/media` 에서만 주고 로그·이벤트·방송에 넣지 않는다(KI-035).
 
 ## 예외와 API
 
@@ -163,4 +163,16 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
 `shared.lock.AdvisoryLock` + `LockNamespace`는 JDK-only `shared:kernel`의 선언이다. `shared:setting:database` → `shared:kernel` 의존만 허용하며 `shared.setting.database.lock`의 `AdvisoryLockAspect`·`PgAdvisoryLocks`·설정은 기술 인프라다(`shared.storage`처럼 infra/조립 루트만 참조). 커널 패키지/클래스패스 검사에서 이 인프라 패키지는 제외한다. Spring/SpEL은 database 모듈에만 둔다.
 
-기존 트랜잭션 안에서 public bean 메서드에 `@AdvisoryLock(namespace = ..., key = "#owner.value()")`를 쓴다. 트랜잭션 advice → lock advice 순서를 명시하고 활성 트랜잭션이 없으면 즉시 실패한다. 키는 PostgreSQL `hashtextextended(namespace + ':' + key, 0)` bigint 하나이며 namespace는 `upload-owner`·`social`·`block`·`message-user`·`studio-event`다. 여러 쪽지 사용자는 계산된 bigint 오름차순(ADR-0030), 이벤트는 client → owner(조건부) → venue 순서다. SQL은 `PgAdvisoryLocks`에만 두고 앱은 annotation 또는 기존 포트를 쓴다. 업로드 `lockOwner`는 PR 2까지 같은 위치의 programmatic 포트로 남긴다.
+기존 트랜잭션 안에서 public bean 메서드에 `@AdvisoryLock(namespace = ..., key = "#owner.value()")`를 쓴다. 트랜잭션 advice → lock advice 순서를 명시하고 활성 트랜잭션이 없으면 즉시 실패한다. 키는 PostgreSQL `hashtextextended(namespace + ':' + key, 0)` bigint 하나이며 namespace는 `upload-owner`·`social`·`block`·`message-user`·`studio-event`다. 여러 쪽지 사용자는 계산된 bigint 오름차순(ADR-0030), 이벤트는 client → owner(조건부) → venue 순서다. SQL은 `PgAdvisoryLocks`에만 두고 앱은 annotation 또는 기존 포트를 쓴다. 업로드는 `UploadTrackTransactions`의 다섯 owner 쓰기 단계에 같은 위치의 annotation을 쓴다.
+
+## Facade + `*Transactions` (ADR-0038)
+
+느린 I/O·반복·메모리 잠금과 DB 단계를 섞는 `*Service`는 orchestration facade로 두고,
+같은 BC `application.service`의 주입받은 `*Transactions` public `@Transactional` 메서드를 호출한다.
+한 메서드가 한 트랜잭션이며 기존 propagation/readOnly/순서/경계를 그대로 유지한다. 이 bean은
+단계의 비즈니스 규칙과 포트를 담는 앱 서비스다. API/infra/다른 BC에서 참조하지 않는다(ArchUnit).
+자기 호출로 advice를 기대하지 않는다. 단일 tx로 충분한 기존 `*Service`는 그대로 유지한다.
+업로드 일곱 단계는 REQUIRES_NEW(저널 record·실패 discard 포함), studio door/design/분양 lock은 REQUIRED다.
+PUT·정리·hash와 메모리 잠금의 기존 경계를 보존한다: 업로드 PUT은 밖, door photo PUT은 안,
+design facade monitor는 proxy 호출과 commit callback 바깥이다. quota는 repository 생존 검사보다 먼저다.
+나머지 programmatic 트랜잭션 변환과 app 전체 금지는 PR 3에서 한다.

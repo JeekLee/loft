@@ -41,6 +41,41 @@ class AdvisoryLockArchitectureTest {
                 }
             });
 
+    private static final ArchRule TRANSACTION_STEPS = classes()
+            .that()
+            .haveSimpleNameEndingWith("Transactions")
+            .and()
+            .resideInAPackage("..application.service..")
+            .should(new ArchCondition<JavaClass>("be referenced only by application services of the same BC") {
+                @Override
+                public void check(JavaClass step, ConditionEvents events) {
+                    String boundary = step.getPackageName()
+                            .substring(0, step.getPackageName().indexOf(".application.service"));
+                    String allowed = boundary + ".application.service";
+                    for (Dependency dependency : step.getDirectDependenciesToSelf()) {
+                        String origin = dependency.getOriginClass().getPackageName();
+                        boolean sameServices = origin.equals(allowed) || origin.startsWith(allowed + ".");
+                        events.add(new SimpleConditionEvent(dependency, sameServices, dependency.getDescription()));
+                    }
+                }
+            });
+
+    @Test
+    void transactionStepsStayBehindTheirOwnApplicationServices() {
+        TRANSACTION_STEPS.check(production);
+    }
+
+    @Test
+    void transactionStepRuleRejectsApiAndOtherBoundedContexts() {
+        var fixtures = new ClassFileImporter().importPackages("com.jeeklee.archfixture.transactions");
+        var result = TRANSACTION_STEPS.evaluate(fixtures);
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(result.getFailureReport().getDetails())
+                .anyMatch(detail -> detail.contains("ApiCaller"))
+                .anyMatch(detail -> detail.contains("OtherContextCaller"))
+                .noneMatch(detail -> detail.contains("AllowedCaller"));
+    }
+
     @Test
     void annotationRequiresPublicTransactionalBeanMethod() {
         DECLARATIONS.check(production);

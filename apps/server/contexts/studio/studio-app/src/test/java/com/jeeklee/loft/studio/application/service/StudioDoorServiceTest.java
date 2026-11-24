@@ -30,8 +30,11 @@ class StudioDoorServiceTest {
     private final List<String> calls = new ArrayList<>();
     private final FakeStudios studios = new FakeStudios();
     private final FakePhotos photos = new FakePhotos();
-    private final StudioDoorService doors =
-            new StudioDoorService(studios, photos, new DoorPhotoValidator(), event -> {}, new Transactions());
+    private final StudioDoorService doors = new StudioDoorService(
+            studios,
+            photos,
+            new DoorPhotoValidator(),
+            transactional(new StudioDoorTransactions(studios, photos, event -> {})));
 
     @Test
     void aFailedOldObjectEnqueueCannotCommitTheReplacement() throws Exception {
@@ -186,6 +189,15 @@ class StudioDoorServiceTest {
         String tail(String key) {
             return key.substring(key.lastIndexOf('/') + 1);
         }
+    }
+
+    private static StudioDoorTransactions transactional(StudioDoorTransactions target) {
+        var proxy = new org.springframework.aop.framework.ProxyFactory(target);
+        proxy.setProxyTargetClass(true);
+        proxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(
+                new Transactions(),
+                new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource()));
+        return (StudioDoorTransactions) proxy.getProxy();
     }
 
     static class Transactions extends AbstractPlatformTransactionManager {

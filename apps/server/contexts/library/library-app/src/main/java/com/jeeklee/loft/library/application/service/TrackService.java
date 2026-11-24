@@ -30,16 +30,10 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionOperations;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * A person's mp3 library (M5 P2): upload, edit, replace the cover, delete.
@@ -73,12 +67,10 @@ public class TrackService {
     private final TrackObjectRemovals removals;
     private final TrackRepository uploads;
     private final TrackFiles objects;
-    private final TrackWriteJournal journal;
     private final Mp3Probe probe;
     private final TrackIdGenerator ids;
-    private final ApplicationEventPublisher events;
     private final Clock clock;
-    private final TransactionOperations transaction;
+    private final UploadTrackTransactions transactions;
     private final Path staging;
 
     @Autowired
@@ -86,22 +78,18 @@ public class TrackService {
             TrackRepository uploads,
             TrackObjectRemovals removals,
             TrackFiles objects,
-            TrackWriteJournal journal,
             Mp3Probe probe,
             TrackIdGenerator ids,
-            ApplicationEventPublisher events,
             Clock clock,
-            PlatformTransactionManager transactionManager) {
+            UploadTrackTransactions transactions) {
         this(
                 uploads,
                 removals,
                 objects,
-                journal,
                 probe,
                 ids,
-                events,
                 clock,
-                requiresNew(transactionManager),
+                transactions,
                 Path.of(System.getProperty("java.io.tmpdir")));
     }
 
@@ -109,22 +97,18 @@ public class TrackService {
             TrackRepository uploads,
             TrackObjectRemovals removals,
             TrackFiles objects,
-            TrackWriteJournal journal,
             Mp3Probe probe,
             TrackIdGenerator ids,
-            ApplicationEventPublisher events,
             Clock clock,
-            TransactionOperations transaction,
+            UploadTrackTransactions transactions,
             Path staging) {
         this.removals = removals;
         this.uploads = uploads;
         this.objects = objects;
-        this.journal = journal;
         this.probe = probe;
         this.ids = ids;
-        this.events = events;
         this.clock = clock;
-        this.transaction = transaction;
+        this.transactions = transactions;
         this.staging = staging;
     }
 
@@ -174,12 +158,7 @@ public class TrackService {
                             finalCover.format().contentType(),
                             stored);
                 }
-                transaction.executeWithoutResult(status -> {
-                    uploads.lockOwner(owner);
-                    StorageQuota.requireRoom(uploads.usedBytes(owner), upload.storedBytes());
-                    uploads.add(upload);
-                    claim(journaled);
-                });
+                transactions.upload(owner, upload, journaled);
             } catch (RuntimeException e) {
                 discard(stored, journaled);
                 throw e;
@@ -195,16 +174,8 @@ public class TrackService {
     /** Changes the title of the owner's upload; a missing title stays as it is. */
     public TrackView update(MemberId owner, TrackId id, TrackMeta meta) {
         TrackTitle title = meta.title() == null ? null : TrackTitle.of(meta.title());
-        UploadTrack saved = transaction.execute(status -> {
-            uploads.lockOwner(owner);
-            UploadTrack upload = owned(owner, id);
-            if (title != null) {
-                upload = upload.rename(title);
-            }
-            uploads.update(upload);
-            return upload;
-        });
-        return TrackView.of(Objects.requireNonNull(saved));
+        UploadTrack saved = transactions.update(owner, id, title);
+        return TrackView.of(saved);
     }
 
     /**
@@ -228,23 +199,13 @@ public class TrackService {
             journal(journaled);
             try {
                 put(newKey, next.file(), next.format().contentType(), stored);
-                saved = transaction.execute(status -> {
-                    uploads.lockOwner(owner);
-                    UploadTrack fresh = owned(owner, id);
-                    UploadTrack changed = fresh.replaceCover(next.cover());
-                    StorageQuota.requireRoom(uploads.usedBytes(owner), changed.storedBytes() - fresh.storedBytes());
-                    uploads.update(changed);
-                    fresh.coverKey().ifPresent(released::add);
-                    uploads.queueObjectRemoval(released);
-                    claim(journaled);
-                    return changed;
-                });
+                saved = transactions.replaceCover(owner, id, next.cover(), released, journaled);
             } catch (RuntimeException e) {
                 discard(stored, journaled);
                 throw e;
             }
             removeObjects(released);
-            return TrackView.of(Objects.requireNonNull(saved));
+            return TrackView.of(saved);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } finally {
@@ -260,24 +221,16 @@ public class TrackService {
      */
     public void delete(MemberId owner, TrackId id) {
         List<String> released = new ArrayList<>(2);
-        transaction.executeWithoutResult(status -> {
-            uploads.lockOwner(owner);
-            released.addAll(remove(owned(owner, id)));
-        });
+        transactions.delete(owner, id, released);
         removeObjects(released);
     }
 
     /** Deletes every upload of {@code owner} (their account is gone); one {@link UploadTrackDeleted} each. */
     public int deleteAllOf(MemberId owner) {
         List<String> released = new ArrayList<>();
-        Integer removed = transaction.execute(status -> {
-            uploads.lockOwner(owner);
-            List<UploadTrack> all = uploads.byOwner(owner);
-            all.forEach(upload -> released.addAll(remove(upload)));
-            return all.size();
-        });
+        int removed = transactions.deleteAllOf(owner, released);
         removeObjects(released);
-        return removed == null ? 0 : removed;
+        return removed;
     }
 
     /**
@@ -292,14 +245,6 @@ public class TrackService {
 
     private void removeObjects(List<String> keys) {
         removals.removeObjects(keys);
-    }
-
-    /** Removes the row, queues its objects and publishes {@link UploadTrackDeleted}; returns the queued keys. */
-    private List<String> remove(UploadTrack upload) {
-        uploads.remove(upload.id());
-        uploads.queueObjectRemoval(upload.objectKeys());
-        events.publishEvent(new UploadTrackDeleted(upload.id(), upload.owner()));
-        return upload.objectKeys();
     }
 
     private UploadTrack owned(MemberId owner, TrackId id) {
@@ -319,17 +264,7 @@ public class TrackService {
 
     /** Commits the write intents of {@code keys} before any of them is written (its own transaction). */
     private void journal(List<String> keys) {
-        transaction.executeWithoutResult(status -> keys.forEach(key -> journal.record(key, clock.instant())));
-    }
-
-    /**
-     * In the row's transaction: forgets the intents of {@code keys}. One already gone means the sweep took it (the
-     * write outlived the one-hour orphan grace period) and its object is queued for removal: refuse the row.
-     */
-    private void claim(List<String> keys) {
-        if (journal.claim(keys) != keys.size()) {
-            throw ExceptionCreator.create(TrackErrorCode.STORAGE_UNAVAILABLE);
-        }
+        transactions.record(keys);
     }
 
     /**
@@ -347,12 +282,7 @@ public class TrackService {
             }
         }
         try {
-            transaction.executeWithoutResult(status -> {
-                if (!left.isEmpty()) {
-                    uploads.queueObjectRemoval(left);
-                }
-                journaled.forEach(journal::remove);
-            });
+            transactions.discard(left, journaled);
         } catch (RuntimeException e) {
             // Nothing else to do now: the original failure is what the caller must see.
         }
@@ -435,12 +365,6 @@ public class TrackService {
 
     private static byte[] head(byte[] bytes) {
         return Arrays.copyOf(bytes, Math.min(bytes.length, CoverFormat.SNIFF_BYTES));
-    }
-
-    private static TransactionTemplate requiresNew(PlatformTransactionManager transactionManager) {
-        TransactionTemplate template = new TransactionTemplate(transactionManager);
-        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        return template;
     }
 
     private record StagedCover(Path file, Cover cover) {

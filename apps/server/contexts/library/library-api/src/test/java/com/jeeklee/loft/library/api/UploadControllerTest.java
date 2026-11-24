@@ -27,7 +27,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * Review I2: once a write has committed, a store that cannot sign a cover URL must not turn the answer into an error
@@ -61,12 +60,14 @@ class UploadControllerTest {
                 uploads,
                 new com.jeeklee.loft.library.application.testing.InMemoryTrackObjectRemovals(uploads, store),
                 store,
-                new com.jeeklee.loft.library.application.testing.InMemoryTrackWriteJournal(),
                 new StubMp3Probe(),
                 new TrackIdGenerator(clock, new SplittableRandom(3)),
-                events,
                 clock,
-                TransactionOperations.withoutTransaction(),
+                com.jeeklee.loft.library.application.testing.UploadTransactionsFixture.create(
+                        uploads,
+                        new com.jeeklee.loft.library.application.testing.InMemoryTrackWriteJournal(),
+                        events,
+                        clock),
                 staging);
         controller = new UploadController(service, new TrackQueries(uploads, store));
     }
