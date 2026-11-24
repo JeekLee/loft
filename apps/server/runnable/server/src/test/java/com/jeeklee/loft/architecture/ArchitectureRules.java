@@ -303,10 +303,11 @@ public final class ArchitectureRules {
                 .that()
                 .resideInAPackage(root + "..")
                 .and()
-                .resideOutsideOfPackages(root + ".*.infrastructure..", root + ".api..", storage)
+                .resideOutsideOfPackages(
+                        root + ".*.infrastructure..", root + ".api..", storage, root + ".shared.setting.database..")
                 .should()
                 .dependOnClassesThat()
-                .resideInAPackage(storage);
+                .resideInAnyPackage(storage, root + ".shared.setting.database..");
         ArchRule independent = noClasses()
                 .that()
                 .resideInAPackage(storage)
@@ -320,12 +321,14 @@ public final class ArchitectureRules {
 
     private static ArchRule sharedKernelIsIndependent(String root) {
         String shared = root + "." + SHARED + "..";
-        var kernel = resideInAPackage(shared).and(not(resideInAPackage(root + ".shared.storage..")));
+        var kernel = resideInAPackage(shared)
+                .and(not(resideInAPackage(root + ".shared.storage..")))
+                .and(not(resideInAPackage(root + ".shared.setting.database..")));
         ArchRule noLoftOutsideShared = noClasses()
                 .that()
                 .resideInAPackage(shared)
                 .and()
-                .resideOutsideOfPackage(root + ".shared.storage..")
+                .resideOutsideOfPackages(root + ".shared.storage..", root + ".shared.setting.database..")
                 .should()
                 .dependOnClassesThat(resideInAPackage(root + "..").and(not(kernel)))
                 .as("shared kernel classes should not depend on any BC, api, protocol or other package under " + root);
@@ -333,7 +336,7 @@ public final class ArchitectureRules {
                 .that()
                 .resideInAPackage(shared)
                 .and()
-                .resideOutsideOfPackage(root + ".shared.storage..")
+                .resideOutsideOfPackages(root + ".shared.storage..", root + ".shared.setting.database..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(SHARED_KERNEL_FORBIDDEN_FRAMEWORKS);

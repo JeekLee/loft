@@ -1,5 +1,7 @@
 package com.jeeklee.loft.social.infrastructure.repository;
 
+import com.jeeklee.loft.shared.lock.LockNamespace;
+import com.jeeklee.loft.shared.setting.database.lock.PgAdvisoryLocks;
 import com.jeeklee.loft.social.application.dao.BlockDao;
 import com.jeeklee.loft.social.application.repository.BlockRepository;
 import com.jeeklee.loft.social.domain.model.block.Block;
@@ -15,28 +17,19 @@ import org.springframework.stereotype.Repository;
 @Repository
 class BlockRepositoryImpl implements BlockRepository, BlockDao {
 
-    /** First key of the two-key advisory lock: "moderation blocks" (the second is the blocker's hash). */
-    static final int BLOCKS_LOCK_SPACE = 0x4D4F4401; // "MOD\1"
-
     private final JpaBlockRepository jpa;
+    private final PgAdvisoryLocks locks;
     private final EntityManager entityManager;
 
-    BlockRepositoryImpl(JpaBlockRepository jpa, EntityManager entityManager) {
+    BlockRepositoryImpl(JpaBlockRepository jpa, EntityManager entityManager, PgAdvisoryLocks locks) {
         this.jpa = jpa;
+        this.locks = locks;
         this.entityManager = entityManager;
     }
 
-    /**
-     * A transaction-scoped PostgreSQL advisory lock on the blocker: concurrent adds of one blocker run one after the
-     * other, so the count they check is the committed one (200 cap). Released at commit or rollback.
-     */
     @Override
     public void lockBlocksOf(UserId blocker) {
-        entityManager
-                .createNativeQuery("select 1 from pg_advisory_xact_lock(?1, hashtext(?2))")
-                .setParameter(1, BLOCKS_LOCK_SPACE)
-                .setParameter(2, blocker.toString())
-                .getSingleResult();
+        locks.lock(LockNamespace.BLOCK, blocker.value().toString());
     }
 
     @Override

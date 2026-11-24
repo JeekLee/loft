@@ -1,5 +1,7 @@
 package com.jeeklee.loft.social.infrastructure.repository;
 
+import com.jeeklee.loft.shared.lock.LockNamespace;
+import com.jeeklee.loft.shared.setting.database.lock.PgAdvisoryLocks;
 import com.jeeklee.loft.social.application.repository.ConversationRepository;
 import com.jeeklee.loft.social.application.repository.MessageSettingRepository;
 import com.jeeklee.loft.social.domain.model.common.UserId;
@@ -25,34 +27,21 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 class ConversationRepositoryImpl implements ConversationRepository, MessageSettingRepository {
-    /** First key of the per-user advisory lock: "MSG\1". */
-    static final int USER_LOCK_SPACE = 0x4D534701;
 
+    private final PgAdvisoryLocks locks;
     private final EntityManager em;
 
-    ConversationRepositoryImpl(EntityManager em) {
+    ConversationRepositoryImpl(EntityManager em, PgAdvisoryLocks locks) {
+        this.locks = locks;
         this.em = em;
     }
 
-    /**
-     * Takes the users' advisory locks in ascending lock-key order ({@code hashtext} of the id, computed by PostgreSQL
-     * and sorted there): the order is exact even when two ids' keys collide (a shared key is taken once), so two
-     * transactions locking overlapping users can never wait on each other in a cycle.
-     */
+    /** ADR-0030: distinct computed bigint keys in ascending order (shared lock component). */
     @Override
     public void lockUsers(Collection<UserId> users) {
-        @SuppressWarnings("unchecked")
-        List<Integer> keys = em.createNativeQuery(
-                        "select distinct hashtext(u) as k from unnest(cast(:users as text[])) as u order by k",
-                        Integer.class)
-                .setParameter(
-                        "users", users.stream().map(UserId::toString).distinct().toArray(String[]::new))
-                .getResultList();
-        for (Integer key : keys)
-            em.createNativeQuery("select 1 from pg_advisory_xact_lock(:space, :key)")
-                    .setParameter("space", USER_LOCK_SPACE)
-                    .setParameter("key", key)
-                    .getSingleResult();
+        locks.lockAll(
+                LockNamespace.MESSAGE_USER,
+                users.stream().map(user -> user.value().toString()).toList());
     }
 
     @Override

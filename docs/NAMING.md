@@ -383,3 +383,10 @@ GTH-016은 알 수 없음·진행 중 아님 이벤트 방문 거절이다. ADR-
 ADR-0035의 고정 wire 예외: library의 `TrackErrorCode`는 기존 UPL-001…008(005 폐기)의 값·HTTP 상태·메시지를 유지한다. `UploadApi`·Upload 요청/응답·OpenAPI schema 이름, HTTP 경로와 rate-limit key도 유지한다. 내부 모델은 `library.domain.model.track`이며 upload BC/모듈은 없다.
 
 - QueryDSL custom fragment: `repository.jpa.custom.JpaXxxRepositoryCustom`, 구현 `repository.jpa.custom.impl.JpaXxxRepositoryCustomImpl`. PostgreSQL 전용 upsert는 custom impl, 잠금 helper는 `*RepositoryImpl`도 허용한다(기능 주석 필수). QueryDSL 타입은 `..infrastructure..`에만 두고 Q 클래스는 생성하며 커밋하지 않는다. BC 코드의 JdbcTemplate/JdbcClient/NamedParameterJdbcTemplate은 금지한다(ADR-0037, `NO_CONTEXT_JDBC`, `QUERYDSL_ONLY_IN_INFRASTRUCTURE`).
+
+
+## PostgreSQL advisory locks (ADR-0038)
+
+`shared.lock.AdvisoryLock` + `LockNamespace`는 JDK-only `shared:kernel`의 선언이다. `shared:setting:database` → `shared:kernel` 의존만 허용하며 `shared.setting.database.lock`의 `AdvisoryLockAspect`·`PgAdvisoryLocks`·설정은 기술 인프라다(`shared.storage`처럼 infra/조립 루트만 참조). 커널 패키지/클래스패스 검사에서 이 인프라 패키지는 제외한다. Spring/SpEL은 database 모듈에만 둔다.
+
+기존 트랜잭션 안에서 public bean 메서드에 `@AdvisoryLock(namespace = ..., key = "#owner.value()")`를 쓴다. 트랜잭션 advice → lock advice 순서를 명시하고 활성 트랜잭션이 없으면 즉시 실패한다. 키는 PostgreSQL `hashtextextended(namespace + ':' + key, 0)` bigint 하나이며 namespace는 `upload-owner`·`social`·`block`·`message-user`·`studio-event`다. 여러 쪽지 사용자는 계산된 bigint 오름차순(ADR-0030), 이벤트는 client → owner(조건부) → venue 순서다. SQL은 `PgAdvisoryLocks`에만 두고 앱은 annotation 또는 기존 포트를 쓴다. 업로드 `lockOwner`는 PR 2까지 같은 위치의 programmatic 포트로 남긴다.

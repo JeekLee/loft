@@ -1,6 +1,8 @@
 package com.jeeklee.loft.studio.infrastructure.repository;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.shared.lock.LockNamespace;
+import com.jeeklee.loft.shared.setting.database.lock.PgAdvisoryLocks;
 import com.jeeklee.loft.studio.application.repository.StudioEventRepository;
 import com.jeeklee.loft.studio.domain.exception.StudioEventErrorCode;
 import com.jeeklee.loft.studio.domain.model.event.StudioEvent;
@@ -15,18 +17,18 @@ import org.springframework.stereotype.Repository;
 @Repository
 class StudioEventRepositoryImpl implements StudioEventRepository {
     private final JpaStudioEventRepository jpa;
+    private final PgAdvisoryLocks locks;
     private final EntityManager em;
 
-    StudioEventRepositoryImpl(JpaStudioEventRepository jpa, EntityManager em) {
+    StudioEventRepositoryImpl(JpaStudioEventRepository jpa, EntityManager em, PgAdvisoryLocks locks) {
+        this.locks = locks;
         this.jpa = jpa;
         this.em = em;
     }
 
     @Override
     public void lock(String key) {
-        em.createNativeQuery("select 1 from pg_advisory_xact_lock(hashtextextended(:key,0))")
-                .setParameter("key", "gathering:" + key)
-                .getSingleResult();
+        locks.lock(LockNamespace.STUDIO_EVENT, key);
         em.clear();
     }
 

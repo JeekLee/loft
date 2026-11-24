@@ -60,7 +60,8 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `shared:storage`, 위 표가 허용한 BC 의 `-app` |
 | `<bc>-api` | `shared-kernel`, 자기 `-app`·`-domain`, 자기 `-infra`(`runtimeOnly`/`testRuntimeOnly` 만) |
 | `runnable:server` | `shared-kernel`, `shared:storage`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
-| `shared-kernel`, `setting:*`, `protocol` | 없음 |
+| `shared-kernel`, `protocol` | 없음 |
+| `shared:setting:database` | `shared:kernel` (ADR-0038 잠금 컴포넌트) |
 | `shared:storage` | `shared:kernel`, `shared:setting:database` |
 | `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `shared:storage`, `identity-app`, `social-app` |
 | `moderation-infra` | `shared-kernel`, `moderation-app`, `moderation-domain`, `setting:database`, `identity-app`, `studio-app` |
@@ -185,7 +186,7 @@ ADR-0036: sealed `Track`은 `UploadTrack`과 사용자별 `SoundCloudTrack`이�
 
 ## 공유 커널 (`shared`)
 
-- 위치: Gradle 모듈 `apps/server/shared/kernel`, 패키지 `com.jeeklee.loft.shared..` 중 `storage..`를 제외한 부분. `storage..`는 아래 공유 저장소 모듈에만 둔다. BC 모듈·`runnable:server` 안에는 `shared` 코드를 두지 않는다.
+- 위치: Gradle 모듈 `apps/server/shared/kernel`, 패키지 `com.jeeklee.loft.shared..` 중 `storage..`·`setting.database..`를 제외한 부분. `storage..`는 아래 공유 저장소 모듈에만 둔다. BC 모듈·`runnable:server` 안에는 `shared` 코드를 두지 않는다.
 - 담는 것: BC 를 가로지르는 원시 타입만 — 에러 모델(`shared.exception`: `ErrorCode`, `ErrorType`, `AbstractException` 과 9개 하위 예외(429 `TooManyRequestsException` 은 M4 S2, 413 `PayloadTooLargeException` 은 M5 P2, 503 `ServiceUnavailableException` 은 M5 P4), `ExceptionCreator`, `CommonErrorCode`), ID·값 객체 기반 타입, HTTP 속도 제한 표시 `shared.ratelimit.RateLimited`(어노테이션만. 집행은 조립 루트 `api.config.RateLimitInterceptor`). 비즈니스 로직은 두지 않는다.
 - 의존할 수 있는 것: JDK(와 컴파일 시 Lombok, 널 어노테이션 JSpecify)뿐. 어떤 BC 에도, `api`·`protocol` 에도, Spring·Jakarta·Jackson 에도 의존하지 않는다.
 - 의존할 수 있는 쪽: 모든 BC 와 `api`.
@@ -308,3 +309,10 @@ M20b WB: 웹 작업실·재생·작업실 관리 화면과 문 꾸밈은 항상 
 
 
 M23 R28 uses the existing `notification → social` edge for `MessagesRedacted`: a BEFORE_COMMIT consumer in `notification.infrastructure.listener.MessageRedactionSource` neutralizes MESSAGE_RECEIVED previews whose lastMessageId was taken down and pushes their upserts after commit. It creates no item or new notification kind; retained rows are redacted even while the messages flag is off.
+
+
+## PostgreSQL advisory locks (ADR-0038)
+
+`shared.lock.AdvisoryLock` + `LockNamespace`는 JDK-only `shared:kernel`의 선언이다. `shared:setting:database` → `shared:kernel` 의존만 허용하며 `shared.setting.database.lock`의 `AdvisoryLockAspect`·`PgAdvisoryLocks`·설정은 기술 인프라다(`shared.storage`처럼 infra/조립 루트만 참조). 커널 패키지/클래스패스 검사에서 이 인프라 패키지는 제외한다. Spring/SpEL은 database 모듈에만 둔다.
+
+기존 트랜잭션 안에서 public bean 메서드에 `@AdvisoryLock(namespace = ..., key = "#owner.value()")`를 쓴다. 트랜잭션 advice → lock advice 순서를 명시하고 활성 트랜잭션이 없으면 즉시 실패한다. 키는 PostgreSQL `hashtextextended(namespace + ':' + key, 0)` bigint 하나이며 namespace는 `upload-owner`·`social`·`block`·`message-user`·`studio-event`다. 여러 쪽지 사용자는 계산된 bigint 오름차순(ADR-0030), 이벤트는 client → owner(조건부) → venue 순서다. SQL은 `PgAdvisoryLocks`에만 두고 앱은 annotation 또는 기존 포트를 쓴다. 업로드 `lockOwner`는 PR 2까지 같은 위치의 programmatic 포트로 남긴다.

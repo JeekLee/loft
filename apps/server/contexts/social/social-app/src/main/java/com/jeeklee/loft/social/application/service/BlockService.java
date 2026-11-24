@@ -1,6 +1,8 @@
 package com.jeeklee.loft.social.application.service;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.shared.lock.AdvisoryLock;
+import com.jeeklee.loft.shared.lock.LockNamespace;
 import com.jeeklee.loft.social.application.dao.BlockDao;
 import com.jeeklee.loft.social.application.event.UserBlocked;
 import com.jeeklee.loft.social.application.event.UserUnblocked;
@@ -58,6 +60,7 @@ public class BlockService {
      * @throws com.jeeklee.loft.shared.exception.ConflictException {@code MOD-003} already blocking 200 people
      */
     @Transactional
+    @AdvisoryLock(namespace = LockNamespace.BLOCK, key = "#blocker.value()")
     public void block(UserId blocker, UserId blocked) {
         requireOther(blocker, blocked);
         // Not coordinated with account deletion: if the target is deleted (and its blocks forgotten) between this check
@@ -65,7 +68,6 @@ public class BlockService {
         if (members.account(blocked).isEmpty()) {
             throw ExceptionCreator.create(BlockErrorCode.USER_NOT_FOUND);
         }
-        blocks.lockBlocksOf(blocker);
         if (blocks.exists(blocker, blocked)) {
             return;
         }
@@ -80,9 +82,9 @@ public class BlockService {
      * @throws com.jeeklee.loft.shared.exception.BadRequestException {@code MOD-001} self
      */
     @Transactional
+    @AdvisoryLock(namespace = LockNamespace.BLOCK, key = "#blocker.value()")
     public void unblock(UserId blocker, UserId blocked) {
         requireOther(blocker, blocked);
-        blocks.lockBlocksOf(blocker);
         if (blocks.remove(blocker, blocked)) {
             events.publishEvent(new UserUnblocked(blocker, blocked));
         }
