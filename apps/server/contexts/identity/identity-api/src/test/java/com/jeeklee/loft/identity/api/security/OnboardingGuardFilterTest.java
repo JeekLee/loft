@@ -40,7 +40,8 @@ class OnboardingGuardFilterTest {
             (request, response, e) -> {
                 denied = e;
                 response.setStatus(403);
-            });
+            },
+            request -> false);
 
     @AfterEach
     void clearContext() {

@@ -48,13 +48,18 @@ public class OnboardingGuardFilter extends OncePerRequestFilter {
 
     private static final String DEV_LOGIN = "POST /api/dev/login";
 
+    private final org.springframework.security.web.util.matcher.RequestMatcher adminRequests;
     private final UserRepository users;
     private final AuthenticationEntryPoint entryPoint;
     private final AccessDeniedHandler accessDeniedHandler;
     private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
 
     public OnboardingGuardFilter(
-            UserRepository users, AuthenticationEntryPoint entryPoint, AccessDeniedHandler accessDeniedHandler) {
+            UserRepository users,
+            AuthenticationEntryPoint entryPoint,
+            AccessDeniedHandler accessDeniedHandler,
+            org.springframework.security.web.util.matcher.RequestMatcher adminRequests) {
+        this.adminRequests = adminRequests;
         this.users = users;
         this.entryPoint = entryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
@@ -70,6 +75,12 @@ public class OnboardingGuardFilter extends OncePerRequestFilter {
             return;
         }
         Optional<User> user = findUser(authentication.getName());
+        if (user.isEmpty() && adminRequests.matches(request)) {
+            // No authority decision here: a valid admin handler request reaches its aspect, whose
+            // current-account verifier refuses the deleted account. Binding/404 may precede the aspect.
+            chain.doFilter(request, response);
+            return;
+        }
         if (user.isEmpty()) {
             HttpSession session = request.getSession(false);
             if (session != null) {

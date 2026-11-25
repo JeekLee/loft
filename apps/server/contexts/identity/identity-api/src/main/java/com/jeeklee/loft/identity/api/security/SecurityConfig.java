@@ -71,7 +71,7 @@ public class SecurityConfig {
             AuthenticationEntryPoint entryPoint,
             AccessDeniedHandler accessDeniedHandler,
             UserRepository users,
-            com.jeeklee.loft.shared.support.security.handler.AuthorityChecks authorityChecks,
+            org.springframework.web.servlet.handler.HandlerMappingIntrospector handlerMappingIntrospector,
             GoogleLoginService logins,
             AdminBootstrapProperties bootstrap,
             CsrfTokenRepository csrfTokens,
@@ -119,18 +119,7 @@ public class SecurityConfig {
                     authorize
                             .requestMatchers(HttpMethod.GET, "/api/storage/local/**")
                             .permitAll();
-                    // Admin screens (M4 studio-api, M3 moderation): session ROLE_ADMIN and the stored role (KI-005).
-                    authorize.requestMatchers("/api/admin/**").access((authentication, context) -> {
-                        try {
-                            authorityChecks.require(
-                                    authentication.get(),
-                                    com.jeeklee.loft.shared.support.security.enums.Authority.ADMIN);
-                            return new org.springframework.security.authorization.AuthorizationDecision(true);
-                        } catch (org.springframework.security.core.AuthenticationException
-                                | org.springframework.security.access.AccessDeniedException denied) {
-                            return new org.springframework.security.authorization.AuthorizationDecision(false);
-                        }
-                    });
+                    // All admin routes require login through the general rule; authority belongs to the aspect.
                     authorize.anyRequest().authenticated();
                 })
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(csrfHandler))
@@ -153,7 +142,13 @@ public class SecurityConfig {
                         .invalidateHttpSession(true)
                         .clearAuthentication(true))
                 .addFilterAfter(
-                        new OnboardingGuardFilter(users, entryPoint, accessDeniedHandler), AuthorizationFilter.class);
+                        new OnboardingGuardFilter(
+                                users,
+                                entryPoint,
+                                accessDeniedHandler,
+                                new org.springframework.security.web.servlet.util.matcher.MvcRequestMatcher(
+                                        handlerMappingIntrospector, "/api/admin/**")),
+                        AuthorizationFilter.class);
         return http.build();
     }
 

@@ -67,29 +67,37 @@ import org.springframework.web.bind.annotation.RestController;
 class SecurityChainWebTest {
 
     @Test
-    void encodedAdminUnknownPathPreserves403() throws Exception {
+    void encodedAdminUnknownPathMayReturn404BeforeTheAspect() throws Exception {
         var member = devLogin(null, "encoded-member@example.com", "루나");
         mvc.perform(get(java.net.URI.create("/api/%61dmin/unknown-review-route"))
                         .session(member))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("COM-403"));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("COM-404"));
     }
 
     @Test
-    void encodedAdminInvalidBodyPreserves403() throws Exception {
+    void encodedAdminInvalidBodyMayReturn400BeforeTheAspect() throws Exception {
         var member = devLogin(null, "encoded-member@example.com", "루나");
         mvc.perform(post(java.net.URI.create("/api/%61dmin/notices"))
                         .session(member)
                         .with(xsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("COM-403"));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COM-400"));
     }
 
     @Test
-    void encodedAdminIncompleteMemberPreserves403() throws Exception {
-        assertEncodedAdminForbidden(devLogin(null, "encoded-incomplete@example.com", null));
+    void encodedAdminIncompleteMemberIsRejectedByOnboarding() throws Exception {
+        var session = devLogin(null, "encoded-incomplete@example.com", null);
+        mvc.perform(post(java.net.URI.create("/api/%61dmin/notices"))
+                        .session(session)
+                        .with(xsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Notice\",\"body\":\"Hello\",\"pinned\":false}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("IDN-004"));
+        org.mockito.Mockito.verifyNoInteractions(noticeAdminService, noticeAdminQueries);
     }
 
     @Test
@@ -120,14 +128,25 @@ class SecurityChainWebTest {
                         .session(session)
                         .with(xsrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("COM-403"));
-        mvc.perform(get(java.net.URI.create("/api/%61dmin/unknown-review-route"))
-                        .session(session))
+                        .content("{\"title\":\"Notice\",\"body\":\"Hello\",\"pinned\":false}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("COM-403"));
         org.mockito.Mockito.verifyNoInteractions(noticeAdminService, noticeAdminQueries);
+    }
+
+    @Test
+    void encodedAdminValidMemberRequestNeverInvokesTheHandler() throws Exception {
+        assertEncodedAdminForbidden(devLogin(null, "encoded-member@example.com", "루나"));
+    }
+
+    @Test
+    void generalAuthenticationRuleCoversNormalAndEncodedAdminPaths() throws Exception {
+        for (String path : java.util.List.of(
+                "/api/admin/notices", "/api/%61dmin/notices", "/api/admin/unknown", "/api/%61dmin/unknown")) {
+            mvc.perform(get(java.net.URI.create(path)))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("COM-401"));
+        }
     }
 
     @org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -401,14 +420,14 @@ class SecurityChainWebTest {
         mvc.perform(get("/api/admin/probe").session(member))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("COM-403"));
-        // This route bypasses the admin-path filter precheck: only the controller aspect can deny it.
+        // Authority checks are performed by the aspect for both admin and ordinary URL prefixes.
         mvc.perform(get("/api/authority-probe").session(member))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("COM-403"));
         var incomplete = devLogin(null, "incomplete@example.com", null);
         mvc.perform(get("/api/admin/probe").session(incomplete))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("COM-403"));
+                .andExpect(jsonPath("$.code").value("IDN-004"));
         assertThat(AdminProbeController.calls).isZero();
         var admin = devLogin(null, "owner@example.com", "루나");
         mvc.perform(get("/api/admin/probe").session(admin)).andExpect(status().isOk());
