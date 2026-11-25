@@ -2,7 +2,7 @@ package com.jeeklee.loft.studio.infrastructure.repository;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.shared.lock.LockNamespace;
-import com.jeeklee.loft.shared.setting.database.lock.PgAdvisoryLocks;
+import com.jeeklee.loft.shared.support.concurrency.PgAdvisoryLocks;
 import com.jeeklee.loft.studio.application.repository.StudioEventRepository;
 import com.jeeklee.loft.studio.domain.exception.StudioEventErrorCode;
 import com.jeeklee.loft.studio.domain.model.event.StudioEvent;

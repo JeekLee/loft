@@ -103,7 +103,9 @@ class ArchitectureTest {
 
     @Test
     void storageIsInfrastructure() {
-        assertThat(PRODUCTION_CLASSES.contain("com.jeeklee.loft.shared.storage.ObjectStore"))
+        assertThat(PRODUCTION_CLASSES.contain("com.jeeklee.loft.shared.setting.storage.ObjectStore"))
+                .isTrue();
+        assertThat(PRODUCTION_CLASSES.contain("com.jeeklee.loft.shared.support.concurrency.PgAdvisoryLocks"))
                 .isTrue();
         ArchitectureRules.STORAGE_IS_INFRASTRUCTURE.check(PRODUCTION_CLASSES);
     }
@@ -126,7 +128,7 @@ class ArchitectureTest {
                                 .orElse("")
                                 .contains(expectedModuleDirectory(c.getPackageName())))
                         .map(JavaClass::getName))
-                .as("shared classes outside their kernel or storage module")
+                .as("shared classes outside their kernel, setting or support module")
                 .isEmpty();
     }
 
@@ -165,7 +167,14 @@ class ArchitectureTest {
         assertThat(expectedModuleDirectory("com.jeeklee.loft.api.realtime")).isEqualTo("/runnable/server/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.protocol.v1")).isEqualTo("/shared/protocol/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.shared.exception")).isEqualTo("/shared/kernel/");
-        assertThat(expectedModuleDirectory("com.jeeklee.loft.shared.storage")).isEqualTo("/shared/storage/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.shared.setting.storage"))
+                .isEqualTo("/shared/setting/storage/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.shared.setting.storage.config"))
+                .isEqualTo("/shared/setting/storage/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.shared.setting.database"))
+                .isEqualTo("/shared/setting/database/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.shared.support.concurrency"))
+                .isEqualTo("/shared/support/concurrency/");
         // A BC class outside the four layer packages belongs to no module.
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity")).isEqualTo("<no module>");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.util")).isEqualTo("<no module>");
@@ -184,7 +193,11 @@ class ArchitectureTest {
             case "shared":
                 if (parts.length > 2 && parts[1].equals("setting") && parts[2].equals("database"))
                     return "/shared/setting/database/";
-                return parts.length > 1 && parts[1].equals("storage") ? "/shared/storage/" : "/shared/kernel/";
+                if (parts.length > 2 && parts[1].equals("setting") && parts[2].equals("storage"))
+                    return "/shared/setting/storage/";
+                if (parts.length > 2 && parts[1].equals("support") && parts[2].equals("concurrency"))
+                    return "/shared/support/concurrency/";
+                return "/shared/kernel/";
             default:
                 break;
         }

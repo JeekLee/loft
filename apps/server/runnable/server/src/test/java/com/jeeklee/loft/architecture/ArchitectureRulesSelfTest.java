@@ -222,7 +222,7 @@ class ArchitectureRulesSelfTest {
                 assertThat(evaluate(
                                         RULES.storageIsInfrastructure(),
                                         caller,
-                                        com.jeeklee.loft.archfixture.shared.storage.FixtureStorage.class)
+                                        com.jeeklee.loft.archfixture.shared.setting.storage.FixtureStorage.class)
                                 .hasViolation())
                         .isTrue();
             }
@@ -234,12 +234,12 @@ class ArchitectureRulesSelfTest {
                                     RULES.storageIsInfrastructure(),
                                     com.jeeklee.loft.archfixture.studio.infrastructure.InfraUsesStorage.class,
                                     com.jeeklee.loft.archfixture.api.FixtureWiresStorage.class,
-                                    com.jeeklee.loft.archfixture.shared.storage.FixtureStorage.class)
+                                    com.jeeklee.loft.archfixture.shared.setting.storage.FixtureStorage.class)
                             .hasViolation())
                     .isFalse();
             assertThat(evaluate(
                                     RULES.sharedKernelIsIndependent(),
-                                    com.jeeklee.loft.archfixture.shared.storage.FixtureStorage.class)
+                                    com.jeeklee.loft.archfixture.shared.setting.storage.FixtureStorage.class)
                             .hasViolation())
                     .isFalse();
         }
@@ -248,7 +248,7 @@ class ArchitectureRulesSelfTest {
         void flagsStorageDependingOnABoundedContext() {
             assertThat(evaluate(
                                     RULES.storageIsInfrastructure(),
-                                    com.jeeklee.loft.archfixture.shared.storage.StorageUsesStudio.class,
+                                    com.jeeklee.loft.archfixture.shared.setting.storage.StorageUsesStudio.class,
                                     StudioId.class)
                             .hasViolation())
                     .isTrue();
@@ -259,7 +259,7 @@ class ArchitectureRulesSelfTest {
             assertThat(evaluate(
                                     RULES.sharedKernelIsIndependent(),
                                     com.jeeklee.loft.archfixture.shared.KernelUsesStorage.class,
-                                    com.jeeklee.loft.archfixture.shared.storage.FixtureStorage.class)
+                                    com.jeeklee.loft.archfixture.shared.setting.storage.FixtureStorage.class)
                             .hasViolation())
                     .isTrue();
         }

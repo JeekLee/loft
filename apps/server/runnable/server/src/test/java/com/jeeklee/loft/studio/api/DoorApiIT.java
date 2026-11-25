@@ -42,7 +42,7 @@ class DoorApiIT {
     StudioAllocationService allocation;
 
     @Autowired
-    com.jeeklee.loft.shared.storage.ImageObjects images;
+    com.jeeklee.loft.shared.setting.storage.ImageObjects images;
 
     @Autowired
     com.jeeklee.loft.track.application.service.TrackService uploads;
@@ -188,7 +188,7 @@ class DoorApiIT {
                         .isEqualTo(204);
             uploads.removeQueuedObjects();
             assertThatThrownBy(() -> images.read(key))
-                    .isInstanceOf(com.jeeklee.loft.shared.storage.ObjectStoreException.class);
+                    .isInstanceOf(com.jeeklee.loft.shared.setting.storage.ObjectStoreException.class);
         }
     }
 

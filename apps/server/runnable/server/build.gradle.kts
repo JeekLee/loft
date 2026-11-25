@@ -7,8 +7,9 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":shared:support:concurrency"))
     implementation(project(":shared:kernel"))
-    implementation(project(":shared:storage"))
+    implementation(project(":shared:setting:storage"))
     // Every bounded context's entry points; each <bc>-api brings its <bc>-infra at runtime.
     implementation(project(":identity:identity-api"))
     // The realtime adapter (api.realtime) re-checks the login against identity's app port and listens to its events.

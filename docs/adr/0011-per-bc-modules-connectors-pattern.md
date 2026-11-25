@@ -50,4 +50,10 @@ ADR-0001 은 레이어 모듈 4개(`domain`, `app`, `api`, `infra`) 안에 BC �
 
 ## ADR-0035 후속 (2026-11-23)
 
-[ADR-0035](0035-upload-dissolved-tracks-and-storage.md)는 upload BC를 제거한다. 현재 10개 모듈 BC + admin이며 곡은 library Track, 객체 저장소는 shared:storage 소유다. library ↔ playback도 infra → 상대 app의 파트너십을 사용하며 Gradle 모듈·Spring bean 그래프는 비순환이다.
+[ADR-0035](0035-upload-dissolved-tracks-and-storage.md)는 upload BC를 제거한다. 현재 10개 모듈 BC + admin이며 곡은 library Track, 객체 저장소는 shared:setting:storage 소유다. library ↔ playback도 infra → 상대 app의 파트너십을 사용하며 Gradle 모듈·Spring bean 그래프는 비순환이다.
+
+
+## Shared layout update (2026-11-25)
+
+[ADR-0043](0043-shared-layout-setting-vs-support.md) places storage in `:shared:setting:storage`
+and advisory-lock implementation in `:shared:support:concurrency`. Kernel declarations and all behavior stay unchanged.

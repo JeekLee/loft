@@ -5,7 +5,7 @@ Status: Accepted and complete (PR 1–3, 2026-11-24).
 ## Decision
 
 `shared:kernel` contains only the JDK annotation `shared.lock.AdvisoryLock` and `LockNamespace`.
-`shared:setting:database` depends on kernel and owns `shared.setting.database.lock`:
+`shared:support:concurrency` depends on database/kernel and owns `shared.support.concurrency`:
 `AdvisoryLockAspect`, `PgAdvisoryLocks`, and explicit interceptor ordering configuration.
 These are technical infrastructure, like shared storage, never application dependencies.
 Spring/SpEL stay out of kernel. Java conventions compile all methods with `-parameters`.
@@ -108,3 +108,9 @@ ArchUnit forbids dependencies on TransactionTemplate, TransactionOperations and
 PlatformTransactionManager throughout BC application packages (the app modules). A negative
 fixture proves that each forbidden type fails the rule; infrastructure and test transaction
 plumbing remain permitted. The same-BC service access rule applies to every new step bean.
+
+
+## Shared layout update (2026-11-25)
+
+[ADR-0043](0043-shared-layout-setting-vs-support.md) places storage in `:shared:setting:storage`
+and advisory-lock implementation in `:shared:support:concurrency`. Kernel declarations and all behavior stay unchanged.

@@ -1,4 +1,4 @@
-package com.jeeklee.loft.shared.storage;
+package com.jeeklee.loft.shared.setting.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

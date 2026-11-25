@@ -71,7 +71,7 @@ class TrackAccountDeletionIT {
     org.springframework.transaction.PlatformTransactionManager transactions;
 
     @Autowired
-    com.jeeklee.loft.shared.storage.StorageProperties storage;
+    com.jeeklee.loft.shared.setting.storage.config.StorageProperties storage;
 
     @Test
     void uploadBetweenPhasesIsRejectedAndLeavesNoRowsOrObjects() throws Exception {

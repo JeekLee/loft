@@ -8,7 +8,7 @@ dependencies {
     // Cross-BC adapters follow CONTEXT_MAP: track -> playback, identity.
     implementation(project(":playback:playback-app"))
     implementation(project(":identity:identity-app"))
-    implementation(project(":shared:storage"))
+    implementation(project(":shared:setting:storage"))
     implementation(libs.jaudiotagger)
     testImplementation(testFixtures(project(":track:track-app")))
     testImplementation(libs.spring.boot.starter.test)

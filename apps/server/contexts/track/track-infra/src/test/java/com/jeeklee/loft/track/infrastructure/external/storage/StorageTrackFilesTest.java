@@ -8,8 +8,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
 import com.jeeklee.loft.shared.exception.AbstractException;
-import com.jeeklee.loft.shared.storage.ObjectStore;
-import com.jeeklee.loft.shared.storage.ObjectStoreException;
+import com.jeeklee.loft.shared.setting.storage.ObjectStore;
+import com.jeeklee.loft.shared.setting.storage.ObjectStoreException;
 import com.jeeklee.loft.track.application.dto.TrackMeta;
 import com.jeeklee.loft.track.application.service.TrackIdGenerator;
 import com.jeeklee.loft.track.application.service.TrackService;
