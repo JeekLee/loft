@@ -10,7 +10,6 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -35,8 +34,7 @@ public final class StubMp3Probe implements Mp3Probe {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return new ProbedMp3(
-                audio, Optional.ofNullable(title), Optional.ofNullable(artist), Optional.ofNullable(picture));
+        return new ProbedMp3(audio, title, artist, picture);
     }
 
     public StubMp3Probe tags(@Nullable String title, @Nullable String artist) {

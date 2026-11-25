@@ -1,12 +1,9 @@
 package com.jeeklee.loft.social.domain.model.common;
 
 import java.util.UUID;
+import lombok.NonNull;
 
-public record UserId(UUID value) {
-    public UserId {
-        java.util.Objects.requireNonNull(value);
-    }
-
+public record UserId(@NonNull UUID value) {
     public static UserId of(String value) {
         return new UserId(UUID.fromString(value));
     }

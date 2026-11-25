@@ -3,13 +3,14 @@ package com.jeeklee.loft.studio.application.dto;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventKind;
 import java.time.LocalDate;
 import java.util.UUID;
+import lombok.NonNull;
 
 public record StudioEventCommand(
-        String title,
-        StudioEventKind kind,
-        String description,
-        LocalDate date,
-        String start,
-        String end,
+        @NonNull String title,
+        @NonNull StudioEventKind kind,
+        @NonNull String description,
+        @NonNull LocalDate date,
+        @NonNull String start,
+        @NonNull String end,
         boolean notifyFriends,
-        UUID clientId) {}
+        @NonNull UUID clientId) {}

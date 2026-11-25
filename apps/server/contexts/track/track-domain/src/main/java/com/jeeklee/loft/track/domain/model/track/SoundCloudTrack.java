@@ -3,31 +3,25 @@ package com.jeeklee.loft.track.domain.model.track;
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.track.domain.model.common.MemberId;
 import java.time.Instant;
-import java.util.Objects;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /** Per-user SoundCloud metadata. Only successful refreshes advance refreshRevision. */
 @CheckReturnValue
 public record SoundCloudTrack(
-        TrackId id,
-        MemberId owner,
-        String soundCloudId,
-        String url,
-        String title,
+        @NonNull TrackId id,
+        @NonNull MemberId owner,
+        @NonNull String soundCloudId,
+        @NonNull String url,
+        @NonNull String title,
         @Nullable String artist,
         long durationMs,
         @Nullable String artworkUrl,
         boolean playable,
         long refreshRevision,
-        Instant createdAt)
+        @NonNull Instant createdAt)
         implements Track {
     public SoundCloudTrack {
-        Objects.requireNonNull(id);
-        Objects.requireNonNull(owner);
-        Objects.requireNonNull(soundCloudId);
-        Objects.requireNonNull(url);
-        Objects.requireNonNull(title);
-        Objects.requireNonNull(createdAt);
         if (refreshRevision < 0) throw new IllegalArgumentException("refreshRevision must be nonnegative");
     }
 

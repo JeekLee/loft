@@ -2,6 +2,7 @@ package com.jeeklee.loft.moderation.application.dto;
 
 import com.jeeklee.loft.moderation.domain.model.report.ReportSubject;
 import com.jeeklee.loft.moderation.domain.model.report.ReportedMessage;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -9,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * snapshot as filed ({@code message}, null for the other kinds).
  */
 public record ReportSubjectView(
-        ReportSubject.Kind kind,
+        @NonNull ReportSubject.Kind kind,
         @Nullable String studioId,
         @Nullable String studioName,
         @Nullable Integer floor,

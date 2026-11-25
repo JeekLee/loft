@@ -4,15 +4,16 @@ import com.jeeklee.loft.social.domain.model.message.Message;
 import com.jeeklee.loft.social.domain.model.message.MessageKind;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 public record MessageItem(
-        String id,
-        String conversationId,
-        UUID senderId,
-        String body,
-        Instant createdAt,
-        MessageKind kind,
+        @NonNull String id,
+        @NonNull String conversationId,
+        @NonNull UUID senderId,
+        @NonNull String body,
+        @NonNull Instant createdAt,
+        @NonNull MessageKind kind,
         @Nullable String gatheringId) {
     public static MessageItem of(Message m) {
         return new MessageItem(

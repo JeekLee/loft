@@ -69,7 +69,7 @@ public class TrackQueries {
                     .orElse(audio.expiresAt());
             return new TrackMedia(
                     audio.uri(),
-                    cover.map(TrackReadUrl::uri),
+                    cover.map(TrackReadUrl::uri).orElse(null),
                     expiresAt,
                     upload.audio().encoderDelaySamples(),
                     upload.audio().encoderPaddingSamples());

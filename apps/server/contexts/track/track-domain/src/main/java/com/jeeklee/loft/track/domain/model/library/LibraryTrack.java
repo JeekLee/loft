@@ -6,11 +6,16 @@ import com.jeeklee.loft.track.domain.model.track.TrackId;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import lombok.NonNull;
 
 /** A saved track, referring to the Track aggregate by id only. */
 @CheckReturnValue
 public record LibraryTrack(
-        LibraryTrackId id, MemberId owner, TrackId track, Instant addedAt, Map<UUID, Instant> memberships) {
+        @NonNull LibraryTrackId id,
+        @NonNull MemberId owner,
+        @NonNull TrackId track,
+        @NonNull Instant addedAt,
+        @NonNull Map<UUID, Instant> memberships) {
     public LibraryTrack {
         memberships = Map.copyOf(memberships);
     }

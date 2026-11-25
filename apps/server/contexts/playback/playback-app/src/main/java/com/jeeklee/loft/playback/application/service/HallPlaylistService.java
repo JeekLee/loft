@@ -16,8 +16,8 @@ import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.util.Objects;
-import java.util.OptionalInt;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -40,7 +40,7 @@ public class HallPlaylistService {
         return engine.stateOf(ChannelId.HALL);
     }
 
-    public ItemView addSoundCloud(Actor admin, String url, OptionalInt durationMs) {
+    public ItemView addSoundCloud(Actor admin, String url, @Nullable Integer durationMs) {
         requireAdmin(admin);
         QueueItem item = QueueService.soundCloudItem(admin, ChannelId.HALL, url, durationMs, soundcloud, ids, clock);
         QueueItem stored = engine.change(ChannelId.HALL, (current, timeline, now) -> {

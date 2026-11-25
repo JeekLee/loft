@@ -51,7 +51,7 @@ public class NicknameService {
         for (int attempt = 1; ; attempt++) {
             User user =
                     users.findById(userId).orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
-            Optional<Nickname> before = user.nickname();
+            Optional<Nickname> before = user.nicknameIfSet();
             Nickname after = new Nickname(name, chooseTag(user, name));
             try {
                 User saved = users.save(user.changeNickname(after));
@@ -71,7 +71,7 @@ public class NicknameService {
 
     private NicknameTag chooseTag(User user, NicknameName name) {
         Set<NicknameTag> taken = new HashSet<>(users.findTakenTags(name.key()));
-        Optional<Nickname> current = user.nickname();
+        Optional<Nickname> current = user.nicknameIfSet();
         // The user's own row is among the taken tags when the key does not change; it is not a clash.
         current.filter(n -> n.name().key().equals(name.key())).ifPresent(n -> taken.remove(n.tag()));
         return current.map(Nickname::tag)

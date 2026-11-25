@@ -4,6 +4,7 @@ import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import java.util.Set;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,13 +24,13 @@ import org.jspecify.annotations.Nullable;
  * @param room the listener's studio room (M4), or null in the open; then the wire scope is the room's
  */
 public record AudibleSet(
-        ParticipantId listener,
-        ConnectionId connection,
-        Set<ParticipantId> audible,
-        Set<ParticipantId> allowed,
-        Set<ParticipantId> sameRoom,
+        @NonNull ParticipantId listener,
+        @NonNull ConnectionId connection,
+        @NonNull Set<ParticipantId> audible,
+        @NonNull Set<ParticipantId> allowed,
+        @NonNull Set<ParticipantId> sameRoom,
         long version,
-        FloorId floor,
+        @NonNull FloorId floor,
         @Nullable RoomId room) {
 
     /** Symmetric hearing outside a performance. */

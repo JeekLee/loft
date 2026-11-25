@@ -4,12 +4,13 @@ import com.jeeklee.loft.notification.domain.model.notification.FriendRequestStat
 import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 public record NotificationItem(
-        String id,
-        NotificationKind kind,
-        Instant createdAt,
+        @NonNull String id,
+        @NonNull NotificationKind kind,
+        @NonNull Instant createdAt,
         boolean read,
         @Nullable Actor actor,
         @Nullable Studio studio,
@@ -17,19 +18,22 @@ public record NotificationItem(
         @Nullable Perform perform,
         @Nullable Message message) {
     public record Actor(
-            UUID userId,
+            @NonNull UUID userId,
             @Nullable String displayName,
             @Nullable String tag) {}
 
     public record Studio(
-            String name,
+            @NonNull String name,
             @Nullable Integer floor,
             @Nullable Integer slot,
             @Nullable String reason) {}
 
-    public record FriendRequest(FriendRequestState state) {}
+    public record FriendRequest(@NonNull FriendRequestState state) {}
 
-    public record Perform(String studioId, int floor, int slot, boolean live) {}
+    public record Perform(@NonNull String studioId, int floor, int slot, boolean live) {}
 
-    public record Message(String conversationId, int count, String preview) {}
+    public record Message(
+            @NonNull String conversationId,
+            int count,
+            @NonNull String preview) {}
 }

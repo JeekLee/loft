@@ -31,7 +31,7 @@ class IdentitySocialMembers implements SocialMembers {
     public Optional<Nickname> onboardedNickname(UserId id) {
         return users.findById(new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()))
                 .filter(User::onboarded)
-                .flatMap(User::nickname)
+                .flatMap(User::nicknameIfSet)
                 .map(n -> new Nickname(n.name().value(), n.tag().value()));
     }
 
@@ -47,7 +47,7 @@ class IdentitySocialMembers implements SocialMembers {
                 .map(id -> new com.jeeklee.loft.identity.domain.model.user.UserId(id.toString()))
                 .toList());
         java.util.Map<UserId, Nickname> result = new java.util.HashMap<>();
-        found.forEach(user -> user.nickname()
+        found.forEach(user -> user.nicknameIfSet()
                 .ifPresent(n -> result.put(
                         UserId.of(user.id().value()),
                         new Nickname(n.name().value(), n.tag().value()))));
@@ -72,8 +72,8 @@ class IdentitySocialMembers implements SocialMembers {
     }
 
     private Member member(User u) {
-        var n = u.nickname().orElseThrow();
-        var a = avatars.resolve(u.avatar().orElseThrow());
+        var n = u.nicknameIfSet().orElseThrow();
+        var a = avatars.resolve(u.avatarIfSet().orElseThrow());
         return new Member(
                 u.id().value(),
                 n.name().value(),

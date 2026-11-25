@@ -28,9 +28,9 @@ class FileMp3ProbeTest {
         assertThat(probed.audio().durationMs()).isCloseTo(Mp3Fixtures.durationMs(1_000), within(1L));
         assertThat(probed.audio().encoderDelaySamples()).isNull();
         assertThat(probed.audio().encoderPaddingSamples()).isNull();
-        assertThat(probed.title()).isEmpty();
-        assertThat(probed.artist()).isEmpty();
-        assertThat(probed.picture()).isEmpty();
+        assertThat(probed.title()).isNull();
+        assertThat(probed.artist()).isNull();
+        assertThat(probed.picture()).isNull();
     }
 
     @Test
@@ -68,10 +68,9 @@ class FileMp3ProbeTest {
 
         ProbedMp3 probed = probe.probe(file(Mp3Fixtures.concat(tag, Mp3Fixtures.cbr(100))));
 
-        assertThat(probed.title()).contains("밤편지");
-        assertThat(probed.artist()).contains("아이유");
-        assertThat(probed.picture())
-                .hasValueSatisfying(bytes -> assertThat(bytes).isEqualTo(cover));
+        assertThat(probed.title()).isEqualTo("밤편지");
+        assertThat(probed.artist()).isEqualTo("아이유");
+        assertThat(probed.picture()).isEqualTo(cover);
         assertThat(probed.audio().durationMs()).isCloseTo(Mp3Fixtures.durationMs(100), within(1L));
     }
 
@@ -141,7 +140,7 @@ class FileMp3ProbeTest {
         ProbedMp3 probed = probe.probe(file(Mp3Fixtures.concat(tag, Mp3Fixtures.cbr(10))));
 
         assertThat(probed.audio().durationMs()).isCloseTo(Mp3Fixtures.durationMs(10), within(1L));
-        assertThat(probed.title()).isEmpty();
+        assertThat(probed.title()).isNull();
     }
 
     private void assertNotMp3(byte[] bytes) throws IOException {

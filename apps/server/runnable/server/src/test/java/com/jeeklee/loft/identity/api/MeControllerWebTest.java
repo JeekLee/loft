@@ -128,7 +128,7 @@ class MeControllerWebTest {
         MockHttpSession session = devLogin("luna@example.com", "루나");
         String tag = users.findByGoogleSubject("dev:luna@example.com")
                 .orElseThrow()
-                .nickname()
+                .nicknameIfSet()
                 .orElseThrow()
                 .tag()
                 .value();
@@ -174,7 +174,7 @@ class MeControllerWebTest {
                 .andExpect(jsonPath("$.onboarding").value("COMPLETE"));
         assertThat(users.findByGoogleSubject("dev:luna@example.com")
                         .orElseThrow()
-                        .avatar())
+                        .avatarIfSet())
                 .contains(OTHER_LOOK);
     }
 
@@ -199,7 +199,7 @@ class MeControllerWebTest {
         }
         assertThat(users.findByGoogleSubject("dev:luna@example.com")
                         .orElseThrow()
-                        .avatar())
+                        .avatarIfSet())
                 .isEmpty();
     }
 
@@ -265,7 +265,7 @@ class MeControllerWebTest {
         MockHttpSession session = devLogin("luna@example.com", "루나");
         String tag = users.findByGoogleSubject("dev:luna@example.com")
                 .orElseThrow()
-                .nickname()
+                .nicknameIfSet()
                 .orElseThrow()
                 .tag()
                 .value();

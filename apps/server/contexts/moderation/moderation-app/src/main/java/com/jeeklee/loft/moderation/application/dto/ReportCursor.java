@@ -8,12 +8,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.Base64;
+import lombok.NonNull;
 
 /**
  * Keyset position in the newest-first report list: the last report a page returned. Opaque to clients (base64url of
  * {@code <createdAt>|<id>}).
  */
-public record ReportCursor(Instant createdAt, ReportId id) {
+public record ReportCursor(
+        @NonNull Instant createdAt, @NonNull ReportId id) {
 
     public static ReportCursor after(Report report) {
         return new ReportCursor(report.createdAt(), report.id());

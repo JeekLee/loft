@@ -2,6 +2,7 @@ package com.jeeklee.loft.social.application.dto;
 
 import com.jeeklee.loft.social.domain.model.message.MessageKind;
 import java.time.Instant;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -9,11 +10,16 @@ import org.jspecify.annotations.Nullable;
  * counterpart right now (without the per-minute rate, which is not a standing state).
  */
 public record ConversationSummary(
-        String id,
-        Counterpart counterpart,
+        @NonNull String id,
+        @NonNull Counterpart counterpart,
         @Nullable LastMessage lastMessage,
         int unreadCount,
         boolean canSend,
         @Nullable String refusal) {
-    public record LastMessage(String id, boolean senderIsMe, String preview, Instant createdAt, MessageKind kind) {}
+    public record LastMessage(
+            @NonNull String id,
+            boolean senderIsMe,
+            @NonNull String preview,
+            @NonNull Instant createdAt,
+            @NonNull MessageKind kind) {}
 }

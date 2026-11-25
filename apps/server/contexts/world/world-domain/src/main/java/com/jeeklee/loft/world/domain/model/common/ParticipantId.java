@@ -2,6 +2,7 @@ package com.jeeklee.loft.world.domain.model.common;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.shared.id.Uuids;
+import lombok.NonNull;
 
 /**
  * Who a presence belongs to, in the world's own terms: the string form of identity's {@code UserId} (a canonical
@@ -9,7 +10,7 @@ import com.jeeklee.loft.shared.id.Uuids;
  * realtime adapter converts {@code UserId <-> ParticipantId} by value.
  */
 @CheckReturnValue
-public record ParticipantId(String value) {
+public record ParticipantId(@NonNull String value) {
 
     public ParticipantId {
         value = Uuids.canonical(value, "ParticipantId");

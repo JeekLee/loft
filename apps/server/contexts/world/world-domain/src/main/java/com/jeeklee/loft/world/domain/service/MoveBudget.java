@@ -3,6 +3,7 @@ package com.jeeklee.loft.world.domain.service;
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.time.Duration;
 import java.time.Instant;
+import lombok.NonNull;
 
 /**
  * How far a member may still move right now (pixels), as of {@code at}. Immutable: {@link #refilledAt} and
@@ -10,7 +11,7 @@ import java.time.Instant;
  * sit), so a fresh position never comes with banked distance.
  */
 @CheckReturnValue
-public record MoveBudget(double available, Instant at) {
+public record MoveBudget(double available, @NonNull Instant at) {
 
     public MoveBudget {
         if (available < 0) {

@@ -13,7 +13,6 @@ import com.jeeklee.loft.identity.domain.model.user.Role;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import java.time.Instant;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class UserTest {
@@ -30,7 +29,7 @@ class UserTest {
         assertThat(user.googleSubject()).isEqualTo("sub-1");
         assertThat(user.email()).isEqualTo("a@example.com");
         assertThat(user.role()).isEqualTo(Role.USER);
-        assertThat(user.nickname()).isEmpty();
+        assertThat(user.nicknameIfSet()).isEmpty();
         assertThat(user.onboarded()).isFalse();
         assertThat(user.createdAt()).isEqualTo(T0);
         assertThat(user.lastLoginAt()).isEqualTo(T0);
@@ -43,7 +42,7 @@ class UserTest {
 
         assertThat(user.version()).isEqualTo(3L);
         assertThat(user.role()).isEqualTo(Role.ADMIN);
-        assertThat(user.avatar()).contains(LOOK);
+        assertThat(user.avatarIfSet()).contains(LOOK);
     }
 
     @Test
@@ -59,7 +58,7 @@ class UserTest {
         assertThat(loggedIn.id()).isEqualTo(ID);
         assertThat(loggedIn.googleSubject()).isEqualTo("sub-1");
         assertThat(loggedIn.role()).isEqualTo(Role.USER);
-        assertThat(loggedIn.nickname()).isEmpty();
+        assertThat(loggedIn.nicknameIfSet()).isEmpty();
         // Immutable: the original is untouched.
         assertThat(user.email()).isEqualTo("a@example.com");
         assertThat(user.lastLoginAt()).isEqualTo(T0);
@@ -91,8 +90,8 @@ class UserTest {
 
         User onboarded = user.changeNickname(nickname);
 
-        assertThat(onboarded.nickname()).contains(nickname);
-        assertThat(user.nickname()).isEmpty();
+        assertThat(onboarded.nicknameIfSet()).contains(nickname);
+        assertThat(user.nicknameIfSet()).isEmpty();
     }
 
     @Test
@@ -100,7 +99,7 @@ class UserTest {
         User user = User.register(ID, new GoogleAccount("sub-1", "a@example.com", true), T0);
         Nickname nickname = new Nickname(NicknameName.of("루나"), NicknameTag.of(7));
 
-        assertThat(user.avatar()).isEmpty();
+        assertThat(user.avatarIfSet()).isEmpty();
         assertThat(user.onboardingStep()).isEqualTo(OnboardingStep.NICKNAME);
         assertThat(user.changeAvatar(LOOK).onboardingStep()).isEqualTo(OnboardingStep.NICKNAME);
         assertThat(user.changeAvatar(LOOK).onboarded()).isFalse();
@@ -110,11 +109,11 @@ class UserTest {
 
         User done = named.changeAvatar(LOOK);
 
-        assertThat(done.avatar()).contains(LOOK);
-        assertThat(done.nickname()).contains(nickname);
+        assertThat(done.avatarIfSet()).contains(LOOK);
+        assertThat(done.nicknameIfSet()).contains(nickname);
         assertThat(done.onboardingStep()).isEqualTo(OnboardingStep.COMPLETE);
         assertThat(done.onboarded()).isTrue();
-        assertThat(named.avatar()).isEmpty();
+        assertThat(named.avatarIfSet()).isEmpty();
     }
 
     @Test
@@ -123,11 +122,11 @@ class UserTest {
                 .changeAvatar(LOOK);
 
         assertThat(user.recordLogin(new GoogleAccount("sub-1", "b@example.com", true), T0)
-                        .avatar())
+                        .avatarIfSet())
                 .contains(LOOK);
-        assertThat(user.promoteToAdmin().avatar()).contains(LOOK);
+        assertThat(user.promoteToAdmin().avatarIfSet()).contains(LOOK);
         assertThat(user.changeNickname(new Nickname(NicknameName.of("Luna"), NicknameTag.of(1)))
-                        .avatar())
+                        .avatarIfSet())
                 .contains(LOOK);
     }
 
@@ -148,23 +147,17 @@ class UserTest {
 
     @Test
     void canonicalConstructorRejectsMissingFields() {
-        // The record's compact constructor, not a dereference elsewhere, names the missing field.
-        assertThatThrownBy(
-                        () -> new User(ID, "sub-1", null, Role.USER, Optional.empty(), Optional.empty(), T0, T0, null))
+        // The record's canonical constructor names missing required fields and accepts nullable state.
+        assertThatThrownBy(() -> new User(ID, "sub-1", null, Role.USER, null, null, T0, T0, null))
                 .isInstanceOf(NullPointerException.class)
-                .hasMessage("email");
-        assertThatThrownBy(
-                        () -> new User(ID, "sub-1", "a@example.com", Role.USER, null, Optional.empty(), T0, T0, null))
+                .hasMessage("email is marked non-null but is null");
+        assertThat(new User(ID, "sub-1", "a@example.com", Role.USER, null, null, T0, T0, null).onboardingStep())
+                .isEqualTo(OnboardingStep.NICKNAME);
+        assertThat(new User(ID, "sub-1", "a@example.com", Role.USER, null, null, T0, T0, null).avatar())
+                .isNull();
+        assertThatThrownBy(() -> new User(ID, "sub-1", "a@example.com", null, null, null, T0, T0, null))
                 .isInstanceOf(NullPointerException.class)
-                .hasMessage("nickname");
-        assertThatThrownBy(
-                        () -> new User(ID, "sub-1", "a@example.com", Role.USER, Optional.empty(), null, T0, T0, null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("avatar");
-        assertThatThrownBy(() ->
-                        new User(ID, "sub-1", "a@example.com", null, Optional.empty(), Optional.empty(), T0, T0, null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("role");
+                .hasMessage("role is marked non-null but is null");
     }
 
     @Test

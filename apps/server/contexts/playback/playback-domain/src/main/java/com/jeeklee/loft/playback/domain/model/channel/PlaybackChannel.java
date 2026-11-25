@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,10 +23,10 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record PlaybackChannel(
-        ChannelId id,
-        ListenerDelay delay,
-        List<QueueItem> items,
-        QueuePolicy queuePolicy,
+        @NonNull ChannelId id,
+        @NonNull ListenerDelay delay,
+        @NonNull List<QueueItem> items,
+        @NonNull QueuePolicy queuePolicy,
         @Nullable Cursor playlistCursor) {
 
     public static final int MAX_WAITING = 50;
@@ -52,9 +53,6 @@ public record PlaybackChannel(
     }
 
     public PlaybackChannel {
-        Objects.requireNonNull(queuePolicy, "queuePolicy");
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(delay, "delay");
         List<QueueItem> sorted = new ArrayList<>(items);
         sorted.sort(Comparator.comparingLong(QueueItem::position));
         for (int i = 0; i < sorted.size(); i++) {

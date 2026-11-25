@@ -3,6 +3,7 @@ package com.jeeklee.loft.playback.application.dto;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.QueuePolicy;
 import java.util.List;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -16,13 +17,13 @@ import org.jspecify.annotations.Nullable;
  * @param queuePolicy the allocated queue permission setting; ANYONE for public studios and the hall
  */
 public record PlaybackStateView(
-        ChannelId channelId,
+        @NonNull ChannelId channelId,
         long version,
         @Nullable NowPlayingView nowPlaying,
-        List<ItemView> upcoming,
+        @NonNull List<ItemView> upcoming,
         int listenerDelayMs,
-        QueuePolicy queuePolicy,
-        List<ItemView> playlistNext,
+        @NonNull QueuePolicy queuePolicy,
+        @NonNull List<ItemView> playlistNext,
         int playlistSize,
         int playlistIndex) {
 

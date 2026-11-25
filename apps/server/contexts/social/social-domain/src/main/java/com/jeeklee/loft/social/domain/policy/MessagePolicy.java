@@ -4,8 +4,8 @@ import static com.jeeklee.loft.social.domain.exception.MessageErrorCode.*;
 
 import com.jeeklee.loft.social.domain.exception.MessageErrorCode;
 import com.jeeklee.loft.social.domain.model.setting.ReceiveSetting;
-import java.util.Objects;
 import java.util.Optional;
+import lombok.NonNull;
 
 /**
  * The send checks (ruling R7), pure: given the facts, the first failing check in this order wins — body (MSG-001),
@@ -37,14 +37,10 @@ public final class MessagePolicy {
             boolean self,
             boolean senderBlockedRecipient,
             boolean recipientBlockedSender,
-            ReceiveSetting recipientSetting,
+            @NonNull ReceiveSetting recipientSetting,
             boolean friends,
-            Quota quota,
+            @NonNull Quota quota,
             boolean rateExceeded) {
-        public Facts {
-            Objects.requireNonNull(recipientSetting);
-            Objects.requireNonNull(quota);
-        }
 
         public Facts withBodyValid(boolean v) {
             return new Facts(

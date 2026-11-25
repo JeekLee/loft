@@ -29,7 +29,7 @@ class IdentityBulletinMembers implements BulletinMembers {
         Map<AuthorId, Author> result = new HashMap<>();
         for (User user :
                 users.findAllById(ids.stream().map(id -> new UserId(id.value())).toList())) {
-            user.nickname()
+            user.nicknameIfSet()
                     .ifPresent(n -> result.put(
                             new AuthorId(user.id().value()),
                             new Author(n.name().value(), n.tag().value())));

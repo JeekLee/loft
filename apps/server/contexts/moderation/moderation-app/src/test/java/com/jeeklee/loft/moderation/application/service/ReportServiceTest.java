@@ -55,7 +55,7 @@ class ReportServiceTest {
                         alice,
                         bob,
                         ReportReason.SPAM,
-                        Optional.of("광고"),
+                        "광고",
                         ReportContext.snapshot("밥#0002", clock.instant()),
                         clock.instant()));
     }
@@ -112,7 +112,7 @@ class ReportServiceTest {
                         alice,
                         bob,
                         ReportReason.SPAM,
-                        Optional.of("광고"),
+                        "광고",
                         ReportContext.snapshot("밥#0002", clock.instant()),
                         clock.instant(),
                         ReportSubject.message(message)));

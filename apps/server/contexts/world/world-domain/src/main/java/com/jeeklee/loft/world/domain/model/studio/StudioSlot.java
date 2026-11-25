@@ -1,6 +1,7 @@
 package com.jeeklee.loft.world.domain.model.studio;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
+import lombok.NonNull;
 
 /**
  * One studio door on a floor as the floor snapshot and the elevator list show it. {@code slot} is the door's slot
@@ -9,13 +10,13 @@ import com.jeeklee.loft.shared.annotation.CheckReturnValue;
  */
 @CheckReturnValue
 public record StudioSlot(
-        StudioSlotState state,
-        String name,
+        @NonNull StudioSlotState state,
+        @NonNull String name,
         int slot,
-        String studioId,
+        @NonNull String studioId,
         int online,
-        String plateColor,
-        String intro,
+        @NonNull String plateColor,
+        @NonNull String intro,
         long photoVersion) {
     public StudioSlot(StudioSlotState state, String name, int slot, String studioId, int online) {
         this(state, name, slot, studioId, online, "", "", 0);

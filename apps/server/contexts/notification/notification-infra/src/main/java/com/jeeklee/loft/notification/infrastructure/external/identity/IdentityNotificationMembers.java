@@ -18,7 +18,7 @@ class IdentityNotificationMembers implements NotificationMembers {
         if (ids.isEmpty()) return result;
         for (var u : users.findAllById(
                 ids.stream().map(id -> new UserId(id.toString())).toList()))
-            u.nickname()
+            u.nicknameIfSet()
                     .ifPresent(n -> result.put(
                             UUID.fromString(u.id().value()),
                             new Member(n.name().value(), n.tag().value())));

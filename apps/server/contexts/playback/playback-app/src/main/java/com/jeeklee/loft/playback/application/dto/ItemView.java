@@ -5,6 +5,7 @@ import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
 import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -13,14 +14,14 @@ import org.jspecify.annotations.Nullable;
  *
  */
 public record ItemView(
-        ItemId id,
-        ItemSource source,
-        String sourceRef,
-        String title,
+        @NonNull ItemId id,
+        @NonNull ItemSource source,
+        @NonNull String sourceRef,
+        @NonNull String title,
         int durationMs,
         @Nullable String thumbnailUrl,
-        MemberId addedBy,
-        String addedByName,
+        @NonNull MemberId addedBy,
+        @NonNull String addedByName,
         boolean perform,
         boolean hasCover,
         @Nullable String sourceUrl) {

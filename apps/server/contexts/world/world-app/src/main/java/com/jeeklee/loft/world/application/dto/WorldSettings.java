@@ -4,6 +4,7 @@ import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.hearing.HearingRange;
 import com.jeeklee.loft.world.domain.service.MovementRules;
 import java.time.Duration;
+import lombok.NonNull;
 
 /**
  * Tunables of the world actor.
@@ -25,22 +26,22 @@ import java.time.Duration;
  * @param audibleEveryTicks audible sets are recomputed every this many ticks (4 = 5 Hz at 20 Hz, Ruling R2)
  */
 public record WorldSettings(
-        String worldId,
-        FloorId entryFloor,
+        @NonNull String worldId,
+        @NonNull FloorId entryFloor,
         int capacity,
-        Duration tickPeriod,
-        Duration grace,
-        Duration checkPeriod,
-        MovementRules movement,
+        @NonNull Duration tickPeriod,
+        @NonNull Duration grace,
+        @NonNull Duration checkPeriod,
+        @NonNull MovementRules movement,
         int chatPerSecond,
         int emotesPerSecond,
         int sitsPerSecond,
         int elevatorRidesPerSecond,
         double seatReachPx,
         int elevatorMarginPx,
-        HearingRange hearing,
+        @NonNull HearingRange hearing,
         int audibleEveryTicks,
-        Duration leaveGrace) {
+        @NonNull Duration leaveGrace) {
 
     public WorldSettings {
         if (audibleEveryTicks < 1) {

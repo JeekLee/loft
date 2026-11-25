@@ -14,7 +14,6 @@ import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import java.time.Instant;
-import java.util.OptionalInt;
 import java.util.UUID;
 
 /** The playback app wired on fakes, a virtual clock and a virtual scheduler. */
@@ -124,7 +123,7 @@ final class PlaybackFixture {
 
     /** {@code actor} adds a measured track to {@code channel} (they must be inside). */
     ItemView add(Actor actor, ChannelId channel, long durationMs) {
-        return queue.addSoundCloud(actor, channel, video(durationMs), OptionalInt.of((int) durationMs));
+        return queue.addSoundCloud(actor, channel, video(durationMs), (int) durationMs);
     }
 
     UploadId upload(Actor owner, long durationMs) {

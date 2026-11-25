@@ -1,7 +1,7 @@
 package com.jeeklee.loft.identity.domain.model.user;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
-import java.util.Objects;
+import lombok.NonNull;
 
 /**
  * A chosen avatar look: one option id per {@link AvatarAxis}. Which ids exist is decided by the avatar manifest
@@ -9,15 +9,12 @@ import java.util.Objects;
  * and readers replace such ids with the manifest default (ruling R11).
  */
 @CheckReturnValue
-public record AvatarAppearance(String skin, String hairStyle, String hairColor, String outfit, String accessory) {
-
-    public AvatarAppearance {
-        Objects.requireNonNull(skin, "skin");
-        Objects.requireNonNull(hairStyle, "hairStyle");
-        Objects.requireNonNull(hairColor, "hairColor");
-        Objects.requireNonNull(outfit, "outfit");
-        Objects.requireNonNull(accessory, "accessory");
-    }
+public record AvatarAppearance(
+        @NonNull String skin,
+        @NonNull String hairStyle,
+        @NonNull String hairColor,
+        @NonNull String outfit,
+        @NonNull String accessory) {
 
     /** The option id chosen on {@code axis}. */
     public String option(AvatarAxis axis) {

@@ -46,9 +46,13 @@ class FileMp3Probe implements Mp3Probe {
             AudioFacts audio = MpegFrameScanner.scan(buffer);
             AbstractID3v2Tag tag = readTag(buffer);
             if (tag == null) {
-                return new ProbedMp3(audio, Optional.empty(), Optional.empty(), Optional.empty());
+                return new ProbedMp3(audio, null, null, null);
             }
-            return new ProbedMp3(audio, text(tag, FieldKey.TITLE), text(tag, FieldKey.ARTIST), picture(tag));
+            return new ProbedMp3(
+                    audio,
+                    text(tag, FieldKey.TITLE).orElse(null),
+                    text(tag, FieldKey.ARTIST).orElse(null),
+                    picture(tag).orElse(null));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

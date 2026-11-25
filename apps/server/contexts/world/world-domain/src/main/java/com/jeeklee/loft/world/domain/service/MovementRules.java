@@ -1,6 +1,7 @@
 package com.jeeklee.loft.world.domain.service;
 
 import java.time.Duration;
+import lombok.NonNull;
 
 /**
  * Speed limit for moves as a per-member distance budget (token bucket, R28): the budget refills at
@@ -13,7 +14,8 @@ import java.time.Duration;
  * @param slack refill multiplier for timing noise (1.2 = +20%)
  * @param burst how much travel time the budget can hold (0.5 s ≈ 77 px)
  */
-public record MovementRules(double pixelsPerSecond, double slack, Duration burst) {
+public record MovementRules(
+        double pixelsPerSecond, double slack, @NonNull Duration burst) {
 
     public static final int TILE_SIZE_PX = 32;
 

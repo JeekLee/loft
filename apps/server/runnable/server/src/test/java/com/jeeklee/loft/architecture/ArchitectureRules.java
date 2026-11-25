@@ -345,6 +345,65 @@ public final class ArchitectureRules {
 
     private ArchitectureRules() {}
 
+    /** Explicit runtime domain/DTO nullability; CLASS-retained Lombok annotations are read by ArchUnit. */
+    public static final ArchRule RECORD_NULLABILITY_IS_EXPLICIT = recordNullabilityIsExplicit(ROOT_PACKAGE);
+
+    public static final ArchRule NO_OPTIONAL_FIELDS = noOptionalFields(ROOT_PACKAGE);
+
+    static ArchRule recordNullabilityIsExplicit(String root) {
+        return classes()
+                .that()
+                .resideInAnyPackage(root + ".*.domain..", root + ".*.application.dto..")
+                .should(
+                        new ArchCondition<JavaClass>(
+                                "declare @NonNull or @Nullable on every reference record component") {
+                            @Override
+                            public void check(JavaClass type, ConditionEvents events) {
+                                if (!type.isRecord()) return;
+                                for (var field : type.getFields()) {
+                                    if (field.getModifiers().contains(JavaModifier.STATIC)
+                                            || field.getRawType().isPrimitive()) continue;
+                                    boolean nonNull = field.isAnnotatedWith("lombok.NonNull");
+                                    boolean nullable = field.reflect()
+                                            .getAnnotatedType()
+                                            .isAnnotationPresent(org.jspecify.annotations.Nullable.class);
+                                    events.add(new SimpleConditionEvent(
+                                            field,
+                                            nonNull != nullable,
+                                            field.getFullName()
+                                                    + " must declare exactly one of @NonNull or @Nullable"));
+                                }
+                            }
+                        })
+                .allowEmptyShould(true);
+    }
+
+    static ArchRule noOptionalFields(String root) {
+        return fields().that()
+                .areDeclaredInClassesThat()
+                .resideInAnyPackage(root + ".*.domain..", root + ".*.application.dto..")
+                .should(
+                        new ArchCondition<com.tngtech.archunit.core.domain.JavaField>(
+                                "use nullable values instead of Optional fields") {
+                            @Override
+                            public void check(
+                                    com.tngtech.archunit.core.domain.JavaField field, ConditionEvents events) {
+                                String name = field.getRawType().getName();
+                                boolean optional = Set.of(
+                                                "java.util.Optional",
+                                                "java.util.OptionalInt",
+                                                "java.util.OptionalLong",
+                                                "java.util.OptionalDouble")
+                                        .contains(name);
+                                events.add(new SimpleConditionEvent(
+                                        field,
+                                        !optional,
+                                        field.getFullName() + " must use @Nullable instead of Optional"));
+                            }
+                        })
+                .allowEmptyShould(true);
+    }
+
     public record RuleSet(
             ArchRule infrastructureLayout,
             ArchRule bcSlicesRespectContextMap,

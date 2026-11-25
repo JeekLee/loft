@@ -6,6 +6,7 @@ import com.jeeklee.loft.social.domain.model.conversation.ConversationId;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,14 +15,14 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record Message(
-        MessageId id,
-        ConversationId conversationId,
-        UserId senderId,
-        MessageBody body,
+        @NonNull MessageId id,
+        @NonNull ConversationId conversationId,
+        @NonNull UserId senderId,
+        @NonNull MessageBody body,
         @Nullable UUID clientId,
         boolean countsTowardQuota,
-        Instant createdAt,
-        MessageKind kind,
+        @NonNull Instant createdAt,
+        @NonNull MessageKind kind,
         @Nullable String gatheringId) {
     /** Existing callers create ordinary text. */
     public Message(
@@ -55,12 +56,6 @@ public record Message(
     }
 
     public Message {
-        Objects.requireNonNull(id);
-        Objects.requireNonNull(conversationId);
-        Objects.requireNonNull(senderId);
-        Objects.requireNonNull(body);
-        Objects.requireNonNull(createdAt);
-        Objects.requireNonNull(kind);
         if ((kind == MessageKind.GATHERING_INVITE) != (gatheringId != null))
             throw new IllegalArgumentException("gathering id iff invitation");
         if (kind == MessageKind.GATHERING_INVITE

@@ -2,6 +2,7 @@ package com.jeeklee.loft.world.application.dto;
 
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -16,9 +17,9 @@ import org.jspecify.annotations.Nullable;
  * @param performing where they perform on a live stage of an allocated studio (M22 R20a), else null
  */
 public record Whereabouts(
-        FloorId floor,
+        @NonNull FloorId floor,
         @Nullable RoomId room,
-        WorldPoint position,
+        @NonNull WorldPoint position,
         boolean connected,
         boolean away,
         @Nullable Performing performing) {

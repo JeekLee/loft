@@ -6,7 +6,7 @@ import com.jeeklee.loft.social.domain.exception.BlockErrorCode;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Objects;
+import lombok.NonNull;
 
 /**
  * {@code blocker} blocked {@code blocked} (ruling R8). A block works both ways: neither hears nor sees the bubbles and
@@ -14,16 +14,13 @@ import java.util.Objects;
  * pair again is a no-op for the use case.
  */
 @CheckReturnValue
-public record Block(UserId blocker, UserId blocked, Instant createdAt) {
+public record Block(
+        @NonNull UserId blocker,
+        @NonNull UserId blocked,
+        @NonNull Instant createdAt) {
 
     /** How many people one member may block (plan "차단"). */
     public static final int MAX_PER_BLOCKER = 200;
-
-    public Block {
-        Objects.requireNonNull(blocker, "blocker");
-        Objects.requireNonNull(blocked, "blocked");
-        Objects.requireNonNull(createdAt, "createdAt");
-    }
 
     /**
      * A new block.

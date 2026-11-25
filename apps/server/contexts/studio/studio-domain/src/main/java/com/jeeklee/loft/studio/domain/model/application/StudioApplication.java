@@ -9,7 +9,7 @@ import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
 import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.time.Instant;
-import java.util.Objects;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -25,26 +25,17 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record StudioApplication(
-        ApplicationId id,
-        MemberId applicant,
-        StudioName name,
-        StudioIntro intro,
-        ApplicationStatus status,
-        Instant submittedAt,
+        @NonNull ApplicationId id,
+        @NonNull MemberId applicant,
+        @NonNull StudioName name,
+        @NonNull StudioIntro intro,
+        @NonNull ApplicationStatus status,
+        @NonNull Instant submittedAt,
         @Nullable Instant decidedAt,
         @Nullable MemberId decidedBy,
         @Nullable Reason rejectReason,
         @Nullable StudioId studioId,
         @Nullable Long version) {
-
-    public StudioApplication {
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(applicant, "applicant");
-        Objects.requireNonNull(name, "name");
-        Objects.requireNonNull(intro, "intro");
-        Objects.requireNonNull(status, "status");
-        Objects.requireNonNull(submittedAt, "submittedAt");
-    }
 
     public static StudioApplication submit(
             ApplicationId id, MemberId applicant, StudioName name, StudioIntro intro, Instant now) {

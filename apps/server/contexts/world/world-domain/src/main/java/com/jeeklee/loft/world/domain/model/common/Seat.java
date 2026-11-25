@@ -1,6 +1,7 @@
 package com.jeeklee.loft.world.domain.model.common;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -9,9 +10,9 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record Seat(
-        String id,
-        WorldPoint point,
-        Facing facing,
+        @NonNull String id,
+        @NonNull WorldPoint point,
+        @NonNull Facing facing,
         @Nullable String group) {
 
     public Seat {

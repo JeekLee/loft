@@ -6,6 +6,7 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -35,7 +36,7 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record Timeline(
-        ChannelKind kind,
+        @NonNull ChannelKind kind,
         boolean occupied,
         @Nullable NowPlaying nowPlaying,
         @Nullable Cursor cursor,
@@ -61,11 +62,7 @@ public record Timeline(
     public static final long START_LEAD_MS = 1_500;
 
     /** Where a playlist stands: the last item it started and that item's position then. */
-    public record Cursor(ItemId itemId, long position) {}
-
-    public Timeline {
-        Objects.requireNonNull(kind, "kind");
-    }
+    public record Cursor(@NonNull ItemId itemId, long position) {}
 
     public static Timeline idle(ChannelKind kind, boolean occupied) {
         return new Timeline(kind, occupied, null, null, null, 0);
@@ -89,7 +86,7 @@ public record Timeline(
         if (nowPlaying != null || !occupied) {
             return unchanged();
         }
-        return startNext(nowMs, items, delay, null, Optional.empty());
+        return startNext(nowMs, items, delay, null, null);
     }
 
     /** {@code removed} is gone from {@code items}: removing the playing item is a skip; anything else no change. */
@@ -118,17 +115,17 @@ public record Timeline(
         }
         if (!nowOccupied) {
             if (nowPlaying == null) {
-                return new Transition(withOccupied(false), Optional.empty(), true);
+                return new Transition(withOccupied(false), null, true);
             }
             Timeline stopped = new Timeline(kind, false, null, cursor, nowMs, nowPlaying.delayMs(), playlistCursor);
-            return new Transition(stopped, Optional.of(nowPlaying.itemId()), true);
+            return new Transition(stopped, nowPlaying.itemId(), true);
         }
         Timeline filled = withOccupied(true);
         if (nowPlaying != null) {
-            return new Transition(filled, Optional.empty(), true);
+            return new Transition(filled, null, true);
         }
-        Transition started = filled.startNext(nowMs, items, delay, null, Optional.empty());
-        return new Transition(started.timeline(), Optional.empty(), true);
+        Transition started = filled.startNext(nowMs, items, delay, null, null);
+        return new Transition(started.timeline(), null, true);
     }
 
     /** The scheduled end: when the playing item is over at {@code nowMs}, the next one starts; otherwise nothing. */
@@ -143,9 +140,9 @@ public record Timeline(
         NowPlaying stopping = Objects.requireNonNull(nowPlaying);
         Timeline stopped = new Timeline(kind, occupied, null, cursor, endedAtMs, stopping.delayMs(), playlistCursor);
         if (!occupied) {
-            return new Transition(stopped, Optional.of(stopping.itemId()), true);
+            return new Transition(stopped, stopping.itemId(), true);
         }
-        return stopped.startNext(nowMs, items, delay, stopping.itemId(), Optional.of(stopping.itemId()));
+        return stopped.startNext(nowMs, items, delay, stopping.itemId(), stopping.itemId());
     }
 
     private Transition startNext(
@@ -153,10 +150,10 @@ public record Timeline(
             List<QueueItem> items,
             ListenerDelay delay,
             @Nullable ItemId justFinished,
-            Optional<ItemId> finished) {
+            @Nullable ItemId finished) {
         QueueItem next = next(items, justFinished);
         if (next == null) {
-            return new Transition(this, finished, finished.isPresent());
+            return new Transition(this, finished, finished != null);
         }
         NowPlaying started = new NowPlaying(
                 next.id(), nextStartAt(nowMs, delay), next.duration().ms(), delay.ms(), next.lane() == Lane.PLAYLIST);
@@ -267,6 +264,6 @@ public record Timeline(
 
     /** No event: this timeline as it is. */
     public Transition unchanged() {
-        return new Transition(this, Optional.empty(), false);
+        return new Transition(this, null, false);
     }
 }

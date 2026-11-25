@@ -19,7 +19,6 @@ import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import java.time.Duration;
-import java.util.OptionalInt;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -44,25 +43,20 @@ class QueueServiceTest {
             String url = "https://soundcloud.com/artist/dQw4w9WgXcQ";
 
             assertFails(
-                    PlaybackErrorCode.DURATION_OUT_OF_RANGE,
-                    () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, url, OptionalInt.empty()));
+                    PlaybackErrorCode.DURATION_OUT_OF_RANGE, () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, url, null));
+            assertFails(
+                    PlaybackErrorCode.DURATION_OUT_OF_RANGE, () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, url, 999));
             assertFails(
                     PlaybackErrorCode.DURATION_OUT_OF_RANGE,
-                    () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, url, OptionalInt.of(999)));
-            assertFails(
-                    PlaybackErrorCode.DURATION_OUT_OF_RANGE,
-                    () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, url, OptionalInt.of(20 * 60_000 + 1)));
-            assertThat(f.queue
-                            .addSoundCloud(ALICE, PUBLIC_1, url, OptionalInt.of(200_000))
-                            .durationMs())
+                    () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, url, 20 * 60_000 + 1));
+            assertThat(f.queue.addSoundCloud(ALICE, PUBLIC_1, url, 200_000).durationMs())
                     .isEqualTo(200_000);
         }
 
         @Test
         void someoneOutsideWithABadLinkIsPly005First() {
             assertFails(
-                    PlaybackErrorCode.NOT_INSIDE,
-                    () -> f.queue.addSoundCloud(ALICE, PUBLIC_2, "not a link", OptionalInt.of(60_000)));
+                    PlaybackErrorCode.NOT_INSIDE, () -> f.queue.addSoundCloud(ALICE, PUBLIC_2, "not a link", 60_000));
         }
 
         @Test

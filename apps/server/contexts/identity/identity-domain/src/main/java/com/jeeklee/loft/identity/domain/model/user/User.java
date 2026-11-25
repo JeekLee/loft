@@ -2,8 +2,8 @@ package com.jeeklee.loft.identity.domain.model.user;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.time.Instant;
-import java.util.Objects;
 import java.util.Optional;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -21,31 +21,19 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record User(
-        UserId id,
-        String googleSubject,
-        String email,
-        Role role,
-        Optional<Nickname> nickname,
-        Optional<AvatarAppearance> avatar,
-        Instant createdAt,
-        Instant lastLoginAt,
+        @NonNull UserId id,
+        @NonNull String googleSubject,
+        @NonNull String email,
+        @NonNull Role role,
+        @Nullable Nickname nickname,
+        @Nullable AvatarAppearance avatar,
+        @NonNull Instant createdAt,
+        @NonNull Instant lastLoginAt,
         @Nullable Long version) {
-
-    public User {
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(googleSubject, "googleSubject");
-        Objects.requireNonNull(email, "email");
-        Objects.requireNonNull(role, "role");
-        Objects.requireNonNull(nickname, "nickname");
-        Objects.requireNonNull(avatar, "avatar");
-        Objects.requireNonNull(createdAt, "createdAt");
-        Objects.requireNonNull(lastLoginAt, "lastLoginAt");
-    }
 
     /** A new account for {@code account}: role {@link Role#USER}, no nickname or avatar yet. */
     public static User register(UserId id, GoogleAccount account, Instant now) {
-        return new User(
-                id, account.subject(), account.email(), Role.USER, Optional.empty(), Optional.empty(), now, now, null);
+        return new User(id, account.subject(), account.email(), Role.USER, null, null, now, now, null);
     }
 
     /**
@@ -63,16 +51,17 @@ public record User(
             Instant createdAt,
             Instant lastLoginAt,
             long version) {
-        return new User(
-                id,
-                googleSubject,
-                email,
-                role,
-                Optional.ofNullable(nickname),
-                Optional.ofNullable(avatar),
-                createdAt,
-                lastLoginAt,
-                version);
+        return new User(id, googleSubject, email, role, nickname, avatar, createdAt, lastLoginAt, version);
+    }
+
+    /** The nickname, if onboarding has reached that step. */
+    public Optional<Nickname> nicknameIfSet() {
+        return Optional.ofNullable(nickname);
+    }
+
+    /** The avatar, if onboarding has reached that step. */
+    public Optional<AvatarAppearance> avatarIfSet() {
+        return Optional.ofNullable(avatar);
     }
 
     /** Another login of the same Google account: keeps the email current. */
@@ -89,21 +78,21 @@ public record User(
     }
 
     /** Sets or changes the nickname; uniqueness of (name key, tag) is checked by the caller and the store. */
-    public User changeNickname(Nickname nickname) {
-        return new User(id, googleSubject, email, role, Optional.of(nickname), avatar, createdAt, lastLoginAt, version);
+    public User changeNickname(@NonNull Nickname nickname) {
+        return new User(id, googleSubject, email, role, nickname, avatar, createdAt, lastLoginAt, version);
     }
 
     /** Sets or changes the avatar look; that its ids exist in the manifest is checked by the caller. */
-    public User changeAvatar(AvatarAppearance avatar) {
-        return new User(id, googleSubject, email, role, nickname, Optional.of(avatar), createdAt, lastLoginAt, version);
+    public User changeAvatar(@NonNull AvatarAppearance avatar) {
+        return new User(id, googleSubject, email, role, nickname, avatar, createdAt, lastLoginAt, version);
     }
 
     /** The next missing onboarding step: nickname first, then avatar. */
     public OnboardingStep onboardingStep() {
-        if (nickname.isEmpty()) {
+        if (nickname == null) {
             return OnboardingStep.NICKNAME;
         }
-        return avatar.isEmpty() ? OnboardingStep.AVATAR : OnboardingStep.COMPLETE;
+        return avatar == null ? OnboardingStep.AVATAR : OnboardingStep.COMPLETE;
     }
 
     /** True once the user has picked a nickname and an avatar (M2 W4): only then may it enter the building. */

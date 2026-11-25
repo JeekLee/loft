@@ -13,7 +13,6 @@ import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.Objects;
-import java.util.OptionalInt;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -46,10 +45,7 @@ public class AdminHallPlaylistController implements AdminHallPlaylistApi {
         ItemSource source = request.source() == null ? ItemSource.UPLOAD : request.source();
         var admin = actor.get();
         var item = source == ItemSource.SOUNDCLOUD
-                ? hall.addSoundCloud(
-                        admin,
-                        required(request.url()),
-                        request.durationMs() == null ? OptionalInt.empty() : OptionalInt.of(request.durationMs()))
+                ? hall.addSoundCloud(admin, required(request.url()), request.durationMs())
                 : hall.add(admin, PlaybackIds.upload(required(request.uploadId())));
         return ResponseEntity.status(HttpStatus.CREATED).body(PlaybackItemResponse.of(item));
     }

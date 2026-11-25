@@ -2,6 +2,7 @@ package com.jeeklee.loft.world.domain.model.floor;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -11,7 +12,10 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record Door(
-        String id, String target, Area area, @Nullable Integer slot) {
+        @NonNull String id,
+        @NonNull String target,
+        @NonNull Area area,
+        @Nullable Integer slot) {
 
     /** True when {@code point} is inside the door rectangle grown by {@code reachPx} on every side. */
     public boolean reaches(WorldPoint point, int reachPx) {

@@ -61,7 +61,7 @@ public class MeController implements MeApi {
 
     /** The viewer with its look resolved against the current manifest (stale ids → default, ruling R11). */
     private ViewerResponse viewer(User user) {
-        return ViewerResponse.of(user, user.avatar().map(avatars::resolve).orElse(null));
+        return ViewerResponse.of(user, user.avatarIfSet().map(avatars::resolve).orElse(null));
     }
 
     private static UserId userId(Principal principal) {

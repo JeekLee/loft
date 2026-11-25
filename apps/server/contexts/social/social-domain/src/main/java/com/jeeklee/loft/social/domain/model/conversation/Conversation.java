@@ -4,7 +4,7 @@ import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.message.MessageId;
 import java.time.Instant;
-import java.util.Objects;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,18 +14,13 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record Conversation(
-        ConversationId id,
-        ConversationPair pair,
-        UserId initiator,
-        Instant createdAt,
-        Instant lastMessageAt,
+        @NonNull ConversationId id,
+        @NonNull ConversationPair pair,
+        @NonNull UserId initiator,
+        @NonNull Instant createdAt,
+        @NonNull Instant lastMessageAt,
         @Nullable MessageId lastMessageId) {
     public Conversation {
-        Objects.requireNonNull(id);
-        Objects.requireNonNull(pair);
-        Objects.requireNonNull(initiator);
-        Objects.requireNonNull(createdAt);
-        Objects.requireNonNull(lastMessageAt);
         if (!pair.contains(initiator)) throw new IllegalArgumentException("initiator must be in the pair");
     }
 }

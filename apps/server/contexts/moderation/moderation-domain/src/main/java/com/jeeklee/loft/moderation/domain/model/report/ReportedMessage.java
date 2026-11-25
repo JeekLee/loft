@@ -3,7 +3,7 @@ package com.jeeklee.loft.moderation.domain.model.report;
 import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Instant;
-import java.util.Objects;
+import lombok.NonNull;
 
 /**
  * A reported 쪽지 as the message BC handed it over (M22 ruling R26): kept with the report, so the evidence survives the
@@ -12,13 +12,16 @@ import java.util.Objects;
  *
  * @param body the text as sent, 1-{@value #MAX_BODY_CHARS} characters (the column's size, not the message BC's rule)
  */
-public record ReportedMessage(String messageId, String conversationId, String body, Instant sentAt) {
+public record ReportedMessage(
+        @NonNull String messageId,
+        @NonNull String conversationId,
+        @NonNull String body,
+        @NonNull Instant sentAt) {
 
     public static final int MAX_BODY_CHARS = 2000;
     private static final int MAX_ID_CHARS = 36;
 
     public ReportedMessage {
-        Objects.requireNonNull(sentAt, "sentAt");
         if (!opaqueId(messageId)
                 || !opaqueId(conversationId)
                 || body.isEmpty()

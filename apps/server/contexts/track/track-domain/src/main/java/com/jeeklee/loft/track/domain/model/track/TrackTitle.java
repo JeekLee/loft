@@ -2,16 +2,15 @@ package com.jeeklee.loft.track.domain.model.track;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.track.domain.exception.TrackErrorCode;
-import java.util.Objects;
+import lombok.NonNull;
 
 /** The title of an upload: trimmed, 1-{@value TrackLimits#MAX_TITLE_CODE_POINTS} code points. */
-public record TrackTitle(String value) {
+public record TrackTitle(@NonNull String value) {
 
     /** Used when neither the user, the ID3 tag nor the file name gives a title. */
     static final String FALLBACK = "Untitled";
 
     public TrackTitle {
-        Objects.requireNonNull(value, "value");
         int length = value.codePointCount(0, value.length());
         if (!value.equals(value.strip()) || length < 1 || length > TrackLimits.MAX_TITLE_CODE_POINTS) {
             throw ExceptionCreator.create(TrackErrorCode.INVALID_TITLE);

@@ -6,9 +6,10 @@ import java.net.URI;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
+import lombok.NonNull;
 
 /** Public track permalinks and short links; network resolution belongs to the metadata adapter. */
-public record SoundCloudUrl(String value, boolean shortLink) {
+public record SoundCloudUrl(@NonNull String value, boolean shortLink) {
     // R18: identical explicit prose delimiters in TypeScript and the shared conformance table.
     private static final Pattern DELIMITERS = Pattern.compile(
             "[\\t\\n\\x0B\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+");

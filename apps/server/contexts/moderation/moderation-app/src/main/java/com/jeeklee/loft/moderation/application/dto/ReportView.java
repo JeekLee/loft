@@ -5,6 +5,7 @@ import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
 import com.jeeklee.loft.moderation.domain.model.report.ReportId;
 import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
 import java.time.Instant;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -12,13 +13,13 @@ import org.jspecify.annotations.Nullable;
  * account was deleted (or never picked one). The context keeps the target's nickname as it was when reported.
  */
 public record ReportView(
-        ReportId id,
-        MemberId reporterId,
+        @NonNull ReportId id,
+        @NonNull MemberId reporterId,
         @Nullable String reporterName,
-        MemberId targetId,
+        @NonNull MemberId targetId,
         @Nullable String targetName,
-        ReportReason reason,
+        @NonNull ReportReason reason,
         @Nullable String detail,
-        ReportContext context,
-        Instant createdAt,
-        ReportSubjectView subject) {}
+        @NonNull ReportContext context,
+        @NonNull Instant createdAt,
+        @NonNull ReportSubjectView subject) {}

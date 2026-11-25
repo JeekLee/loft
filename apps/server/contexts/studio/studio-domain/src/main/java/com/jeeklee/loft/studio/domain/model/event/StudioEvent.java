@@ -6,36 +6,28 @@ import com.jeeklee.loft.studio.domain.exception.StudioEventErrorCode;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import java.time.*;
 import java.util.*;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 @CheckReturnValue
 public record StudioEvent(
-        StudioEventId id,
-        StudioVenue venue,
+        @NonNull StudioEventId id,
+        @NonNull StudioVenue venue,
         @Nullable MemberId ownerId,
-        MemberId createdBy,
-        StudioEventKind kind,
-        StudioEventTitle title,
-        StudioEventDescription description,
-        StudioEventSchedule schedule,
+        @NonNull MemberId createdBy,
+        @NonNull StudioEventKind kind,
+        @NonNull StudioEventTitle title,
+        @NonNull StudioEventDescription description,
+        @NonNull StudioEventSchedule schedule,
         @Nullable Instant cancelledAt,
         @Nullable CancelReason cancelReason,
         boolean notifyFriends,
         int invitedCount,
         @Nullable UUID clientId,
         int version,
-        Instant createdAt,
-        Instant updatedAt) {
+        @NonNull Instant createdAt,
+        @NonNull Instant updatedAt) {
     public StudioEvent {
-        Objects.requireNonNull(id);
-        Objects.requireNonNull(venue);
-        Objects.requireNonNull(createdBy);
-        Objects.requireNonNull(kind);
-        Objects.requireNonNull(title);
-        Objects.requireNonNull(description);
-        Objects.requireNonNull(schedule);
-        Objects.requireNonNull(createdAt);
-        Objects.requireNonNull(updatedAt);
         if ((cancelledAt == null) != (cancelReason == null) || version < 0 || invitedCount < 0)
             throw new IllegalArgumentException("invalid gathering");
     }

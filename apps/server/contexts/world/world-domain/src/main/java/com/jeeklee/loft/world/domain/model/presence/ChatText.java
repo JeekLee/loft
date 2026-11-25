@@ -2,10 +2,11 @@ package com.jeeklee.loft.world.domain.model.presence;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.util.Optional;
+import lombok.NonNull;
 
 /** A speech bubble's text: trimmed (Unicode whitespace), 1..{@value #MAX_CODE_POINTS} code points. */
 @CheckReturnValue
-public record ChatText(String value) {
+public record ChatText(@NonNull String value) {
 
     public static final int MAX_CODE_POINTS = 80;
 

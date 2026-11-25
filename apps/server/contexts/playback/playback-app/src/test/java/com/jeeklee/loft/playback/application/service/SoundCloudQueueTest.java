@@ -8,7 +8,6 @@ import com.jeeklee.loft.playback.application.dto.ItemView;
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
-import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -18,7 +17,7 @@ class SoundCloudQueueTest {
     void usesAuthorAndTitleAndMeasuredLength() {
         PlaybackFixture f = new PlaybackFixture();
         f.audience.enter(ALICE.id(), PUBLIC_1);
-        ItemView item = f.queue.addSoundCloud(ALICE, PUBLIC_1, "https://soundcloud.com/a/b", OptionalInt.of(123000));
+        ItemView item = f.queue.addSoundCloud(ALICE, PUBLIC_1, "https://soundcloud.com/a/b", 123000);
         assertThat(item.source()).isEqualTo(ItemSource.SOUNDCLOUD);
         assertThat(item.title()).isEqualTo("Artist - Track");
         assertThat(item.durationMs()).isEqualTo(123000);
@@ -41,7 +40,7 @@ class SoundCloudQueueTest {
                                 ALICE,
                                 PUBLIC_1,
                                 "https://soundcloud.com/a/b",
-                                OptionalInt.of(1000),
+                                1000,
                                 metadata,
                                 new ItemIdGenerator(f.clock, new java.security.SecureRandom()),
                                 f.clock)
@@ -52,25 +51,23 @@ class SoundCloudQueueTest {
     @Test
     void refusesMissingAndOutOfRangeLengthsBeforeMetadataAndChecksPermissionFirst() {
         PlaybackFixture f = new PlaybackFixture();
-        assertFails(
-                PlaybackErrorCode.NOT_INSIDE, () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, "bad", OptionalInt.empty()));
+        assertFails(PlaybackErrorCode.NOT_INSIDE, () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, "bad", null));
         f.audience.enter(ALICE.id(), PUBLIC_1);
-        for (OptionalInt length :
-                new OptionalInt[] {OptionalInt.empty(), OptionalInt.of(999), OptionalInt.of(1200001)}) {
+        for (Integer length : new Integer[] {null, 999, 1200001}) {
             assertFails(
                     PlaybackErrorCode.DURATION_OUT_OF_RANGE,
                     () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, "https://soundcloud.com/a/b", length));
         }
         assertFails(
                 PlaybackErrorCode.INVALID_SOUNDCLOUD_URL,
-                () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, "https://soundcloud.com/a/sets/b", OptionalInt.of(1000)));
+                () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, "https://soundcloud.com/a/sets/b", 1000));
     }
 
     @Test
     void hallAllowsOnlyAdmins() {
         PlaybackFixture f = new PlaybackFixture();
-        assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.hall.addSoundCloud(ALICE, "bad", OptionalInt.of(1000)));
-        assertThat(f.hall.addSoundCloud(ADMIN, "https://soundcloud.com/a/b", OptionalInt.of(1000))
+        assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.hall.addSoundCloud(ALICE, "bad", 1000));
+        assertThat(f.hall.addSoundCloud(ADMIN, "https://soundcloud.com/a/b", 1000)
                         .source())
                 .isEqualTo(ItemSource.SOUNDCLOUD);
     }
@@ -80,11 +77,11 @@ class SoundCloudQueueTest {
         PlaybackFixture f = new PlaybackFixture();
         f.audience.enter(ALICE.id(), PUBLIC_1);
         for (int i = 0; i < 6; i++) {
-            f.queue.addSoundCloud(ALICE, PUBLIC_1, "https://soundcloud.com/a/b", OptionalInt.of(1000));
+            f.queue.addSoundCloud(ALICE, PUBLIC_1, "https://soundcloud.com/a/b", 1000);
         }
         assertFails(
                 PlaybackErrorCode.QUEUE_FULL,
-                () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, "https://soundcloud.com/a/b", OptionalInt.of(1000)));
+                () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, "https://soundcloud.com/a/b", 1000));
     }
 
     @Test
@@ -96,7 +93,7 @@ class SoundCloudQueueTest {
                                 ALICE,
                                 PUBLIC_1,
                                 "https://soundcloud.com/a/b",
-                                OptionalInt.of(1000),
+                                1000,
                                 emptyAuthor,
                                 new ItemIdGenerator(f.clock, new java.security.SecureRandom()),
                                 f.clock)
@@ -108,7 +105,7 @@ class SoundCloudQueueTest {
                                 ALICE,
                                 PUBLIC_1,
                                 "https://soundcloud.com/a/b",
-                                OptionalInt.of(1000),
+                                1000,
                                 longTitle,
                                 new ItemIdGenerator(f.clock, new java.security.SecureRandom()),
                                 f.clock)

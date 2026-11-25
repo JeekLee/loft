@@ -4,13 +4,14 @@ import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import lombok.NonNull;
 
 /**
  * Where a timeline plays: {@code studio:<studioId>} (public {@code studio:public-1}, {@code studio:public-2},
  * allocated {@code studio:<uuid>}) or {@code hall} (the ground floor outside the studios). Floors 2 and up have no
  * channel. A malformed value is {@code PLY-010}.
  */
-public record ChannelId(String value) {
+public record ChannelId(@NonNull String value) {
 
     public static final ChannelId HALL = new ChannelId("hall");
 

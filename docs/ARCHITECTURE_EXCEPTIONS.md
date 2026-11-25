@@ -36,6 +36,13 @@ boundaries rather than duplicating its dependency matrix. Effort is a rough engi
 | NullAway initialization (`lifecycle-state`) | WorldRuntime and MicrometerPlaybackMetrics (2 generated constructors) | Owned actor/listener state and meter handles initialize in afterPropertiesSet before bean publication; only `NullAway.Init` is suppressed | Extract immutable prebuilt resource holders if lifecycle complexity grows | Medium | [0041](adr/0041-bean-style-service-lombok-constructor-injection.md) |
 | Logger categories, historical #647 | Pinned `loft.library` topics: **0 remaining classes** | Resolved on the parent app-layout branch: logger categories now follow `track` packages | No work left; retain history to prevent accidental reintroduction | Done | [0039](adr/0039-track-bounded-context.md) |
 
+Error Prone 2.52.0: `StringConcatToTextBlock` is disabled in `loft.java-conventions`
+because its literal matcher throws `NoSuchElementException` on Lombok-generated
+record `@NonNull` NPE messages (ADR-0043). This is a formatting suggestion; NullAway
+and CheckReturnValue remain ERROR. Re-enable when the checker handles synthetic
+source-less literals. No exception to the component-nullability or Optional-field
+architecture rules is permitted.
+
 Audit notes: no ArchUnit freeze store, `ignoreDependency`, or undisclosed violation baseline
 exists in the server rules. `allowEmptyShould(true)` supports modules with no matching role;
 ArchitectureTest separately asserts representative production classes were actually imported.

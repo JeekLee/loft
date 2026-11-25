@@ -3,18 +3,25 @@ package com.jeeklee.loft.social.application.dto;
 import com.jeeklee.loft.social.application.port.*;
 import java.time.Instant;
 import java.util.List;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
-public record SocialView(List<Friend> friends, List<Request> received, List<Request> sent, boolean acceptsRequests) {
+public record SocialView(
+        @NonNull List<Friend> friends,
+        @NonNull List<Request> received,
+        @NonNull List<Request> sent,
+        boolean acceptsRequests) {
     public record Location(
-            FriendPresence.Status status,
+            @NonNull FriendPresence.Status status,
             FriendPresence.@Nullable Floor floor,
             @Nullable Room studio,
             FriendPresence.@Nullable Performing performing) {}
 
-    public record Room(String id, String name, boolean locked) {}
+    public record Room(@NonNull String id, @NonNull String name, boolean locked) {}
 
-    public record Friend(SocialMembers.Member user, Location presence, FriendStudios.@Nullable Studio studio) {}
+    public record Friend(
+            @NonNull SocialMembers.Member user, @NonNull Location presence, FriendStudios.@Nullable Studio studio) {}
 
-    public record Request(SocialMembers.Member user, Instant createdAt) {}
+    public record Request(
+            @NonNull SocialMembers.Member user, @NonNull Instant createdAt) {}
 }

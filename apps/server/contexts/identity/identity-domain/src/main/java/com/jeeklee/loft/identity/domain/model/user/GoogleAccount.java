@@ -1,7 +1,10 @@
 package com.jeeklee.loft.identity.domain.model.user;
 
+import lombok.NonNull;
+
 /** What Google's OIDC login tells us about a person: stable subject, current email and its verified flag. */
-public record GoogleAccount(String subject, String email, boolean emailVerified) {
+public record GoogleAccount(
+        @NonNull String subject, @NonNull String email, boolean emailVerified) {
 
     public GoogleAccount {
         if (subject.isBlank()) {

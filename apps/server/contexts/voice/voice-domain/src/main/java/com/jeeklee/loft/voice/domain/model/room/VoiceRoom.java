@@ -1,6 +1,7 @@
 package com.jeeklee.loft.voice.domain.model.room;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
+import lombok.NonNull;
 
 /**
  * A LiveKit room. One building (world) is one room (ADR-0005, Ruling R14): {@code loft-<worldId>}.
@@ -8,7 +9,7 @@ import com.jeeklee.loft.shared.annotation.CheckReturnValue;
  * @param name the LiveKit room name
  */
 @CheckReturnValue
-public record VoiceRoom(String name) {
+public record VoiceRoom(@NonNull String name) {
 
     static final String PREFIX = "loft-";
 

@@ -78,7 +78,7 @@ public class ReportAdminService {
                     report.target(),
                     displayName(found, report.target()),
                     report.reason(),
-                    report.detail().orElse(null),
+                    report.detail(),
                     report.context(),
                     report.createdAt(),
                     subjectOf(report)));

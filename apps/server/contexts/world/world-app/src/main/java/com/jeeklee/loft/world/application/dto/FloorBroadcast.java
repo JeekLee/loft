@@ -6,6 +6,7 @@ import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import java.util.List;
 import java.util.Set;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,11 +23,11 @@ import org.jspecify.annotations.Nullable;
  * the adapter builds the frame once and sends it to {@code recipients} only.
  */
 public record FloorBroadcast(
-        FloorId floor,
+        @NonNull FloorId floor,
         long seq,
-        FloorEvent event,
-        List<ConnectionId> recipients,
-        Set<ParticipantId> excluded,
+        @NonNull FloorEvent event,
+        @NonNull List<ConnectionId> recipients,
+        @NonNull Set<ParticipantId> excluded,
         @Nullable RoomId room) {
 
     public FloorBroadcast {

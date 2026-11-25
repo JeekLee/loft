@@ -2,6 +2,7 @@ package com.jeeklee.loft.world.domain.model.hearing;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import lombok.NonNull;
 
 /**
  * Two different people on a floor as an unordered pair (Ruling R18: hearing is decided per pair, so A hears B exactly
@@ -11,7 +12,8 @@ import com.jeeklee.loft.world.domain.model.common.ParticipantId;
  * @param second the larger id
  */
 @CheckReturnValue
-public record HearingPair(ParticipantId first, ParticipantId second) {
+public record HearingPair(
+        @NonNull ParticipantId first, @NonNull ParticipantId second) {
 
     public HearingPair {
         if (first.value().compareTo(second.value()) >= 0) {

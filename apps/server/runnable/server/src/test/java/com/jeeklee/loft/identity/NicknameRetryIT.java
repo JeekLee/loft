@@ -61,12 +61,12 @@ class NicknameRetryIT {
 
         assertThat(rival.get()).as("rival committed before our first save").isNotNull();
         verify(random, times(3)).nextInt(NicknameTag.COUNT);
-        assertThat(named.nickname().orElseThrow().tag()).isEqualTo(NicknameTag.of(RETRY_TAG));
+        assertThat(named.nicknameIfSet().orElseThrow().tag()).isEqualTo(NicknameTag.of(RETRY_TAG));
         assertThat(users.findTakenTags("luna"))
                 .containsExactlyInAnyOrder(NicknameTag.of(CLASHING_TAG), NicknameTag.of(RETRY_TAG));
         // The rival is untouched and the failed attempt left no partial state: exactly one update of my row.
         User storedRival = users.findById(rival.get().id()).orElseThrow();
-        assertThat(storedRival.nickname().orElseThrow().display()).isEqualTo("Luna#0007");
+        assertThat(storedRival.nicknameIfSet().orElseThrow().display()).isEqualTo("Luna#0007");
         assertThat(versionOf(users.findById(me.id()).orElseThrow())).isEqualTo(versionBefore + 1);
         assertThat(jdbc.queryForObject("select count(*) from loft.users", Integer.class))
                 .isEqualTo(2);

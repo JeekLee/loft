@@ -5,11 +5,13 @@ import com.jeeklee.loft.track.domain.model.track.*;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /** Immutable read snapshot joining two aggregates; LibraryTrack itself refers only to a TrackId. */
 @CheckReturnValue
-public record LibraryEntry(LibraryTrack saved, Track track) {
+public record LibraryEntry(
+        @NonNull LibraryTrack saved, @NonNull Track track) {
     public LibraryEntry {
         if (!saved.track().equals(track.id()) || !saved.owner().equals(track.owner()))
             throw new IllegalArgumentException("LibraryTrack and Track must have matching identity and owner");

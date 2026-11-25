@@ -2,9 +2,10 @@ package com.jeeklee.loft.bulletin.domain.model.notice;
 
 import com.jeeklee.loft.shared.id.Uuids;
 import java.util.UUID;
+import lombok.NonNull;
 
 /** Identity of a {@link Notice}: a UUID v7 (time-ordered) in lowercase canonical form; a string in JSON. */
-public record NoticeId(String value) {
+public record NoticeId(@NonNull String value) {
 
     public NoticeId {
         value = Uuids.canonical(value, "NoticeId");

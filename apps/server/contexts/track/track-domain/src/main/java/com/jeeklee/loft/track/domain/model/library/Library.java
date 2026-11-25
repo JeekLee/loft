@@ -8,11 +8,13 @@ import com.jeeklee.loft.track.domain.exception.LibraryErrorCode;
 import com.jeeklee.loft.track.domain.model.track.SoundCloudTrack;
 import java.time.Instant;
 import java.util.*;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /** One owner's collection. Every mutation runs under the repository's owner lock. */
 @CheckReturnValue
-public record Library(List<LibraryFolder> folders, List<LibraryEntry> items) {
+public record Library(
+        @NonNull List<LibraryFolder> folders, @NonNull List<LibraryEntry> items) {
     public static final int MAX_ITEMS = 1000, MAX_FOLDERS = 200, MAX_DEPTH = 10, FOLDER_NAME_MAX = 40;
 
     public Library {

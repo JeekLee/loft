@@ -41,6 +41,6 @@ class AvatarAppearanceTest {
     void everyAxisIsRequired() {
         assertThatThrownBy(() -> new AvatarAppearance("tone-1", null, "plum", "tee", "none"))
                 .isInstanceOf(NullPointerException.class)
-                .hasMessage("hairStyle");
+                .hasMessage("hairStyle is marked non-null but is null");
     }
 }

@@ -3,9 +3,14 @@ package com.jeeklee.loft.world.application.dto;
 import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import java.util.Map;
 import java.util.Objects;
+import lombok.NonNull;
 
 /** Hall, allocation-floor template and studio interiors, indexed by studio design wire id. */
-public record WorldMaps(FloorMap hall, FloorMap floorTemplate, FloorMap studio, Map<String, FloorMap> studioDesigns) {
+public record WorldMaps(
+        @NonNull FloorMap hall,
+        @NonNull FloorMap floorTemplate,
+        @NonNull FloorMap studio,
+        @NonNull Map<String, FloorMap> studioDesigns) {
     /** World-owned design to map-id contract, also used by the startup loader. */
     public static final Map<String, String> STUDIO_MAP_IDS = Map.of(
             "default",

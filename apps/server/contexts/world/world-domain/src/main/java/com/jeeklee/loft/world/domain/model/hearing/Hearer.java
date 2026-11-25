@@ -3,6 +3,7 @@ package com.jeeklee.loft.world.domain.model.hearing;
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -12,4 +13,6 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record Hearer(
-        ParticipantId id, WorldPoint position, @Nullable String room) {}
+        @NonNull ParticipantId id,
+        @NonNull WorldPoint position,
+        @Nullable String room) {}

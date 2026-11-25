@@ -15,8 +15,8 @@ public final class UserEntityMapper {
     private UserEntityMapper() {}
 
     public static UserJpaEntity toEntity(User user) {
-        @Nullable Nickname nickname = user.nickname().orElse(null);
-        @Nullable AvatarAppearance avatar = user.avatar().orElse(null);
+        @Nullable Nickname nickname = user.nickname();
+        @Nullable AvatarAppearance avatar = user.avatar();
         return new UserJpaEntity(
                 user.id().value(),
                 user.googleSubject(),

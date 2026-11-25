@@ -3,6 +3,7 @@ package com.jeeklee.loft.world.domain.model.studio;
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -12,17 +13,17 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record StudioInfo(
-        String studioId,
-        String name,
+        @NonNull String studioId,
+        @NonNull String name,
         @Nullable ParticipantId owner,
         boolean locked,
-        FloorId floor,
+        @NonNull FloorId floor,
         int slot,
-        StudioKind kind,
-        String plateColor,
-        String intro,
+        @NonNull StudioKind kind,
+        @NonNull String plateColor,
+        @NonNull String intro,
         long photoVersion,
-        String design,
+        @NonNull String design,
         long announcementsRevision) {
     public StudioInfo(
             String studioId,

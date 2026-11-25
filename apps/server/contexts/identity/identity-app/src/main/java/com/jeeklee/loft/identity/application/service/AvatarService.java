@@ -43,7 +43,7 @@ public class AvatarService {
             }
         }
         User user = users.findById(userId).orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
-        if (user.avatar().equals(Optional.of(appearance))) {
+        if (user.avatarIfSet().equals(Optional.of(appearance))) {
             return user;
         }
         User saved = users.save(user.changeAvatar(appearance));
@@ -79,6 +79,6 @@ public class AvatarService {
      */
     public Optional<AvatarAppearance> appearanceOf(UserId userId) {
         User user = users.findById(userId).orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
-        return user.avatar().map(this::resolve);
+        return user.avatarIfSet().map(this::resolve);
     }
 }

@@ -9,7 +9,6 @@ import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.List;
 import java.util.Objects;
-import java.util.OptionalInt;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -34,12 +33,7 @@ public class StudioPlaylistController implements StudioPlaylistApi {
         boolean perform = Boolean.TRUE.equals(request.perform());
         var item = switch (Objects.requireNonNull(request.source())) {
             case SOUNDCLOUD ->
-                playlists.addSoundCloud(
-                        caller,
-                        channel,
-                        required(request.url()),
-                        request.durationMs() == null ? OptionalInt.empty() : OptionalInt.of(request.durationMs()),
-                        perform);
+                playlists.addSoundCloud(caller, channel, required(request.url()), request.durationMs(), perform);
             case UPLOAD ->
                 playlists.addUpload(caller, channel, PlaybackIds.upload(required(request.uploadId())), perform);
         };

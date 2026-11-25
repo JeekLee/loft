@@ -11,6 +11,7 @@ import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
 import com.jeeklee.loft.world.domain.model.studio.StudioSlot;
 import java.time.Instant;
 import java.util.List;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -26,27 +27,32 @@ public sealed interface FloorEvent {
     }
 
     /** Positions accepted since the previous tick, one entry per person who moved. */
-    record PositionsBatch(List<PositionUpdate> positions) implements FloorEvent {
+    record PositionsBatch(@NonNull List<PositionUpdate> positions) implements FloorEvent {
         public PositionsBatch {
             positions = List.copyOf(positions);
         }
     }
 
     /** Someone appeared on the floor (joined, came by elevator, or came back after the grace expired). */
-    record PresenceJoined(Presence presence) implements FloorEvent {}
+    record PresenceJoined(@NonNull Presence presence) implements FloorEvent {}
 
     /** Someone left the floor. */
-    record PresenceLeft(ParticipantId userId, LeaveReason reason) implements FloorEvent {}
+    record PresenceLeft(
+            @NonNull ParticipantId userId, @NonNull LeaveReason reason) implements FloorEvent {}
 
     /** Someone's name, tag or look changed (full replacement). */
-    record PresenceUpdated(ParticipantId userId, Profile profile, boolean away) implements FloorEvent {
+    record PresenceUpdated(
+            @NonNull ParticipantId userId, @NonNull Profile profile, boolean away) implements FloorEvent {
         public PresenceUpdated(ParticipantId userId, Profile profile) {
             this(userId, profile, false);
         }
     }
 
     /** A speech bubble; {@code sentAt} is when the server accepted it. */
-    record ChatBubble(ParticipantId userId, ChatText text, Instant sentAt) implements FloorEvent {
+    record ChatBubble(
+            @NonNull ParticipantId userId,
+            @NonNull ChatText text,
+            @NonNull Instant sentAt) implements FloorEvent {
         @Override
         public boolean sequenced() {
             return false;
@@ -54,7 +60,8 @@ public sealed interface FloorEvent {
     }
 
     /** Someone showed an emote. */
-    record EmoteShown(ParticipantId userId, EmoteKind kind) implements FloorEvent {
+    record EmoteShown(
+            @NonNull ParticipantId userId, @NonNull EmoteKind kind) implements FloorEvent {
         @Override
         public boolean sequenced() {
             return false;
@@ -62,13 +69,14 @@ public sealed interface FloorEvent {
     }
 
     /** Someone sat down ({@code seatId}) or stood up ({@code null}). */
-    record SitState(ParticipantId userId, @Nullable String seatId) implements FloorEvent {}
+    record SitState(@NonNull ParticipantId userId, @Nullable String seatId) implements FloorEvent {}
 
     /** A studio door on the floor changed state, name or head count (floor scope only). */
-    record SlotUpdated(StudioSlot slot) implements FloorEvent {}
+    record SlotUpdated(@NonNull StudioSlot slot) implements FloorEvent {}
 
-    record StudioNeonChanged(com.jeeklee.loft.world.domain.model.studio.StudioNeon neon) implements FloorEvent {}
+    record StudioNeonChanged(@NonNull com.jeeklee.loft.world.domain.model.studio.StudioNeon neon)
+            implements FloorEvent {}
 
     /** The studio's name or lock changed (room scope only). */
-    record StudioUpdated(StudioInfo studio) implements FloorEvent {}
+    record StudioUpdated(@NonNull StudioInfo studio) implements FloorEvent {}
 }
