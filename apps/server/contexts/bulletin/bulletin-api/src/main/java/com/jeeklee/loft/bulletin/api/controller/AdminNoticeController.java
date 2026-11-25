@@ -22,25 +22,23 @@ public class AdminNoticeController implements AdminNoticeApi {
 
     @Override
     public List<AdminNoticeResponse> listAdminNotices(@CurrentUserId String callerId) {
-        return noticeAdminQueries.list(NoticeIds.viewer(callerId)).stream()
+        return noticeAdminQueries.listForCaller(callerId).stream()
                 .map(AdminNoticeResponse::of)
                 .toList();
     }
 
     @Override
     public NoticeResponse createNotice(@CurrentUserId String callerId, NoticeRequest r) {
-        return NoticeResponse.of(
-                noticeAdminService.create(NoticeIds.viewer(callerId), r.title(), r.body(), r.pinned()));
+        return NoticeResponse.of(noticeAdminService.createForCaller(callerId, r.title(), r.body(), r.pinned()));
     }
 
     @Override
     public NoticeResponse editNotice(@CurrentUserId String callerId, String id, NoticeRequest r) {
-        return NoticeResponse.of(noticeAdminService.edit(
-                NoticeIds.viewer(callerId), NoticeIds.parse(id), r.title(), r.body(), r.pinned()));
+        return NoticeResponse.of(noticeAdminService.editForCaller(callerId, id, r.title(), r.body(), r.pinned()));
     }
 
     @Override
     public void deleteNotice(@CurrentUserId String callerId, String id) {
-        noticeAdminService.delete(NoticeIds.viewer(callerId), NoticeIds.parse(id));
+        noticeAdminService.deleteForCaller(callerId, id);
     }
 }

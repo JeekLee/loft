@@ -16,11 +16,11 @@ public class NoticeController implements NoticeApi {
 
     @Override
     public NoticeListResponse listNotices(@CurrentUserId String callerId) {
-        return NoticeListResponse.of(noticeQueries.list(NoticeIds.viewer(callerId)));
+        return NoticeListResponse.of(noticeQueries.listForCaller(callerId));
     }
 
     @Override
     public void markNoticesSeen(@CurrentUserId String callerId) {
-        noticeReaderService.seen(NoticeIds.viewer(callerId));
+        noticeReaderService.seenForCaller(callerId);
     }
 }

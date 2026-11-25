@@ -25,6 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class MessageReportService {
+
+    @Transactional
+    public String reportForCaller(
+            String reporter, @Nullable String messageId, @Nullable String reason, @Nullable String detail) {
+        return report(UserId.of(reporter), messageId, reason, detail);
+    }
+
     private final MessageDao messageDao;
     private final MessageViews messageViews;
     private final MessageReports messageReports;

@@ -2,6 +2,7 @@ package com.jeeklee.loft.social.application.service;
 
 import com.jeeklee.loft.social.application.dao.SocialDao;
 import com.jeeklee.loft.social.domain.model.common.UserId;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class FriendshipQueries {
+
+    @Transactional(readOnly = true)
+    public boolean areFriendsUsers(UUID a, UUID b) {
+        return areFriends(new UserId(a), new UserId(b));
+    }
+
     private final SocialDao socialDao;
 
     /** Whether {@code a} and {@code b} are friends right now (symmetric; never for a person and themself). */

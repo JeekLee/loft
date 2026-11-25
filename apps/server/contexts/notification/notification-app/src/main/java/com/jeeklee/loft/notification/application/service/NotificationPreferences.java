@@ -14,6 +14,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NotificationPreferences {
+
+    @Transactional(readOnly = true)
+    public View getForCaller(String user) {
+        return get(UUID.fromString(user));
+    }
+
+    @Transactional
+    public View updateForCaller(String user, @Nullable Boolean friendPerform) {
+        return update(UUID.fromString(user), friendPerform);
+    }
+
     private final NotificationPreferenceRepository notificationPreferenceRepository;
     private final Clock clock;
 

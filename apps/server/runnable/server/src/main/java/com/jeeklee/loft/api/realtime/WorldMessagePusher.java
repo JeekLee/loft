@@ -59,7 +59,7 @@ public class WorldMessagePusher implements MessagePusher {
                 .setSenderId(m.senderId().toString())
                 .setBody(m.body())
                 .setCreatedAtMs(m.createdAt().toEpochMilli())
-                .setKind(m.kind().name());
+                .setKind(m.kind());
         if (m.gatheringId() != null) item.setGatheringId(m.gatheringId());
         return item.build();
     }
@@ -85,7 +85,7 @@ public class WorldMessagePusher implements MessagePusher {
                     .setSenderIsMe(last.senderIsMe())
                     .setPreview(last.preview())
                     .setCreatedAtMs(last.createdAt().toEpochMilli())
-                    .setKind(last.kind().name()));
+                    .setKind(last.kind()));
         return result.build();
     }
 }

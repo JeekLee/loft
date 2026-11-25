@@ -2,8 +2,6 @@ package com.jeeklee.loft.notification.api.response;
 
 import com.jeeklee.loft.notification.application.dto.NotificationItem;
 import com.jeeklee.loft.notification.application.service.NotificationService;
-import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
-import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.*;
@@ -37,8 +35,18 @@ public final class NotificationResponses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             String id,
 
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            NotificationKind kind,
+            @Schema(
+                    requiredMode = Schema.RequiredMode.REQUIRED,
+                    allowableValues = {
+                        "STUDIO_APPROVED",
+                        "STUDIO_REJECTED",
+                        "STUDIO_REVOKED",
+                        "FRIEND_REQUEST_RECEIVED",
+                        "FRIEND_REQUEST_ACCEPTED",
+                        "FRIEND_PERFORM_STARTED",
+                        "MESSAGE_RECEIVED"
+                    })
+            String kind,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             Instant createdAt,
@@ -141,6 +149,8 @@ public final class NotificationResponses {
 
     @Schema(name = "NotificationFriendRequest")
     public record FriendRequest(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            FriendRequestState state) {}
+            @Schema(
+                    requiredMode = Schema.RequiredMode.REQUIRED,
+                    allowableValues = {"PENDING", "ACCEPTED", "DECLINED", "CANCELLED"})
+            String state) {}
 }

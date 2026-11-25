@@ -1,6 +1,7 @@
 package com.jeeklee.loft.moderation.application.service;
 
 import com.jeeklee.loft.moderation.application.dto.Member;
+import com.jeeklee.loft.moderation.application.dto.ReportMessageView;
 import com.jeeklee.loft.moderation.application.port.Members;
 import com.jeeklee.loft.moderation.application.port.ReportContextSource;
 import com.jeeklee.loft.moderation.application.port.ReportableDoorPhotos;
@@ -13,8 +14,10 @@ import com.jeeklee.loft.moderation.domain.model.report.ReportId;
 import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
 import com.jeeklee.loft.moderation.domain.model.report.ReportSubject;
 import com.jeeklee.loft.moderation.domain.model.report.ReportedMessage;
+import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -24,6 +27,43 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ReportService {
+
+    @Transactional
+    public String fileMessageForCaller(
+            String reporter, String sender, ReportMessageView message, String reason, @Nullable String detail) {
+        return fileMessage(
+                        new MemberId(reporter),
+                        new MemberId(sender),
+                        new ReportedMessage(
+                                message.messageId(), message.conversationId(), message.body(), message.sentAt()),
+                        parseReason(reason),
+                        detail)
+                .value();
+    }
+
+    /** REST filing policy; subject validation and id conversion belong to the application (ADR-0049). */
+    @Transactional
+    public String file(
+            String reporter,
+            @Nullable String target,
+            @Nullable String subjectKind,
+            @Nullable String studioId,
+            String reason,
+            @Nullable String detail) {
+        ReportReason why = parseReason(reason);
+        boolean subject = subjectKind != null;
+        if (target == null && !subject) throw ExceptionCreator.create(CommonErrorCode.INVALID_REQUEST);
+        if ((target != null && subject) || (subject && !"DOOR_PHOTO".equals(subjectKind)))
+            throw ExceptionCreator.create(ModerationErrorCode.INVALID_REPORT_SUBJECT);
+        return (subject
+                        ? fileDoorPhoto(MemberIds.viewer(reporter), Objects.requireNonNull(studioId), why, detail)
+                        : file(
+                                MemberIds.viewer(reporter),
+                                MemberIds.parse(Objects.requireNonNull(target)),
+                                why,
+                                detail))
+                .value();
+    }
 
     private final ReportRepository reportRepository;
     private final Members members;
@@ -107,5 +147,13 @@ public class ReportService {
                 ReportSubject.message(message));
         reportRepository.add(report);
         return report.id();
+    }
+
+    private static ReportReason parseReason(String reason) {
+        try {
+            return ReportReason.of(reason);
+        } catch (IllegalArgumentException e) {
+            throw ExceptionCreator.create(CommonErrorCode.INVALID_REQUEST, e);
+        }
     }
 }

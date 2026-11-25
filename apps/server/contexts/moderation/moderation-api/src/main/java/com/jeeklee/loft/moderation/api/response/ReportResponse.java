@@ -1,7 +1,6 @@
 package com.jeeklee.loft.moderation.api.response;
 
 import com.jeeklee.loft.moderation.application.dto.ReportView;
-import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
@@ -28,7 +27,10 @@ public record ReportResponse(
         @Nullable
         String targetName,
 
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ReportReason reason,
+        @Schema(
+                requiredMode = Schema.RequiredMode.REQUIRED,
+                allowableValues = {"HARASSMENT", "SEXUAL", "SPAM", "OTHER"})
+        String reason,
 
         @Schema(
                 requiredMode = Schema.RequiredMode.REQUIRED,
@@ -45,10 +47,10 @@ public record ReportResponse(
 
     public static ReportResponse of(ReportView view) {
         return new ReportResponse(
-                view.id().value(),
-                view.reporterId().value(),
+                view.id(),
+                view.reporterId(),
                 view.reporterName(),
-                view.targetId().value(),
+                view.targetId(),
                 view.targetName(),
                 view.reason(),
                 view.detail(),

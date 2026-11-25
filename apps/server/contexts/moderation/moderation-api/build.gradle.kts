@@ -1,7 +1,7 @@
 plugins { id("loft.bc-api") }
 
 dependencies {
-    // moderation-app exports moderation-domain and shared-kernel (api scope).
+    // moderation-app exposes application contracts; domain is implementation-only (ADR-0049).
     implementation(project(":moderation:moderation-app"))
     // JPA adapters and the identity-backed members (ADR-0011: infra reaches the api only at runtime).
     runtimeOnly(project(":moderation:moderation-infra"))

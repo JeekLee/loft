@@ -1,0 +1,8 @@
+// Red fixture: applying the real convention plugin must reject even an own-BC domain edge.
+gradle.beforeProject { p ->
+    if (p.path == ':social:social-api') {
+        p.plugins.withId('loft.bc-api') {
+            p.dependencies.add('implementation', p.project(':social:social-domain'))
+        }
+    }
+}

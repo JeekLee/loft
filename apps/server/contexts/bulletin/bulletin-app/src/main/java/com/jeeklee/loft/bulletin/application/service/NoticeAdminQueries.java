@@ -17,6 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NoticeAdminQueries {
+    @Transactional(readOnly = true)
+    public List<AdminNotice> listForCaller(String actor) {
+        return list(NoticeIds.viewer(actor));
+    }
+
     private final NoticeDao noticeDao;
     private final BulletinMembers bulletinMembers;
 
@@ -27,10 +32,11 @@ public class NoticeAdminQueries {
         var authors = bulletinMembers.authors(rows.stream()
                 .map(NoticeView::author)
                 .filter(Objects::nonNull)
+                .map(AuthorId::new)
                 .distinct()
                 .toList());
         return rows.stream()
-                .map(n -> new AdminNotice(n, n.author() == null ? null : authors.get(n.author())))
+                .map(n -> new AdminNotice(n, n.author() == null ? null : authors.get(new AuthorId(n.author()))))
                 .toList();
     }
 

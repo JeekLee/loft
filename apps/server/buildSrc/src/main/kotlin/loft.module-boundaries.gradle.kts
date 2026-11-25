@@ -15,6 +15,8 @@
 // track-infra -> playback-app, identity-app; playback-infra -> track-app (the CONTEXT_MAP allow-list below is authoritative).
 // Cross-BC calls go through a port in the caller's app, implemented in the caller's infra against the callee's app.
 
+val API_DOMAIN_FREE_CONTEXTS = setOf("social", "notification", "moderation", "bulletin")
+
 val bcModule = Regex(":([a-z]+):\\1-(domain|app|api|infra)")
 
 /**
@@ -63,6 +65,7 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
         if (target == ":shared:kernel") return true
         val sameBc = other != null && other.groupValues[1] == bc
         val otherLayer = other?.groupValues?.get(2)
+        if (layer == "api" && bc in API_DOMAIN_FREE_CONTEXTS && otherLayer == "domain") return false
         return when (layer) {
             "domain" -> false
             "app" -> sameBc && otherLayer == "domain"
@@ -80,7 +83,8 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
         return target == ":shared:kernel" || target == ":shared:protocol" ||
             (self == ":runnable:server" &&
                 target in setOf(":shared:setting:storage", ":shared:support:concurrency", ":shared:support:security")) ||
-            (other != null && other.groupValues[2] in setOf("api", "app"))
+            (other != null && (other.groupValues[2] in setOf("api", "app") ||
+                (self == ":runnable:server" && other.groupValues[1] in API_DOMAIN_FREE_CONTEXTS && other.groupValues[2] == "domain")))
     }
     if (self.startsWith(":shared:setting:") || self.startsWith(":shared:support:"))
         return target == ":shared:kernel" || target.startsWith(":shared:setting:")

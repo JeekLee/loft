@@ -1,4 +1,4 @@
-package com.jeeklee.loft.bulletin.api.controller;
+package com.jeeklee.loft.bulletin.application.service;
 
 import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import com.jeeklee.loft.bulletin.domain.model.notice.NoticeId;

@@ -1,7 +1,7 @@
 plugins { id("loft.bc-api") }
 
 dependencies {
-    // social-app exports social-domain and shared-kernel (api scope).
+    // social-app exposes application contracts; domain is implementation-only (ADR-0049).
     implementation(project(":social:social-app"))
     // Persistence and identity/studio adapters (ADR-0011: infra reaches the api only at runtime).
     runtimeOnly(project(":social:social-infra"))

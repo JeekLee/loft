@@ -9,7 +9,11 @@ public final class FriendRules {
 
     public enum Result {
         SENT,
-        FRIENDS
+        FRIENDS;
+
+        public static Result of(String value) {
+            return valueOf(value);
+        }
     }
 
     public static Result request(

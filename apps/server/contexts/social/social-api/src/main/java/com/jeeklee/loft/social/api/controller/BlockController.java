@@ -18,20 +18,20 @@ public class BlockController implements BlockApi {
 
     @Override
     public List<BlockedUserResponse> listBlocks(@CurrentUserId String callerId) {
-        return blockService.blockedBy(BlockUserIds.viewer(callerId)).stream()
+        return blockService.blockedByForCaller(callerId).stream()
                 .map(BlockedUserResponse::of)
                 .toList();
     }
 
     @Override
     public ResponseEntity<Void> blockUser(@CurrentUserId String callerId, String userId) {
-        blockService.block(BlockUserIds.viewer(callerId), BlockUserIds.parse(userId));
+        blockService.blockForCaller(callerId, userId);
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<Void> unblockUser(@CurrentUserId String callerId, String userId) {
-        blockService.unblock(BlockUserIds.viewer(callerId), BlockUserIds.parse(userId));
+        blockService.unblockForCaller(callerId, userId);
         return ResponseEntity.noContent().build();
     }
 }

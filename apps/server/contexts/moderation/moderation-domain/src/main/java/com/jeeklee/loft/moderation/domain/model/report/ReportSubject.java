@@ -18,7 +18,11 @@ public record ReportSubject(
     public enum Kind {
         MEMBER,
         DOOR_PHOTO,
-        MESSAGE
+        MESSAGE;
+
+        public static Kind of(String value) {
+            return valueOf(value);
+        }
     }
 
     public ReportSubject {

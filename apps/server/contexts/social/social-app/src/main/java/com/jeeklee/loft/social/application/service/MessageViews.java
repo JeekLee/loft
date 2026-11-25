@@ -119,7 +119,11 @@ public class MessageViews {
                     .message(lastId)
                     .filter(m -> m.createdAt().isAfter(cutoff))
                     .map(m -> new ConversationSummary.LastMessage(
-                            m.id().value(), m.senderId().equals(viewer), m.preview(), m.createdAt(), m.kind()))
+                            m.id().value(),
+                            m.senderId().equals(viewer),
+                            m.preview(),
+                            m.createdAt(),
+                            m.kind().name()))
                     .orElse(null);
         }
         // One refusal mapping for summaries and lookups, so the two can never drift apart (W1 re-review m1).

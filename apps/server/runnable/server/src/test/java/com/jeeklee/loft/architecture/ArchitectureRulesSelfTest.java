@@ -60,6 +60,14 @@ import org.junit.jupiter.api.Test;
  * fixtures under {@code com.jeeklee.loft.archfixture} as a stand-in package root.
  */
 class ArchitectureRulesSelfTest {
+    @org.junit.jupiter.api.Test
+    void apiDomainBanRejectsDomainImport() {
+        var rule = ArchitectureRules.apiDoesNotDependOnDomain("com.jeeklee.archfixture.apidomain");
+        var fixture = new com.tngtech.archunit.core.importer.ClassFileImporter()
+                .importClasses(com.jeeklee.archfixture.apidomain.social.api.ApiUsesDomain.class);
+        org.assertj.core.api.Assertions.assertThat(rule.evaluate(fixture).hasViolation())
+                .isTrue();
+    }
 
     @Test
     void injectedFieldNamesRejectRolesIncludingGenericInfraAndMetaStereotypes() {

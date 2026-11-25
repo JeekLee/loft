@@ -19,6 +19,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NoticeAdminService {
+    @Transactional
+    public NoticeView createForCaller(String actor, String title, String body, boolean pinned) {
+        return create(NoticeIds.viewer(actor), title, body, pinned);
+    }
+
+    @Transactional
+    public NoticeView editForCaller(String actor, String id, String title, String body, boolean pinned) {
+        return edit(NoticeIds.viewer(actor), NoticeIds.parse(id), title, body, pinned);
+    }
+
+    @Transactional
+    public void deleteForCaller(String actor, String id) {
+        delete(NoticeIds.viewer(actor), NoticeIds.parse(id));
+    }
+
     private final NoticeRepository noticeRepository;
     private final BulletinMembers bulletinMembers;
     private final NoticeIdGenerator noticeIdGenerator;

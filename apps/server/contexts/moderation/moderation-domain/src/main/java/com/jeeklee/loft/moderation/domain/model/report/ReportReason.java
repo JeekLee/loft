@@ -9,5 +9,20 @@ public enum ReportReason {
     /** 스팸·광고 */
     SPAM,
     /** 기타: needs a detail */
-    OTHER
+    OTHER;
+
+    public static ReportReason of(String value) {
+        String normalized = value.trim();
+        for (ReportReason reason : values()) {
+            if (reason.name().equals(normalized)) return reason;
+        }
+        if (!normalized.isEmpty()
+                && normalized.charAt(0) >= '0'
+                && normalized.charAt(0) <= '9'
+                && (normalized.charAt(0) != '0' || normalized.length() == 1)) {
+            int ordinal = Integer.parseInt(normalized);
+            if (ordinal < values().length) return values()[ordinal];
+        }
+        throw new IllegalArgumentException("Unknown report reason");
+    }
 }

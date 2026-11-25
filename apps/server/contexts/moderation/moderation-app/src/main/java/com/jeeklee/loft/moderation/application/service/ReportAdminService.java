@@ -3,7 +3,9 @@ package com.jeeklee.loft.moderation.application.service;
 import com.jeeklee.loft.moderation.application.dao.ReportDao;
 import com.jeeklee.loft.moderation.application.dto.Member;
 import com.jeeklee.loft.moderation.application.dto.MemberNickname;
+import com.jeeklee.loft.moderation.application.dto.ReportContextView;
 import com.jeeklee.loft.moderation.application.dto.ReportCursor;
+import com.jeeklee.loft.moderation.application.dto.ReportMessageView;
 import com.jeeklee.loft.moderation.application.dto.ReportPage;
 import com.jeeklee.loft.moderation.application.dto.ReportSubjectView;
 import com.jeeklee.loft.moderation.application.dto.ReportView;
@@ -30,6 +32,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ReportAdminService {
+
+    @Transactional(readOnly = true)
+    public ReportPage pageForCaller(String viewer, @Nullable String cursor, @Nullable Integer limit) {
+        return page(MemberIds.viewer(viewer), cursor, limit);
+    }
 
     public static final int DEFAULT_LIMIT = 20;
     public static final int MAX_LIMIT = 100;
@@ -72,14 +79,14 @@ public class ReportAdminService {
         List<ReportView> items = new ArrayList<>(pageRows.size());
         for (Report report : pageRows) {
             items.add(new ReportView(
-                    report.id(),
-                    report.reporter(),
+                    report.id().value(),
+                    report.reporter().value(),
                     displayName(found, report.reporter()),
-                    report.target(),
+                    report.target().value(),
                     displayName(found, report.target()),
-                    report.reason(),
+                    report.reason().name(),
                     report.detail(),
-                    report.context(),
+                    ReportContextView.of(report.context()),
                     report.createdAt(),
                     subjectOf(report)));
         }
@@ -95,14 +102,14 @@ public class ReportAdminService {
                 ? null
                 : reportableDoorPhotos.describe(studioId).orElse(null);
         return new ReportSubjectView(
-                subject.kind(),
+                subject.kind().name(),
                 studioId,
                 current == null ? null : current.studioName(),
                 current == null ? null : current.floor(),
                 current == null ? null : current.slot(),
                 subject.photoVersion(),
                 current == null ? 0 : current.photoVersion(),
-                subject.message());
+                ReportMessageView.of(subject.message()));
     }
 
     private static @Nullable String displayName(Map<MemberId, Member> found, MemberId id) {

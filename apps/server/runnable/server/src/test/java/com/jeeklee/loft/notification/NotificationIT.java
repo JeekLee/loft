@@ -134,7 +134,7 @@ class NotificationIT {
                 .changed(
                         eq(user),
                         argThat(items ->
-                                items.size() == 1 && items.getFirst().kind() == NotificationKind.STUDIO_REVOKED),
+                                items.size() == 1 && items.getFirst().kind().equals("STUDIO_REVOKED")),
                         eq(2L));
         reset(pusher);
         UUID rejected = UUID.randomUUID();
@@ -157,7 +157,7 @@ class NotificationIT {
         assertThat(service.page(user, null, 20).items())
                 .hasSize(2)
                 .extracting(NotificationItem::kind)
-                .containsExactlyInAnyOrder(NotificationKind.STUDIO_APPROVED, NotificationKind.STUDIO_REVOKED);
+                .containsExactlyInAnyOrder("STUDIO_APPROVED", "STUDIO_REVOKED");
         assertThat(jdbc.queryForList("select dedupe_key from loft.notification", String.class))
                 .contains(
                         "studio-decision:application:" + application.value() + ":approved",
@@ -191,8 +191,8 @@ class NotificationIT {
             assertThat(item.actor().displayName()).isNull();
         });
         assertThat(page.items())
-                .anyMatch(item ->
-                        item.friendRequest() != null && item.friendRequest().state() == FriendRequestState.PENDING);
+                .anyMatch(item -> item.friendRequest() != null
+                        && item.friendRequest().state().equals("PENDING"));
     }
 
     @Test

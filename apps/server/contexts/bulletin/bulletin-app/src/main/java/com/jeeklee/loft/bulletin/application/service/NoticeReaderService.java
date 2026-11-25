@@ -12,6 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NoticeReaderService {
+    @Transactional
+    public void seenForCaller(String user) {
+        seen(NoticeIds.viewer(user));
+    }
+
     private final NoticeReaderRepository noticeReaderRepository;
     private final Clock clock;
 

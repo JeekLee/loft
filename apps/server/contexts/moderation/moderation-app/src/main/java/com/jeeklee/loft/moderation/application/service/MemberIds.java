@@ -1,4 +1,4 @@
-package com.jeeklee.loft.moderation.api.controller;
+package com.jeeklee.loft.moderation.application.service;
 
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;

@@ -1,7 +1,5 @@
 package com.jeeklee.loft.notification.application.dto;
 
-import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
-import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.NonNull;
@@ -9,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 public record NotificationItem(
         @NonNull String id,
-        @NonNull NotificationKind kind,
+        @NonNull String kind,
         @NonNull Instant createdAt,
         boolean read,
         @Nullable Actor actor,
@@ -28,7 +26,7 @@ public record NotificationItem(
             @Nullable Integer slot,
             @Nullable String reason) {}
 
-    public record FriendRequest(@NonNull FriendRequestState state) {}
+    public record FriendRequest(@NonNull String state) {}
 
     public record Perform(@NonNull String studioId, int floor, int slot, boolean live) {}
 

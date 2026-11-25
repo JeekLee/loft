@@ -21,34 +21,34 @@ class SocialNotificationSource {
     /** M22 R19: unfriend or block mid-perform ends the live perform items between the two, both directions. */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void friendshipEnded(FriendshipEnded e) {
-        friendPerformAlerts.friendshipEnded(e.a().value(), e.b().value());
+        friendPerformAlerts.friendshipEnded(e.aId(), e.bId());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void sent(FriendRequestSent e) {
         notificationWriter.create(
-                e.addressee().value(),
+                e.addresseeId(),
                 NotificationKind.FRIEND_REQUEST_RECEIVED,
-                e.requester().value(),
+                e.requesterId(),
                 new NotificationPayload.FriendRequest(FriendRequestState.PENDING),
-                key("friend-request", e.requester().value(), e.addressee().value(), e.requestCreatedAt()));
+                key("friend-request", e.requesterId(), e.addresseeId(), e.requestCreatedAt()));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void accepted(FriendRequestAccepted e) {
         notificationWriter.create(
-                e.requester().value(),
+                e.requesterId(),
                 NotificationKind.FRIEND_REQUEST_ACCEPTED,
-                e.addressee().value(),
+                e.addresseeId(),
                 new NotificationPayload.FriendAccepted(),
-                key("friend-accepted", e.requester().value(), e.addressee().value(), e.friendshipCreatedAt()));
+                key("friend-accepted", e.requesterId(), e.addresseeId(), e.friendshipCreatedAt()));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void closed(FriendRequestClosed e) {
         notificationWriter.closeFriendRequest(
-                e.addressee().value(),
-                key("friend-request", e.requester().value(), e.addressee().value(), e.requestCreatedAt()),
+                e.addresseeId(),
+                key("friend-request", e.requesterId(), e.addresseeId(), e.requestCreatedAt()),
                 FriendRequestState.valueOf(e.outcome().name()));
     }
 

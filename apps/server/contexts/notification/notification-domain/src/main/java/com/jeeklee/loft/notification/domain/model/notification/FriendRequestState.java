@@ -4,5 +4,9 @@ public enum FriendRequestState {
     PENDING,
     ACCEPTED,
     DECLINED,
-    CANCELLED
+    CANCELLED;
+
+    public static FriendRequestState of(String value) {
+        return valueOf(value);
+    }
 }
