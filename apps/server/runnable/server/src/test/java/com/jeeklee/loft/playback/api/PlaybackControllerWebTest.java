@@ -11,8 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.jeeklee.loft.api.LoftApplication;
-import com.jeeklee.loft.api.error.ErrorResponseAccessDeniedHandler;
-import com.jeeklee.loft.api.error.ErrorResponseAuthenticationEntryPoint;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
 import com.jeeklee.loft.identity.api.dev.DevLoginController;
 import com.jeeklee.loft.identity.api.security.SecurityConfig;
@@ -26,6 +24,8 @@ import com.jeeklee.loft.playback.application.port.UploadLookup.UploadRef;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAccessDeniedHandler;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAuthenticationEntryPoint;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.UUID;

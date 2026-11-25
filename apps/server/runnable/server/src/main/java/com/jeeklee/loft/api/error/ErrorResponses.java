@@ -2,6 +2,8 @@ package com.jeeklee.loft.api.error;
 
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorCode;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAccessDeniedHandler;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAuthenticationEntryPoint;
 import java.time.Clock;
 import lombok.extern.slf4j.Slf4j;
 

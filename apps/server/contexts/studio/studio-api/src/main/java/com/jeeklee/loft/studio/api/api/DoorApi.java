@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.api.api;
 
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.studio.api.response.MyStudioResponse;
 import com.jeeklee.loft.studio.domain.model.studio.DoorPhoto;
 import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
@@ -10,7 +11,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.security.Principal;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -42,7 +42,7 @@ public interface DoorApi {
             required = true,
             content = @Content(mediaType = "image/png", schema = @Schema(type = "string", format = "binary")))
     PhotoVersion putDoorPhoto(
-            Principal principal,
+            @CurrentUserId String callerId,
             @io.swagger.v3.oas.annotations.Parameter(hidden = true) jakarta.servlet.http.HttpServletRequest request)
             throws java.io.IOException;
 
@@ -50,17 +50,17 @@ public interface DoorApi {
     @DeleteMapping("/api/me/studio/door-photo")
     @Operation(operationId = "deleteDoorPhoto", summary = "Remove the owner's door photo")
     @RateLimited(key = "studio-door-photo-delete", permits = 30, windowSeconds = 60)
-    ResponseEntity<Void> deleteDoorPhoto(Principal principal);
+    ResponseEntity<Void> deleteDoorPhoto(@CurrentUserId String callerId);
 
     @PutMapping(path = "/api/me/studio/door-plate", produces = "application/json")
     @Operation(operationId = "putDoorPlate", summary = "Choose a plate color; null restores the slot default")
     @RateLimited(key = "studio-door-plate", permits = 30, windowSeconds = 60)
-    MyStudioResponse putDoorPlate(Principal principal, @RequestBody PlateRequest request);
+    MyStudioResponse putDoorPlate(@CurrentUserId String callerId, @RequestBody PlateRequest request);
 
     @PutMapping(path = "/api/me/studio/door-intro", produces = "application/json")
     @Operation(operationId = "putDoorIntro", summary = "Set the public door introduction (0–80 code points)")
     @RateLimited(key = "studio-door-intro", permits = 30, windowSeconds = 60)
-    MyStudioResponse putDoorIntro(Principal principal, @RequestBody IntroRequest request);
+    MyStudioResponse putDoorIntro(@CurrentUserId String callerId, @RequestBody IntroRequest request);
 
     @GetMapping(path = "/api/studios/{id}/door-photo", produces = "image/png")
     @Operation(

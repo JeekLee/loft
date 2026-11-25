@@ -30,13 +30,14 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   |---|---|---|---|
   | `:shared:kernel` | 모든 BC 가 쓰는 원시 타입(`com.jeeklee.loft.shared..`) | JDK, Lombok, JSpecify(널 어노테이션, `loft.java-conventions` 가 모든 모듈에 넣는다) 뿐. loft 모듈 금지 | `loft.shared-kernel` |
   | `:shared:setting:database` | JPA·Flyway 의존성 묶음 + 모든 Flyway 마이그레이션 | starter-data-jpa, flyway(`api`), PostgreSQL 드라이버(`runtimeOnly`), shared:kernel (ADR-0038) | `loft.setting` |
+  | `:shared:support:security` | Caller/authority annotations, SPI, CSRF, security error handlers | `shared:kernel`, setting only; BC API / runnable callers (ADR-0047) | `loft.java-conventions` |
   | `:shared:support:concurrency` | Advisory lock aspect·PostgreSQL 잠금 구현 (`shared.support.concurrency..`) | `shared:kernel`, `shared:setting:database`, Spring AOP. infra·조립 루트만 참조 | `loft.java-conventions` |
   | `:shared:protocol` | `packages/protocol/proto` 생성 코드(`com.jeeklee.loft.protocol.v1`) | protobuf-java. `runnable:server` 만 의존 | (모듈 빌드 파일) |
   | `:shared:setting:storage` | 객체 저장소·서명 URL·쓰기 저널·삭제 대기열·스위퍼 (`shared.setting.storage..`) | `shared:kernel`, `shared:setting:database`, Spring, OCI SDK. `<bc>-infra`·`runnable:server`만 참조 | `loft.java-conventions` |
   | `:<bc>:<bc>-domain` | 순수 도메인 모델 | `shared-kernel`(`api`), JDK, Lombok, `spring-context` | `loft.domain` |
   | `:<bc>:<bc>-app` | 유스케이스, 포트(`repository`, `dao`, `port`) | 자기 `-domain`·`shared-kernel`(`api`), `spring-context`, `spring-tx`, Lombok | `loft.app` |
   | `:<bc>:<bc>-infra` | 포트 구현(JPA, 외부 연동) | 자기 `-app`·`-domain`, `shared-kernel`, `setting:*`, `support:*`, CONTEXT_MAP 이 허용한 BC 의 `-app` | `loft.infra` |
-  | `:<bc>:<bc>-api` | BC 의 웹 진입점(컨트롤러, 보안, OpenAPI). 라이브러리 | 자기 `-app`·`-domain`, `shared-kernel`, 웹·보안. 자기 `-infra` 는 `runtimeOnly` | `loft.bc-api` |
+  | `:<bc>:<bc>-api` | BC 의 웹 진입점(컨트롤러, 보안, OpenAPI). 라이브러리 | 자기 `-app`·`-domain`, `shared-kernel`, `shared:support:security`, 웹·보안. 자기 `-infra` 는 `runtimeOnly` | `loft.bc-api` |
   | `:runnable:server` | Boot 앱: `LoftApplication`, 전역 설정(`Clock`), `api.error`, 실시간 어댑터 `api.realtime`, IT 하네스, ArchUnit | 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터), `protocol`, `shared-kernel`, `shared:setting:storage`, `shared:support:concurrency` | `loft.boot` |
 
   - 새 BC 는 모듈 4개를 만들고 `settings.gradle.kts` 에 넣고 `runnable:server` 에 `implementation(project(":<bc>:<bc>-api"))` 한 줄. BC 간 호출은 **호출하는 BC 의 `-infra` → 호출받는 BC 의 `-app`** 간선 하나뿐이다(포트는 호출하는 BC 의 app 에, 구현은 그 BC 의 infra 에).
@@ -208,3 +209,10 @@ Application service beans use `@Service`; constructor dependencies are `private 
 
 
 공유 기술 모듈 배치는 [ADR-0043](../../../docs/adr/0043-shared-layout-setting-vs-support.md)를 따른다: `shared/setting/storage`는 저장소 설정·수명주기, `shared/support/concurrency`는 advisory-lock 구현이다. `setting:*`는 kernel·다른 setting에, `support:*`는 kernel·setting에만 의존한다. BC infra와 조립 루트만 이 기술 모듈을 사용한다.
+
+
+### Caller and authority surface (ADR-0047)
+
+BC API handlers use `@CurrentUserId String callerId` from `shared.support.security.annotation`; subject ids keep their own names. `UserPrincipal.getUserId()` is the identity id, never the provider subject. `*Ids` helpers accept Strings. Springdoc ignores CurrentUserId. Admin-only controllers use class-level `@RequireAuthority(Authority.ADMIN)`; mixed controllers guard only admin methods. The aspect requires both session ROLE_ADMIN and the identity AuthorityVerifier current stored role (KI-005). `/api/admin/**` remains authenticated in the chain.
+
+`:shared:support:security` may depend only on kernel/setting, and BC API modules plus runnable may consume it. Other technical shared-module restrictions remain unchanged. Generic security handlers and CSRF configuration live in support/security; identity retains OIDC/session/onboarding composition. See [ADR-0047](../../../docs/adr/0047-support-security-caller-and-authority-annotations.md).

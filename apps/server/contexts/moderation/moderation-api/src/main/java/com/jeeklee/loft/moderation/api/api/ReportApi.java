@@ -3,6 +3,7 @@ package com.jeeklee.loft.moderation.api.api;
 import com.jeeklee.loft.moderation.api.request.ReportRequest;
 import com.jeeklee.loft.moderation.api.response.ReportFiledResponse;
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -11,7 +12,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.security.Principal;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -56,5 +56,5 @@ public interface ReportApi {
             description = "MOD-002: no such user; MOD-008: no photo, public or ended studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<ReportFiledResponse> reportUser(
-            @Parameter(hidden = true) Principal principal, @Valid @RequestBody ReportRequest request);
+            @Parameter(hidden = true) @CurrentUserId String callerId, @Valid @RequestBody ReportRequest request);
 }

@@ -1,6 +1,7 @@
 package com.jeeklee.loft.social.api.api;
 
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.social.api.response.MessageResponses;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -92,6 +93,7 @@ public interface MessagesApi {
     @Operation(operationId = "getConversations", summary = "My conversations, newest message first")
     @ApiResponse(responseCode = "200", description = "A page and my unread conversation count")
     MessageResponses.Page conversations(
+            @CurrentUserId String callerId,
             @Parameter(description = "Opaque cursor from nextBefore") @RequestParam(required = false) @Nullable
                     String before,
             @Parameter(schema = @Schema(type = "integer", minimum = "1", maximum = "50", defaultValue = "20"))
@@ -103,6 +105,7 @@ public interface MessagesApi {
     @Operation(operationId = "getConversationMessages", summary = "A conversation's messages, newest first")
     @ApiResponse(responseCode = "200", description = "Success")
     MessageResponses.ThreadView thread(
+            @CurrentUserId String callerId,
             @PathVariable String id,
             @Parameter(description = "Message id: older than this") @RequestParam(required = false) @Nullable
                     String before,
@@ -116,7 +119,7 @@ public interface MessagesApi {
             operationId = "getConversationWithUser",
             summary = "My conversation with a person, if any (the first message creates it)")
     @ApiResponse(responseCode = "200", description = "Success")
-    MessageResponses.WithUser withUser(@PathVariable String userId);
+    MessageResponses.WithUser withUser(@CurrentUserId String callerId, @PathVariable String userId);
 
     @PostMapping(value = "/api/me/messages", consumes = "application/json")
     @ResponseStatus(HttpStatus.CREATED)
@@ -128,29 +131,31 @@ public interface MessagesApi {
             responseCode = "409",
             description = "MSG-010 clientId already used for another recipient or text",
             content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
-    MessageResponses.Sent send(@RequestBody SendRequest body);
+    MessageResponses.Sent send(@CurrentUserId String callerId, @RequestBody SendRequest body);
 
     @PostMapping(value = "/api/me/conversations/{id}/read", consumes = "application/json")
     @Operation(operationId = "readConversation", summary = "Mark read up to a message (never moves back)")
     @ApiResponse(responseCode = "200", description = "Updated")
-    MessageResponses.ReadResult read(@PathVariable String id, @RequestBody ReadRequest body);
+    MessageResponses.ReadResult read(
+            @CurrentUserId String callerId, @PathVariable String id, @RequestBody ReadRequest body);
 
     @GetMapping("/api/messages/recipients")
     @Operation(
             operationId = "findMessageRecipient",
             summary = "Find one person by exact 닉네임#태그 (never a list); 30 per minute")
     @ApiResponse(responseCode = "200", description = "Found")
-    MessageResponses.RecipientResponse recipient(@RequestParam(required = false) @Nullable String handle);
+    MessageResponses.RecipientResponse recipient(
+            @CurrentUserId String callerId, @RequestParam(required = false) @Nullable String handle);
 
     @GetMapping("/api/me/message-settings")
     @Operation(operationId = "getMessageSettings", summary = "Who may send me new messages")
     @ApiResponse(responseCode = "200", description = "Success")
-    Settings settings();
+    Settings settings(@CurrentUserId String callerId);
 
     @PutMapping(value = "/api/me/message-settings", consumes = "application/json")
     @Operation(operationId = "putMessageSettings", summary = "Choose who may send me new messages")
     @ApiResponse(responseCode = "200", description = "Updated")
-    Settings settings(@RequestBody Settings body);
+    Settings settings(@CurrentUserId String callerId, @RequestBody Settings body);
 
     /**
      * 신고 a message I received (ruling R26). Shares the {@code report} budget with {@code POST /api/reports} (5 per 10
@@ -173,5 +178,5 @@ public interface MessagesApi {
             description =
                     "MSG-011 not a message I received (mine, not my conversation, unknown or older than 90 days); MOD-002 the sender's account is gone",
             content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
-    ReportFiled report(@PathVariable String id, @RequestBody ReportRequest body);
+    ReportFiled report(@CurrentUserId String callerId, @PathVariable String id, @RequestBody ReportRequest body);
 }

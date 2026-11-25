@@ -4,13 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.jeeklee.loft.api.error.ErrorResponseAccessDeniedHandler;
-import com.jeeklee.loft.api.error.ErrorResponseAuthenticationEntryPoint;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
 import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAccessDeniedHandler;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAuthenticationEntryPoint;
 import java.security.Principal;
 import java.util.HashMap;
 import java.util.List;

@@ -4,3 +4,7 @@ plugins {
     `java-library`
     id("loft.java-conventions")
 }
+
+dependencies {
+    implementation(project(":shared:support:security"))
+}

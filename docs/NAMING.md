@@ -473,3 +473,10 @@ Primitives need neither. Do not store `Optional<T>` in fields/components or acce
 as a parameter; use `@Nullable T`. Optional is a method-return boundary, with named
 helpers such as `nicknameIfSet()` or `detailText()` when useful. Keep
 `Objects.requireNonNull` for narrowing nullable state or checking returned values.
+
+
+### Caller and authority surface (ADR-0047)
+
+BC API handlers use `@CurrentUserId String callerId` from `shared.support.security.annotation`; subject ids keep their own names. `UserPrincipal.getUserId()` is the identity id, never the provider subject. `*Ids` helpers accept Strings. Springdoc ignores CurrentUserId. Admin-only controllers use class-level `@RequireAuthority(Authority.ADMIN)`; mixed controllers guard only admin methods. The aspect requires both session ROLE_ADMIN and the identity AuthorityVerifier current stored role (KI-005). `/api/admin/**` remains authenticated in the chain.
+
+`:shared:support:security` may depend only on kernel/setting, and BC API modules plus runnable may consume it. Other technical shared-module restrictions remain unchanged. Generic security handlers and CSRF configuration live in support/security; identity retains OIDC/session/onboarding composition. See [ADR-0047](adr/0047-support-security-caller-and-authority-annotations.md).

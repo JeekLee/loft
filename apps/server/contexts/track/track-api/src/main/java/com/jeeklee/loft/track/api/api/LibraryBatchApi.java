@@ -1,5 +1,6 @@
 package com.jeeklee.loft.track.api.api;
 
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.track.api.request.LibraryRequests.EnqueueBatch;
 import com.jeeklee.loft.track.api.response.LibraryResponses.BatchResult;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,5 +30,5 @@ public interface LibraryBatchApi {
             responseCode = "404",
             description = "PLY-010: unknown studio",
             content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
-    BatchResult enqueueBatch(@Valid @RequestBody EnqueueBatch body);
+    BatchResult enqueueBatch(@CurrentUserId String callerId, @Valid @RequestBody EnqueueBatch body);
 }

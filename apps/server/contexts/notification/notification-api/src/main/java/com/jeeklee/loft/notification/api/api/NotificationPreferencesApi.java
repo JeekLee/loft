@@ -1,6 +1,7 @@
 package com.jeeklee.loft.notification.api.api;
 
 import com.jeeklee.loft.notification.api.response.NotificationResponses;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.*;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -27,7 +28,7 @@ public interface NotificationPreferencesApi {
     @GetMapping
     @Operation(operationId = "getNotificationPreferences", summary = "My notification settings (defaults when unset)")
     @ApiResponse(responseCode = "200", description = "Current settings")
-    NotificationResponses.Preferences get();
+    NotificationResponses.Preferences get(@CurrentUserId String callerId);
 
     @PutMapping(consumes = "application/json")
     @Operation(operationId = "updateNotificationPreferences", summary = "Switch friend studio perform alerts on or off")
@@ -36,5 +37,5 @@ public interface NotificationPreferencesApi {
             responseCode = "400",
             description = "NTF-003 friendPerform must be a boolean",
             content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
-    NotificationResponses.Preferences update(@RequestBody UpdateRequest body);
+    NotificationResponses.Preferences update(@CurrentUserId String callerId, @RequestBody UpdateRequest body);
 }

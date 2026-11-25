@@ -1,6 +1,7 @@
 package com.jeeklee.loft.voice.api.api;
 
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.voice.api.controller.VoiceController;
 import com.jeeklee.loft.voice.api.response.VoiceTokenResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -10,7 +11,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.security.Principal;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 
@@ -44,5 +44,5 @@ public interface VoiceApi {
             responseCode = "403",
             description = "COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding is not complete",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    VoiceTokenResponse createVoiceToken(@Parameter(hidden = true) Principal principal);
+    VoiceTokenResponse createVoiceToken(@Parameter(hidden = true) @CurrentUserId String callerId);
 }

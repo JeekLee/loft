@@ -5,6 +5,7 @@ import com.jeeklee.loft.identity.api.request.AvatarRequest;
 import com.jeeklee.loft.identity.api.request.NicknameRequest;
 import com.jeeklee.loft.identity.api.response.ViewerResponse;
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -15,7 +16,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import java.security.Principal;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -46,7 +46,7 @@ public interface MeApi {
             responseCode = "401",
             description = "COM-401: not logged in, or the account no longer exists",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ViewerResponse getMe(@Parameter(hidden = true) Principal principal);
+    ViewerResponse getMe(@Parameter(hidden = true) @CurrentUserId String callerId);
 
     @PutMapping(path = "/api/me/nickname", produces = MediaType.APPLICATION_JSON_VALUE)
     @RateLimited(key = "nickname", permits = 5, windowSeconds = 60)
@@ -76,7 +76,7 @@ public interface MeApi {
                     + " account (or a repeated tag clash), try again",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ViewerResponse setNickname(
-            @Parameter(hidden = true) Principal principal, @Valid @RequestBody NicknameRequest request);
+            @Parameter(hidden = true) @CurrentUserId String callerId, @Valid @RequestBody NicknameRequest request);
 
     @PutMapping(path = "/api/me/avatar", produces = MediaType.APPLICATION_JSON_VALUE)
     @RateLimited(key = "avatar", permits = 20, windowSeconds = 60)
@@ -105,7 +105,8 @@ public interface MeApi {
             responseCode = "409",
             description = "COM-409: concurrent change of the same account, try again",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ViewerResponse setAvatar(@Parameter(hidden = true) Principal principal, @Valid @RequestBody AvatarRequest request);
+    ViewerResponse setAvatar(
+            @Parameter(hidden = true) @CurrentUserId String callerId, @Valid @RequestBody AvatarRequest request);
 
     @DeleteMapping("/api/me")
     @Operation(
@@ -124,7 +125,7 @@ public interface MeApi {
             description = "COM-403: missing or wrong X-XSRF-TOKEN",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<Void> deleteMe(
-            @Parameter(hidden = true) Principal principal,
+            @Parameter(hidden = true) @CurrentUserId String callerId,
             @Parameter(hidden = true) HttpServletRequest request,
             @Parameter(hidden = true) HttpServletResponse response);
 }

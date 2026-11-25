@@ -7,7 +7,6 @@ import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import jakarta.servlet.http.HttpServletRequest;
-import java.security.Principal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -27,16 +26,12 @@ public class CurrentActor {
     private final PlaybackActors playbackActors;
 
     /** {@code COM-401} without a signed-in user (the security chain normally answers first). */
-    Actor get() {
+    Actor get(String callerId) {
         HttpServletRequest request =
                 ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
-        Principal principal = request.getUserPrincipal();
-        if (principal == null) {
-            throw unauthenticated();
-        }
         MemberId id;
         try {
-            id = new MemberId(principal.getName());
+            id = new MemberId(callerId);
         } catch (IllegalArgumentException e) {
             throw unauthenticated();
         }

@@ -8,7 +8,7 @@ import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
 import com.jeeklee.loft.moderation.domain.model.report.ReportId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
-import java.security.Principal;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,7 +23,7 @@ public class ReportController implements ReportApi {
     private final ReportService reportService;
 
     @Override
-    public ResponseEntity<ReportFiledResponse> reportUser(Principal principal, ReportRequest request) {
+    public ResponseEntity<ReportFiledResponse> reportUser(@CurrentUserId String callerId, ReportRequest request) {
         String target = request.targetUserId();
         var subject = request.subject();
         if (target == null && subject == null) throw ExceptionCreator.create(CommonErrorCode.INVALID_REQUEST);
@@ -31,9 +31,9 @@ public class ReportController implements ReportApi {
             throw ExceptionCreator.create(ModerationErrorCode.INVALID_REPORT_SUBJECT);
         ReportId id = subject != null
                 ? reportService.fileDoorPhoto(
-                        MemberIds.viewer(principal), subject.studioId(), request.reason(), request.detail())
+                        MemberIds.viewer(callerId), subject.studioId(), request.reason(), request.detail())
                 : reportService.file(
-                        MemberIds.viewer(principal),
+                        MemberIds.viewer(callerId),
                         MemberIds.parse(Objects.requireNonNull(target)),
                         request.reason(),
                         request.detail());

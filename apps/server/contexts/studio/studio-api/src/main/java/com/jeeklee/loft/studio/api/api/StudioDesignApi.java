@@ -1,12 +1,12 @@
 package com.jeeklee.loft.studio.api.api;
 
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.security.Principal;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.*;
 
@@ -34,7 +34,7 @@ public interface StudioDesignApi {
             responseCode = "429",
             description = "STU-031: one change per studio per ten seconds",
             content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
-    DesignResponse putStudioDesign(Principal principal, @RequestBody DesignRequest request);
+    DesignResponse putStudioDesign(@CurrentUserId String callerId, @RequestBody DesignRequest request);
 
     @PutMapping(path = "/api/admin/studios/{id}/design", produces = "application/json")
     @Operation(

@@ -1,6 +1,7 @@
 package com.jeeklee.loft.track.api.controller;
 
 import com.jeeklee.loft.shared.exception.AbstractException;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.track.api.api.UploadApi;
 import com.jeeklee.loft.track.api.request.UploadPatchRequest;
 import com.jeeklee.loft.track.api.response.MyUploadsResponse;
@@ -16,7 +17,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
-import java.security.Principal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -36,11 +36,11 @@ public class UploadController implements UploadApi {
 
     @Override
     public ResponseEntity<UploadResponse> createUpload(
-            Principal principal, MultipartFile file, @Nullable String title, @Nullable MultipartFile cover) {
+            @CurrentUserId String callerId, MultipartFile file, @Nullable String title, @Nullable MultipartFile cover) {
         try (InputStream mp3 = file.getInputStream();
                 InputStream image = cover == null || cover.isEmpty() ? null : cover.getInputStream()) {
             TrackView view = trackService.upload(
-                    UploadIds.owner(principal),
+                    UploadIds.owner(callerId),
                     mp3,
                     file.getOriginalFilename(),
                     new TrackMeta(title),
@@ -52,31 +52,31 @@ public class UploadController implements UploadApi {
     }
 
     @Override
-    public MyUploadsResponse listMyUploads(Principal principal) {
-        MyTracks mine = trackQueries.mine(UploadIds.owner(principal));
+    public MyUploadsResponse listMyUploads(@CurrentUserId String callerId) {
+        MyTracks mine = trackQueries.mine(UploadIds.owner(callerId));
         return new MyUploadsResponse(
                 mine.items().stream().map(this::response).toList(), mine.usedBytes(), mine.limitBytes());
     }
 
     @Override
-    public UploadResponse updateUpload(Principal principal, String id, UploadPatchRequest request) {
+    public UploadResponse updateUpload(@CurrentUserId String callerId, String id, UploadPatchRequest request) {
         return response(
-                trackService.update(UploadIds.owner(principal), UploadIds.parse(id), new TrackMeta(request.title())));
+                trackService.update(UploadIds.owner(callerId), UploadIds.parse(id), new TrackMeta(request.title())));
     }
 
     @Override
-    public UploadResponse replaceUploadCover(Principal principal, String id, MultipartFile cover) {
+    public UploadResponse replaceUploadCover(@CurrentUserId String callerId, String id, MultipartFile cover) {
         try (InputStream image = cover.getInputStream()) {
             return response(
-                    trackService.replaceCover(UploadIds.owner(principal), UploadIds.parse(id), new CoverInput(image)));
+                    trackService.replaceCover(UploadIds.owner(callerId), UploadIds.parse(id), new CoverInput(image)));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
     @Override
-    public ResponseEntity<Void> deleteUpload(Principal principal, String id) {
-        trackService.delete(UploadIds.owner(principal), UploadIds.parse(id));
+    public ResponseEntity<Void> deleteUpload(@CurrentUserId String callerId, String id) {
+        trackService.delete(UploadIds.owner(callerId), UploadIds.parse(id));
         return ResponseEntity.noContent().build();
     }
 

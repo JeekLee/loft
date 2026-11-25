@@ -8,6 +8,7 @@ plugins {
 
 dependencies {
     implementation(project(":shared:support:concurrency"))
+    implementation(project(":shared:support:security"))
     implementation(project(":shared:kernel"))
     implementation(project(":shared:setting:storage"))
     // Every bounded context's entry points; each <bc>-api brings its <bc>-infra at runtime.

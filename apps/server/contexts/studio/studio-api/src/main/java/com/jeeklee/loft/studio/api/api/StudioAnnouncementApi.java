@@ -1,11 +1,11 @@
 package com.jeeklee.loft.studio.api.api;
 
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.security.Principal;
 import java.time.*;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -144,7 +144,7 @@ public interface StudioAnnouncementApi {
             description =
                     "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
-    AnnouncementManagement myAnnouncementList(Principal principal);
+    AnnouncementManagement myAnnouncementList(@CurrentUserId String callerId);
 
     @PostMapping(path = "/api/me/studio/announcements", produces = "application/json")
     @ResponseStatus(HttpStatus.CREATED)
@@ -154,7 +154,8 @@ public interface StudioAnnouncementApi {
             description =
                     "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "201", description = "Announcement result")
-    AnnouncementItem myAnnouncementCreate(Principal principal, @RequestBody AnnouncementCreateRequest request);
+    AnnouncementItem myAnnouncementCreate(
+            @CurrentUserId String callerId, @RequestBody AnnouncementCreateRequest request);
 
     @PutMapping(path = "/api/me/studio/announcements/{id}", produces = "application/json")
     @Operation(
@@ -164,7 +165,7 @@ public interface StudioAnnouncementApi {
                     "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
     AnnouncementItem myAnnouncementEdit(
-            Principal principal, @PathVariable String id, @RequestBody AnnouncementEditRequest request);
+            @CurrentUserId String callerId, @PathVariable String id, @RequestBody AnnouncementEditRequest request);
 
     @PostMapping(path = "/api/me/studio/announcements/{id}/take-down", produces = "application/json")
     @Operation(
@@ -174,7 +175,7 @@ public interface StudioAnnouncementApi {
                     "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
     AnnouncementItem myAnnouncementTakeDown(
-            Principal principal, @PathVariable String id, @RequestBody AnnouncementVersionRequest request);
+            @CurrentUserId String callerId, @PathVariable String id, @RequestBody AnnouncementVersionRequest request);
 
     @GetMapping(path = "/api/admin/studios/{studioId}/announcements", produces = "application/json")
     @Operation(
@@ -183,7 +184,7 @@ public interface StudioAnnouncementApi {
             description =
                     "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
-    AnnouncementManagement adminAnnouncementList(Principal principal, @PathVariable String studioId);
+    AnnouncementManagement adminAnnouncementList(@CurrentUserId String callerId, @PathVariable String studioId);
 
     @PostMapping(path = "/api/admin/studios/{studioId}/announcements", produces = "application/json")
     @ResponseStatus(HttpStatus.CREATED)
@@ -194,7 +195,9 @@ public interface StudioAnnouncementApi {
                     "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "201", description = "Announcement result")
     AnnouncementItem adminAnnouncementCreate(
-            Principal principal, @PathVariable String studioId, @RequestBody AnnouncementCreateRequest request);
+            @CurrentUserId String callerId,
+            @PathVariable String studioId,
+            @RequestBody AnnouncementCreateRequest request);
 
     @PutMapping(path = "/api/admin/studios/{studioId}/announcements/{id}", produces = "application/json")
     @Operation(
@@ -204,7 +207,7 @@ public interface StudioAnnouncementApi {
                     "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
     AnnouncementItem adminAnnouncementEdit(
-            Principal principal,
+            @CurrentUserId String callerId,
             @PathVariable String studioId,
             @PathVariable String id,
             @RequestBody AnnouncementEditRequest request);
@@ -217,7 +220,7 @@ public interface StudioAnnouncementApi {
                     "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
     AnnouncementItem adminAnnouncementTakeDown(
-            Principal principal,
+            @CurrentUserId String callerId,
             @PathVariable String studioId,
             @PathVariable String id,
             @RequestBody AnnouncementVersionRequest request);
@@ -225,7 +228,7 @@ public interface StudioAnnouncementApi {
     @GetMapping(path = "/api/admin/studio-announcements", produces = "application/json")
     @Operation(operationId = "adminAnnouncementSummaries", summary = "Public studio active announcement counts")
     @ApiResponse(responseCode = "200", description = "Public studio announcement counts")
-    List<AnnouncementSummary> adminAnnouncementSummaries(Principal principal);
+    List<AnnouncementSummary> adminAnnouncementSummaries(@CurrentUserId String callerId);
 
     @GetMapping(path = "/api/studios/{studioId}/announcements", produces = "application/json")
     @Operation(
@@ -234,5 +237,5 @@ public interface StudioAnnouncementApi {
             description =
                     "Inside the room, owner anywhere, or admin for PUBLIC. Includes next scheduled start/active end as UTC nextChangeAt, without scheduled content.")
     @ApiResponse(responseCode = "200", description = "Active announcement content and next transition")
-    AnnouncementVisitor studioAnnouncements(Principal principal, @PathVariable String studioId);
+    AnnouncementVisitor studioAnnouncements(@CurrentUserId String callerId, @PathVariable String studioId);
 }

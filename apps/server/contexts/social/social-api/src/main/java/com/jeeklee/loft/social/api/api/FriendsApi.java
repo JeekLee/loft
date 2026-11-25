@@ -1,5 +1,6 @@
 package com.jeeklee.loft.social.api.api;
 
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.social.api.request.FriendRequests;
 import com.jeeklee.loft.social.api.response.FriendsResponses;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,44 +40,45 @@ public interface FriendsApi {
     @GetMapping("/api/friends")
     @Operation(operationId = "getFriends", summary = "My friends, received and sent requests")
     @ApiResponse(responseCode = "200", description = "Success")
-    FriendsResponses.ListView list();
+    FriendsResponses.ListView list(@CurrentUserId String callerId);
 
     @PostMapping("/api/friends/requests")
     @Operation(operationId = "requestFriend", summary = "Request a friend by exact handle or user ID")
     @ApiResponse(responseCode = "201", description = "Created or mutual friendship")
     @ApiResponse(responseCode = "200", description = "Existing outgoing request")
-    ResponseEntity<FriendRequests.Result> send(@Valid @RequestBody FriendRequests.Create body);
+    ResponseEntity<FriendRequests.Result> send(
+            @CurrentUserId String callerId, @Valid @RequestBody FriendRequests.Create body);
 
     @PostMapping("/api/friends/requests/{userId}/accept")
     @Operation(operationId = "acceptFriendRequest", summary = "Accept a received request")
     @ApiResponse(responseCode = "200", description = "Accepted")
-    void accept(@PathVariable UUID userId);
+    void accept(@CurrentUserId String callerId, @PathVariable UUID userId);
 
     @PostMapping("/api/friends/requests/{userId}/decline")
     @Operation(operationId = "declineFriendRequest", summary = "Quietly decline a received request")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponse(responseCode = "204", description = "Declined")
-    void decline(@PathVariable UUID userId);
+    void decline(@CurrentUserId String callerId, @PathVariable UUID userId);
 
     @DeleteMapping("/api/friends/requests/{userId}")
     @Operation(operationId = "cancelFriendRequest", summary = "Cancel my outgoing request")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponse(responseCode = "204", description = "Cancelled")
-    void cancel(@PathVariable UUID userId);
+    void cancel(@CurrentUserId String callerId, @PathVariable UUID userId);
 
     @DeleteMapping("/api/friends/{userId}")
     @Operation(operationId = "unfriend", summary = "Remove a friendship for both users")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponse(responseCode = "204", description = "Removed")
-    void unfriend(@PathVariable UUID userId);
+    void unfriend(@CurrentUserId String callerId, @PathVariable UUID userId);
 
     @GetMapping("/api/me/friend-settings")
     @Operation(operationId = "getFriendSettings", summary = "Read whether I accept new requests")
     @ApiResponse(responseCode = "200", description = "Success")
-    FriendRequests.Settings settings();
+    FriendRequests.Settings settings(@CurrentUserId String callerId);
 
     @PutMapping("/api/me/friend-settings")
     @Operation(operationId = "putFriendSettings", summary = "Choose whether to accept new requests")
     @ApiResponse(responseCode = "200", description = "Updated")
-    FriendRequests.Settings settings(@Valid @RequestBody FriendRequests.Settings body);
+    FriendRequests.Settings settings(@CurrentUserId String callerId, @Valid @RequestBody FriendRequests.Settings body);
 }

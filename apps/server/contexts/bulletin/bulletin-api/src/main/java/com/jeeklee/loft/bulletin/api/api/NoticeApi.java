@@ -2,6 +2,7 @@ package com.jeeklee.loft.bulletin.api.api;
 
 import com.jeeklee.loft.bulletin.api.response.NoticeListResponse;
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -9,7 +10,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.security.Principal;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,7 +38,7 @@ public interface NoticeApi {
             description = "COM-429: too many requests; Retry-After header in seconds",
             content = @Content(schema = @Schema(ref = ERROR)))
     @RateLimited(key = "bulletin-list", permits = 60, windowSeconds = 60)
-    NoticeListResponse listNotices(@Parameter(hidden = true) Principal principal);
+    NoticeListResponse listNotices(@Parameter(hidden = true) @CurrentUserId String callerId);
 
     @PostMapping("/api/notices/seen")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -57,5 +57,5 @@ public interface NoticeApi {
             description = "COM-429: too many requests; Retry-After header in seconds",
             content = @Content(schema = @Schema(ref = ERROR)))
     @RateLimited(key = "bulletin-seen", permits = 30, windowSeconds = 60)
-    void markNoticesSeen(@Parameter(hidden = true) Principal principal);
+    void markNoticesSeen(@Parameter(hidden = true) @CurrentUserId String callerId);
 }

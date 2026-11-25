@@ -11,6 +11,7 @@ import com.jeeklee.loft.playback.api.response.PlaybackMediaResponse;
 import com.jeeklee.loft.playback.api.response.PlaybackResponse;
 import com.jeeklee.loft.playback.api.response.SoundCloudResolveResponse;
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -59,7 +60,7 @@ public interface PlaybackApi {
             responseCode = "404",
             description = "PLY-010: no such studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    PlaybackResponse getStudioPlayback(@PathVariable String studioId);
+    PlaybackResponse getStudioPlayback(@CurrentUserId String callerId, @PathVariable String studioId);
 
     /** Both resolve routes share 20 requests/user/60 seconds; add retains its separate 10/min budget. */
     @GetMapping(path = "/api/studios/{studioId}/queue/soundcloud/resolve", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -92,7 +93,8 @@ public interface PlaybackApi {
             responseCode = "503",
             description = "PLY-015: SoundCloud could not be reached",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    SoundCloudResolveResponse resolveStudioSoundCloud(@PathVariable String studioId, @RequestParam String input);
+    SoundCloudResolveResponse resolveStudioSoundCloud(
+            @CurrentUserId String callerId, @PathVariable String studioId, @RequestParam String input);
 
     @PostMapping(path = "/api/studios/{studioId}/queue", produces = MediaType.APPLICATION_JSON_VALUE)
     @RateLimited(key = "playback-add", permits = 10, windowSeconds = 60)
@@ -127,7 +129,7 @@ public interface PlaybackApi {
             description = "PLY-015: SoundCloud could not be reached",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<PlaybackItemResponse> addToQueue(
-            @PathVariable String studioId, @Valid @RequestBody QueueAddRequest request);
+            @CurrentUserId String callerId, @PathVariable String studioId, @Valid @RequestBody QueueAddRequest request);
 
     @DeleteMapping("/api/studios/{studioId}/queue/{itemId}")
     @RateLimited(key = "playback-modify", permits = 30, windowSeconds = 60)
@@ -148,7 +150,8 @@ public interface PlaybackApi {
             responseCode = "404",
             description = "PLY-007: no such item; PLY-010: no such studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<Void> removeFromQueue(@PathVariable String studioId, @PathVariable String itemId);
+    ResponseEntity<Void> removeFromQueue(
+            @CurrentUserId String callerId, @PathVariable String studioId, @PathVariable String itemId);
 
     @PutMapping("/api/studios/{studioId}/queue/{itemId}/position")
     @RateLimited(key = "playback-modify", permits = 30, windowSeconds = 60)
@@ -174,7 +177,10 @@ public interface PlaybackApi {
             description = "PLY-007: no such waiting item; PLY-010: no such studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<Void> moveInQueue(
-            @PathVariable String studioId, @PathVariable String itemId, @Valid @RequestBody PositionRequest request);
+            @CurrentUserId String callerId,
+            @PathVariable String studioId,
+            @PathVariable String itemId,
+            @Valid @RequestBody PositionRequest request);
 
     @PostMapping("/api/studios/{studioId}/playback/skip")
     @RateLimited(key = "playback-modify", permits = 30, windowSeconds = 60)
@@ -199,7 +205,8 @@ public interface PlaybackApi {
             responseCode = "404",
             description = "PLY-007: that item is no longer playing; PLY-010: no such studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<Void> skipPlaying(@PathVariable String studioId, @Valid @RequestBody SkipRequest request);
+    ResponseEntity<Void> skipPlaying(
+            @CurrentUserId String callerId, @PathVariable String studioId, @Valid @RequestBody SkipRequest request);
 
     @PutMapping("/api/studios/{studioId}/playback/delay")
     @RateLimited(key = "playback-delay", permits = 10, windowSeconds = 60)
@@ -225,7 +232,8 @@ public interface PlaybackApi {
             responseCode = "404",
             description = "PLY-010: no such studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<Void> setStudioDelay(@PathVariable String studioId, @Valid @RequestBody DelayRequest request);
+    ResponseEntity<Void> setStudioDelay(
+            @CurrentUserId String callerId, @PathVariable String studioId, @Valid @RequestBody DelayRequest request);
 
     @PutMapping("/api/studios/{studioId}/playback/queue-policy")
     @RateLimited(key = "playback-queue-policy", permits = 30, windowSeconds = 60)
@@ -251,7 +259,9 @@ public interface PlaybackApi {
             description = "PLY-010: no such studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<Void> setStudioQueuePolicy(
-            @PathVariable String studioId, @Valid @RequestBody QueuePolicyRequest request);
+            @CurrentUserId String callerId,
+            @PathVariable String studioId,
+            @Valid @RequestBody QueuePolicyRequest request);
 
     @GetMapping(path = "/api/playback/items/{itemId}/media", produces = MediaType.APPLICATION_JSON_VALUE)
     // One per song and a refresh before expiry; the bound stops a looping client from minting read URLs (review P5 M3).
@@ -273,5 +283,5 @@ public interface PlaybackApi {
             responseCode = "404",
             description = "PLY-007: no such item, a SoundCloud item, or the upload is gone",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    PlaybackMediaResponse getItemMedia(@PathVariable String itemId);
+    PlaybackMediaResponse getItemMedia(@CurrentUserId String callerId, @PathVariable String itemId);
 }

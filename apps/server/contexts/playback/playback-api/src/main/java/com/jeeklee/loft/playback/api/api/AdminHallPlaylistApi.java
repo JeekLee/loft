@@ -8,6 +8,7 @@ import com.jeeklee.loft.playback.api.response.PlaybackItemResponse;
 import com.jeeklee.loft.playback.api.response.PlaybackResponse;
 import com.jeeklee.loft.playback.api.response.SoundCloudResolveResponse;
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -47,7 +48,7 @@ public interface AdminHallPlaylistApi {
             responseCode = "403",
             description = "COM-403: not an admin",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    PlaybackResponse getHallPlaylist();
+    PlaybackResponse getHallPlaylist(@CurrentUserId String callerId);
 
     /** Both resolve routes share 20 requests/user/60 seconds; add retains its separate 10/min budget. */
     @GetMapping(path = "/api/admin/hall-playlist/soundcloud/resolve", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -76,7 +77,7 @@ public interface AdminHallPlaylistApi {
             responseCode = "503",
             description = "PLY-015: SoundCloud could not be reached",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    SoundCloudResolveResponse resolveHallSoundCloud(@RequestParam String input);
+    SoundCloudResolveResponse resolveHallSoundCloud(@CurrentUserId String callerId, @RequestParam String input);
 
     @PostMapping(path = "/api/admin/hall-playlist", produces = MediaType.APPLICATION_JSON_VALUE)
     @RateLimited(key = "playback-add", permits = 10, windowSeconds = 60)
@@ -105,7 +106,8 @@ public interface AdminHallPlaylistApi {
             responseCode = "409",
             description = "PLY-004: the playlist has 50 songs",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<PlaybackItemResponse> addToHallPlaylist(@Valid @RequestBody HallAddRequest request);
+    ResponseEntity<PlaybackItemResponse> addToHallPlaylist(
+            @CurrentUserId String callerId, @Valid @RequestBody HallAddRequest request);
 
     @DeleteMapping("/api/admin/hall-playlist/{itemId}")
     @RateLimited(key = "playback-modify", permits = 30, windowSeconds = 60)
@@ -126,7 +128,7 @@ public interface AdminHallPlaylistApi {
             responseCode = "404",
             description = "PLY-007: no such item",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<Void> removeFromHallPlaylist(@PathVariable String itemId);
+    ResponseEntity<Void> removeFromHallPlaylist(@CurrentUserId String callerId, @PathVariable String itemId);
 
     @PutMapping("/api/admin/hall-playlist/{itemId}/position")
     @RateLimited(key = "playback-modify", permits = 30, windowSeconds = 60)
@@ -151,7 +153,8 @@ public interface AdminHallPlaylistApi {
             responseCode = "404",
             description = "PLY-007: no such item",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<Void> moveInHallPlaylist(@PathVariable String itemId, @Valid @RequestBody PositionRequest request);
+    ResponseEntity<Void> moveInHallPlaylist(
+            @CurrentUserId String callerId, @PathVariable String itemId, @Valid @RequestBody PositionRequest request);
 
     @PutMapping("/api/admin/hall-playlist/delay")
     @RateLimited(key = "playback-delay", permits = 10, windowSeconds = 60)
@@ -172,5 +175,5 @@ public interface AdminHallPlaylistApi {
             responseCode = "403",
             description = "COM-403: not an admin, or missing or wrong X-XSRF-TOKEN",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<Void> setHallDelay(@Valid @RequestBody DelayRequest request);
+    ResponseEntity<Void> setHallDelay(@CurrentUserId String callerId, @Valid @RequestBody DelayRequest request);
 }

@@ -19,6 +19,7 @@ Loft's storage module had been outside setting while the advisory-lock implement
 | `:shared:protocol` | `shared/protocol` | `com.jeeklee.loft.protocol.v1` | Unchanged generated protocol |
 | `:shared:setting:database` | `shared/setting/database` | `com.jeeklee.loft.shared.setting.database` | JPA/Flyway setup and all existing migrations |
 | `:shared:setting:storage` | `shared/setting/storage` | `com.jeeklee.loft.shared.setting.storage` | Former `shared/storage`; object storage and object lifecycle |
+| `:shared:support:security` | `shared/support/security` | `com.jeeklee.loft.shared.support.security` | Caller/authority annotations, SPI, CSRF and security error handlers (ADR-0047) |
 | `:shared:support:concurrency` | `shared/support/concurrency` | `com.jeeklee.loft.shared.support.concurrency` | `AdvisoryLockAspect`, `PgAdvisoryLocks`, `AdvisoryLockConfiguration` |
 
 Storage uses technical roles following ADR-0037 where applicable. Classes retain their names.
@@ -38,7 +39,7 @@ across these package boundaries; no method bodies or nullability decisions chang
 
 `setting:*` may depend on kernel and other `setting:*`; `support:*` may depend on kernel and `setting:*`.
 Neither may depend on BC modules, runnable, protocol or support modules. Kernel/protocol rules remain unchanged.
-BC infra may consume setting/support modules; domain/app/BC API may not. The composition root consumes the
+BC infra may consume setting/support modules; domain/app may not. ADR-0047 adds the narrow exception that BC API modules may consume support/security for caller and authority annotations. The composition root consumes the
 storage and concurrency modules explicitly. Gradle `loft.module-boundaries` enforces module edges; ArchUnit
 checks technical shared callers, independence, kernel exclusions, package/module placement and advisory SQL ownership.
 

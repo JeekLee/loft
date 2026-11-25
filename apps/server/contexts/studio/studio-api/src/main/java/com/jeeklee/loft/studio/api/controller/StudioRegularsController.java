@@ -1,13 +1,13 @@
 package com.jeeklee.loft.studio.api.controller;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.studio.api.api.StudioRegularsApi;
 import com.jeeklee.loft.studio.api.request.StudioRegularRequest;
 import com.jeeklee.loft.studio.api.response.StudioRegularsResponse;
 import com.jeeklee.loft.studio.application.service.StudioRegularsService;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
-import java.security.Principal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,25 +18,25 @@ public class StudioRegularsController implements StudioRegularsApi {
     private final StudioRegularsService studioRegularsService;
 
     @Override
-    public StudioRegularsResponse getRegulars(Principal principal) {
-        return StudioRegularsResponse.of(studioRegularsService.mine(StudioIds.member(principal)));
+    public StudioRegularsResponse getRegulars(@CurrentUserId String callerId) {
+        return StudioRegularsResponse.of(studioRegularsService.mine(StudioIds.member(callerId)));
     }
 
     @Override
-    public StudioRegularsResponse addRegular(Principal principal, StudioRegularRequest request) {
+    public StudioRegularsResponse addRegular(@CurrentUserId String callerId, StudioRegularRequest request) {
         return StudioRegularsResponse.of(
-                studioRegularsService.add(StudioIds.member(principal), request.nickname(), request.userId()));
+                studioRegularsService.add(StudioIds.member(callerId), request.nickname(), request.userId()));
     }
 
     @Override
-    public ResponseEntity<Void> removeRegular(Principal principal, String userId) {
+    public ResponseEntity<Void> removeRegular(@CurrentUserId String callerId, String userId) {
         MemberId member;
         try {
             member = new MemberId(userId);
         } catch (IllegalArgumentException e) {
             throw ExceptionCreator.create(StudioErrorCode.INVALID_REGULAR);
         }
-        studioRegularsService.remove(StudioIds.member(principal), member);
+        studioRegularsService.remove(StudioIds.member(callerId), member);
         return ResponseEntity.noContent().build();
     }
 }

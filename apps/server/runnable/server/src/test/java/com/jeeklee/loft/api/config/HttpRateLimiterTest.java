@@ -16,10 +16,10 @@ class HttpRateLimiterTest {
     @Test
     void soundCloudResolveBudgetTripsAndRecoversAcrossTheTwoRoutes() throws Exception {
         var studio = com.jeeklee.loft.playback.api.api.PlaybackApi.class
-                .getMethod("resolveStudioSoundCloud", String.class, String.class)
+                .getMethod("resolveStudioSoundCloud", String.class, String.class, String.class)
                 .getAnnotation(com.jeeklee.loft.shared.ratelimit.RateLimited.class);
         var hall = com.jeeklee.loft.playback.api.api.AdminHallPlaylistApi.class
-                .getMethod("resolveHallSoundCloud", String.class)
+                .getMethod("resolveHallSoundCloud", String.class, String.class)
                 .getAnnotation(com.jeeklee.loft.shared.ratelimit.RateLimited.class);
         assertThat(studio.key()).isEqualTo("playback-soundcloud-resolve");
         assertThat(hall).isEqualTo(studio);

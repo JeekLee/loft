@@ -21,7 +21,8 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
  * <p>Authorities ({@code ROLE_USER}, plus {@code ROLE_ADMIN}) are a snapshot from login time. Onboarding and
  * existence are not cached here; {@link OnboardingGuardFilter} reads them per request (R5).
  */
-public final class LoftOidcUser extends DefaultOidcUser {
+public final class LoftOidcUser extends DefaultOidcUser
+        implements com.jeeklee.loft.shared.support.security.dto.UserPrincipal {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -35,6 +36,11 @@ public final class LoftOidcUser extends DefaultOidcUser {
 
     public static LoftOidcUser of(User user, OidcIdToken idToken, @Nullable OidcUserInfo userInfo) {
         return new LoftOidcUser(user.id(), user.role(), idToken, userInfo);
+    }
+
+    @Override
+    public String getUserId() {
+        return userId;
     }
 
     public UserId userId() {

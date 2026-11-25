@@ -18,6 +18,7 @@ import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -36,18 +37,20 @@ public class PlaybackController implements PlaybackApi {
     private final SoundCloudResolveService soundCloudResolveService;
 
     @Override
-    public SoundCloudResolveResponse resolveStudioSoundCloud(String studioId, String input) {
+    public SoundCloudResolveResponse resolveStudioSoundCloud(
+            @CurrentUserId String callerId, String studioId, String input) {
         return SoundCloudResolveResponse.of(
-                soundCloudResolveService.resolve(currentActor.get(), PlaybackIds.studio(studioId), input));
+                soundCloudResolveService.resolve(currentActor.get(callerId), PlaybackIds.studio(studioId), input));
     }
 
     @Override
-    public PlaybackResponse getStudioPlayback(String studioId) {
-        return PlaybackResponse.of(queueService.state(currentActor.get(), PlaybackIds.studio(studioId)));
+    public PlaybackResponse getStudioPlayback(@CurrentUserId String callerId, String studioId) {
+        return PlaybackResponse.of(queueService.state(currentActor.get(callerId), PlaybackIds.studio(studioId)));
     }
 
     @Override
-    public ResponseEntity<PlaybackItemResponse> addToQueue(String studioId, QueueAddRequest request) {
+    public ResponseEntity<PlaybackItemResponse> addToQueue(
+            @CurrentUserId String callerId, String studioId, QueueAddRequest request) {
         ChannelId channel = PlaybackIds.studio(studioId);
         // @Valid has refused a null source already.
         ItemView item = switch (Objects.requireNonNull(request.source())) {
@@ -56,12 +59,12 @@ public class PlaybackController implements PlaybackApi {
                     throw ExceptionCreator.create(PlaybackErrorCode.PERFORM_NEEDS_UPLOAD);
                 }
                 yield queueService.addSoundCloud(
-                        currentActor.get(), channel, required(request.url()), request.durationMs());
+                        currentActor.get(callerId), channel, required(request.url()), request.durationMs());
             }
             case UPLOAD -> {
                 String uploadId = required(request.uploadId());
                 yield queueService.addUpload(
-                        currentActor.get(),
+                        currentActor.get(callerId),
                         channel,
                         PlaybackIds.upload(uploadId),
                         Boolean.TRUE.equals(request.perform()));
@@ -71,15 +74,16 @@ public class PlaybackController implements PlaybackApi {
     }
 
     @Override
-    public ResponseEntity<Void> removeFromQueue(String studioId, String itemId) {
-        queueService.remove(currentActor.get(), PlaybackIds.studio(studioId), PlaybackIds.item(itemId));
+    public ResponseEntity<Void> removeFromQueue(@CurrentUserId String callerId, String studioId, String itemId) {
+        queueService.remove(currentActor.get(callerId), PlaybackIds.studio(studioId), PlaybackIds.item(itemId));
         return ResponseEntity.noContent().build();
     }
 
     @Override
-    public ResponseEntity<Void> moveInQueue(String studioId, String itemId, PositionRequest request) {
+    public ResponseEntity<Void> moveInQueue(
+            @CurrentUserId String callerId, String studioId, String itemId, PositionRequest request) {
         queueService.move(
-                currentActor.get(),
+                currentActor.get(callerId),
                 PlaybackIds.studio(studioId),
                 PlaybackIds.item(itemId),
                 Objects.requireNonNull(request.index()));
@@ -87,31 +91,33 @@ public class PlaybackController implements PlaybackApi {
     }
 
     @Override
-    public ResponseEntity<Void> skipPlaying(String studioId, SkipRequest request) {
+    public ResponseEntity<Void> skipPlaying(@CurrentUserId String callerId, String studioId, SkipRequest request) {
         queueService.skip(
-                currentActor.get(),
+                currentActor.get(callerId),
                 PlaybackIds.studio(studioId),
                 PlaybackIds.item(Objects.requireNonNull(request.itemId())));
         return ResponseEntity.noContent().build();
     }
 
     @Override
-    public ResponseEntity<Void> setStudioDelay(String studioId, DelayRequest request) {
+    public ResponseEntity<Void> setStudioDelay(@CurrentUserId String callerId, String studioId, DelayRequest request) {
         queueService.setDelay(
-                currentActor.get(), PlaybackIds.studio(studioId), Objects.requireNonNull(request.delayMs()));
+                currentActor.get(callerId), PlaybackIds.studio(studioId), Objects.requireNonNull(request.delayMs()));
         return ResponseEntity.noContent().build();
     }
 
     @Override
-    public ResponseEntity<Void> setStudioQueuePolicy(String studioId, QueuePolicyRequest request) {
+    public ResponseEntity<Void> setStudioQueuePolicy(
+            @CurrentUserId String callerId, String studioId, QueuePolicyRequest request) {
         queueService.setQueuePolicy(
-                currentActor.get(), PlaybackIds.studio(studioId), Objects.requireNonNull(request.policy()));
+                currentActor.get(callerId), PlaybackIds.studio(studioId), Objects.requireNonNull(request.policy()));
         return ResponseEntity.noContent().build();
     }
 
     @Override
-    public PlaybackMediaResponse getItemMedia(String itemId) {
-        return PlaybackMediaResponse.of(playbackMediaService.media(currentActor.get(), PlaybackIds.item(itemId)));
+    public PlaybackMediaResponse getItemMedia(@CurrentUserId String callerId, String itemId) {
+        return PlaybackMediaResponse.of(
+                playbackMediaService.media(currentActor.get(callerId), PlaybackIds.item(itemId)));
     }
 
     /** A field the chosen source needs: missing is a malformed body. */

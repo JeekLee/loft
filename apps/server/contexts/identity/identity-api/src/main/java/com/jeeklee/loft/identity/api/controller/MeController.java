@@ -10,16 +10,16 @@ import com.jeeklee.loft.identity.application.service.AvatarService;
 import com.jeeklee.loft.identity.application.service.NicknameService;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.security.Principal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api/me}: read the viewer, set the nickname and the avatar, delete the account. The principal name is the {@link UserId}
+ * {@code /api/me}: read the viewer, set the nickname and the avatar, delete the account. The callerId name is the {@link UserId}
  * ({@code LoftOidcUser}); the security chain has already checked that the account exists.
  */
 @RestController
@@ -32,18 +32,18 @@ public class MeController implements MeApi {
     private final SessionLogout sessionLogout;
 
     @Override
-    public ViewerResponse getMe(Principal principal) {
-        return viewer(accountService.get(userId(principal)));
+    public ViewerResponse getMe(@CurrentUserId String callerId) {
+        return viewer(accountService.get(userId(callerId)));
     }
 
     @Override
-    public ViewerResponse setNickname(Principal principal, NicknameRequest request) {
-        return viewer(nicknameService.set(userId(principal), request.name()));
+    public ViewerResponse setNickname(@CurrentUserId String callerId, NicknameRequest request) {
+        return viewer(nicknameService.set(userId(callerId), request.name()));
     }
 
     @Override
-    public ViewerResponse setAvatar(Principal principal, AvatarRequest request) {
-        return viewer(avatarService.set(userId(principal), request.toAppearance()));
+    public ViewerResponse setAvatar(@CurrentUserId String callerId, AvatarRequest request) {
+        return viewer(avatarService.set(userId(callerId), request.toAppearance()));
     }
 
     /**
@@ -53,8 +53,8 @@ public class MeController implements MeApi {
      */
     @Override
     public ResponseEntity<Void> deleteMe(
-            Principal principal, HttpServletRequest request, HttpServletResponse response) {
-        accountService.delete(userId(principal));
+            @CurrentUserId String callerId, HttpServletRequest request, HttpServletResponse response) {
+        accountService.delete(userId(callerId));
         sessionLogout.logout(
                 request, response, SecurityContextHolder.getContext().getAuthentication());
         return ResponseEntity.noContent().build();
@@ -66,7 +66,7 @@ public class MeController implements MeApi {
                 user, user.avatarIfSet().map(avatarService::resolve).orElse(null));
     }
 
-    private static UserId userId(Principal principal) {
-        return new UserId(principal.getName());
+    private static UserId userId(String callerId) {
+        return new UserId(callerId);
     }
 }

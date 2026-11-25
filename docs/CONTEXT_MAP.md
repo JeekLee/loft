@@ -58,11 +58,12 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `<bc>-domain` | `shared-kernel` |
 | `<bc>-app` | `shared-kernel`, 자기 `-domain` |
 | `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `support:*`, 위 표가 허용한 BC 의 `-app` |
-| `<bc>-api` | `shared-kernel`, 자기 `-app`·`-domain`, 자기 `-infra`(`runtimeOnly`/`testRuntimeOnly` 만) |
-| `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:support:concurrency`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
+| `<bc>-api` | `shared-kernel`, `shared:support:security`, 자기 `-app`·`-domain`, 자기 `-infra`(`runtimeOnly`/`testRuntimeOnly` 만) |
+| `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:support:concurrency`, `shared:support:security`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `protocol` | 없음 |
 | `shared:setting:*` | `shared:kernel`, 다른 `shared:setting:*` |
 | `shared:support:*` | `shared:kernel`, `shared:setting:*` |
+| `shared:support:security` | `shared:kernel` (BC API / runnable callers only; ADR-0047) |
 | `shared:support:concurrency` | `shared:kernel`, `shared:setting:database` |
 | `shared:setting:storage` | `shared:kernel`, `shared:setting:database` |
 | `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `support:concurrency`, `shared:setting:storage`, `identity-app`, `social-app` |
@@ -332,3 +333,10 @@ ADR-0040 separates application `service` beans, `dto` data carriers (including D
 ## API layout
 
 [ADR-0045](adr/0045-api-layout.md) places each BC's OpenAPI interfaces in `api.api`, controllers and their helpers in `api.controller`, wire types in `api.request` / `api.response`, and configuration in `api.config`. Identity keeps `api.security` (including its security chain configuration), `api.session` and `api.dev`; studio keeps `api.e2e`. World has no API classes. These internal moves add no BC dependency edges; the composition root still accesses BC web entry points through their API modules.
+
+
+### Caller and authority surface (ADR-0047)
+
+BC API handlers use `@CurrentUserId String callerId` from `shared.support.security.annotation`; subject ids keep their own names. `UserPrincipal.getUserId()` is the identity id, never the provider subject. `*Ids` helpers accept Strings. Springdoc ignores CurrentUserId. Admin-only controllers use class-level `@RequireAuthority(Authority.ADMIN)`; mixed controllers guard only admin methods. The aspect requires both session ROLE_ADMIN and the identity AuthorityVerifier current stored role (KI-005). `/api/admin/**` remains authenticated in the chain.
+
+`:shared:support:security` may depend only on kernel/setting, and BC API modules plus runnable may consume it. Other technical shared-module restrictions remain unchanged. Generic security handlers and CSRF configuration live in support/security; identity retains OIDC/session/onboarding composition. See [ADR-0047](adr/0047-support-security-caller-and-authority-annotations.md).

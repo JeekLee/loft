@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.api.api;
 
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.studio.api.controller.AdminStudioController;
 import com.jeeklee.loft.studio.api.request.ReasonRequest;
 import com.jeeklee.loft.studio.api.response.AdminStudioApplicationResponse;
@@ -14,7 +15,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.security.Principal;
 import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -71,7 +71,8 @@ public interface AdminStudioApi {
             responseCode = "409",
             description = "STU-013: the application is not pending; STU-008: the applicant already has a studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ApproveResponse approveStudioApplication(@Parameter(hidden = true) Principal principal, @PathVariable String id);
+    ApproveResponse approveStudioApplication(
+            @Parameter(hidden = true) @CurrentUserId String callerId, @PathVariable String id);
 
     @PostMapping("/api/admin/studio-applications/{id}/reject")
     @RateLimited(key = "studio-admin", permits = 60, windowSeconds = 60)
@@ -101,7 +102,7 @@ public interface AdminStudioApi {
             description = "STU-013: the application is not pending",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<Void> rejectStudioApplication(
-            @Parameter(hidden = true) Principal principal,
+            @Parameter(hidden = true) @CurrentUserId String callerId,
             @PathVariable String id,
             @Valid @RequestBody ReasonRequest request);
 
@@ -148,7 +149,7 @@ public interface AdminStudioApi {
             description = "STU-013: a public studio, or one that has already ended",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<Void> revokeStudio(
-            @Parameter(hidden = true) Principal principal,
+            @Parameter(hidden = true) @CurrentUserId String callerId,
             @PathVariable String id,
             @Valid @RequestBody ReasonRequest request);
 }
