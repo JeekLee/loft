@@ -42,8 +42,10 @@ there are no Redis repositories or application Redis reads/writes yet. The healt
 
 With PostgreSQL/storage healthy, Redis up gives HTTP 200 at aggregate `/actuator/health`:
 `{"status":"UP","groups":["liveness","readiness","redis","storage"]}`.
-Redis down gives HTTP 503:
-`{"status":"DOWN","groups":["liveness","readiness","redis","storage"]}`.
+Redis down leaves the same HTTP 200 UP aggregate response: current JDBC sessions do not depend on Redis.
+`RedisHealthConfig` uses Boot’s HealthEndpointGroupsPostProcessor to exclude only the Redis contributor
+from primary-group membership, preserving all other health contributors and named groups. Revisit this
+exclusion at JWT cutover when authentication actually depends on Redis.
 Private `/actuator/health/redis` returns HTTP 200 `{"status":"UP"}` or HTTP 503
 `{"status":"DOWN"}`. Details/components stay hidden. Liveness contains only `livenessState` and
 continues HTTP 200 `{"status":"UP"}`; the standard readiness group contains only `readinessState`.
@@ -51,9 +53,9 @@ Use the private Redis group to observe the dependency; nginx does not expose gro
 
 The server Docker healthcheck targets liveness, so Redis failure never marks server liveness unhealthy or
 causes a restart loop. Docker restart policies also do not restart containers merely for unhealthy status.
-Deploy intentionally requires Redis healthy via depends_on and explicit waits. Existing smoke checks aggregate
-health and intentionally fails if Redis is unavailable, even though this intermediate release still authenticates
-with JDBC sessions. Rollback retains compose/env/Redis; old images ignore the new Redis variables.
+Deploy still requires Redis healthy via depends_on and explicit waits. Existing smoke checks aggregate
+health and does not report a functioning JDBC application down solely because Redis is unavailable.
+Rollback retains compose/env/Redis; old images ignore the new Redis variables.
 The same pull/up/Redis wait functions run for normal deploy and rollback.
 
 ## Consequences

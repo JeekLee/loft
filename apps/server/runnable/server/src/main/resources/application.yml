@@ -84,6 +84,7 @@ management:
       group:
         liveness:
           include: livenessState
+        # RedisHealthConfig excludes this unused dependency from the primary aggregate until JWT cutover.
         redis:
           include: redis
           show-details: never

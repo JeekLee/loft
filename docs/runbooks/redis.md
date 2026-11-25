@@ -16,7 +16,11 @@ E2E server harnesses explicitly set loopback/port 1/unused password while no aut
 they do not inherit production Redis endpoints. Hermetic environment filtering strips all LOFT_REDIS_*.
 
 Observe the private `/actuator/health/redis` group; UP is 200, DOWN is 503, status only.
-Aggregate health also returns 503 `{"status":"DOWN","groups":["liveness","readiness","redis","storage"]}` when Redis is down; deploy smoke deliberately rejects this.
+Until JWT cutover, Redis is excluded from primary aggregate membership by `RedisHealthConfig`.
+With other dependencies healthy, aggregate health remains HTTP 200
+`{"status":"UP","groups":["liveness","readiness","redis","storage"]}` even when Redis is down;
+application smoke does not report a false JDBC-session outage. Other dependency failures still affect aggregate health.
+Compose Redis healthchecks and explicit deploy/rollback Redis waits remain required.
 Liveness remains 200 UP and is the container healthcheck. Readiness state remains independent.
 Do not change container liveness to the aggregate endpoint.
 
