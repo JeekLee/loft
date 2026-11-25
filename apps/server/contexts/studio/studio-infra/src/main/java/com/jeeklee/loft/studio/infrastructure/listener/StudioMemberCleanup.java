@@ -24,7 +24,7 @@ public class StudioMemberCleanup {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void deleted(UserDeletedEvent event) {
-        var member = new MemberId(event.userId().value());
+        var member = new MemberId(event.userIdValue());
         studioRegularsService.deleteMember(member);
         studioBanService.deleteMember(member);
     }

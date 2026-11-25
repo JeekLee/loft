@@ -36,12 +36,14 @@ class StudioDirectoryAdapterTest {
                 7,
                 Instant.EPOCH);
 
-        StudioInfo redesigned = StudioDirectoryAdapter.entry(
-                        view.withDesign(com.jeeklee.loft.studio.domain.model.studio.StudioDesign.LIVE))
+        StudioInfo redesigned = StudioDirectoryAdapter.entry(com.jeeklee.loft.studio.application.dto.StudioData.of(
+                        view.withDesign(com.jeeklee.loft.studio.domain.model.studio.StudioDesign.LIVE)))
                 .info();
         assertThat(redesigned.design()).isEqualTo("live");
-        assertThat(redesigned).isNotEqualTo(StudioDirectoryAdapter.entry(view).info());
-        StudioEntry entry = StudioDirectoryAdapter.entry(view);
+        assertThat(redesigned)
+                .isNotEqualTo(StudioDirectoryAdapter.entry(com.jeeklee.loft.studio.application.dto.StudioData.of(view))
+                        .info());
+        StudioEntry entry = StudioDirectoryAdapter.entry(com.jeeklee.loft.studio.application.dto.StudioData.of(view));
 
         assertThat(entry.lockVersion()).isEqualTo(7);
         assertThat(entry.info())
@@ -69,7 +71,8 @@ class StudioDirectoryAdapterTest {
                 0,
                 Instant.EPOCH);
 
-        StudioInfo info = StudioDirectoryAdapter.entry(view).info();
+        StudioInfo info = StudioDirectoryAdapter.entry(com.jeeklee.loft.studio.application.dto.StudioData.of(view))
+                .info();
 
         assertThat(info.owner()).isNull();
         assertThat(info.floor()).isEqualTo(new FloorId("1"));

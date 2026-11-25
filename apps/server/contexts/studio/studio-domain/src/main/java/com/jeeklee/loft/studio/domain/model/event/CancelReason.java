@@ -5,5 +5,9 @@ public enum CancelReason {
     ADMIN,
     TAKEDOWN,
     STUDIO_CLOSED,
-    OWNER_DELETED
+    OWNER_DELETED;
+
+    public static CancelReason of(String value) {
+        return com.jeeklee.loft.shared.enums.EnumValues.of(CancelReason.class, value);
+    }
 }

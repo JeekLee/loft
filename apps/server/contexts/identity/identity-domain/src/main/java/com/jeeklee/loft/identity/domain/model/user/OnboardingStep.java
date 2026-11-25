@@ -7,5 +7,9 @@ public enum OnboardingStep {
     /** Nickname set, no avatar yet (second step). */
     AVATAR,
     /** Nickname and avatar set: the user may enter the building ({@code /ws}) and use the whole API. */
-    COMPLETE
+    COMPLETE;
+
+    public static OnboardingStep of(String value) {
+        return com.jeeklee.loft.shared.enums.EnumValues.of(OnboardingStep.class, value);
+    }
 }

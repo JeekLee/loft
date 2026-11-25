@@ -22,6 +22,34 @@ import org.springframework.transaction.annotation.*;
 @Service
 @RequiredArgsConstructor
 public class StudioAnnouncementService {
+    public static Input input(
+            @Nullable String title,
+            @Nullable String body,
+            @Nullable String start,
+            @Nullable String end,
+            boolean pinned) {
+        if (title == null || body == null) throw ExceptionCreator.create(StudioErrorCode.INVALID_ANNOUNCEMENT_TEXT);
+        if (start == null) throw ExceptionCreator.create(StudioErrorCode.INVALID_ANNOUNCEMENT_PERIOD);
+        try {
+            return new Input(title, body, LocalDate.parse(start), end == null ? null : LocalDate.parse(end), pinned);
+        } catch (DateTimeException e) {
+            throw ExceptionCreator.create(StudioErrorCode.INVALID_ANNOUNCEMENT_PERIOD, e);
+        }
+    }
+
+    public static long version(@Nullable Long version) {
+        if (version == null) throw ExceptionCreator.create(StudioErrorCode.ANNOUNCEMENT_VERSION);
+        return version;
+    }
+
+    public static UUID id(String id) {
+        try {
+            return UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            throw ExceptionCreator.create(StudioErrorCode.ANNOUNCEMENT_NOT_FOUND, e);
+        }
+    }
+
     private final StudioRepository studioRepository;
     private final StudioAnnouncementRepository studioAnnouncementRepository;
     private final StudioMembers studioMembers;

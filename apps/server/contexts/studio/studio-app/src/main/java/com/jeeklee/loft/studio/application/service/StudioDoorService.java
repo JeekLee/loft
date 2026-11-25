@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.studio.application.dto.*;
 import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.application.port.DoorPhotoStore;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
@@ -20,6 +21,45 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class StudioDoorService {
+    public static final int MAX_PHOTO_BYTES = com.jeeklee.loft.studio.domain.model.studio.DoorPhoto.MAX_BYTES;
+    public static final int PHOTO_SIZE = com.jeeklee.loft.studio.domain.model.studio.DoorPhoto.SIZE;
+
+    public static RuntimeException photoTooLarge() {
+        return com.jeeklee.loft.shared.exception.ExceptionCreator.create(
+                com.jeeklee.loft.studio.domain.exception.StudioErrorCode.DOOR_PHOTO_TOO_LARGE);
+    }
+
+    public StudioData changePlate(String owner, @Nullable String color) {
+        DoorPlateColor parsed;
+        try {
+            parsed = color == null ? null : DoorPlateColor.of(color);
+        } catch (IllegalArgumentException e) {
+            throw com.jeeklee.loft.shared.exception.ExceptionCreator.create(
+                    com.jeeklee.loft.shared.exception.CommonErrorCode.INVALID_REQUEST, e);
+        }
+        return StudioData.of(plate(StudioIds.member(owner), parsed));
+    }
+
+    public StudioData changeIntro(String owner, String intro) {
+        return StudioData.of(intro(StudioIds.member(owner), intro));
+    }
+
+    public long putPhoto(String owner, byte[] raw) {
+        return put(StudioIds.member(owner), raw);
+    }
+
+    public void removePhoto(String owner) {
+        remove(StudioIds.member(owner));
+    }
+
+    public void removePhotoAsAdmin(String id) {
+        removeAsAdmin(StudioIds.studio(id));
+    }
+
+    public byte[] readPhoto(String id, long version) {
+        return read(StudioIds.studio(id), version);
+    }
+
     private final StudioRepository studioRepository;
     private final DoorPhotoStore doorPhotoStore;
     private final DoorPhotoValidator doorPhotoValidator;

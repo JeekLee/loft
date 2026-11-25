@@ -7,4 +7,8 @@ import com.jeeklee.loft.identity.domain.model.user.UserId;
  * sockets). Published inside the deleting transaction: listeners that must only act on a committed delete use
  * {@code @TransactionalEventListener}.
  */
-public record UserDeletedEvent(UserId userId) {}
+public record UserDeletedEvent(UserId userId) {
+    public String userIdValue() {
+        return userId.value();
+    }
+}

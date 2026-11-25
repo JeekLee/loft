@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.studio.application.dto.*;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
 import com.jeeklee.loft.studio.application.repository.StudioRegularsRepository;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
@@ -20,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class StudioRegularsService {
+    public static final int MAX_REGULARS = com.jeeklee.loft.studio.domain.model.regulars.StudioRegulars.MAX;
+
     private final StudioRegularsRepository studioRegularsRepository;
     private final StudioQueries studioQueries;
     private final StudioMembers studioMembers;

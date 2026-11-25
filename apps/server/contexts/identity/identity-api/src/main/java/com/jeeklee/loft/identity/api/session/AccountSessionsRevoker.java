@@ -25,7 +25,7 @@ public class AccountSessionsRevoker {
     public void revoke(UserDeletedEvent event) {
         try {
             var ids = findByIndexNameSessionRepository
-                    .findByPrincipalName(event.userId().value())
+                    .findByPrincipalName(event.userIdValue())
                     .keySet();
             ids.forEach(findByIndexNameSessionRepository::deleteById);
             log.info("Account deleted, {} session(s) revoked", ids.size());

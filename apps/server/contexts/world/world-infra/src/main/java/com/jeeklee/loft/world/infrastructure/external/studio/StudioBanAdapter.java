@@ -1,8 +1,6 @@
 package com.jeeklee.loft.world.infrastructure.external.studio;
 
-import com.jeeklee.loft.studio.application.service.StudioBanService;
-import com.jeeklee.loft.studio.domain.model.common.MemberId;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.application.service.StudioBanPresentationService;
 import com.jeeklee.loft.world.application.port.StudioBans;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.time.Instant;
@@ -14,7 +12,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class StudioBanAdapter implements StudioBans, AutoCloseable {
     private static final System.Logger LOG = System.getLogger(StudioBanAdapter.class.getName());
-    private final StudioBanService studioBanService;
+    private final StudioBanPresentationService studioBanPresentationService;
     private final ExecutorService executor = new ThreadPoolExecutor(
             2,
             2,
@@ -31,8 +29,7 @@ public class StudioBanAdapter implements StudioBans, AutoCloseable {
     public CompletionStage<Instant> ban(String studioId, ParticipantId target, int minutes) {
         try {
             return CompletableFuture.supplyAsync(
-                            () -> studioBanService.ban(new StudioId(studioId), new MemberId(target.value()), minutes),
-                            executor)
+                            () -> studioBanPresentationService.banMember(studioId, target.value(), minutes), executor)
                     .whenComplete((until, failure) -> {
                         if (failure != null) logFailure(studioId, target, failure);
                     });

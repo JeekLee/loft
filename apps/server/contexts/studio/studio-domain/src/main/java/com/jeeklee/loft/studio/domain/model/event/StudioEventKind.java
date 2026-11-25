@@ -4,5 +4,9 @@ public enum StudioEventKind {
     PERFORMANCE,
     LISTENING,
     JAM,
-    MEETUP
+    MEETUP;
+
+    public static StudioEventKind of(String value) {
+        return com.jeeklee.loft.shared.enums.EnumValues.of(StudioEventKind.class, value);
+    }
 }

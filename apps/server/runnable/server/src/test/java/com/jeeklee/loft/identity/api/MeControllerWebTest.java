@@ -98,6 +98,19 @@ class MeControllerWebTest {
     }
 
     @Test
+    void malformedStoredPrincipalKeepsThe401Envelope() throws Exception {
+        mvc.perform(
+                        get("/api/me")
+                                .with(org.springframework.security.test.web.servlet.request
+                                        .SecurityMockMvcRequestPostProcessors.user("not-a-uuid")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content()
+                        .json(
+                                "{\"code\":\"COM-401\",\"message\":\"Authentication required\",\"timestamp\":\"2026-01-01T00:00:00Z\"}",
+                                true));
+    }
+
+    @Test
     void getMeBeforeOnboardingHasNoNickname() throws Exception {
         MockHttpSession session = devLogin("new@example.com", null);
         User user = users.findByGoogleSubject("dev:new@example.com").orElseThrow();

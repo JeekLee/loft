@@ -8,5 +8,9 @@ public enum DoorPlateColor {
     SKY,
     ORANGE,
     LEAF,
-    BONE
+    BONE;
+
+    public static DoorPlateColor of(String value) {
+        return com.jeeklee.loft.shared.enums.EnumValues.of(DoorPlateColor.class, value, Enum::name, true);
+    }
 }

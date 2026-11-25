@@ -7,7 +7,6 @@ import com.jeeklee.loft.studio.application.event.StudioLockChanged;
 import com.jeeklee.loft.studio.application.event.StudioRenamed;
 import com.jeeklee.loft.studio.application.event.StudioReturned;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
@@ -73,50 +72,47 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onAllocated(StudioAllocated event) {
-        refresh(event.studioId());
+        refresh(event.studioIdValue());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onAnnouncementsChanged(com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged event) {
-        refresh(event.studioId());
+        refresh(event.studioIdValue());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onDesignChanged(com.jeeklee.loft.studio.application.event.StudioDesignChanged event) {
-        refresh(event.studioId());
+        refresh(event.studioIdValue());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onDoorChanged(StudioDoorChanged event) {
-        refresh(event.studioId());
+        refresh(event.studioIdValue());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRenamed(StudioRenamed event) {
-        refresh(event.studioId());
+        refresh(event.studioIdValue());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onLockChanged(StudioLockChanged event) {
-        refresh(event.studioId());
+        refresh(event.studioIdValue());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRevoked(StudioRevoked event) {
-        run("revoked", () -> studioFeed.closed(event.studioId().value()));
+        run("revoked", () -> studioFeed.closed(event.studioIdValue()));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onReturned(StudioReturned event) {
-        run("returned", () -> studioFeed.closed(event.studioId().value()));
+        run("returned", () -> studioFeed.closed(event.studioIdValue()));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onFloorAdded(FloorAdded event) {
-        run(
-                "floor added",
-                () -> studioFeed.floorAdded(
-                        new FloorId(String.valueOf(event.floor().value()))));
+        run("floor added", () -> studioFeed.floorAdded(new FloorId(String.valueOf(event.floorValue()))));
     }
 
     /** Queues a re-read of the whole directory behind the changes already queued (the periodic reconcile). */
@@ -132,8 +128,7 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
         }
     }
 
-    private void refresh(StudioId studioId) {
-        String id = studioId.value();
+    private void refresh(String id) {
         sync(() -> reread(id, 0));
     }
 

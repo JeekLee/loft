@@ -43,7 +43,7 @@ class LoftOidcUserServiceTest {
         User stored = users.findByGoogleSubject("sub-1").orElseThrow();
         assertThat(principal).isInstanceOf(LoftOidcUser.class);
         assertThat(principal.getName()).isEqualTo(stored.id().value());
-        assertThat(((LoftOidcUser) principal).userId()).isEqualTo(stored.id());
+        assertThat(((LoftOidcUser) principal).userId()).isEqualTo(stored.id().value());
         assertThat(stored.email()).isEqualTo("Luna@Example.com");
         assertThat(stored.role()).isEqualTo(Role.USER);
         assertThat(authorities(principal)).containsExactly("ROLE_USER");
@@ -91,7 +91,7 @@ class LoftOidcUserServiceTest {
         };
         LoftOidcUserService service = new LoftOidcUserService(
                 request -> new DefaultOidcUser(List.of(), request.getIdToken()),
-                conflicting,
+                new com.jeeklee.loft.identity.application.service.GoogleLoginPresentationService(conflicting),
                 new AdminBootstrapProperties(null));
 
         assertThatThrownBy(() -> service.loadUser(request("sub-1", "a@example.com", true)))
@@ -105,7 +105,8 @@ class LoftOidcUserServiceTest {
             @Nullable String bootstrapEmail, String subject, @Nullable String email, boolean emailVerified) {
         LoftOidcUserService service = new LoftOidcUserService(
                 request -> new DefaultOidcUser(List.of(), request.getIdToken()),
-                IdentityFixtures.googleLogins(users),
+                new com.jeeklee.loft.identity.application.service.GoogleLoginPresentationService(
+                        IdentityFixtures.googleLogins(users)),
                 new AdminBootstrapProperties(bootstrapEmail));
         return service.loadUser(request(subject, email, emailVerified));
     }

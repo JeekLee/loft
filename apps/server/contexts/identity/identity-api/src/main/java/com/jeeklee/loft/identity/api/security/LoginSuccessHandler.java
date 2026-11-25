@@ -1,8 +1,7 @@
 package com.jeeklee.loft.identity.api.security;
 
-import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.model.user.User;
-import com.jeeklee.loft.identity.domain.model.user.UserId;
+import com.jeeklee.loft.identity.application.dto.UserData;
+import com.jeeklee.loft.identity.application.service.AccountPresentationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -24,12 +23,12 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
     static final String ONBOARDING = "/onboarding";
     static final String HOME = "/";
 
-    private final UserRepository users;
+    private final AccountPresentationService accountPresentationService;
     private final Duration sessionTimeout;
     private final RedirectStrategy redirects = new DefaultRedirectStrategy();
 
-    public LoginSuccessHandler(UserRepository users, Duration sessionTimeout) {
-        this.users = users;
+    public LoginSuccessHandler(AccountPresentationService accountPresentationService, Duration sessionTimeout) {
+        this.accountPresentationService = accountPresentationService;
         this.sessionTimeout = sessionTimeout;
     }
 
@@ -37,8 +36,9 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
     public void onAuthenticationSuccess(
             HttpServletRequest request, HttpServletResponse response, Authentication authentication)
             throws IOException {
-        boolean onboarded = users.findById(new UserId(authentication.getName()))
-                .map(User::onboarded)
+        boolean onboarded = accountPresentationService
+                .findUser(authentication.getName())
+                .map(UserData::onboarded)
                 .orElse(false);
         HttpSession session = request.getSession(false);
         if (session != null) {

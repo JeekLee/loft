@@ -75,7 +75,8 @@ class DevLoginProfileIT {
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(60))
                 .build();
-        LoftOidcUser principal = LoftOidcUser.of(user, idToken, null);
+        LoftOidcUser principal =
+                LoftOidcUser.of(com.jeeklee.loft.identity.application.dto.UserData.of(user), idToken, null);
 
         mvc.perform(post("/api/dev/login")
                         .with(authentication(

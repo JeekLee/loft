@@ -16,6 +16,17 @@ import org.springframework.context.annotation.Bean;
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class IdentityTestConfig {
+    @Bean
+    com.jeeklee.loft.identity.application.service.AccountPresentationService accountPresentationService(
+            AccountService service) {
+        return new com.jeeklee.loft.identity.application.service.AccountPresentationService(service);
+    }
+
+    @Bean
+    com.jeeklee.loft.identity.application.service.GoogleLoginPresentationService googleLoginPresentationService(
+            GoogleLoginService service) {
+        return new com.jeeklee.loft.identity.application.service.GoogleLoginPresentationService(service);
+    }
 
     @Bean
     InMemoryUserRepository inMemoryUserRepository() {

@@ -7,4 +7,20 @@ import com.jeeklee.loft.studio.domain.model.common.StudioName;
 
 /** A studio decision; notification storage consumes BEFORE_COMMIT, external side effects AFTER_COMMIT. */
 public record StudioApplicationRejected(
-        ApplicationId applicationId, MemberId applicantId, StudioName name, Reason reason) {}
+        ApplicationId applicationId, MemberId applicantId, StudioName name, Reason reason) {
+    public String applicantIdValue() {
+        return applicantId.value();
+    }
+
+    public String nameValue() {
+        return name.value();
+    }
+
+    public String applicationIdValue() {
+        return applicationId.value();
+    }
+
+    public String reasonValue() {
+        return reason.value();
+    }
+}

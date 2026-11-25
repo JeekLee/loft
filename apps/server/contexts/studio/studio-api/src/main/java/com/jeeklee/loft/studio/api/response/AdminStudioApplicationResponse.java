@@ -1,7 +1,7 @@
 package com.jeeklee.loft.studio.api.response;
 
-import com.jeeklee.loft.studio.application.service.StudioAdminQueries.PendingApplication;
-import com.jeeklee.loft.studio.domain.model.application.StudioApplication;
+import com.jeeklee.loft.studio.application.dto.PendingApplicationData;
+import com.jeeklee.loft.studio.application.dto.StudioApplicationData;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
@@ -16,13 +16,13 @@ public record AdminStudioApplicationResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String intro,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant submittedAt) {
 
-    public static AdminStudioApplicationResponse of(PendingApplication pending) {
-        StudioApplication application = pending.application();
+    public static AdminStudioApplicationResponse of(PendingApplicationData pending) {
+        StudioApplicationData application = pending.application();
         return new AdminStudioApplicationResponse(
-                application.id().value(),
+                application.id(),
                 StudioUserRefResponse.of(application.applicant(), pending.applicant()),
-                application.name().value(),
-                application.intro().value(),
+                application.name(),
+                application.intro(),
                 application.submittedAt());
     }
 }

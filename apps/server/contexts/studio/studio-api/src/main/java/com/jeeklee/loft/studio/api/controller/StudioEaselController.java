@@ -10,27 +10,25 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class StudioEaselController implements StudioEaselApi {
-    private final StudioEaselQueries studioEaselQueries;
+    private final StudioEaselPresentationService studioEaselPresentationService;
     private final Clock clock;
 
     @Override
     public StudioEasel studioEasel(String studioId) {
-        var result = studioEaselQueries.get(StudioIds.studio(studioId));
+        var result = studioEaselPresentationService.getEasel(studioId);
         var studio = result.active().studio();
         var owner = Objects.requireNonNull(result.active().owner());
-        var content = result.announcements();
+
         return new StudioEasel(
                 studioId,
-                studio.name().value(),
-                studio.location().floor().value(),
-                studio.location().slot().value(),
-                studio.doorIntro().value().isEmpty() ? null : studio.doorIntro().value(),
-                new EaselOwner(Objects.requireNonNull(studio.ownerId()).value(), owner.name(), owner.tag()),
+                studio.name(),
+                studio.floor(),
+                studio.slot(),
+                studio.doorIntro().isEmpty() ? null : studio.doorIntro(),
+                new EaselOwner(Objects.requireNonNull(studio.ownerId()), owner.name(), owner.tag()),
                 studio.doorPhotoVersion(),
-                content.items().stream()
-                        .map(a -> StudioAnnouncementController.item(a, clock))
-                        .toList(),
-                content.nextChangeAt(),
+                result.items().stream().map(StudioAnnouncementController::item).toList(),
+                result.nextChangeAt(),
                 clock.instant());
     }
 }

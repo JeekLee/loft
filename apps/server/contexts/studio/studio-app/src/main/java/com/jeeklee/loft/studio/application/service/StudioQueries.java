@@ -1,5 +1,6 @@
 package com.jeeklee.loft.studio.application.service;
 
+import com.jeeklee.loft.studio.application.dto.*;
 import com.jeeklee.loft.studio.application.dto.MyStudio;
 import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.application.repository.StudioApplicationRepository;

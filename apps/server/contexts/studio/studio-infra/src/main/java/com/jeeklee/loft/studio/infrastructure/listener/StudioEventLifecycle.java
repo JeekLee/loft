@@ -25,6 +25,6 @@ class StudioEventLifecycle {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void deleted(UserDeletedEvent event) {
-        studioEventService.deleteOwner(UUID.fromString(event.userId().value()));
+        studioEventService.deleteOwner(UUID.fromString(event.userIdValue()));
     }
 }

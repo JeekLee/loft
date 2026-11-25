@@ -48,8 +48,17 @@ import java.util.stream.Collectors;
  */
 public final class ArchitectureRules {
 
-    static final List<String> API_DOMAIN_FREE_CONTEXTS =
-            List.of("social", "notification", "moderation", "bulletin", "playback", "track", "voice", "world");
+    static final List<String> API_DOMAIN_FREE_CONTEXTS = List.of(
+            "identity",
+            "studio",
+            "social",
+            "notification",
+            "moderation",
+            "bulletin",
+            "playback",
+            "track",
+            "voice",
+            "world");
 
     static ArchRule apiDoesNotDependOnDomain(String root) {
         String[] packages = API_DOMAIN_FREE_CONTEXTS.stream()

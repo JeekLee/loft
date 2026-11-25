@@ -4,5 +4,9 @@ public enum StudioEventState {
     SCHEDULED,
     LIVE,
     ENDED,
-    CANCELLED
+    CANCELLED;
+
+    public static StudioEventState of(String value) {
+        return com.jeeklee.loft.shared.enums.EnumValues.of(StudioEventState.class, value);
+    }
 }

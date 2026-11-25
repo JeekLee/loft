@@ -1,6 +1,10 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    // Real domain fixtures in connector tests only (ADR-0049).
+    testImplementation(project(":studio:studio-domain"))
+    // Real domain fixtures in connector tests only (ADR-0049).
+    testImplementation(project(":identity:identity-domain"))
     implementation(project(":shared:kernel"))
     implementation(project(":world:world-app"))
     implementation(project(":world:world-domain"))

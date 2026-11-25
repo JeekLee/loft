@@ -1,5 +1,6 @@
 package com.jeeklee.loft.identity.application.service;
 
+import com.jeeklee.loft.identity.application.dto.UserData;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
@@ -15,6 +16,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class AccountService {
+
+    public java.util.Optional<UserData> find(String rawId) {
+        UserId id;
+        try {
+            id = new UserId(rawId);
+        } catch (IllegalArgumentException e) {
+            return java.util.Optional.empty();
+        }
+        return userRepository.findById(id).map(UserData::of);
+    }
+
+    public java.util.Optional<UserData> findUser(String rawId) {
+        return userRepository.findById(new UserId(rawId)).map(UserData::of);
+    }
+
+    public static RuntimeException onboardingRequired() {
+        return ExceptionCreator.create(IdentityErrorCode.ONBOARDING_REQUIRED);
+    }
 
     private final UserRepository userRepository;
     private final ApplicationEventPublisher applicationEventPublisher;

@@ -18,39 +18,30 @@ class StudioNotificationSource {
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void approved(StudioApplicationApproved e) {
         notificationWriter.create(
-                UUID.fromString(e.applicantId().value()),
+                UUID.fromString(e.applicantIdValue()),
                 NotificationKind.STUDIO_APPROVED,
                 null,
-                new NotificationPayload.Studio(
-                        e.name().value(),
-                        e.location().floor().value(),
-                        e.location().slot().value(),
-                        null),
-                "studio-decision:application:" + e.applicationId().value() + ":approved");
+                new NotificationPayload.Studio(e.nameValue(), e.floorValue(), e.slotValue(), null),
+                "studio-decision:application:" + e.applicationIdValue() + ":approved");
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void rejected(StudioApplicationRejected e) {
         notificationWriter.create(
-                UUID.fromString(e.applicantId().value()),
+                UUID.fromString(e.applicantIdValue()),
                 NotificationKind.STUDIO_REJECTED,
                 null,
-                new NotificationPayload.Studio(
-                        e.name().value(), null, null, e.reason().value()),
-                "studio-decision:application:" + e.applicationId().value() + ":rejected");
+                new NotificationPayload.Studio(e.nameValue(), null, null, e.reasonValue()),
+                "studio-decision:application:" + e.applicationIdValue() + ":rejected");
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void revoked(StudioRevoked e) {
         notificationWriter.create(
-                UUID.fromString(e.ownerId().value()),
+                UUID.fromString(e.ownerIdValue()),
                 NotificationKind.STUDIO_REVOKED,
                 null,
-                new NotificationPayload.Studio(
-                        e.name().value(),
-                        e.location().floor().value(),
-                        e.location().slot().value(),
-                        e.reason().value()),
-                "studio-decision:allocation:" + e.studioId().value() + ":revoked");
+                new NotificationPayload.Studio(e.nameValue(), e.floorValue(), e.slotValue(), e.reasonValue()),
+                "studio-decision:allocation:" + e.studioIdValue() + ":revoked");
     }
 }

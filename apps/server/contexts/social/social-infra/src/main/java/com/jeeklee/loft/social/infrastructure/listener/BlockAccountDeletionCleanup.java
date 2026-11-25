@@ -24,7 +24,7 @@ class BlockAccountDeletionCleanup {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {
         try {
-            int removed = blockService.forget(UserId.of(event.userId().value()));
+            int removed = blockService.forget(UserId.of(event.userIdValue()));
             log.info("Account deleted, {} block(s) involving it removed", removed);
         } catch (RuntimeException e) {
             // The delete has committed and the client got its answer. Leftover rows only name an id nobody uses again;

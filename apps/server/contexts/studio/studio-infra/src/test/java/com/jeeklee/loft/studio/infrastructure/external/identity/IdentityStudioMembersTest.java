@@ -34,7 +34,8 @@ class IdentityStudioMembersTest {
     private static final String GONE = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a04";
 
     private final FakeUsers users = new FakeUsers();
-    private final IdentityStudioMembers members = new IdentityStudioMembers(users);
+    private final IdentityStudioMembers members =
+            new IdentityStudioMembers(new com.jeeklee.loft.identity.application.service.UserQueries(users));
 
     @Test
     void returnsTheCurrentNicknameOfEveryExistingMemberInOneBatchedRead() {

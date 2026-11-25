@@ -14,6 +14,6 @@ class NotificationAccountDeletionCleanup {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void deleted(UserDeletedEvent event) {
-        notificationAccountDeletion.delete(UUID.fromString(event.userId().value()));
+        notificationAccountDeletion.delete(UUID.fromString(event.userIdValue()));
     }
 }

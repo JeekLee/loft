@@ -1,6 +1,6 @@
 package com.jeeklee.loft.identity.api.response;
 
-import com.jeeklee.loft.identity.domain.model.user.Nickname;
+import com.jeeklee.loft.identity.application.dto.UserData.NicknameData;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** A nickname as the web shows it ({@code Viewer.nickname}). */
@@ -19,7 +19,7 @@ public record NicknameResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "name#tag", example = "루나#0427")
         String display) {
 
-    public static NicknameResponse of(Nickname nickname) {
-        return new NicknameResponse(nickname.name().value(), nickname.tag().value(), nickname.display());
+    public static NicknameResponse of(NicknameData nickname) {
+        return new NicknameResponse(nickname.name(), nickname.tag(), nickname.display());
     }
 }

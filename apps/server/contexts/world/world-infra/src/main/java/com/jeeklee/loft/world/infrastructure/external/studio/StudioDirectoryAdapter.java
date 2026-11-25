@@ -1,11 +1,9 @@
 package com.jeeklee.loft.world.infrastructure.external.studio;
 
 import com.jeeklee.loft.studio.application.dto.PasswordCheck;
-import com.jeeklee.loft.studio.application.dto.StudioView;
+import com.jeeklee.loft.studio.application.dto.StudioData;
 import com.jeeklee.loft.studio.application.service.StudioAccessService;
-import com.jeeklee.loft.studio.application.service.StudioQueries;
-import com.jeeklee.loft.studio.domain.model.common.MemberId;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
+import com.jeeklee.loft.studio.application.service.StudioQueryPresentationService;
 import com.jeeklee.loft.world.application.dto.EntryGrant;
 import com.jeeklee.loft.world.application.port.OwnStudios;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
@@ -29,66 +27,57 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords, OwnStudios {
 
-    private final StudioQueries studioQueries;
+    private final StudioQueryPresentationService studioQueryPresentationService;
     private final StudioAccessService studioAccessService;
 
     @Override
     public Loaded load() {
         return new Loaded(
-                studioQueries.directory().stream()
+                studioQueryPresentationService.directoryData().stream()
                         .map(StudioDirectoryAdapter::entry)
                         .toList(),
-                studioQueries.floors().stream()
-                        .map(floor -> new FloorId(String.valueOf(floor.value())))
+                studioQueryPresentationService.floorNumbers().stream()
+                        .map(floor -> new FloorId(String.valueOf(floor)))
                         .toList());
     }
 
     @Override
     public Optional<StudioEntry> find(String studioId) {
-        return studioQueries.directory().stream()
-                .filter(view -> view.studioId().value().equals(studioId))
+        return studioQueryPresentationService.directoryData().stream()
+                .filter(view -> view.studioId().equals(studioId))
                 .findFirst()
                 .map(StudioDirectoryAdapter::entry);
     }
 
     @Override
     public Optional<String> allocatedTo(ParticipantId owner) {
-        return studioQueries
-                .ownedActive(new MemberId(owner.value()))
-                .filter(view -> view.kind() == com.jeeklee.loft.studio.domain.model.studio.StudioKind.ALLOCATED)
-                .map(view -> view.studioId().value());
+        return studioQueryPresentationService
+                .ownedActiveData(owner.value())
+                .filter(view -> "ALLOCATED".equals(view.kind()))
+                .map(view -> view.studioId());
     }
 
     @Override
     public EntryGrant check(String studioId, ParticipantId participant, String password) {
-        StudioId id;
-        try {
-            id = new StudioId(studioId);
-        } catch (IllegalArgumentException e) {
-            return EntryGrant.NONE; // no such studio: the actor answers STU-005
-        }
-        return grant(studioAccessService.admit(id, new MemberId(participant.value()), password));
+        return grant(studioAccessService.admitMember(studioId, participant.value(), password));
     }
 
     /** A studio as the world shows it; a public studio's door is on the hall (floor 1). */
-    static StudioEntry entry(StudioView view) {
-        MemberId owner = view.ownerId();
+    static StudioEntry entry(StudioData view) {
+        String owner = view.ownerId();
         return new StudioEntry(
                 new StudioInfo(
-                        view.studioId().value(),
-                        view.name().value(),
+                        view.studioId(),
+                        view.name(),
                         owner(owner),
                         view.locked(),
-                        new FloorId(String.valueOf(view.location().floor().value())),
-                        view.location().slot().value(),
-                        switch (view.kind()) {
-                            case PUBLIC -> StudioKind.PUBLIC;
-                            case ALLOCATED -> StudioKind.ALLOCATED;
-                        },
-                        view.plateColor() == null ? "" : view.plateColor().name(),
-                        view.doorIntro().value(),
+                        new FloorId(String.valueOf(view.floor())),
+                        view.slot(),
+                        "PUBLIC".equals(view.kind()) ? StudioKind.PUBLIC : StudioKind.ALLOCATED,
+                        view.plateColor() == null ? "" : view.plateColor(),
+                        view.doorIntro(),
                         view.doorPhotoVersion(),
-                        view.design().id(),
+                        view.design(),
                         view.announcementsRevision()),
                 view.lockVersion());
     }
@@ -107,7 +96,7 @@ public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords,
         };
     }
 
-    private static @Nullable ParticipantId owner(@Nullable MemberId owner) {
-        return owner == null ? null : new ParticipantId(owner.value());
+    private static @Nullable ParticipantId owner(@Nullable String owner) {
+        return owner == null ? null : new ParticipantId(owner);
     }
 }

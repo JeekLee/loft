@@ -64,8 +64,16 @@ class ArchitectureRulesSelfTest {
     void apiDomainBanRejectsDomainImport() {
         var rule = ArchitectureRules.apiDoesNotDependOnDomain("com.jeeklee.archfixture.apidomain");
         for (var type : java.util.List.of(
+                com.jeeklee.archfixture.apidomain.bulletin.api.ApiUsesDomain.class,
+                com.jeeklee.archfixture.apidomain.identity.api.BadApi.class,
+                com.jeeklee.archfixture.apidomain.moderation.api.ApiUsesDomain.class,
+                com.jeeklee.archfixture.apidomain.notification.api.ApiUsesDomain.class,
+                com.jeeklee.archfixture.apidomain.playback.api.ApiUsesDomain.class,
                 com.jeeklee.archfixture.apidomain.social.api.ApiUsesDomain.class,
-                com.jeeklee.archfixture.apidomain.playback.api.ApiUsesDomain.class)) {
+                com.jeeklee.archfixture.apidomain.studio.api.ApiUsesDomain.class,
+                com.jeeklee.archfixture.apidomain.track.api.ApiUsesDomain.class,
+                com.jeeklee.archfixture.apidomain.voice.api.ApiUsesDomain.class,
+                com.jeeklee.archfixture.apidomain.world.api.ApiUsesDomain.class)) {
             var fixture = new ClassFileImporter().importClasses(type);
             var result = rule.evaluate(fixture);
             assertThat(result.hasViolation()).as(type.getName()).isTrue();

@@ -7,4 +7,28 @@ import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 
 /** A studio decision; notification storage consumes BEFORE_COMMIT, external side effects AFTER_COMMIT. */
-public record StudioRevoked(StudioId studioId, MemberId ownerId, FloorSlot location, StudioName name, Reason reason) {}
+public record StudioRevoked(StudioId studioId, MemberId ownerId, FloorSlot location, StudioName name, Reason reason) {
+    public String studioIdValue() {
+        return studioId.value();
+    }
+
+    public String ownerIdValue() {
+        return ownerId.value();
+    }
+
+    public String nameValue() {
+        return name.value();
+    }
+
+    public int floorValue() {
+        return location.floor().value();
+    }
+
+    public int slotValue() {
+        return location.slot().value();
+    }
+
+    public String reasonValue() {
+        return reason.value();
+    }
+}

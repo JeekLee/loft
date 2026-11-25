@@ -30,7 +30,8 @@ class IdentityPlaybackMembersTest {
     private static final String NEW = "00000000-0000-7000-8000-000000000003";
 
     private final Users users = new Users();
-    private final IdentityPlaybackMembers members = new IdentityPlaybackMembers(users);
+    private final IdentityPlaybackMembers members =
+            new IdentityPlaybackMembers(new com.jeeklee.loft.identity.application.service.UserQueries(users));
 
     @Test
     void theNameIsTheNicknamesNameWithoutTheTag() {

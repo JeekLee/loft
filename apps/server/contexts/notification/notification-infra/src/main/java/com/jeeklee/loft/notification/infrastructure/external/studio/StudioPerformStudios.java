@@ -1,9 +1,7 @@
 package com.jeeklee.loft.notification.infrastructure.external.studio;
 
 import com.jeeklee.loft.notification.application.port.PerformStudios;
-import com.jeeklee.loft.studio.application.service.StudioQueries;
-import com.jeeklee.loft.studio.domain.model.common.MemberId;
-import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
+import com.jeeklee.loft.studio.application.service.StudioQueryPresentationService;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -13,15 +11,13 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class StudioPerformStudios implements PerformStudios {
-    private final StudioQueries studioQueries;
+    private final StudioQueryPresentationService studioQueryPresentationService;
 
     @Override
     public Optional<Place> ownedAllocated(UUID owner, String studioId) {
-        return studioQueries
-                .ownedActive(new MemberId(owner.toString()))
-                .filter(s ->
-                        s.kind() == StudioKind.ALLOCATED && s.studioId().value().equals(studioId))
-                .map(s -> new Place(
-                        s.location().floor().value(), s.location().slot().value()));
+        return studioQueryPresentationService
+                .ownedActiveData(owner.toString())
+                .filter(s -> "ALLOCATED".equals(s.kind()) && s.studioId().equals(studioId))
+                .map(s -> new Place(s.floor(), s.slot()));
     }
 }

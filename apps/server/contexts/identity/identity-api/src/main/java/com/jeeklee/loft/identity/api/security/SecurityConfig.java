@@ -3,8 +3,8 @@ package com.jeeklee.loft.identity.api.security;
 import com.jeeklee.loft.identity.api.config.AdminBootstrapProperties;
 import com.jeeklee.loft.identity.api.session.SessionLogout;
 import com.jeeklee.loft.identity.api.session.SessionLogoutListener;
-import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.application.service.GoogleLoginService;
+import com.jeeklee.loft.identity.application.service.AccountPresentationService;
+import com.jeeklee.loft.identity.application.service.GoogleLoginPresentationService;
 import java.time.Duration;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -70,9 +70,9 @@ public class SecurityConfig {
             HttpSecurity http,
             AuthenticationEntryPoint entryPoint,
             AccessDeniedHandler accessDeniedHandler,
-            UserRepository users,
+            AccountPresentationService accountPresentationService,
             org.springframework.web.servlet.handler.HandlerMappingIntrospector handlerMappingIntrospector,
-            GoogleLoginService logins,
+            GoogleLoginPresentationService logins,
             AdminBootstrapProperties bootstrap,
             CsrfTokenRepository csrfTokens,
             SessionLogout sessionLogout,
@@ -132,7 +132,7 @@ public class SecurityConfig {
                         .userInfoEndpoint(userInfo -> userInfo.oidcUserService(
                                 new LoftOidcUserService(new OidcUserService(), logins, bootstrap)))
                         .authorizedClientRepository(new DiscardingAuthorizedClientRepository())
-                        .successHandler(new LoginSuccessHandler(users, sessionTimeout))
+                        .successHandler(new LoginSuccessHandler(accountPresentationService, sessionTimeout))
                         .failureHandler(new LoginFailureHandler()))
                 .logout(logout -> logout.logoutUrl("/api/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
@@ -143,7 +143,7 @@ public class SecurityConfig {
                         .clearAuthentication(true))
                 .addFilterAfter(
                         new OnboardingGuardFilter(
-                                users,
+                                accountPresentationService,
                                 entryPoint,
                                 accessDeniedHandler,
                                 new org.springframework.security.web.servlet.util.matcher.MvcRequestMatcher(

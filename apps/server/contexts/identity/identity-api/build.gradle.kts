@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    // identity-app exports identity-domain and shared-kernel (api scope).
+    // Application exports the shared kernel; its domain is hidden (ADR-0049).
     implementation(project(":identity:identity-app"))
     runtimeOnly(project(":identity:identity-infra"))
 

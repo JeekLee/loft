@@ -25,7 +25,11 @@ public record StudioAnnouncement(
     public enum State {
         SCHEDULED,
         ACTIVE,
-        ENDED
+        ENDED;
+
+        public static State of(String value) {
+            return com.jeeklee.loft.shared.enums.EnumValues.of(State.class, value);
+        }
     }
 
     public StudioAnnouncement {

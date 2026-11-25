@@ -6,4 +6,8 @@ import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 
 /** The owner gave the studio back: its slot is free and its lock cleared. Consume AFTER_COMMIT. */
-public record StudioReturned(StudioId studioId, MemberId ownerId, FloorSlot location, StudioName name) {}
+public record StudioReturned(StudioId studioId, MemberId ownerId, FloorSlot location, StudioName name) {
+    public String studioIdValue() {
+        return studioId.value();
+    }
+}

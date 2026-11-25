@@ -3,9 +3,6 @@ package com.jeeklee.loft.studio.api.response;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.jeeklee.loft.studio.application.dto.StudioEventItem;
 import com.jeeklee.loft.studio.application.service.*;
-import com.jeeklee.loft.studio.domain.model.event.CancelReason;
-import com.jeeklee.loft.studio.domain.model.event.StudioEventKind;
-import com.jeeklee.loft.studio.domain.model.event.StudioEventState;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.*;
 import java.util.*;
@@ -19,14 +16,21 @@ public final class StudioEventResponses {
             String id,
             StudioEventItem.VenueItem venue,
             boolean ownerIsFriend,
-            StudioEventKind kind,
+
+            @Schema(allowableValues = {"PERFORMANCE", "LISTENING", "JAM", "MEETUP"})
+            String kind,
+
             String title,
             String description,
             Instant startsAt,
             Instant endsAt,
             Instant scheduledEndsAt,
-            StudioEventState state,
-            @Nullable CancelReason cancelReason,
+
+            @Schema(allowableValues = {"SCHEDULED", "LIVE", "ENDED", "CANCELLED"})
+            String state,
+
+            @Nullable @Schema(allowableValues = {"OWNER", "ADMIN", "TAKEDOWN", "STUDIO_CLOSED", "OWNER_DELETED"})
+            String cancelReason,
 
             @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable
             Integer invitedCount,
@@ -97,5 +101,11 @@ public final class StudioEventResponses {
     public record Created(Item gathering, int invitedCount) {}
 
     @Schema(name = "GatheringTakenDown")
-    public record TakenDown(String id, StudioEventState state, boolean takenDown) {}
+    public record TakenDown(
+            String id,
+
+            @Schema(allowableValues = {"SCHEDULED", "LIVE", "ENDED", "CANCELLED"})
+            String state,
+
+            boolean takenDown) {}
 }
