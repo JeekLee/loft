@@ -19,7 +19,7 @@ Under `com.jeeklee.loft.<bc>.api`, use these direct subpackages:
 | `response` | Response bodies and views, including `*Responses` holders |
 | `config` | API module `@Configuration`, `@ConfigurationProperties` and `*ApiGroupConfig`, including `SocialDefaults` (a configuration class) |
 
-Keep helpers package-private where possible. Placement applies to top-level types; nested records/enums stay with their owner, including the existing `FriendRequests.Result`. Every new production package is `@NullMarked`. Root `package-info` remains allowed; world has no API classes.
+Keep helpers package-private where possible. Placement applies to top-level types; nested records/enums stay with their owner, including the existing `FriendRequests.Result`. Every new production package is `@NullMarked`, enforced by `PACKAGES_ARE_NULL_MARKED` ([ADR-0050](0050-null-marked-packages.md)). Root `package-info` remains allowed; world has no API classes.
 
 Existing feature packages are deliberate exceptions:
 

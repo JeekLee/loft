@@ -35,7 +35,7 @@ Storage uses technical roles following ADR-0037 where applicable. Classes retain
 | `scheduler` | `ObjectRemovalSweeper`, `OciParCleanup`: lifecycle sweeps |
 | `controller` | `LocalStorageController`: existing hidden local media endpoint |
 
-Every destination package carries `@NullMarked`. Former package peers receive only the public visibility needed
+Every destination package carries `@NullMarked`, enforced by `PACKAGES_ARE_NULL_MARKED` ([ADR-0050](0050-null-marked-packages.md)). Former package peers receive only the public visibility needed
 across these package boundaries; no method bodies or nullability decisions change.
 
 `setting:*` may depend on kernel and other `setting:*`; `support:*` may depend on kernel and `setting:*`.

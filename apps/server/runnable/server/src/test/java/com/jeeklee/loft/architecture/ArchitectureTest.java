@@ -22,11 +22,20 @@ import org.junit.jupiter.api.Test;
 /** Checks {@link ArchitectureRules} against all production classes of every server module. */
 class ArchitectureTest {
     @Test
+    void packagesAreNullMarked() {
+        assertThat(PRODUCTION_CLASSES.contain("com.jeeklee.loft.api.package-info"))
+                .isTrue();
+        ArchitectureRules.PACKAGES_ARE_NULL_MARKED.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
     void apiDoesNotDependOnDomain() {
         ArchitectureRules.apiDoesNotDependOnDomain(ArchitectureRules.ROOT_PACKAGE)
                 .check(PRODUCTION_CLASSES);
     }
 
+    // Keep package-info.class imports: runtime-visible @NullMarked is the package default (ADR-0050).
+    // DO_NOT_INCLUDE_TESTS filters locations only; no package-info exclusion is applied.
     /** Production classes only: test sources, the self-test fixtures and java-test-fixtures source sets are excluded. */
     private static final JavaClasses PRODUCTION_CLASSES = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)

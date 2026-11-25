@@ -41,7 +41,7 @@ Tiled map loading uses `external.map` and the avatar manifest uses `external.ava
 
 Each JPA BC declares `config.<Bc>JpaConfig`, with `@EntityScan` scanning exactly its own `entity` package
 and `@EnableJpaRepositories` scanning exactly its own `repository.jpa` package. Component scanning still starts
-at `com.jeeklee.loft`. Every destination package carries `@NullMarked` in package-info.java.
+at `com.jeeklee.loft`. Every destination package carries `@NullMarked` in package-info.java, enforced by `PACKAGES_ARE_NULL_MARKED` ([ADR-0050](0050-null-marked-packages.md)).
 
 ArchUnit `INFRASTRUCTURE_LAYOUT` checks the top-level allow-list, entity/key/mapper/repository/DAO naming locations,
 configuration and properties placement, Spring event method placement and `@Scheduled` placement.
