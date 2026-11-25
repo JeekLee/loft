@@ -1,5 +1,6 @@
 package com.jeeklee.loft.playback.api.request;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import org.jspecify.annotations.Nullable;
@@ -14,6 +15,7 @@ public record QueueAddRequest(
                 allowableValues = {"UPLOAD", "SOUNDCLOUD"},
                 requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull
+        @JsonDeserialize(using = EnumInputDeserializer.class)
         String source,
 
         @Schema(description = "SOUNDCLOUD: public track link") @Nullable

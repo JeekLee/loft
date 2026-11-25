@@ -1,5 +1,6 @@
 package com.jeeklee.loft.playback.api.request;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
@@ -10,6 +11,7 @@ public record HallAddRequest(
                 allowableValues = {"UPLOAD", "SOUNDCLOUD"},
                 description = "UPLOAD (default) or SOUNDCLOUD")
         @Nullable
+        @JsonDeserialize(using = EnumInputDeserializer.class)
         String source,
 
         @Schema(description = "UPLOAD: one of the caller's own uploads") @Nullable

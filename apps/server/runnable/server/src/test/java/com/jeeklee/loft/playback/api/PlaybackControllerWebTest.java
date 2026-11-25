@@ -18,6 +18,7 @@ import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.playback.api.controller.AdminHallPlaylistController;
 import com.jeeklee.loft.playback.api.controller.PlaybackController;
+import com.jeeklee.loft.playback.api.controller.StudioPlaylistController;
 import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;
 import com.jeeklee.loft.playback.application.port.UploadLookup.UploadRef;
 import com.jeeklee.loft.playback.application.service.*;
@@ -53,7 +54,13 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  * real use cases on in-memory ports ({@link PlaybackFakes}). The wiring on the real database and adapters:
  * {@code PlaybackApiIT}.
  */
-@WebMvcTest(controllers = {PlaybackController.class, AdminHallPlaylistController.class, DevLoginController.class})
+@WebMvcTest(
+        controllers = {
+            PlaybackController.class,
+            AdminHallPlaylistController.class,
+            StudioPlaylistController.class,
+            DevLoginController.class
+        })
 @ContextConfiguration(classes = LoftApplication.class)
 @Import({
     SecurityConfig.class,
@@ -64,6 +71,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     PlaybackCaller.class,
     PlaybackRequestService.class,
     HallPlaylistRequests.class,
+    StudioPlaylistRequests.class,
     PlaybackFakes.class,
 })
 @ActiveProfiles("dev")
@@ -84,6 +92,9 @@ class PlaybackControllerWebTest {
     @Autowired
     PlaybackFakes fakes;
 
+    @Autowired
+    com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+
     @BeforeEach
     void reset() {
         users.clear();
@@ -92,6 +103,85 @@ class PlaybackControllerWebTest {
 
     /** A signed-in, onboarded user (a fresh account each time, so rate budgets never carry over). */
     record User(MockHttpSession session, String id) {}
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"-0", "0", "1", "\"0\"", "\"1\""})
+    void policyRetainsIntegerTokenAndQuotedOrdinalBinding(String token) throws Exception {
+        String expected = objectMapper
+                .readValue(token, com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.class)
+                .name();
+        User owner = login("정책숫자");
+        String studio = UUID.randomUUID().toString();
+        fakes.studios.allocate(studio, owner.id());
+        send(put("/api/studios/" + studio + "/playback/queue-policy"), owner, "{\"policy\":" + token + "}")
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/studios/" + studio + "/playback").session(owner.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.queuePolicy").value(expected));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {"-1", "2", "2147483647", "2147483648", "-2147483649", "\"-0\"", "\"01\"", "0.0"})
+    void policyRejectsOutOfRangeAndNonOrdinalInputs(String token) throws Exception {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                        objectMapper.readValue(token, com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.class))
+                .isInstanceOf(com.fasterxml.jackson.core.JsonProcessingException.class);
+        User owner = login("정책거절");
+        String studio = UUID.randomUUID().toString();
+        fakes.studios.allocate(studio, owner.id());
+        expectError(
+                send(put("/api/studios/" + studio + "/playback/queue-policy"), owner, "{\"policy\":" + token + "}"),
+                400,
+                "COM-400");
+    }
+
+    static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> sourceOrdinalCases() {
+        return java.util.stream.Stream.of(
+                        "/api/studios/public-1/queue", "/api/studios/public-1/playlist", "/api/admin/hall-playlist")
+                .flatMap(path -> java.util.stream.Stream.of(
+                                new String[] {"-0", "404", "PLY-013"},
+                                new String[] {"0", "404", "PLY-013"},
+                                new String[] {"1", "400", "PLY-014"},
+                                new String[] {"\"0\"", "404", "PLY-013"},
+                                new String[] {"\"1\"", "400", "PLY-014"},
+                                new String[] {"-1", "400", "COM-400"},
+                                new String[] {"2", "400", "COM-400"},
+                                new String[] {"2147483647", "400", "COM-400"},
+                                new String[] {"2147483648", "400", "COM-400"},
+                                new String[] {"-2147483649", "400", "COM-400"},
+                                new String[] {"\"-0\"", "400", "COM-400"},
+                                new String[] {"\"01\"", "400", "COM-400"},
+                                new String[] {"0.0", "400", "COM-400"})
+                        .map(c -> org.junit.jupiter.params.provider.Arguments.of(
+                                path, c[0], Integer.parseInt(c[1]), c[2])));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.MethodSource("sourceOrdinalCases")
+    void allSourceRoutesRetainIntegerTokenBinding(String path, String token, int status, String code) throws Exception {
+        if (code.equals("COM-400")) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> objectMapper.readValue(
+                            token, com.jeeklee.loft.playback.domain.model.channel.ItemSource.class))
+                    .isInstanceOf(com.fasterxml.jackson.core.JsonProcessingException.class);
+        } else {
+            assertThat(objectMapper
+                            .readValue(token, com.jeeklee.loft.playback.domain.model.channel.ItemSource.class)
+                            .name())
+                    .isEqualTo(code.equals("PLY-013") ? "UPLOAD" : "SOUNDCLOUD");
+        }
+        User admin = loginAdmin();
+        fakes.audience.enter(admin.id(), PUBLIC_1);
+        // The chosen branch rejects before any write: missing upload for zero, invalid URL for one.
+        expectError(
+                send(
+                        post(path),
+                        admin,
+                        "{\"source\":" + token + ",\"uploadId\":\"" + UUID.randomUUID()
+                                + "\",\"url\":\"not-a-url\",\"durationMs\":60000}"),
+                status,
+                code);
+    }
 
     @Test
     void queuePolicyRequiresAllocatedOwnerCsrfAndThirtyPerMinute() throws Exception {
