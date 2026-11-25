@@ -61,6 +61,7 @@ spring-boot-starter-oauth2-client = { module = "org.springframework.boot:spring-
 # studio-infra hashes studio lock passwords with BCrypt (crypto only, no security filter chain).
 spring-security-crypto = { module = "org.springframework.security:spring-security-crypto" }
 spring-security-test = { module = "org.springframework.security:spring-security-test" }
+spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boot-starter-data-redis" }
 spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
 # HTTP sessions in PostgreSQL (loft.spring_session, Flyway V3) so logins survive a redeploy.
 spring-session-jdbc = { module = "org.springframework.session:spring-session-jdbc" }

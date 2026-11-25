@@ -3,6 +3,7 @@ rootProject.name = "loft-server"
 include(
     "shared:kernel",
     "shared:setting:storage",
+    "shared:setting:redis",
     "shared:support:concurrency",
     "shared:support:security",
     "shared:setting:database",

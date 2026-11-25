@@ -18,6 +18,7 @@ Loft's storage module had been outside setting while the advisory-lock implement
 | `:shared:kernel` | `shared/kernel` | `com.jeeklee.loft.shared` | Unchanged primitives, including `lock.AdvisoryLock` and `LockNamespace` |
 | `:shared:protocol` | `shared/protocol` | `com.jeeklee.loft.protocol.v1` | Unchanged generated protocol |
 | `:shared:setting:database` | `shared/setting/database` | `com.jeeklee.loft.shared.setting.database` | JPA/Flyway setup and all existing migrations |
+| `:shared:setting:redis` | `shared/setting/redis` | `com.jeeklee.loft.shared.setting.redis` | Lettuce connection, properties, Spring Redis health (ADR-0048) |
 | `:shared:setting:storage` | `shared/setting/storage` | `com.jeeklee.loft.shared.setting.storage` | Former `shared/storage`; object storage and object lifecycle |
 | `:shared:support:security` | `shared/support/security` | `com.jeeklee.loft.shared.support.security` | Caller/authority annotations, SPI, CSRF and security error handlers (ADR-0047) |
 | `:shared:support:concurrency` | `shared/support/concurrency` | `com.jeeklee.loft.shared.support.concurrency` | `AdvisoryLockAspect`, `PgAdvisoryLocks`, `AdvisoryLockConfiguration` |
@@ -62,3 +63,5 @@ canonicalizing moved FQNs and generated proxy suffixes. Boot derives the propert
 `loft.storage-com.jeeklee.loft.shared.storage.StorageProperties` becomes
 `loft.storage-com.jeeklee.loft.shared.setting.storage.config.StorageProperties`. No source references the old ID;
 this generated implementation name is not a contract (coordinator-approved). Explicit bean names and property keys stay unchanged.
+
+ADR-0048 adds Redis with a narrower rule: Redis setup may depend only on kernel; only BC infra and runnable/server may depend on Redis setup. Other setting/support modules may not consume it.

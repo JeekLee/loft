@@ -1,4 +1,8 @@
 spring:
+  data:
+    redis:
+      repositories:
+        enabled: false
   application:
     name: loft
   threads:
@@ -80,6 +84,10 @@ management:
       group:
         liveness:
           include: livenessState
+        redis:
+          include: redis
+          show-details: never
+          show-components: never
         storage:
           include: storage
           show-details: never
@@ -104,6 +112,12 @@ springdoc:
   writer-with-order-by-keys: true
 
 loft:
+  redis:
+    host: ${LOFT_REDIS_HOST:localhost}
+    port: ${LOFT_REDIS_PORT:6379}
+    password: ${LOFT_REDIS_PASSWORD:}
+    connect-timeout: ${LOFT_REDIS_CONNECT_TIMEOUT:2s}
+    command-timeout: ${LOFT_REDIS_COMMAND_TIMEOUT:2s}
   playback:
     soundcloud:
       oembed-url: https://soundcloud.com/oembed

@@ -138,7 +138,7 @@ mount_env_path() { # <var> <value>
 
 secret_like() {
   case "$1" in
-    LOFT_DB_*|LOFT_GOOGLE_*|LOFT_ADMIN_*|*PASS*|*SECRET*|*TOKEN*|*KEY*|*CREDENTIAL*|*AUTH*|*COOKIE*|*SESSION*) return 0 ;;
+    LOFT_DB_*|LOFT_REDIS_*|LOFT_GOOGLE_*|LOFT_ADMIN_*|*PASS*|*SECRET*|*TOKEN*|*KEY*|*CREDENTIAL*|*AUTH*|*COOKIE*|*SESSION*) return 0 ;;
   esac
   return 1
 }

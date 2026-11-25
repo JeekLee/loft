@@ -29,6 +29,12 @@ import org.springframework.context.annotation.Import;
         properties = {
             // Cached full-app contexts must not reserve ten idle DB connections each (KI-008).
             "spring.datasource.hikari.minimum-idle=0",
+            // Existing full-app tests exercise JDBC sessions, not Redis. RedisHealthIT covers the real dependency.
+            "loft.redis.host=127.0.0.1",
+            "loft.redis.port=1",
+            "loft.redis.password=test-unused-placeholder",
+            "management.health.redis.enabled=false",
+            "management.endpoint.health.group.redis.include=readinessState",
             "spring.security.oauth2.client.registration.google.client-id=test-client-id",
             "spring.security.oauth2.client.registration.google.client-secret=test-client-secret",
             // No LiveKit by default: tokens are signed locally and the removal

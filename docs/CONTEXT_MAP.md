@@ -59,12 +59,13 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `<bc>-app` | `shared-kernel`, 자기 `-domain` |
 | `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `support:*`, 위 표가 허용한 BC 의 `-app` |
 | `<bc>-api` | `shared-kernel`, `shared:support:security`, 자기 `-app`·`-domain`, 자기 `-infra`(`runtimeOnly`/`testRuntimeOnly` 만) |
-| `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:support:concurrency`, `shared:support:security`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
+| `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:setting:redis`, `shared:support:concurrency`, `shared:support:security`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `protocol` | 없음 |
 | `shared:setting:*` | `shared:kernel`, 다른 `shared:setting:*` |
 | `shared:support:*` | `shared:kernel`, `shared:setting:*` |
 | `shared:support:security` | `shared:kernel` (BC API / runnable callers only; ADR-0047) |
 | `shared:support:concurrency` | `shared:kernel`, `shared:setting:database` |
+| `shared:setting:redis` | `shared:kernel` (only BC infra and runnable/server may consume Redis setup) |
 | `shared:setting:storage` | `shared:kernel`, `shared:setting:database` |
 | `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `support:concurrency`, `shared:setting:storage`, `identity-app`, `social-app` |
 | `moderation-infra` | `shared-kernel`, `moderation-app`, `moderation-domain`, `setting:database`, `identity-app`, `studio-app` |
