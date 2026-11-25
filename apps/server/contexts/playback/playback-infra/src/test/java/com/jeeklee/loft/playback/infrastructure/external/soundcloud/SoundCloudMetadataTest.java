@@ -22,9 +22,17 @@ class SoundCloudMetadataTest {
                 """.replace("TRACK_ID", id);
     }
 
+    // Successful lookups get a generous deadline so a cold HTTP client on a busy build machine cannot time out.
+    private static final Duration DEADLINE = Duration.ofSeconds(5);
+    // Kept well below the fake server's 1 s delay so the deadline test still trips.
+    private static final Duration SHORT_DEADLINE = Duration.ofMillis(300);
+
     private static OEmbedSoundCloudMetadata client(FakeSoundCloudServer server) {
-        return new OEmbedSoundCloudMetadata(
-                new SoundCloudHttp(Duration.ofMillis(300)), server.url("/oembed"), server.url(""));
+        return client(server, DEADLINE);
+    }
+
+    private static OEmbedSoundCloudMetadata client(FakeSoundCloudServer server, Duration deadline) {
+        return new OEmbedSoundCloudMetadata(new SoundCloudHttp(deadline), server.url("/oembed"), server.url(""));
     }
 
     @Test
@@ -109,12 +117,12 @@ class SoundCloudMetadataTest {
             server.answer(200, BODY);
             server.delay(1000);
             long start = System.nanoTime();
-            assertCode(() -> client(server).lookup(TRACK), "PLY-015");
+            assertCode(() -> client(server, SHORT_DEADLINE).lookup(TRACK), "PLY-015");
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
             server.delay(0);
             server.drip(true);
             start = System.nanoTime();
-            assertCode(() -> client(server).lookup(TRACK), "PLY-015");
+            assertCode(() -> client(server, SHORT_DEADLINE).lookup(TRACK), "PLY-015");
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
         }
     }
@@ -127,7 +135,7 @@ class SoundCloudMetadataTest {
             shortServer.redirect("https://m.soundcloud.com/artist/track?si=share");
             embedServer.answer(200, BODY);
             var client = new OEmbedSoundCloudMetadata(
-                    new SoundCloudHttp(Duration.ofMillis(500)), embedServer.url("/oembed"), shortServer.url(""));
+                    new SoundCloudHttp(DEADLINE), embedServer.url("/oembed"), shortServer.url(""));
             var info = client.lookup(SoundCloudUrl.parse("https://on.soundcloud.com/abc"));
             assertThat(info.permalink()).isEqualTo(TRACK.value());
             assertThat(shortServer.requests()).hasSize(1);
