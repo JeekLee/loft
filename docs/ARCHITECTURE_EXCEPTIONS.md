@@ -83,7 +83,7 @@ Single clocks, infrastructure dependencies, collections, providers, and acronym-
 
 ADR-0047: BC API → shared:support:security is the narrow caller/authority annotation exception. Domain/app remain excluded. Support depends on no BC: identity implements AuthorityVerifier, runnable implements SecurityErrorWriter. SecurityConfig stays in identity because its OIDC/onboarding/logout composition uses identity types.
 
-ADR-0049: API_DOMAIN_FREE_CONTEXTS currently covers social, notification, moderation, bulletin, playback, track, voice and world in both Gradle and ArchUnit. Their APIs have no domain dependency exceptions. Social fallback application-port wiring now lives in infrastructure.config; application parsing helpers retain the old HTTP error policies.
+ADR-0049: API_DOMAIN_FREE_CONTEXTS currently covers social, notification, moderation, bulletin, playback, track, voice and world in both Gradle and ArchUnit. Their production APIs have no domain dependency exceptions. Social fallback application-port wiring now lives in infrastructure.config; application parsing helpers retain the old HTTP error policies.
 
 ## ADR-0049 API/domain cut: playback, track, voice, world
 

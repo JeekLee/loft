@@ -10,16 +10,16 @@ import com.jeeklee.loft.moderation.domain.model.report.ReportSubject;
 import com.jeeklee.loft.notification.api.response.NotificationResponses;
 import com.jeeklee.loft.notification.domain.model.notification.FriendRequestState;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
+import com.jeeklee.loft.playback.api.request.*;
+import com.jeeklee.loft.playback.api.response.*;
+import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
+import com.jeeklee.loft.playback.domain.model.channel.QueuePolicy;
 import com.jeeklee.loft.social.api.api.MessagesApi;
 import com.jeeklee.loft.social.api.request.FriendRequests;
 import com.jeeklee.loft.social.api.response.MessageResponses;
 import com.jeeklee.loft.social.domain.model.message.MessageKind;
 import com.jeeklee.loft.social.domain.model.request.FriendRules;
 import com.jeeklee.loft.social.domain.model.setting.ReceiveSetting;
-import com.jeeklee.loft.playback.api.request.*;
-import com.jeeklee.loft.playback.api.response.*;
-import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
-import com.jeeklee.loft.playback.domain.model.channel.QueuePolicy;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Arrays;
 import java.util.Map;
@@ -35,8 +35,12 @@ class EnumSchemaContractTest {
             Map.entry(new Field(QueuePolicyRequest.class, "policy"), QueuePolicy.class),
             Map.entry(new Field(PlaybackItemResponse.class, "source"), ItemSource.class),
             Map.entry(new Field(PlaybackResponse.class, "queuePolicy"), QueuePolicy.class),
-            Map.entry(new Field(com.jeeklee.loft.track.api.response.LibraryResponses.Item.class, "source"), com.jeeklee.loft.track.domain.model.library.LibraryEntry.Source.class),
-            Map.entry(new Field(com.jeeklee.loft.track.api.response.LibraryResponses.Queued.class, "source"), ItemSource.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.track.api.response.LibraryResponses.Item.class, "source"),
+                    com.jeeklee.loft.track.domain.model.library.LibraryEntry.Source.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.track.api.response.LibraryResponses.Queued.class, "source"),
+                    ItemSource.class),
             Map.entry(new Field(MessageResponses.Item.class, "kind"), MessageKind.class),
             Map.entry(new Field(MessageResponses.LastMessageView.class, "kind"), MessageKind.class),
             Map.entry(new Field(FriendRequests.Result.class, "result"), FriendRules.Result.class),
