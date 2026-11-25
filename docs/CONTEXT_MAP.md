@@ -328,3 +328,7 @@ ADR-0040 separates application `service` beans, `dto` data carriers (including D
 
 
 공유 기술 모듈 배치는 [ADR-0043](adr/0043-shared-layout-setting-vs-support.md)를 따른다: `shared/setting/storage`는 저장소 설정·수명주기, `shared/support/concurrency`는 advisory-lock 구현이다. `setting:*`는 kernel·다른 setting에, `support:*`는 kernel·setting에만 의존한다. BC infra와 조립 루트만 이 기술 모듈을 사용한다.
+
+## API layout
+
+[ADR-0045](adr/0045-api-layout.md) places each BC's OpenAPI interfaces in `api.api`, controllers and their helpers in `api.controller`, wire types in `api.request` / `api.response`, and configuration in `api.config`. Identity keeps `api.security` (including its security chain configuration), `api.session` and `api.dev`; studio keeps `api.e2e`. World has no API classes. These internal moves add no BC dependency edges; the composition root still accesses BC web entry points through their API modules.

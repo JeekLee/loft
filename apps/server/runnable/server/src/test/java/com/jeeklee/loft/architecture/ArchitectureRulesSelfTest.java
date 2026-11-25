@@ -73,6 +73,33 @@ class ArchitectureRulesSelfTest {
                 .noneSatisfy(d -> assertThat(d).containsAnyOf("AnnotatedBean", "FactoryBean"));
     }
 
+    @Test
+    void apiLayoutRejectsMisplacedTypesAndAllowsRolePackagesAndDocumentedFeatures() {
+        var fixtures = new ClassFileImporter().importPackages("com.jeeklee.archfixture.apilayout");
+        var result =
+                ArchitectureRules.apiLayout("com.jeeklee.archfixture.apilayout").evaluate(fixtures);
+        assertThat(result.getFailureReport().getDetails()).hasSize(13);
+        for (String name : new String[] {
+            "MisplacedApi",
+            "ClassApi",
+            "MisplacedController",
+            "MisplacedEndpoint",
+            "WrongRequest",
+            "WrongForm",
+            "WrongResponse",
+            "WrongView",
+            "WrongConfig",
+            "WrongProperties",
+            "UnknownHelper",
+            "WrongSecurity",
+            "WrongApiGroupConfig"
+        }) {
+            assertThat(result.getFailureReport().toString()).contains("." + name + " must use");
+        }
+        assertThat(result.getFailureReport().toString())
+                .doesNotContain("Good", "DevLogin", "E2eClock", "NestedResponse");
+    }
+
     private static final ArchitectureRules.RuleSet RULES = ArchitectureRules.forRoot("com.jeeklee.loft.archfixture");
 
     /** Persistence fixtures live outside the application's component scan (see their package-info). */

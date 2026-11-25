@@ -238,6 +238,53 @@ public final class ArchitectureRules {
                 .because("QueryDSL types belong only in ..infrastructure.. (ADR-0037)");
     }
 
+    // ADR-0045: self-contained API layout rules; feature exceptions are intentionally exact.
+    public static final ArchRule API_LAYOUT = apiLayout(ROOT_PACKAGE);
+
+    static ArchRule apiLayout(String root) {
+        return classes()
+                .that()
+                .resideInAPackage(root + ".*.api..")
+                .should(new ArchCondition<JavaClass>("use API role packages (ADR-0045)") {
+                    @Override
+                    public void check(JavaClass type, ConditionEvents events) {
+                        if (type.getSimpleName().equals("package-info")
+                                || type.getEnclosingClass().isPresent()) return;
+                        String relative = type.getPackageName().substring(root.length() + 1);
+                        String bc = relative.substring(0, relative.indexOf('.'));
+                        String role = relative.substring((bc + ".api").length());
+                        String name = type.getSimpleName();
+                        boolean feature = (bc.equals("identity")
+                                        && Set.of(".security", ".session", ".dev")
+                                                .contains(role))
+                                || (bc.equals("studio") && role.equals(".e2e"));
+                        boolean valid = Set.of(".api", ".controller", ".request", ".response", ".config")
+                                        .contains(role)
+                                || feature;
+                        if (name.endsWith("Api")) valid &= type.isInterface() && role.equals(".api");
+                        if (name.endsWith("Controller")
+                                || type.isAnnotatedWith("org.springframework.web.bind.annotation.RestController")
+                                || type.isMetaAnnotatedWith("org.springframework.web.bind.annotation.RestController"))
+                            valid &= role.equals(".controller")
+                                    || (bc.equals("identity") && role.equals(".dev"))
+                                    || (bc.equals("studio") && role.equals(".e2e"));
+                        if (name.endsWith("Request") || name.endsWith("Requests") || name.endsWith("Form"))
+                            valid &= role.equals(".request") || (bc.equals("identity") && role.equals(".dev"));
+                        if (name.endsWith("Response") || name.endsWith("Responses") || name.endsWith("View"))
+                            valid &= role.equals(".response");
+                        if (name.endsWith("ApiGroupConfig")
+                                || type.isAnnotatedWith(
+                                        "org.springframework.boot.context.properties.ConfigurationProperties"))
+                            valid &= role.equals(".config");
+                        if (type.isAnnotatedWith(CONFIGURATION) || type.isMetaAnnotatedWith(CONFIGURATION))
+                            valid &= role.equals(".config") || (bc.equals("identity") && role.equals(".security"));
+                        events.add(new SimpleConditionEvent(
+                                type, valid, type.getName() + " must use its api role package (ADR-0045)"));
+                    }
+                })
+                .allowEmptyShould(true);
+    }
+
     /** Application roles follow ADR-0040; the world actor is an explicit exception. */
     public static final ArchRule APPLICATION_SERVICES_ARE_BEANS = applicationRole("service");
 

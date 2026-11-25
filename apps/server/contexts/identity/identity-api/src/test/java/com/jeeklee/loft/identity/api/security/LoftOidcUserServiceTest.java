@@ -3,6 +3,7 @@ package com.jeeklee.loft.identity.api.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.jeeklee.loft.identity.api.config.AdminBootstrapProperties;
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.identity.application.service.GoogleLoginService;

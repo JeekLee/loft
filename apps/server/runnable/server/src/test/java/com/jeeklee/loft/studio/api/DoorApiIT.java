@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.studio.api.api.DoorApi;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;

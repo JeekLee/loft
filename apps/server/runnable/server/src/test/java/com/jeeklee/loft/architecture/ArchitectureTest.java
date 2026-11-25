@@ -93,6 +93,11 @@ class ArchitectureTest {
     }
 
     @Test
+    void apiLayout() {
+        ArchitectureRules.API_LAYOUT.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
     void applicationLayout() {
         ArchitectureRules.APPLICATION_LAYOUT.check(PRODUCTION_CLASSES);
     }

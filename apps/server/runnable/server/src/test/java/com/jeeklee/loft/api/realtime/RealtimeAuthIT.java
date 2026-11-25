@@ -3,7 +3,7 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.identity.api.security.SessionLogoutListener;
+import com.jeeklee.loft.identity.api.session.SessionLogoutListener;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AccountService;
 import com.jeeklee.loft.identity.domain.model.user.UserId;

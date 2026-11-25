@@ -1,6 +1,6 @@
 package com.jeeklee.loft.identity.api.dev;
 
-import com.jeeklee.loft.identity.api.security.AdminBootstrapProperties;
+import com.jeeklee.loft.identity.api.config.AdminBootstrapProperties;
 import com.jeeklee.loft.identity.api.security.LoftOidcUser;
 import com.jeeklee.loft.identity.application.service.AvatarService;
 import com.jeeklee.loft.identity.application.service.GoogleLoginService;

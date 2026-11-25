@@ -13,6 +13,7 @@ import com.jeeklee.loft.identity.api.dev.DevLoginController;
 import com.jeeklee.loft.identity.api.security.SecurityConfig;
 import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
+import com.jeeklee.loft.voice.api.controller.VoiceController;
 import com.jeeklee.loft.voice.application.dto.VoiceToken;
 import com.jeeklee.loft.voice.application.port.VoiceDirectory;
 import com.jeeklee.loft.voice.application.service.VoiceService;
