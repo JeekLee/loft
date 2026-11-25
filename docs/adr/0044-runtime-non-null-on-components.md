@@ -1,4 +1,4 @@
-# ADR-0043: runtime non-null via Lombok @NonNull on components
+# ADR-0044: runtime non-null via Lombok @NonNull on components
 
 ## Status
 
@@ -49,3 +49,10 @@ canonical-constructor validation, including components previously checked implic
 by a copy, normalization or dereference. Domain callers use null for absent stored
 values and Optional only at return boundaries. Wire DTOs, OpenAPI, generated TypeScript,
 protobuf and database definitions retain their contracts.
+
+Accepted precedence change (planner ruling, PR #652 review): an input that is both null
+in a non-null component and invalid in another way now fails with the null NPE instead
+of the domain error that used to run first (e.g. `QueueItem` with a null id on a
+playlist perform item: formerly `PLY-017`, now NPE; `FloorMap` null info before grid
+size). Inputs with a single defect behave as before, and NullAway already rejects null
+arguments from Loft code at compile time.
