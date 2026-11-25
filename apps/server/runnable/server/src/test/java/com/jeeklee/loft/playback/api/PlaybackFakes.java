@@ -279,4 +279,16 @@ class PlaybackFakes {
             return Optional.ofNullable(allocated.get(studioId));
         }
     }
+
+    @Bean
+    com.jeeklee.loft.playback.application.service.StudioPlaylistService studioPlaylistService() {
+        return new com.jeeklee.loft.playback.application.service.StudioPlaylistService(
+                newEngine(),
+                studios,
+                audience,
+                id -> Optional.ofNullable(uploads.get(id)),
+                this::metadata,
+                new ItemIdGenerator(clock, new java.security.SecureRandom()),
+                clock);
+    }
 }
