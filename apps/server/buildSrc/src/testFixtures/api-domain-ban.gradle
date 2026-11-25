@@ -1,8 +1,9 @@
+def context = gradle.startParameter.projectProperties.get('loft.apiDomainFixtureContext') ?: 'social'
 // Red fixture: applying the real convention plugin must reject even an own-BC domain edge.
 gradle.beforeProject { p ->
-    if (p.path == ':social:social-api') {
+    if (p.path == ":${context}:${context}-api") {
         p.plugins.withId('loft.bc-api') {
-            p.dependencies.add('implementation', p.project(':social:social-domain'))
+            p.dependencies.add('implementation', p.project(":${context}:${context}-domain"))
         }
     }
 }

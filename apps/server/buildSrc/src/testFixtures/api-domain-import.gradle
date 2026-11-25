@@ -1,8 +1,9 @@
+def context = gradle.startParameter.projectProperties.get('loft.apiDomainFixtureContext') ?: 'social'
 // Prove that implementation-only app → domain leaves the API compile classpath clean.
 gradle.beforeProject { p ->
-    if (p.path == ':social:social-api') {
+    if (p.path == ":${context}:${context}-api") {
         p.plugins.withId('java') {
-            p.sourceSets.main.java.srcDir(p.rootProject.file('buildSrc/src/testFixtures/api-domain-import'))
+            p.sourceSets.main.java.srcDir(p.rootProject.file("buildSrc/src/testFixtures/api-domain-import/${context}"))
         }
     }
 }
