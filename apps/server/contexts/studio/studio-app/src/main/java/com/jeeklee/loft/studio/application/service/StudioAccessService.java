@@ -47,9 +47,9 @@ public class StudioAccessService {
     private final StudioRepository studioRepository;
     private final PasswordHasher passwordHasher;
     private final Clock clock;
-    private final Map<Attempter, Deque<Reservation>> map = new ConcurrentHashMap<>();
+    private final Map<Attempter, Deque<Reservation>> failures = new ConcurrentHashMap<>();
     /** Epoch millis of the last sweep; 0 = never. */
-    private final AtomicLong atomicLong = new AtomicLong();
+    private final AtomicLong lastSweepMillis = new AtomicLong();
 
     private final StudioBanService studioBanService;
     private final StudioRegularsService studioRegularsService;
@@ -102,7 +102,7 @@ public class StudioAccessService {
 
     /** Number of (studio, user) pairs with a failure still counted; for tests. */
     int trackedPairs() {
-        return map.size();
+        return failures.size();
     }
 
     private boolean matches(String rawPassword, String lockHash) {
@@ -120,7 +120,7 @@ public class StudioAccessService {
         sweepIfDue(now);
         Reservation reservation = new Reservation(now);
         AtomicBoolean allowed = new AtomicBoolean();
-        map.compute(attempter, (Attempter key, @Nullable Deque<Reservation> times) -> {
+        failures.compute(attempter, (Attempter key, @Nullable Deque<Reservation> times) -> {
             Deque<Reservation> recent = times == null ? new ArrayDeque<>() : times;
             dropExpired(recent, now);
             if (recent.size() < MAX_FAILURES) {
@@ -137,7 +137,7 @@ public class StudioAccessService {
      * after it (still running concurrently) keep their count, so a wrong guess racing a right one is not lost.
      */
     private void clearUpTo(Attempter attempter, Reservation reservation) {
-        map.computeIfPresent(attempter, (Attempter key, Deque<Reservation> times) -> {
+        failures.computeIfPresent(attempter, (Attempter key, Deque<Reservation> times) -> {
             if (times.contains(reservation)) {
                 while (times.removeFirst() != reservation) {
                     // drop earlier failures
@@ -152,16 +152,16 @@ public class StudioAccessService {
      * Each key is handled atomically ({@code computeIfPresent}), so a reservation made meanwhile is never dropped.
      */
     private void sweepIfDue(Instant now) {
-        if (map.size() <= SWEEP_THRESHOLD) {
+        if (failures.size() <= SWEEP_THRESHOLD) {
             return;
         }
-        long last = atomicLong.get();
+        long last = lastSweepMillis.get();
         long nowMillis = now.toEpochMilli();
-        if (nowMillis - last < SWEEP_INTERVAL.toMillis() || !atomicLong.compareAndSet(last, nowMillis)) {
+        if (nowMillis - last < SWEEP_INTERVAL.toMillis() || !lastSweepMillis.compareAndSet(last, nowMillis)) {
             return;
         }
-        for (Attempter key : map.keySet()) {
-            map.computeIfPresent(key, (Attempter k, Deque<Reservation> times) -> {
+        for (Attempter key : failures.keySet()) {
+            failures.computeIfPresent(key, (Attempter k, Deque<Reservation> times) -> {
                 dropExpired(times, now);
                 return times.isEmpty() ? null : times;
             });

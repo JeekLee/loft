@@ -34,7 +34,7 @@ public final class SessionLogout implements LogoutHandler {
     private final CsrfLogoutHandler csrfLogoutHandler;
     private final ObjectProvider<LogoutHandler> logoutHandlerProvider;
     private final ObjectProvider<SessionLogoutListener> sessionLogoutListenerProvider;
-    private final SecurityContextLogoutHandler securityContextLogoutHandler = new SecurityContextLogoutHandler();
+    private final SecurityContextLogoutHandler context = new SecurityContextLogoutHandler();
     private final CookieClearingLogoutHandler cookieClearingLogoutHandler;
 
     @Override
@@ -47,7 +47,7 @@ public final class SessionLogout implements LogoutHandler {
                 .orderedStream()
                 .filter(h -> !(h instanceof SessionLogout))
                 .forEach(handlers::add);
-        handlers.add(securityContextLogoutHandler);
+        handlers.add(context);
         handlers.add(cookieClearingLogoutHandler);
         HttpSession session = request.getSession(false);
         String sessionId = session == null ? null : session.getId();

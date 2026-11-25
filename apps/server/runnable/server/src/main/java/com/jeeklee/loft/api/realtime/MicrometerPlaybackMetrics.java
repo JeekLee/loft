@@ -21,7 +21,7 @@ final class MicrometerPlaybackMetrics implements org.springframework.beans.facto
     private Timer lateness;
     private Counter endFixes;
     private Counter occupancyFixes;
-    private final ConcurrentHashMap<ChannelId, Integer> concurrentHashMap = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<ChannelId, Integer> boosts = new ConcurrentHashMap<>();
 
     @Override
     public void advanceLateness(long millis) {
@@ -31,15 +31,15 @@ final class MicrometerPlaybackMetrics implements org.springframework.beans.facto
     @Override
     public void boost(ChannelId channel, int millis) {
         if (millis == 0) {
-            concurrentHashMap.remove(channel);
+            boosts.remove(channel);
         } else {
-            concurrentHashMap.put(channel, millis);
+            boosts.put(channel, millis);
         }
     }
 
     @Override
     public void forget(ChannelId channel) {
-        concurrentHashMap.remove(channel);
+        boosts.remove(channel);
     }
 
     @Override
@@ -81,7 +81,7 @@ final class MicrometerPlaybackMetrics implements org.springframework.beans.facto
         occupancyFixes = meterRegistry.counter("loft.playback.sweep.fixed", "kind", "occupancy");
         meterRegistry.gauge(
                 "loft.playback.delay.boost",
-                concurrentHashMap,
+                boosts,
                 values -> values.values().stream()
                         .mapToInt(Integer::intValue)
                         .max()

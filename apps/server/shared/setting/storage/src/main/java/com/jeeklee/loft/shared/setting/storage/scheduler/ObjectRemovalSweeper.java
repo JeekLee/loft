@@ -31,14 +31,14 @@ class ObjectRemovalSweeper implements InitializingBean, DisposableBean {
     @Value("${loft.upload.removal-sweep-interval:10m}")
     private final Duration interval;
 
-    private final ScheduledExecutorService scheduledExecutorService = Executors.newSingleThreadScheduledExecutor(
+    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
             Thread.ofVirtual().name("upload-removal-sweep").factory());
 
     private @Nullable ScheduledFuture<?> schedule;
 
     @Override
     public void afterPropertiesSet() {
-        schedule = scheduledExecutorService.scheduleWithFixedDelay(
+        schedule = executor.scheduleWithFixedDelay(
                 this::sweep, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
     }
 
@@ -59,6 +59,6 @@ class ObjectRemovalSweeper implements InitializingBean, DisposableBean {
         if (schedule != null) {
             schedule.cancel(false);
         }
-        scheduledExecutorService.shutdownNow();
+        executor.shutdownNow();
     }
 }

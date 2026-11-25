@@ -59,16 +59,14 @@ public class WorldRuntime
                 com.jeeklee.loft.world.application.port.StudioSigns {
 
     /** The actor's queue: unbounded for the actor's own tick and check, bounded for client commands by {@link #offer}. */
-    private final LinkedBlockingQueue<Runnable> linkedBlockingQueue = new LinkedBlockingQueue<>();
+    private final LinkedBlockingQueue<Runnable> queue = new LinkedBlockingQueue<>();
 
-    private final ExecutorService mailboxExecutorService =
-            new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, linkedBlockingQueue, daemon("world-actor"));
-    private final ScheduledExecutorService scheduledExecutorService =
-            Executors.newSingleThreadScheduledExecutor(daemon("world-ticker"));
-    private final ExecutorService ioExecutorService = Executors.newCachedThreadPool(daemon("world-out"));
+    private final ExecutorService mailbox =
+            new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, queue, daemon("world-actor"));
+    private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor(daemon("world-ticker"));
+    private final ExecutorService io = Executors.newCachedThreadPool(daemon("world-out"));
     /** Occupancy changes for playback (M5 P6), one at a time, never on the actor thread. */
-    private final ExecutorService occupancyExecutorService =
-            Executors.newSingleThreadExecutor(daemon("world-occupancy"));
+    private final ExecutorService occupancy = Executors.newSingleThreadExecutor(daemon("world-occupancy"));
 
     private WorldActor actor;
     private WorldOutbound outbound;
@@ -116,7 +114,7 @@ public class WorldRuntime
      * few concurrent offers may pass the limit by one each: the bound is soft, it only has to stop unbounded growth.
      */
     public boolean offer(WorldCommand command) {
-        if (linkedBlockingQueue.size() >= mailboxCapacity) {
+        if (queue.size() >= mailboxCapacity) {
             return false;
         }
         tell(command);
@@ -125,7 +123,7 @@ public class WorldRuntime
 
     /** Commands waiting for the actor (tests). */
     int queuedCommands() {
-        return linkedBlockingQueue.size();
+        return queue.size();
     }
 
     /** Who to tell when the actor refuses a join for capacity (called on the actor thread: must only record). */
@@ -179,7 +177,7 @@ public class WorldRuntime
 
     private WorldScheduler.Cancellable schedule(Duration period, Runnable action) {
         long nanos = period.toNanos();
-        ScheduledFuture<?> future = scheduledExecutorService.scheduleAtFixedRate(
+        ScheduledFuture<?> future = ticker.scheduleAtFixedRate(
                 () -> {
                     try {
                         action.run();
@@ -207,10 +205,10 @@ public class WorldRuntime
             actor.stop();
             running = false;
         }
-        scheduledExecutorService.shutdownNow();
-        mailboxExecutorService.shutdownNow();
-        ioExecutorService.shutdownNow();
-        occupancyExecutorService.shutdownNow();
+        ticker.shutdownNow();
+        mailbox.shutdownNow();
+        io.shutdownNow();
+        occupancy.shutdownNow();
     }
 
     /**
@@ -277,12 +275,7 @@ public class WorldRuntime
                 properties.leaveGrace());
         this.messages = new WorldMessages(settings.worldId(), settings.hearing());
         this.outbound = new WorldOutbound(
-                messages,
-                sender,
-                ioExecutorService,
-                properties.resyncDepth(),
-                properties.closeDepth(),
-                new WorldOutbound.Listener() {
+                messages, sender, io, properties.resyncDepth(), properties.closeDepth(), new WorldOutbound.Listener() {
                     @Override
                     public void resync(ParticipantId user, ConnectionId connection) {
                         tell(new WorldCommand.RequestSnapshot(user, connection));
@@ -311,15 +304,6 @@ public class WorldRuntime
         // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
         // migration seeds floor 2, so it always exists).
         this.actor = new WorldActor(
-                settings,
-                maps,
-                outbound,
-                outbound,
-                this::schedule,
-                clock,
-                mailboxExecutorService,
-                metrics,
-                occupancyExecutorService,
-                bans);
+                settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics, occupancy, bans);
     }
 }

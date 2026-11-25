@@ -96,6 +96,10 @@ public final class FieldNameFixtures {
     public static class StaticAndMutable {
         private static final AccountService GLOBAL = new AccountService();
         private AccountService cache;
+        private final AccountService cachedAccounts = new AccountService();
+        private final List<AccountService> recentAccounts = List.of();
+        private final Clock lastCheck = Clock.systemUTC();
+        private final Clock clock;
     }
 
     @RequiredArgsConstructor

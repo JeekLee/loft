@@ -37,11 +37,11 @@ public class SocialService implements FriendVisits {
     private final FriendNotifier friendNotifier;
     private final Clock clock;
     private final ApplicationEventPublisher applicationEventPublisher;
-    private final Map<UserId, Deque<Instant>> windowsMap = new ConcurrentHashMap<>();
-    private final Map<UserId, Cached> locationsMap = new ConcurrentHashMap<>();
+    private final Map<UserId, Deque<Instant>> windows = new ConcurrentHashMap<>();
+    private final Map<UserId, Cached> locations = new ConcurrentHashMap<>();
 
     /** Bumped by every perform change; a lookup that overlaps one answers its caller but is not kept. */
-    private final AtomicLong atomicLong = new AtomicLong();
+    private final AtomicLong presenceChanges = new AtomicLong();
 
     private record Cached(Instant at, Set<UserId> asked, Map<UserId, FriendPresence.Presence> values) {}
 
@@ -74,11 +74,10 @@ public class SocialService implements FriendVisits {
             return new Sent(result, true);
         }
         Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-        windowsMap
-                .values()
+        windows.values()
                 .forEach(times -> times.removeIf(at -> !at.plusSeconds(3600).isAfter(now)));
-        windowsMap.entrySet().removeIf(e -> e.getValue().isEmpty());
-        Deque<Instant> times = windowsMap.computeIfAbsent(me, key -> new ArrayDeque<>());
+        windows.entrySet().removeIf(e -> e.getValue().isEmpty());
+        Deque<Instant> times = windows.computeIfAbsent(me, key -> new ArrayDeque<>());
         if (times.size() >= 30) throw ExceptionCreator.create(RATE_LIMIT);
         times.addLast(now);
         socialRepository.request(new FriendRequest(me, other, FriendRequest.Status.PENDING, now));
@@ -199,8 +198,8 @@ public class SocialService implements FriendVisits {
                 .forEach(r -> affected.add(r.requester().equals(me) ? r.addressee() : r.requester()));
         socialRepository.requests(me).forEach(r -> close(r, FriendRequestClosed.Outcome.CANCELLED));
         socialRepository.forget(me);
-        locationsMap.remove(me);
-        windowsMap.remove(me);
+        locations.remove(me);
+        windows.remove(me);
         if (!affected.isEmpty()) notifyAfter(Set.copyOf(affected), FriendNotifier.Kind.DELETED);
     }
 
@@ -226,8 +225,8 @@ public class SocialService implements FriendVisits {
             if (socialMembers.find(id).isPresent() && !blockDao.existsEitherWay(me, id)) visible.add(id);
         });
         Instant now = clock.instant();
-        locationsMap.entrySet().removeIf(e -> !e.getValue().at().plusSeconds(5).isAfter(now));
-        Cached cached = locationsMap.get(me);
+        locations.entrySet().removeIf(e -> !e.getValue().at().plusSeconds(5).isAfter(now));
+        Cached cached = locations.get(me);
         if (cached == null || !cached.at().plusSeconds(5).isAfter(now)) cached = lookUp(me, visible, now);
         List<SocialView.Friend> friends = new ArrayList<>();
         for (UserId id : visible) {
@@ -268,7 +267,7 @@ public class SocialService implements FriendVisits {
      */
     private Cached lookUp(UserId me, Set<UserId> visible, Instant now) {
         Set<UserId> asked = Set.copyOf(visible);
-        long changes = atomicLong.get();
+        long changes = presenceChanges.get();
         Map<UserId, FriendPresence.Presence> found;
         try {
             found = Map.copyOf(friendPresence.locate(asked));
@@ -277,9 +276,9 @@ public class SocialService implements FriendVisits {
         }
         Cached fresh = new Cached(now, asked, found);
         // The actor may have answered before a perform change it had not yet applied: use it once, never keep it.
-        if (atomicLong.get() != changes) return fresh;
-        locationsMap.put(me, fresh);
-        if (atomicLong.get() != changes) locationsMap.remove(me, fresh);
+        if (presenceChanges.get() != changes) return fresh;
+        locations.put(me, fresh);
+        if (presenceChanges.get() != changes) locations.remove(me, fresh);
         return fresh;
     }
 
@@ -289,8 +288,8 @@ public class SocialService implements FriendVisits {
      * up to 5 s later. In-memory only; called on the perform-stage-events thread, never under a lock it could wait on.
      */
     public void performStarted(UserId performer) {
-        atomicLong.incrementAndGet();
-        locationsMap.entrySet().removeIf(e -> e.getValue().asked().contains(performer));
+        presenceChanges.incrementAndGet();
+        locations.entrySet().removeIf(e -> e.getValue().asked().contains(performer));
     }
 
     /**
@@ -299,8 +298,8 @@ public class SocialService implements FriendVisits {
      * someone performing in that room.
      */
     public void performEnded(String studioId) {
-        atomicLong.incrementAndGet();
-        locationsMap
+        presenceChanges.incrementAndGet();
+        locations
                 .entrySet()
                 .removeIf(e -> e.getValue().values().values().stream()
                         .anyMatch(p -> p.performing() != null && studioId.equals(p.roomStudioId())));

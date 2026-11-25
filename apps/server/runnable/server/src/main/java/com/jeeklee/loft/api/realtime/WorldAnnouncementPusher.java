@@ -20,22 +20,22 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class WorldAnnouncementPusher {
     private final WorldRuntime worldRuntime;
     private final Clock clock;
-    private final Set<String> strings = new LinkedHashSet<>();
+    private final Set<String> dirty = new LinkedHashSet<>();
     private Instant last = Instant.MIN;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public synchronized void changed(StudioAnnouncementsChanged event) {
-        strings.add(event.studioId().value());
+        dirty.add(event.studioId().value());
     }
 
     @Scheduled(fixedDelay = 1000)
     public synchronized void flush() {
-        if (strings.isEmpty()) return;
+        if (dirty.isEmpty()) return;
         var now = clock.instant();
         if (now.isBefore(last.plus(Duration.ofSeconds(1)))) return;
-        var ids = List.copyOf(strings);
+        var ids = List.copyOf(dirty);
         // Reserve the window and clear only this batch before delivery: a reentrant change survives.
-        strings.clear();
+        dirty.clear();
         last = now;
         worldRuntime
                 .outbound()

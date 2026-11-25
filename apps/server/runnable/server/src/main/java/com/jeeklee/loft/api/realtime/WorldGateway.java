@@ -85,9 +85,9 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
      * The connection each user joined with (or is joining with). A join the actor refuses for capacity is removed
      * again ({@link #joinRefused}), so a refused tab is never "the user's tab" for a later 4409.
      */
-    private final Map<ParticipantId, ConnectionId> map = new ConcurrentHashMap<>();
+    private final Map<ParticipantId, ConnectionId> current = new ConcurrentHashMap<>();
     /** Users whose profile changed after a join read it (see {@link #join}). */
-    private final Set<ParticipantId> participantIds = ConcurrentHashMap.newKeySet();
+    private final Set<ParticipantId> profileChanged = ConcurrentHashMap.newKeySet();
 
     /** A socket passed the login checks: it can receive world messages from now on. */
     public void opened(WebSocketSession socket) {
@@ -114,7 +114,7 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
         if (user == null) {
             return;
         }
-        map.computeIfPresent(user, (id, joined) -> {
+        current.computeIfPresent(user, (id, joined) -> {
             if (!joined.equals(connection)) {
                 return joined; // replaced by another tab: not a disconnect
             }
@@ -172,8 +172,8 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
             return;
         }
         if ((kind == ClientMessage.BodyCase.TALKBACK_HOLD || kind == ClientMessage.BodyCase.SET_TALKBACK_ENABLED)
-                && !connection.equals(map.get(user))) return;
-        if (!connection.equals(map.get(user))) {
+                && !connection.equals(current.get(user))) return;
+        if (!connection.equals(current.get(user))) {
             // Not joined (never, refused for capacity, or replaced by another tab): the actor would only refuse it.
             worldRuntime.outbound().reply(connection, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
             return;
@@ -252,7 +252,7 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
      * UpdateProfile}, which then arrives after the {@code Join}.
      */
     private void join(WebSocketSession socket, ParticipantId user, ConnectionId connection) {
-        participantIds.remove(user);
+        profileChanged.remove(user);
         Profile profile = participantProfiles.find(user).orElse(null);
         if (profile == null) {
             log.info("Realtime session {} joined without an onboarded account", socket.getId());
@@ -267,7 +267,7 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
             realtimeConnections.close(socket, CloseStatus.SERVER_ERROR);
             return;
         }
-        map.compute(user, (id, previous) -> {
+        current.compute(user, (id, previous) -> {
             if (previous != null && !previous.equals(connection)) {
                 worldRuntime.outbound().replace(previous, connection);
                 WebSocketSession old = worldRuntime.outbound().socket(previous);
@@ -290,7 +290,7 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
             realtimeConnections.close(socket, CloseStatus.SERVER_ERROR);
             return;
         }
-        if (participantIds.remove(user)) {
+        if (profileChanged.remove(user)) {
             participantProfiles
                     .find(user)
                     .ifPresent(fresh -> worldRuntime.tell(new WorldCommand.UpdateProfile(user, fresh)));
@@ -311,7 +311,7 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
 
     /** The actor refused {@code connection}'s join (full building): it is not the user's tab in the world (M6). */
     private void joinRefused(ParticipantId user, ConnectionId connection) {
-        map.remove(user, connection);
+        current.remove(user, connection);
     }
 
     /** R4/R5: a rename reaches everyone on the user's floor as PresenceUpdated. */
@@ -333,7 +333,7 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
      */
     private void updateProfile(UserId userId) {
         ParticipantId user = new ParticipantId(userId.value());
-        participantIds.add(user);
+        profileChanged.add(user);
         participantProfiles
                 .find(user)
                 .ifPresent(profile -> worldRuntime.tell(new WorldCommand.UpdateProfile(user, profile)));
@@ -344,8 +344,8 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onUserDeleted(UserDeletedEvent event) {
         ParticipantId user = new ParticipantId(event.userId().value());
-        participantIds.remove(user);
-        map.compute(user, (id, joined) -> {
+        profileChanged.remove(user);
+        current.compute(user, (id, joined) -> {
             worldRuntime.tell(new WorldCommand.Leave(id));
             return null;
         });

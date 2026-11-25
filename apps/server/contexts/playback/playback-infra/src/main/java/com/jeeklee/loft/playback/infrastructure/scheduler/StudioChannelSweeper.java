@@ -28,14 +28,14 @@ class StudioChannelSweeper implements InitializingBean, DisposableBean {
     @Value("${loft.playback.studio-reconcile-interval:10m}")
     private final Duration interval;
 
-    private final ScheduledExecutorService scheduledExecutorService = Executors.newSingleThreadScheduledExecutor(
+    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
             Thread.ofVirtual().name("playback-studio-reconcile").factory());
 
     private @Nullable ScheduledFuture<?> schedule;
 
     @Override
     public void afterPropertiesSet() {
-        schedule = scheduledExecutorService.scheduleWithFixedDelay(
+        schedule = executor.scheduleWithFixedDelay(
                 this::sweep, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
     }
 
@@ -52,6 +52,6 @@ class StudioChannelSweeper implements InitializingBean, DisposableBean {
         if (schedule != null) {
             schedule.cancel(false);
         }
-        scheduledExecutorService.shutdownNow();
+        executor.shutdownNow();
     }
 }

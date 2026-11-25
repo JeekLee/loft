@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
 
     private final Clock clock;
-    private final AuthenticationTrustResolver authenticationTrustResolver = new AuthenticationTrustResolverImpl();
+    private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
 
     @ExceptionHandler(AbstractException.class)
     ResponseEntity<ErrorResponse> handleApplication(AbstractException e) {
@@ -88,7 +88,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException e) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || authenticationTrustResolver.isAnonymous(authentication)) {
+        if (authentication == null || trustResolver.isAnonymous(authentication)) {
             return respond(401, CommonErrorCode.UNAUTHENTICATED, e);
         }
         return respond(403, CommonErrorCode.FORBIDDEN, e);
