@@ -221,4 +221,4 @@ ADR-0049 rollout: `identity`, `studio`, `social`, `notification`, `moderation`, 
 
 ## Null-marked packages (ADR-0050)
 
-Every production package under `com.jeeklee.loft` needs its own `package-info.java` with `@NullMarked` and an `org.jspecify.annotations.NullMarked` import; parent defaults do not cover subpackages. `PACKAGES_ARE_NULL_MARKED` enforces this for contexts, shared and runnable modules. Generated protocol code is excluded; keep generated QueryDSL sources under build output.
+Every production package under `com.jeeklee.loft` needs its own `package-info.java` with `@NullMarked` and an `org.jspecify.annotations.NullMarked` import; parent defaults do not cover subpackages. `PACKAGES_ARE_NULL_MARKED` enforces class-bearing packages; `ArchitectureTest.productionSourcePackagesAreNullMarked` also checks package-info-only source directories across contexts, shared and runnable modules. Generated protocol code is excluded; keep generated QueryDSL sources under build output.

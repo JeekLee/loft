@@ -6,14 +6,20 @@ import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -26,6 +32,46 @@ class ArchitectureTest {
         assertThat(PRODUCTION_CLASSES.contain("com.jeeklee.loft.api.package-info"))
                 .isTrue();
         ArchitectureRules.PACKAGES_ARE_NULL_MARKED.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void productionSourcePackagesAreNullMarked() throws IOException {
+        Path repository = CONTEXT_MAP.getParent().getParent();
+        Set<Path> packages = new TreeSet<>();
+        Files.walkFileTree(repository, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) {
+                return Set.of("build", ".gradle", ".git", "node_modules")
+                                .contains(directory.getFileName().toString())
+                        ? FileVisitResult.SKIP_SUBTREE
+                        : FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path path, BasicFileAttributes attributes) {
+                String name = path.toString().replace(File.separator, "/");
+                if (name.endsWith(".java")
+                        && name.contains("/src/main/java/com/jeeklee/loft/")
+                        && !name.contains("/src/main/java/com/jeeklee/loft/protocol/")) packages.add(path.getParent());
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        assertThat(packages)
+                .as("production source packages, including package-info-only packages")
+                .isNotEmpty();
+        List<String> missing = new ArrayList<>();
+        Pattern nullMarked = Pattern.compile("(?m)^\\s*@(?:org\\.jspecify\\.annotations\\.)?NullMarked\\b");
+        for (Path directory : packages) {
+            Path descriptor = directory.resolve("package-info.java");
+            String source = Files.exists(descriptor) ? Files.readString(descriptor) : "";
+            // Documentation mentioning the annotation must not satisfy the source contract.
+            source = source.replaceAll("(?s)/\\*.*?\\*/|//[^\\r\\n]*", "");
+            if (!nullMarked.matcher(source).find())
+                missing.add(repository.relativize(descriptor).toString());
+        }
+        assertThat(missing)
+                .as("production package-info.java files missing @NullMarked (ADR-0050)")
+                .isEmpty();
     }
 
     @Test
