@@ -197,6 +197,10 @@ Use `application.service` for Spring beans and package-private helpers, `dto` fo
 The service bean rule recognizes stereotypes and production `@Bean` return types. Its sole public non-bean exception is `playback.application.service.StudioSignDebouncer`, constructed by playback-infra `WorldStudioSigns`.
 
 
+## API layout (ADR-0045)
+
+Within `<bc>.api`, use `api` for OpenAPI `*Api` interfaces, `controller` for `*Controller` and controller-only helpers, `request` for requests/forms and request holders, `response` for responses/views and response holders, and `config` for configuration/properties. Keep helpers next to their users with existing package-private access; nested types stay with their owner. The only production feature exceptions are identity `security` (including SecurityConfig), `session`, `dev`, and studio `e2e`; world has no API classes. Add `@NullMarked` package-info to new packages. `ArchitectureRules.API_LAYOUT` enforces placement. Keep HTTP annotations/simple names and generated OpenAPI/schema bytes unchanged when moving types; update slice test imports and any explicit springdoc package scans.
+
 ## Bean style (ADR-0041)
 
 Application service beans use `@Service`; constructor dependencies are `private final` fields with `@RequiredArgsConstructor`. Main code must not use `@Autowired`, setter/field injection or test-seam constructors. Factories supply derived dependencies; lifecycle hooks register callbacks after injection. `Qualifier` and `Value` are copied to Lombok constructor parameters. Keep profile restrictions and proxy boundaries. Named exceptions and rule boundaries are maintained in the [architecture exceptions register](../../../docs/ARCHITECTURE_EXCEPTIONS.md).

@@ -14,6 +14,7 @@ import com.jeeklee.loft.api.LoftApplication;
 import com.jeeklee.loft.api.error.ErrorResponseAccessDeniedHandler;
 import com.jeeklee.loft.api.error.ErrorResponseAuthenticationEntryPoint;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
+import com.jeeklee.loft.identity.api.controller.MeController;
 import com.jeeklee.loft.identity.api.dev.DevLoginController;
 import com.jeeklee.loft.identity.api.security.SecurityConfig;
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;

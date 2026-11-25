@@ -7,6 +7,8 @@ boundaries rather than duplicating its dependency matrix. Effort is a rough engi
 
 | Rule | Exception (class/package/file count) | Why it exists today | How it could be resolved | Effort | ADR |
 | --- | --- | --- | --- | --- | --- |
+| API_LAYOUT | `identity.api.security`, `identity.api.session`, `identity.api.dev`, `studio.api.e2e` (4 feature packages) | Authentication/session and profile-specific adapters remain cohesive; SecurityConfig stays beside security helpers | Preserve explicit boundaries; a new feature package needs an ADR/rule update | Deliberate | [0045](adr/0045-api-layout.md) |
+| API_LAYOUT | Nested types, root package-info; test-only identity `api.support` excluded from production imports | Holders retain their wire names and nested types, world has no API classes, and fixtures are not production API | Promote nested types only when independently useful | Per-type small | [0045](adr/0045-api-layout.md) |
 | APPLICATION_BEANS_ARE_SERVICES | `VoiceService`: **0 remaining exceptions** | Resolved: unconditional `@Service` with `@RequiredArgsConstructor`; voice-app uses spring-context | No work left | Done | [0042](adr/0042-launched-feature-flags-removed.md) |
 | APPLICATION_LAYOUT | `world.application.actor` (1 package; only WorldActor public) | Non-Spring actor engine and tightly coupled internal state are one unit | Preserve deliberate engine boundary; extract only independently useful pure types | Large if split | [0040](adr/0040-app-layout-dto-enums-exception.md) |
 | APPLICATION_LAYOUT | Root `*Feature` constants: **0 remaining classes** | Resolved: launched flags removed; allowance removed | No work left | Done | [0042](adr/0042-launched-feature-flags-removed.md) |

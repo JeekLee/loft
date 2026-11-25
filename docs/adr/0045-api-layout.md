@@ -1,0 +1,39 @@
+# ADR-0045: API layout
+
+- Status: Accepted
+- Date: 2026-11-25
+
+## Context
+
+BC API modules mix OpenAPI interfaces, controllers, wire types and configuration in their root packages. Like infrastructure (ADR-0037) and application (ADR-0040), API modules should have predictable role packages without changing HTTP contracts.
+
+## Decision
+
+Under `com.jeeklee.loft.<bc>.api`, use these direct subpackages:
+
+| Package | Contents |
+| --- | --- |
+| `api` | OpenAPI-annotated `*Api` interfaces |
+| `controller` | `*Controller` and controller-only helpers (`*Ids`, `CurrentActor`) |
+| `request` | Request bodies, forms and params, including `*Requests` holders |
+| `response` | Response bodies and views, including `*Responses` holders |
+| `config` | API module `@Configuration`, `@ConfigurationProperties` and `*ApiGroupConfig`, including `SocialDefaults` (a configuration class) |
+
+Keep helpers package-private where possible. Placement applies to top-level types; nested records/enums stay with their owner, including the existing `FriendRequests.Result`. Every new production package is `@NullMarked`. Root `package-info` remains allowed; world has no API classes.
+
+Existing feature packages are deliberate exceptions:
+
+| Package | Types / responsibility |
+| --- | --- |
+| `identity.api.security` | `SecurityConfig`, `CurrentAdminAuthorizationManager`, `DiscardingAuthorizedClientRepository`, `LoftOidcUser`, `LoftOidcUserService`, `LoginFailureHandler`, `LoginSuccessHandler`, `OnboardingGuardFilter`, `ShortLivedAuthorizationRequestRepository`; authentication chain configuration stays next to its helpers |
+| `identity.api.session` | `AccountSessionsRevoker`, `SessionLogout`, `SessionLogoutListener`; session revocation/logout and its extension hook |
+| `identity.api.dev` | `DevLoginController`, `DevLoginRequest`; profile-restricted development login |
+| `studio.api.e2e` | `E2eStudioEventClock`, `E2eStudioEventClockController`; existing profile-restricted clock fixture |
+
+`AdminBootstrapProperties` belongs in `identity.api.config`; `SecurityConfig` is the sole deliberate security configuration exception. Test-fixture `identity.api.support` is not production code and is outside these placement rules.
+
+## Enforcement and consequences
+
+`ArchitectureRules.API_LAYOUT` checks direct role/feature packages, interface/controller/request/response naming, `@RestController`, configuration and configuration properties. Self-tests cover compliant types, each violation and exact feature exceptions outside the application's component scan. Nested types and package metadata are excluded.
+
+This is a package move: simple names, routes, security matchers, Spring component scan root and wire annotations stay unchanged. Only request/response factories and conversion methods called across the new package boundary gain public visibility; controller helpers and holder-internal factories retain their existing access. Slice tests import the moved controllers. There are currently no `packagesToScan`/`pathsToMatch` declarations in API group configurations; future scans must target the new controller/API packages. The generated OpenAPI document (including tag order) and web `schema.d.ts` must remain byte-identical.

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.identity.api.security.SessionLogoutListener;
+import com.jeeklee.loft.identity.api.session.SessionLogoutListener;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
