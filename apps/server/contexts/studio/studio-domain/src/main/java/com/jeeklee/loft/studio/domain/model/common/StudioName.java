@@ -3,9 +3,10 @@ package com.jeeklee.loft.studio.domain.model.common;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.support.Text;
+import lombok.NonNull;
 
 /** A studio's name: NFC, trimmed, 1-20 code points, one line (no line breaks or control characters). */
-public record StudioName(String value) {
+public record StudioName(@NonNull String value) {
 
     public static final int MAX_LENGTH = 20;
 

@@ -7,6 +7,7 @@ import com.jeeklee.loft.world.domain.model.studio.StudioInfo;
 import com.jeeklee.loft.world.domain.model.studio.StudioNeon;
 import com.jeeklee.loft.world.domain.model.studio.StudioSlot;
 import java.util.List;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -19,12 +20,12 @@ import org.jspecify.annotations.Nullable;
 @CheckReturnValue
 public record FloorSnapshot(
         long seq,
-        ParticipantId self,
-        FloorInfo floor,
-        List<Presence> presences,
-        List<StudioSlot> slots,
+        @NonNull ParticipantId self,
+        @NonNull FloorInfo floor,
+        @NonNull List<Presence> presences,
+        @NonNull List<StudioSlot> slots,
         @Nullable StudioInfo studio,
-        List<StudioNeon> neons) {
+        @NonNull List<StudioNeon> neons) {
 
     public FloorSnapshot {
         presences = List.copyOf(presences);

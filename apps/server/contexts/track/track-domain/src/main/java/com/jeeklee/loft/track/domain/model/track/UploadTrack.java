@@ -6,10 +6,10 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -21,21 +21,16 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record UploadTrack(
-        TrackId id,
-        MemberId owner,
-        TrackTitle uploadTitle,
-        AudioFacts audio,
+        @NonNull TrackId id,
+        @NonNull MemberId owner,
+        @NonNull TrackTitle uploadTitle,
+        @NonNull AudioFacts audio,
         long sizeBytes,
         @Nullable Cover cover,
-        Instant createdAt)
+        @NonNull Instant createdAt)
         implements Track {
 
     public UploadTrack {
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(owner, "owner");
-        Objects.requireNonNull(uploadTitle, "title");
-        Objects.requireNonNull(audio, "audio");
-        Objects.requireNonNull(createdAt, "createdAt");
         if (sizeBytes < 1 || sizeBytes > TrackLimits.MAX_MP3_BYTES) {
             throw new IllegalArgumentException("sizeBytes out of range");
         }

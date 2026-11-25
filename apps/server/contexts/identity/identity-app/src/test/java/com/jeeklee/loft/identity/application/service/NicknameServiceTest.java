@@ -40,9 +40,9 @@ class NicknameServiceTest {
 
         User saved = service(1234).set(me.id(), "  루  나 ");
 
-        assertThat(saved.nickname()).contains(nickname("루 나", 1234));
+        assertThat(saved.nicknameIfSet()).contains(nickname("루 나", 1234));
         assertThat(saved.onboarded()).as("the avatar step is still missing").isFalse();
-        assertThat(users.findById(me.id()).orElseThrow().nickname()).contains(nickname("루 나", 1234));
+        assertThat(users.findById(me.id()).orElseThrow().nicknameIfSet()).contains(nickname("루 나", 1234));
         assertThat(published).containsExactly(new NicknameChangedEvent(me.id(), "루 나", "1234"));
     }
 
@@ -56,7 +56,7 @@ class NicknameServiceTest {
         // The key is case-insensitive, so "luna" collides with "Luna".
         User saved = service(1234, 77).set(me.id(), "luna");
 
-        assertThat(saved.nickname()).contains(nickname("luna", 77));
+        assertThat(saved.nicknameIfSet()).contains(nickname("luna", 77));
     }
 
     @Test
@@ -66,7 +66,7 @@ class NicknameServiceTest {
 
         User saved = service(9999).set(me.id(), "별빛");
 
-        assertThat(saved.nickname()).contains(nickname("별빛", 42));
+        assertThat(saved.nicknameIfSet()).contains(nickname("별빛", 42));
         assertThat(published).containsExactly(new NicknameChangedEvent(me.id(), "별빛", "0042"));
     }
 
@@ -77,7 +77,7 @@ class NicknameServiceTest {
 
         User saved = service(9999).set(me.id(), "LUNA");
 
-        assertThat(saved.nickname()).contains(nickname("LUNA", 42));
+        assertThat(saved.nicknameIfSet()).contains(nickname("LUNA", 42));
         // The key is the same but the shown name is not: other people must see the new spelling.
         assertThat(published).containsExactly(new NicknameChangedEvent(me.id(), "LUNA", "0042"));
     }
@@ -90,7 +90,7 @@ class NicknameServiceTest {
 
         User saved = service(9999).set(me.id(), " 루나 ");
 
-        assertThat(saved.nickname()).contains(nickname("루나", 42));
+        assertThat(saved.nicknameIfSet()).contains(nickname("루나", 42));
         assertThat(published).isEmpty();
     }
 
@@ -103,7 +103,7 @@ class NicknameServiceTest {
 
         User saved = service(42, 500).set(me.id(), "별빛");
 
-        assertThat(saved.nickname()).contains(nickname("별빛", 500));
+        assertThat(saved.nicknameIfSet()).contains(nickname("별빛", 500));
     }
 
     @Test
@@ -118,7 +118,7 @@ class NicknameServiceTest {
 
         User saved = service(1234, 1234, 555).set(me.id(), "루나");
 
-        assertThat(saved.nickname()).contains(nickname("루나", 555));
+        assertThat(saved.nicknameIfSet()).contains(nickname("루나", 555));
         assertThat(users.saves()).isEqualTo(2);
         assertThat(published).containsExactly(new NicknameChangedEvent(me.id(), "루나", "0555"));
     }

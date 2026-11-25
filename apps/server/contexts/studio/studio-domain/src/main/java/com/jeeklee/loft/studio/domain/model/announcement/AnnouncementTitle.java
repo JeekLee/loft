@@ -4,9 +4,10 @@ import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.support.Text;
+import lombok.NonNull;
 
 @CheckReturnValue
-public record AnnouncementTitle(String value) {
+public record AnnouncementTitle(@NonNull String value) {
     public AnnouncementTitle {
         if (value == null) throw ExceptionCreator.create(StudioErrorCode.INVALID_ANNOUNCEMENT_TEXT);
         value = Text.normalize(value);

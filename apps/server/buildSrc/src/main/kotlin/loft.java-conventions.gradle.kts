@@ -64,6 +64,9 @@ tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.compilerArgs.add("-parameters")
     options.errorprone {
+        // Error Prone 2.52.0 crashes on Lombok's synthetic record null-check message literals.
+        // This formatting suggestion cannot inspect those source-less literals; NullAway remains ERROR.
+        check("StringConcatToTextBlock", CheckSeverity.OFF)
         check("NullAway", CheckSeverity.ERROR)
         // Immutable domain records carry @CheckReturnValue (shared-kernel): dropping the new instance a state change
         // returns must stay a compile error, so the severity is pinned instead of relying on Error Prone's default.

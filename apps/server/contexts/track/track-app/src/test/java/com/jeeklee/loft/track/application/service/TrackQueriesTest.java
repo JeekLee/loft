@@ -61,7 +61,7 @@ class TrackQueriesTest {
         TrackMedia media = queries.media(OLD).orElseThrow();
 
         assertThat(media.audioUrl()).isEqualTo(URI.create("https://store.test/uploads/" + LUNA + "/" + OLD + ".mp3"));
-        assertThat(media.coverUrl()).contains(URI.create("https://store.test/covers/" + OLD + "-" + TOKEN + ".jpg"));
+        assertThat(media.coverUrl()).isEqualTo(URI.create("https://store.test/covers/" + OLD + "-" + TOKEN + ".jpg"));
         assertThat(media.expiresAt()).isEqualTo(clock.instant().plus(Duration.ofHours(1)));
         assertThat(queries.media(NEW)).isEmpty();
     }

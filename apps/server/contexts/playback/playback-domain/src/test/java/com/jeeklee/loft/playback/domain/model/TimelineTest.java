@@ -13,7 +13,6 @@ import com.jeeklee.loft.playback.domain.model.channel.QueueItem;
 import com.jeeklee.loft.playback.domain.model.channel.Timeline;
 import com.jeeklee.loft.playback.domain.model.channel.Transition;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +33,7 @@ class TimelineTest {
         Transition t = Timeline.idle(ChannelKind.QUEUE, true).onItemAdded(T0, List.of(a), D500);
 
         assertThat(t.changed()).isTrue();
-        assertThat(t.finished()).isEmpty();
+        assertThat(t.finished()).isNull();
         assertThat(t.timeline().nowPlaying()).isEqualTo(new NowPlaying(a.id(), T0 + 1_500, 10_000, 500));
     }
 
@@ -64,7 +63,7 @@ class TimelineTest {
         assertThat(playing.onDue(end - 1, List.of(a, b), D500).changed()).isFalse();
         Transition t = playing.onDue(end, List.of(a, b), D500);
 
-        assertThat(t.finished()).contains(a.id());
+        assertThat(t.finished()).isEqualTo(a.id());
         assertThat(t.timeline().nowPlaying()).isEqualTo(new NowPlaying(b.id(), end + 1_500, 20_000, 500));
     }
 
@@ -84,7 +83,7 @@ class TimelineTest {
 
         Transition t = playing.onDue(T0 + 11_500, List.of(a), D500);
 
-        assertThat(t.finished()).contains(a.id());
+        assertThat(t.finished()).isEqualTo(a.id());
         assertThat(t.changed()).isTrue();
         assertThat(t.timeline().playing()).isFalse();
     }
@@ -131,7 +130,7 @@ class TimelineTest {
 
         Transition emptied = playing.onOccupancy(false, T0 + 4_000, List.of(a, b), D500);
 
-        assertThat(emptied.finished()).contains(a.id());
+        assertThat(emptied.finished()).isEqualTo(a.id());
         assertThat(emptied.changed()).isTrue();
         assertThat(emptied.timeline().playing()).isFalse();
         assertThat(emptied.timeline().occupied()).isFalse();
@@ -139,7 +138,7 @@ class TimelineTest {
         // The queue dropped a; the next entrant starts b from 0.
         Transition filled = emptied.timeline().onOccupancy(true, T0 + 60_000, List.of(b), D500);
 
-        assertThat(filled.finished()).isEmpty();
+        assertThat(filled.finished()).isNull();
         assertThat(filled.timeline().nowPlaying()).isEqualTo(new NowPlaying(b.id(), T0 + 61_500, 20_000, 500));
     }
 
@@ -166,7 +165,7 @@ class TimelineTest {
 
         Transition t = playing.onItemRemoved(a.id(), T0 + 3_000, List.of(b), D500);
 
-        assertThat(t.finished()).contains(a.id());
+        assertThat(t.finished()).isEqualTo(a.id());
         assertThat(t.timeline().nowPlaying()).isEqualTo(new NowPlaying(b.id(), T0 + 4_500, 20_000, 500));
     }
 
@@ -186,7 +185,7 @@ class TimelineTest {
 
         Transition t = playing.onSkip(a.id(), T0 + 2_000, List.of(a, b, c), D500);
 
-        assertThat(t.finished()).contains(a.id());
+        assertThat(t.finished()).isEqualTo(a.id());
         assertThat(t.timeline().nowPlaying().itemId()).isEqualTo(b.id());
         assertThat(t.timeline().nowPlaying().startedAtMs()).isEqualTo(T0 + 3_500);
     }
@@ -255,7 +254,7 @@ class TimelineTest {
             Transition wrapped = t.onDue(t.nowPlaying().endsAtMs(), items, D500);
 
             assertThat(wrapped.timeline().playingId()).isEqualTo(p1.id());
-            assertThat(wrapped.finished()).contains(p3.id());
+            assertThat(wrapped.finished()).isEqualTo(p3.id());
         }
 
         @Test
@@ -354,7 +353,7 @@ class TimelineTest {
                     .timeline();
 
             Transition emptied = t.onOccupancy(false, T0 + 3_000, items, D500);
-            assertThat(emptied.finished()).contains(p1.id());
+            assertThat(emptied.finished()).isEqualTo(p1.id());
             Transition filled = emptied.timeline().onOccupancy(true, T0 + 9_000, items, D500);
 
             assertThat(filled.timeline().playingId()).isEqualTo(p2.id());
@@ -364,7 +363,7 @@ class TimelineTest {
     private Timeline started(List<QueueItem> items, ListenerDelay delay) {
         Transition t = Timeline.idle(ChannelKind.QUEUE, true).onItemAdded(T0, items, delay);
         assertThat(t.timeline().nowPlaying().startedAtMs()).isEqualTo(T0 + 1_500);
-        assertThat(t.finished()).isEqualTo(Optional.empty());
+        assertThat(t.finished()).isNull();
         return t.timeline();
     }
 }

@@ -5,17 +5,17 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.domain.exception.StudioEventErrorCode;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
-import java.util.Objects;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 @CheckReturnValue
 public record StudioEventSchedule(
-        Instant startsAt, Instant endsAt, @Nullable Instant endedEarlyAt) {
+        @NonNull Instant startsAt,
+        @NonNull Instant endsAt,
+        @Nullable Instant endedEarlyAt) {
     public static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     public StudioEventSchedule {
-        Objects.requireNonNull(startsAt);
-        Objects.requireNonNull(endsAt);
         var duration = Duration.between(startsAt, endsAt);
         if (duration.compareTo(Duration.ofMinutes(30)) < 0)
             throw ExceptionCreator.create(StudioEventErrorCode.TOO_SHORT);

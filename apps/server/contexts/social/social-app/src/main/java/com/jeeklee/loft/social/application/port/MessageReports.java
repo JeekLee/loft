@@ -4,7 +4,7 @@ import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.conversation.ConversationId;
 import com.jeeklee.loft.social.domain.model.message.MessageId;
 import java.time.Instant;
-import java.util.Objects;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,15 +22,12 @@ public interface MessageReports {
     }
 
     /** The message as it is now; the sender is the reported person. */
-    record Snapshot(MessageId messageId, ConversationId conversationId, UserId senderId, String body, Instant sentAt) {
-        public Snapshot {
-            Objects.requireNonNull(messageId);
-            Objects.requireNonNull(conversationId);
-            Objects.requireNonNull(senderId);
-            Objects.requireNonNull(body);
-            Objects.requireNonNull(sentAt);
-        }
-    }
+    record Snapshot(
+            @NonNull MessageId messageId,
+            @NonNull ConversationId conversationId,
+            @NonNull UserId senderId,
+            @NonNull String body,
+            @NonNull Instant sentAt) {}
 
     /**
      * Files it in the caller's transaction and returns the new report's id. Moderation's own refusals (detail rules,

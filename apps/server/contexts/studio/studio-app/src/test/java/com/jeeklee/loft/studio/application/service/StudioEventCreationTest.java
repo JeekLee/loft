@@ -10,6 +10,7 @@ import com.jeeklee.loft.studio.domain.model.event.StudioEventKind;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventSchedule;
 import com.jeeklee.loft.studio.domain.model.event.StudioVenue;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +19,15 @@ class StudioEventCreationTest {
     final StudioEventFanout fanout = mock(StudioEventFanout.class);
     final StudioEventCreation creation = new StudioEventCreation(service, fanout);
     final UUID actor = UUID.randomUUID();
-    final StudioEventCommand command = mock(StudioEventCommand.class);
+    final StudioEventCommand command = new StudioEventCommand(
+            "공연",
+            StudioEventKind.PERFORMANCE,
+            "",
+            LocalDate.of(2026, 11, 20),
+            "12:00",
+            "13:00",
+            true,
+            UUID.randomUUID());
     final StudioEvent gathering = StudioEvent.create(
             new StudioEventId("019a9c8a-0000-7000-8000-000000000001"),
             new StudioVenue("studio"),

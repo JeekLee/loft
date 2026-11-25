@@ -23,7 +23,7 @@ class IdentityPlaybackMembers implements PlaybackMembers {
     @Override
     public Optional<Member> find(MemberId id) {
         return users.findById(new UserId(id.value()))
-                .flatMap(user -> user.nickname()
+                .flatMap(user -> user.nicknameIfSet()
                         .map(nickname -> new Member(nickname.name().value(), user.role() == Role.ADMIN)));
     }
 }

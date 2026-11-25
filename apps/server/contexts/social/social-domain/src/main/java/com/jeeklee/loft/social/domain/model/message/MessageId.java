@@ -1,14 +1,13 @@
 package com.jeeklee.loft.social.domain.model.message;
 
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /** A canonical (lower-case) UUIDv7 string: string order is time order. */
-public record MessageId(String value) {
+public record MessageId(@NonNull String value) {
     public MessageId {
-        Objects.requireNonNull(value);
         if (!UUID.fromString(value).toString().equals(value))
             throw new IllegalArgumentException("canonical UUID required");
     }

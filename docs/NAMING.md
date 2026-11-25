@@ -435,3 +435,12 @@ Application service beans use `@Service`; constructor dependencies are `private 
 
 
 공유 기술 모듈 배치는 [ADR-0043](adr/0043-shared-layout-setting-vs-support.md)를 따른다: `shared/setting/storage`는 저장소 설정·수명주기, `shared/support/concurrency`는 advisory-lock 구현이다. `setting:*`는 kernel·다른 setting에, `support:*`는 kernel·setting에만 의존한다. BC infra와 조립 루트만 이 기술 모듈을 사용한다.
+
+## Runtime nullability (ADR-0043)
+
+Every reference component of a domain or `application.dto` record declares
+`lombok.NonNull` for a runtime NPE check, or JSpecify `@Nullable` for absence.
+Primitives need neither. Do not store `Optional<T>` in fields/components or accept it
+as a parameter; use `@Nullable T`. Optional is a method-return boundary, with named
+helpers such as `nicknameIfSet()` or `detailText()` when useful. Keep
+`Objects.requireNonNull` for narrowing nullable state or checking returned values.

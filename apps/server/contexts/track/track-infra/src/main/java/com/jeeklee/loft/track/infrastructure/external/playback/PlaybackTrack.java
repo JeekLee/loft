@@ -52,7 +52,7 @@ class PlaybackTrack implements TrackPlayback {
         var outcome = target == Target.QUEUE
                 ? (item.source() == LibraryEntry.Source.SOUNDCLOUD
                         ? queue.addSoundCloudUnlessPresent(
-                                actor, channel, Objects.requireNonNull(item.url()), OptionalInt.of(item.durationMs()))
+                                actor, channel, Objects.requireNonNull(item.url()), item.durationMs())
                         : queue.addUploadUnlessPresent(
                                 actor,
                                 channel,
@@ -60,12 +60,7 @@ class PlaybackTrack implements TrackPlayback {
                                         Objects.requireNonNull(item.uploadId()).toString())))
                 : (item.source() == LibraryEntry.Source.SOUNDCLOUD
                         ? playlist.addSoundCloud(
-                                actor,
-                                channel,
-                                Objects.requireNonNull(item.url()),
-                                OptionalInt.of(item.durationMs()),
-                                false,
-                                true)
+                                actor, channel, Objects.requireNonNull(item.url()), item.durationMs(), false, true)
                         : playlist.addUpload(
                                 actor,
                                 channel,
@@ -83,8 +78,7 @@ class PlaybackTrack implements TrackPlayback {
         Actor actor = actors.actor(new MemberId(owner.toString()), sessionAdmin);
         ChannelId channel = ChannelId.studio(studio);
         ItemView view = item.source() == LibraryEntry.Source.SOUNDCLOUD
-                ? queue.addSoundCloud(
-                        actor, channel, Objects.requireNonNull(item.url()), OptionalInt.of(item.durationMs()))
+                ? queue.addSoundCloud(actor, channel, Objects.requireNonNull(item.url()), item.durationMs())
                 : queue.addUpload(
                         actor,
                         channel,

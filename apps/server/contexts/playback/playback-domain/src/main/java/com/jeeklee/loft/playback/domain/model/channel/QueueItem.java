@@ -6,7 +6,7 @@ import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Instant;
-import java.util.Objects;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,20 +22,20 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record QueueItem(
-        ItemId id,
-        ChannelId channelId,
+        @NonNull ItemId id,
+        @NonNull ChannelId channelId,
         long position,
-        ItemSource source,
-        String sourceRef,
-        String title,
-        SongDuration duration,
+        @NonNull ItemSource source,
+        @NonNull String sourceRef,
+        @NonNull String title,
+        @NonNull SongDuration duration,
         @Nullable String thumbnailUrl,
-        MemberId addedBy,
-        String addedByName,
+        @NonNull MemberId addedBy,
+        @NonNull String addedByName,
         boolean perform,
-        Instant createdAt,
+        @NonNull Instant createdAt,
         @Nullable String sourceUrl,
-        Lane lane) {
+        @NonNull Lane lane) {
 
     public QueueItem(
             ItemId id,
@@ -119,16 +119,9 @@ public record QueueItem(
     public static final int MAX_NAME_CODE_POINTS = 64;
 
     public QueueItem {
-        Objects.requireNonNull(lane, "lane");
         if (lane == Lane.PLAYLIST && perform) {
             throw ExceptionCreator.create(PlaybackErrorCode.PLAYLIST_PERFORM);
         }
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(channelId, "channelId");
-        Objects.requireNonNull(source, "source");
-        Objects.requireNonNull(duration, "duration");
-        Objects.requireNonNull(addedBy, "addedBy");
-        Objects.requireNonNull(createdAt, "createdAt");
         if (sourceRef.isBlank()) {
             throw new IllegalArgumentException("sourceRef must not be blank");
         }

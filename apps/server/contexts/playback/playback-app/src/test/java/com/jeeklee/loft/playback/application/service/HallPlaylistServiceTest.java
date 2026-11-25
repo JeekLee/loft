@@ -45,16 +45,14 @@ class HallPlaylistServiceTest {
     @Test
     void adminsCanAddSoundCloudWithTheSameValidationAsStudioQueues() {
         String url = f.video(60_000);
-        ItemView item = f.hall.addSoundCloud(ADMIN, url, java.util.OptionalInt.of(60_000));
+        ItemView item = f.hall.addSoundCloud(ADMIN, url, 60_000);
         assertThat(item.source()).isEqualTo(ItemSource.SOUNDCLOUD);
         assertThat(item.durationMs()).isEqualTo(60_000);
         assertThat(f.hall.state(ADMIN).upcoming()).extracting(ItemView::id).containsExactly(item.id());
-        assertFails(
-                PlaybackErrorCode.NOT_ALLOWED,
-                () -> f.hall.addSoundCloud(ALICE, url, java.util.OptionalInt.of(60_000)));
+        assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.hall.addSoundCloud(ALICE, url, 60_000));
         assertFails(
                 PlaybackErrorCode.INVALID_SOUNDCLOUD_URL,
-                () -> f.hall.addSoundCloud(ADMIN, "https://example.com", java.util.OptionalInt.of(60_000)));
+                () -> f.hall.addSoundCloud(ADMIN, "https://example.com", 60_000));
     }
 
     @Test

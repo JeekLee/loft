@@ -18,7 +18,6 @@ import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.Objects;
-import java.util.OptionalInt;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -54,11 +53,7 @@ public class PlaybackController implements PlaybackApi {
                 if (Boolean.TRUE.equals(request.perform())) {
                     throw ExceptionCreator.create(PlaybackErrorCode.PERFORM_NEEDS_UPLOAD);
                 }
-                yield queue.addSoundCloud(
-                        actor.get(),
-                        channel,
-                        required(request.url()),
-                        request.durationMs() == null ? OptionalInt.empty() : OptionalInt.of(request.durationMs()));
+                yield queue.addSoundCloud(actor.get(), channel, required(request.url()), request.durationMs());
             }
             case UPLOAD -> {
                 String uploadId = required(request.uploadId());

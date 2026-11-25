@@ -105,7 +105,7 @@ class StudioApiIT {
                 .value();
         var nickname = users.findByGoogleSubject("dev:regular-target@example.com")
                 .orElseThrow()
-                .nickname()
+                .nicknameIfSet()
                 .orElseThrow();
         String appId = group(
                 ID,
@@ -221,7 +221,7 @@ class StudioApiIT {
                         .body());
         String tag = users.findByGoogleSubject("dev:luna@example.com")
                 .orElseThrow()
-                .nickname()
+                .nicknameIfSet()
                 .orElseThrow()
                 .tag()
                 .value();
@@ -282,7 +282,7 @@ class StudioApiIT {
     void applyApproveAckRenameLockAndRevoke() {
         String luna = http.devLogin("luna@example.com", "루나");
         User lunaUser = users.findByGoogleSubject("dev:luna@example.com").orElseThrow();
-        String tag = lunaUser.nickname().orElseThrow().tag().value();
+        String tag = lunaUser.nicknameIfSet().orElseThrow().tag().value();
 
         // apply
         HttpResponse<String> applied = post(luna, "/api/studio-applications", application("  루나의 방 ", "안녕\n하세요"));

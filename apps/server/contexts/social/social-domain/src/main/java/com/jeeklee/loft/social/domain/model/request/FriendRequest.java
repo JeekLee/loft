@@ -3,9 +3,14 @@ package com.jeeklee.loft.social.domain.model.request;
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.time.Instant;
+import lombok.NonNull;
 
 @CheckReturnValue
-public record FriendRequest(UserId requester, UserId addressee, Status status, Instant createdAt) {
+public record FriendRequest(
+        @NonNull UserId requester,
+        @NonNull UserId addressee,
+        @NonNull Status status,
+        @NonNull Instant createdAt) {
     public enum Status {
         PENDING,
         DECLINED

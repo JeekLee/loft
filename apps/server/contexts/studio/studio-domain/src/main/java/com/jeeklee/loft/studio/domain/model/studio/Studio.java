@@ -7,7 +7,7 @@ import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.common.StudioIntro;
 import com.jeeklee.loft.studio.domain.model.common.StudioName;
 import java.time.Instant;
-import java.util.Objects;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,23 +29,23 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record Studio(
-        StudioId id,
-        StudioKind kind,
-        FloorSlot location,
-        StudioName name,
-        StudioIntro intro,
+        @NonNull StudioId id,
+        @NonNull StudioKind kind,
+        @NonNull FloorSlot location,
+        @NonNull StudioName name,
+        @NonNull StudioIntro intro,
         @Nullable MemberId owner,
         @Nullable String lockHash,
         long lockVersion,
-        StudioStatus status,
-        Instant allocatedAt,
+        @NonNull StudioStatus status,
+        @NonNull Instant allocatedAt,
         @Nullable Instant endedAt,
         @Nullable Long version,
         @Nullable DoorPlateColor plateColor,
-        DoorIntro doorIntro,
+        @NonNull DoorIntro doorIntro,
         @Nullable DoorPhoto doorPhoto,
         long doorPhotoVersion,
-        StudioDesign design) {
+        @NonNull StudioDesign design) {
 
     public Studio(
             StudioId id,
@@ -117,13 +117,6 @@ public record Studio(
     }
 
     public Studio {
-        Objects.requireNonNull(design, "design");
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(kind, "kind");
-        Objects.requireNonNull(location, "location");
-        Objects.requireNonNull(name, "name");
-        Objects.requireNonNull(intro, "intro");
-        Objects.requireNonNull(doorIntro, "doorIntro");
         if (doorPhotoVersion < 0 || (doorPhoto != null && doorPhoto.version() != doorPhotoVersion)) {
             throw new IllegalArgumentException("Invalid door photo version");
         }
@@ -131,8 +124,6 @@ public record Studio(
                 && (plateColor != null || !doorIntro.value().isEmpty() || doorPhoto != null)) {
             throw new IllegalArgumentException("Public studios have no door customization");
         }
-        Objects.requireNonNull(status, "status");
-        Objects.requireNonNull(allocatedAt, "allocatedAt");
         if ((kind == StudioKind.PUBLIC) != (owner == null)) {
             throw new IllegalArgumentException("A public studio has no owner; an allocated one has one");
         }
@@ -220,7 +211,7 @@ public record Studio(
      */
     public Studio lock(String newLockHash) {
         requireActiveAllocated();
-        Objects.requireNonNull(newLockHash, "newLockHash");
+        java.util.Objects.requireNonNull(newLockHash, "newLockHash");
         return new Studio(
                 id,
                 kind,

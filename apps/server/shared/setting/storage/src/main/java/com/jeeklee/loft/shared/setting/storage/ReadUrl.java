@@ -2,16 +2,10 @@ package com.jeeklee.loft.shared.setting.storage;
 
 import java.net.URI;
 import java.time.Instant;
-import java.util.Objects;
+import lombok.NonNull;
 
 /**
  * A short-lived read URL and when it stops working. The expiry is the store's (an adapter may hand out a cached URL
  * with less time left than asked for), so callers never compute it themselves.
  */
-public record ReadUrl(URI uri, Instant expiresAt) {
-
-    public ReadUrl {
-        Objects.requireNonNull(uri, "uri");
-        Objects.requireNonNull(expiresAt, "expiresAt");
-    }
-}
+public record ReadUrl(@NonNull URI uri, @NonNull Instant expiresAt) {}

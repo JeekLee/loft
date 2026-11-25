@@ -256,18 +256,18 @@ public class TrackService {
     }
 
     private @Nullable StagedCover tagCover(ProbedMp3 probed, List<Path> staged) throws IOException {
-        Optional<byte[]> picture = probed.picture();
-        if (picture.isEmpty() || picture.get().length > TrackLimits.MAX_COVER_BYTES) {
+        byte[] picture = probed.picture();
+        if (picture == null || picture.length > TrackLimits.MAX_COVER_BYTES) {
             return null;
         }
-        Optional<CoverFormat> format = CoverFormat.sniff(head(picture.get()));
-        if (format.isEmpty() || picture.get().length == 0) {
+        Optional<CoverFormat> format = CoverFormat.sniff(head(picture));
+        if (format.isEmpty() || picture.length == 0) {
             return null;
         }
         Path file = Files.createTempFile(staging, "loft-cover-", ".img");
         staged.add(file);
-        Files.write(file, picture.get());
-        return new StagedCover(file, new Cover(format.get(), picture.get().length, ids.nextCoverToken()));
+        Files.write(file, picture);
+        return new StagedCover(file, new Cover(format.get(), picture.length, ids.nextCoverToken()));
     }
 
     private StagedCover stageCover(InputStream data, List<Path> staged) throws IOException {
@@ -313,10 +313,10 @@ public class TrackService {
     }
 
     private static TrackTitle derivedTitle(ProbedMp3 probed, @Nullable String filename) {
-        Optional<String> title = probed.title();
-        Optional<String> artist = probed.artist();
-        if (title.isPresent()) {
-            return TrackTitle.derived(artist.map(a -> a + " - " + title.get()).orElse(title.get()));
+        String title = probed.title();
+        String artist = probed.artist();
+        if (title != null) {
+            return TrackTitle.derived(artist == null ? title : artist + " - " + title);
         }
         return TrackTitle.derived(baseName(filename));
     }

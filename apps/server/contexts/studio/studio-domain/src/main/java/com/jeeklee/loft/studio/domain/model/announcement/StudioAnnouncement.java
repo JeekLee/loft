@@ -6,21 +6,22 @@ import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.time.*;
 import java.util.*;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 @CheckReturnValue
 public record StudioAnnouncement(
-        UUID id,
-        StudioId studioId,
-        AnnouncementTitle title,
-        AnnouncementBody body,
-        Instant startsAt,
+        @NonNull UUID id,
+        @NonNull StudioId studioId,
+        @NonNull AnnouncementTitle title,
+        @NonNull AnnouncementBody body,
+        @NonNull Instant startsAt,
         @Nullable Instant endsAt,
         boolean pinned,
         @Nullable Instant takenDownAt,
         long version,
-        Instant createdAt,
-        Instant updatedAt) {
+        @NonNull Instant createdAt,
+        @NonNull Instant updatedAt) {
     public enum State {
         SCHEDULED,
         ACTIVE,
@@ -28,13 +29,6 @@ public record StudioAnnouncement(
     }
 
     public StudioAnnouncement {
-        Objects.requireNonNull(id);
-        Objects.requireNonNull(studioId);
-        Objects.requireNonNull(title);
-        Objects.requireNonNull(body);
-        Objects.requireNonNull(startsAt);
-        Objects.requireNonNull(createdAt);
-        Objects.requireNonNull(updatedAt);
         if (version < 0) throw new IllegalArgumentException("Negative announcement version");
     }
 

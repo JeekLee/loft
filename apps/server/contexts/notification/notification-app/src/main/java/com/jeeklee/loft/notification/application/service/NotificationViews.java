@@ -6,6 +6,7 @@ import com.jeeklee.loft.notification.domain.model.common.UserId;
 import com.jeeklee.loft.notification.domain.model.notification.Notification;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
 import java.util.*;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

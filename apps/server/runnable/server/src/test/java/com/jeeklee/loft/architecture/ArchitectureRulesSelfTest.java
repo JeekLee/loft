@@ -1,6 +1,7 @@
 package com.jeeklee.loft.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.archfixture.admin.infrastructure.config.AdminJpaConfig;
 import com.jeeklee.archfixture.moderation.infrastructure.ModerationJpaConfig;
@@ -84,6 +85,45 @@ class ArchitectureRulesSelfTest {
 
     private static EvaluationResult evaluate(ArchRule rule, Class<?>... types) {
         return rule.evaluate(classes(types));
+    }
+
+    @Test
+    void recordNullabilityReadsClassRetainedLombokAndTypeUseJSpecify() {
+        var rule = ArchitectureRules.recordNullabilityIsExplicit("com.jeeklee.archfixture");
+        var missing = evaluate(rule, com.jeeklee.archfixture.studio.domain.NullabilityFixtures.Missing.class);
+        assertThat(missing.hasViolation()).isTrue();
+        assertThat(missing.getFailureReport().toString()).contains("Missing.value");
+        var declared = com.jeeklee.archfixture.studio.domain.NullabilityFixtures.Declared.class;
+        assertThat(classes(declared).get(declared).getField("value").isAnnotatedWith("lombok.NonNull"))
+                .isTrue();
+        assertThat(evaluate(rule, declared).hasViolation()).isFalse();
+        assertThat(evaluate(rule, com.jeeklee.archfixture.studio.application.dto.NullabilityDtos.Missing.class)
+                        .hasViolation())
+                .isTrue();
+        assertThat(evaluate(rule, com.jeeklee.archfixture.studio.application.dto.NullabilityDtos.Declared.class)
+                        .hasViolation())
+                .isFalse();
+        assertThatThrownBy(() ->
+                        new com.jeeklee.archfixture.studio.domain.NullabilityFixtures.Declared(null, null, -1, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("value is marked non-null but is null");
+    }
+
+    @Test
+    void optionalRuleRejectsRecordComponentsAndOrdinaryFields() {
+        var rule = ArchitectureRules.noOptionalFields("com.jeeklee.archfixture");
+        assertThat(evaluate(rule, com.jeeklee.archfixture.studio.domain.NullabilityFixtures.Wrapped.class)
+                        .hasViolation())
+                .isTrue();
+        assertThat(evaluate(rule, com.jeeklee.archfixture.studio.domain.NullabilityFixtures.OptionalField.class)
+                        .hasViolation())
+                .isTrue();
+        assertThat(evaluate(rule, com.jeeklee.archfixture.studio.domain.NullabilityFixtures.Declared.class)
+                        .hasViolation())
+                .isFalse();
+        assertThat(evaluate(rule, com.jeeklee.archfixture.studio.application.dto.NullabilityDtos.Wrapped.class)
+                        .hasViolation())
+                .isTrue();
     }
 
     @Nested

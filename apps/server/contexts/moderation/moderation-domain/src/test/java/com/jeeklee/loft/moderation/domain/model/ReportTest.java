@@ -34,16 +34,16 @@ class ReportTest {
         assertThat(report.reporter()).isEqualTo(ALICE);
         assertThat(report.target()).isEqualTo(BOB);
         assertThat(report.reason()).isEqualTo(ReportReason.HARASSMENT);
-        assertThat(report.detail()).contains("계속 따라다녀요");
+        assertThat(report.detailText()).contains("계속 따라다녀요");
         assertThat(report.context()).isEqualTo(CONTEXT);
         assertThat(report.createdAt()).isEqualTo(NOW);
     }
 
     @Test
     void detailIsOptionalExceptForOther() {
-        assertThat(file(ReportReason.SPAM, null).detail()).isEmpty();
-        assertThat(file(ReportReason.SEXUAL, "   ").detail()).isEmpty();
-        assertThat(file(ReportReason.OTHER, "설명").detail()).contains("설명");
+        assertThat(file(ReportReason.SPAM, null).detailText()).isEmpty();
+        assertThat(file(ReportReason.SEXUAL, "   ").detailText()).isEmpty();
+        assertThat(file(ReportReason.OTHER, "설명").detailText()).contains("설명");
         assertCode(() -> file(ReportReason.OTHER, null), ModerationErrorCode.REPORT_DETAIL_REQUIRED);
         assertCode(() -> file(ReportReason.OTHER, " \n "), ModerationErrorCode.REPORT_DETAIL_REQUIRED);
     }
@@ -51,7 +51,7 @@ class ReportTest {
     @Test
     void detailIsAtMost500CodePoints() {
         String emoji500 = "😀".repeat(500); // 1000 UTF-16 units, 500 code points
-        assertThat(file(ReportReason.OTHER, emoji500).detail()).contains(emoji500);
+        assertThat(file(ReportReason.OTHER, emoji500).detailText()).contains(emoji500);
         assertCode(() -> file(ReportReason.OTHER, "가".repeat(501)), ModerationErrorCode.REPORT_DETAIL_TOO_LONG);
     }
 

@@ -4,9 +4,10 @@ import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.domain.exception.StudioEventErrorCode;
 import java.text.Normalizer;
+import lombok.NonNull;
 
 @CheckReturnValue
-public record StudioEventTitle(String value) {
+public record StudioEventTitle(@NonNull String value) {
     public StudioEventTitle {
         if (value == null) throw ExceptionCreator.create(StudioEventErrorCode.INVALID_TEXT);
 

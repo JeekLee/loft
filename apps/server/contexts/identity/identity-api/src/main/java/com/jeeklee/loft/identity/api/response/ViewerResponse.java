@@ -51,7 +51,7 @@ public record ViewerResponse(
                 user.id().value(),
                 user.email(),
                 user.role(),
-                user.nickname().map(NicknameResponse::of).orElse(null),
+                user.nicknameIfSet().map(NicknameResponse::of).orElse(null),
                 avatar == null ? null : AvatarResponse.of(avatar),
                 user.onboardingStep());
     }

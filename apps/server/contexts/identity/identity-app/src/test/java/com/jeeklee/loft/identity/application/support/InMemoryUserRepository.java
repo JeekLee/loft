@@ -45,7 +45,7 @@ public final class InMemoryUserRepository implements UserRepository {
     @Override
     public Set<NicknameTag> findTakenTags(String nameKey) {
         return users.values().stream()
-                .flatMap(u -> u.nickname().stream())
+                .flatMap(u -> u.nicknameIfSet().stream())
                 .filter(n -> n.name().key().equals(nameKey))
                 .map(Nickname::tag)
                 .collect(Collectors.toSet());
@@ -57,10 +57,10 @@ public final class InMemoryUserRepository implements UserRepository {
         Consumer<InMemoryUserRepository> hook = beforeNextSave;
         beforeNextSave = repo -> {};
         hook.accept(this);
-        user.nickname().ifPresent(n -> {
+        user.nicknameIfSet().ifPresent(n -> {
             boolean clash = users.values().stream()
                     .filter(other -> !other.id().equals(user.id()))
-                    .flatMap(other -> other.nickname().stream())
+                    .flatMap(other -> other.nicknameIfSet().stream())
                     .anyMatch(o ->
                             o.name().key().equals(n.name().key()) && o.tag().equals(n.tag()));
             if (clash) {
@@ -113,8 +113,8 @@ public final class InMemoryUserRepository implements UserRepository {
                 u.googleSubject(),
                 u.email(),
                 u.role(),
-                u.nickname().orElse(null),
-                u.avatar().orElse(null),
+                u.nickname(),
+                u.avatar(),
                 u.createdAt(),
                 u.lastLoginAt(),
                 version);

@@ -58,7 +58,7 @@ class NicknameConcurrencyIT {
         Set<NicknameTag> stored = ids.stream()
                 .map(id -> users.findById(id)
                         .orElseThrow()
-                        .nickname()
+                        .nicknameIfSet()
                         .orElseThrow()
                         .tag())
                 .collect(Collectors.toSet());

@@ -32,8 +32,8 @@ class AvatarServiceTest {
 
         User saved = service.set(me.id(), FakeAvatarCatalog.OTHER);
 
-        assertThat(saved.avatar()).contains(FakeAvatarCatalog.OTHER);
-        assertThat(users.findById(me.id()).orElseThrow().avatar()).contains(FakeAvatarCatalog.OTHER);
+        assertThat(saved.avatarIfSet()).contains(FakeAvatarCatalog.OTHER);
+        assertThat(users.findById(me.id()).orElseThrow().avatarIfSet()).contains(FakeAvatarCatalog.OTHER);
         assertThat(published).containsExactly(new AvatarChangedEvent(me.id(), FakeAvatarCatalog.OTHER));
     }
 
@@ -45,7 +45,7 @@ class AvatarServiceTest {
 
         User saved = service.set(me.id(), FakeAvatarCatalog.OTHER);
 
-        assertThat(saved.avatar()).contains(FakeAvatarCatalog.OTHER);
+        assertThat(saved.avatarIfSet()).contains(FakeAvatarCatalog.OTHER);
         assertThat(published).isEmpty();
         assertThat(users.saves()).isEqualTo(savesBefore);
     }
@@ -70,7 +70,7 @@ class AvatarServiceTest {
                 .isInstanceOfSatisfying(
                         AbstractException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(IdentityErrorCode.UNKNOWN_AVATAR_OPTION));
-        assertThat(users.findById(me.id()).orElseThrow().avatar()).isEmpty();
+        assertThat(users.findById(me.id()).orElseThrow().avatarIfSet()).isEmpty();
         assertThat(published).isEmpty();
     }
 

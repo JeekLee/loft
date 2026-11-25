@@ -38,12 +38,12 @@ public class IdentityParticipantProfiles implements ParticipantProfiles {
     }
 
     private Optional<Profile> profile(User user) {
-        if (user.nickname().isEmpty() || user.avatar().isEmpty()) {
+        if (user.nicknameIfSet().isEmpty() || user.avatarIfSet().isEmpty()) {
             return Optional.empty(); // not onboarded: never in the world (the /ws gate requires both steps)
         }
         return Optional.of(new Profile(
-                user.nickname().get().name().value(),
-                user.nickname().get().tag().value(),
-                appearance(user.avatar().get())));
+                user.nicknameIfSet().get().name().value(),
+                user.nicknameIfSet().get().tag().value(),
+                appearance(user.avatarIfSet().get())));
     }
 }

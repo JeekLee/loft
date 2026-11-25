@@ -4,17 +4,18 @@ import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import java.util.List;
 import java.util.Set;
+import lombok.NonNull;
 
 /** Direct room stage state, with explicit recipients captured by the actor. Empty itemId means no stage. */
 public record PerformState(
-        String studioId,
+        @NonNull String studioId,
         long version,
-        String itemId,
-        String performerUserId,
+        @NonNull String itemId,
+        @NonNull String performerUserId,
         boolean talkbackEnabled,
-        Set<ParticipantId> talkbackUserIds,
+        @NonNull Set<ParticipantId> talkbackUserIds,
         boolean performerConnected,
-        List<ConnectionId> recipients) {
+        @NonNull List<ConnectionId> recipients) {
     public PerformState {
         talkbackUserIds = Set.copyOf(talkbackUserIds);
         recipients = List.copyOf(recipients);

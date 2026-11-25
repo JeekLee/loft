@@ -2,7 +2,7 @@ package com.jeeklee.loft.track.application.dto;
 
 import java.net.URI;
 import java.time.Instant;
-import java.util.Optional;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -12,8 +12,8 @@ import org.jspecify.annotations.Nullable;
  * @param expiresAt when the first of the URLs stops working
  */
 public record TrackMedia(
-        URI audioUrl,
-        Optional<URI> coverUrl,
-        Instant expiresAt,
+        @NonNull URI audioUrl,
+        @Nullable URI coverUrl,
+        @NonNull Instant expiresAt,
         @Nullable Integer encoderDelaySamples,
         @Nullable Integer encoderPaddingSamples) {}

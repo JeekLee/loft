@@ -36,6 +36,12 @@ class ArchitectureTest {
     private static final Path CONTEXT_MAP = locateContextMap();
 
     @Test
+    void recordsDeclareNullabilityAndDoNotStoreOptional() {
+        ArchitectureRules.RECORD_NULLABILITY_IS_EXPLICIT.check(PRODUCTION_CLASSES);
+        ArchitectureRules.NO_OPTIONAL_FIELDS.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
     void beanStyleUsesConstructorInjection() {
         ArchitectureRules.NO_AUTOWIRED.check(PRODUCTION_CLASSES);
         ArchitectureRules.APPLICATION_BEANS_ARE_SERVICES.check(PRODUCTION_CLASSES);

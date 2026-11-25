@@ -1,25 +1,20 @@
 package com.jeeklee.loft.notification.domain.model.notification;
 
-import java.util.Objects;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 public sealed interface NotificationPayload {
     record Studio(
-            String studioName,
+            @NonNull String studioName,
             @Nullable Integer floor,
             @Nullable Integer slot,
             @Nullable String reason) implements NotificationPayload {
         public Studio {
-            Objects.requireNonNull(studioName);
             if ((floor == null) != (slot == null)) throw new IllegalArgumentException("location must be paired");
         }
     }
 
-    record FriendRequest(FriendRequestState state) implements NotificationPayload {
-        public FriendRequest {
-            Objects.requireNonNull(state);
-        }
-    }
+    record FriendRequest(@NonNull FriendRequestState state) implements NotificationPayload {}
 
     record FriendAccepted() implements NotificationPayload {}
 
@@ -27,10 +22,13 @@ public sealed interface NotificationPayload {
      * A friend's perform in their allocated studio (M22 R17): where it is, which queue item it follows and whether it
      * is still live. A re-point (R18) replaces the whole payload; an end only clears {@code live}.
      */
-    record Perform(String studioId, int floor, int slot, String itemId, boolean live) implements NotificationPayload {
+    record Perform(
+            @NonNull String studioId,
+            int floor,
+            int slot,
+            @NonNull String itemId,
+            boolean live) implements NotificationPayload {
         public Perform {
-            Objects.requireNonNull(studioId);
-            Objects.requireNonNull(itemId);
             if (floor < 1 || slot < 1) throw new IllegalArgumentException("perform needs a studio floor and slot");
         }
 
@@ -43,12 +41,12 @@ public sealed interface NotificationPayload {
      * Unread messages from one sender (M22 R15): how many, and the newest one's conversation, preview (one line, at
      * most 80 code points) and id. UUIDv7 message ids compare in send order.
      */
-    record Message(String conversationId, int count, String preview, String lastMessageId)
-            implements NotificationPayload {
+    record Message(
+            @NonNull String conversationId,
+            int count,
+            @NonNull String preview,
+            @NonNull String lastMessageId) implements NotificationPayload {
         public Message {
-            Objects.requireNonNull(conversationId);
-            Objects.requireNonNull(preview);
-            Objects.requireNonNull(lastMessageId);
             if (count < 1) throw new IllegalArgumentException("a message item counts at least one message");
         }
 

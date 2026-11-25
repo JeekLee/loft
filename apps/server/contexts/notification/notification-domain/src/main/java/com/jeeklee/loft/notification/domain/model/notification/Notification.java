@@ -3,26 +3,20 @@ package com.jeeklee.loft.notification.domain.model.notification;
 import com.jeeklee.loft.notification.domain.model.common.UserId;
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.time.Instant;
-import java.util.Objects;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 @CheckReturnValue
 public record Notification(
-        NotificationId id,
-        UserId recipient,
-        NotificationKind kind,
+        @NonNull NotificationId id,
+        @NonNull UserId recipient,
+        @NonNull NotificationKind kind,
         @Nullable UserId actor,
-        NotificationPayload payload,
-        String dedupeKey,
-        Instant createdAt,
+        @NonNull NotificationPayload payload,
+        @NonNull String dedupeKey,
+        @NonNull Instant createdAt,
         @Nullable Instant readAt) {
     public Notification {
-        Objects.requireNonNull(id);
-        Objects.requireNonNull(recipient);
-        Objects.requireNonNull(kind);
-        Objects.requireNonNull(payload);
-        Objects.requireNonNull(dedupeKey);
-        Objects.requireNonNull(createdAt);
         boolean valid = switch (kind) {
             case STUDIO_APPROVED, STUDIO_REJECTED, STUDIO_REVOKED ->
                 payload instanceof NotificationPayload.Studio && actor == null;

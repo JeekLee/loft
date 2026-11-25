@@ -60,7 +60,7 @@ public class IdentityStudioMembers implements StudioMembers {
                 .stream().map(member -> new UserId(member.value())).toList();
         Map<MemberId, MemberName> names = new HashMap<>();
         for (User user : users.findAllById(ids)) {
-            user.nickname()
+            user.nicknameIfSet()
                     .ifPresent(nickname -> names.put(new MemberId(user.id().value()), name(nickname)));
         }
         return names;

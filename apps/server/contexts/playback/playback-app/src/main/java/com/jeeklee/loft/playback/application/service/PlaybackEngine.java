@@ -395,13 +395,10 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
             Change<T> outcome = change.apply(stored, timeline, now);
             PlaybackChannel next = outcome.channel();
             if (next.kind() == ChannelKind.QUEUE
-                    && outcome.transition().finished().isPresent()
+                    && outcome.transition().finished() != null
                     && stored.items().stream()
-                            .anyMatch(i -> i.id().equals(outcome.transition()
-                                            .finished()
-                                            .orElseThrow())
-                                    && i.lane() == Lane.QUEUE)) {
-                next = next.removeIfPresent(outcome.transition().finished().get());
+                            .anyMatch(i -> i.id().equals(outcome.transition().finished()) && i.lane() == Lane.QUEUE)) {
+                next = next.removeIfPresent(outcome.transition().finished());
             }
             Timeline nextTimeline = outcome.transition().timeline().followCursor(next.items());
             if (!channel.isHall()) {

@@ -1,17 +1,15 @@
 package com.jeeklee.loft.social.domain.model.conversation;
 
 import com.jeeklee.loft.social.domain.model.common.UserId;
-import java.util.Objects;
+import lombok.NonNull;
 
 /**
  * The unordered pair a conversation belongs to, stored as (low, high). Ordered by the canonical string, which is
  * PostgreSQL's unsigned byte order for {@code uuid} (Java's {@code UUID.compareTo} is signed and would disagree with
  * the table's {@code check (user_low < user_high)}).
  */
-public record ConversationPair(UserId low, UserId high) {
+public record ConversationPair(@NonNull UserId low, @NonNull UserId high) {
     public ConversationPair {
-        Objects.requireNonNull(low);
-        Objects.requireNonNull(high);
         if (low.toString().compareTo(high.toString()) >= 0) throw new IllegalArgumentException("low must be < high");
     }
 

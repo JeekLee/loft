@@ -4,25 +4,26 @@ import com.jeeklee.loft.studio.domain.model.event.CancelReason;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventKind;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventState;
 import java.time.Instant;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 public record StudioEventItem(
-        String id,
-        VenueItem venue,
+        @NonNull String id,
+        @NonNull VenueItem venue,
         boolean ownerIsFriend,
-        StudioEventKind kind,
-        String title,
-        String description,
-        Instant startsAt,
-        Instant endsAt,
-        Instant scheduledEndsAt,
-        StudioEventState state,
+        @NonNull StudioEventKind kind,
+        @NonNull String title,
+        @NonNull String description,
+        @NonNull Instant startsAt,
+        @NonNull Instant endsAt,
+        @NonNull Instant scheduledEndsAt,
+        @NonNull StudioEventState state,
         @Nullable CancelReason cancelReason,
         @Nullable Integer invitedCount,
         @Nullable Boolean notifyFriends,
         int version) {
     public record VenueItem(
-            String kind,
+            @NonNull String kind,
             @Nullable String studioId,
             @Nullable String studioKind,
             @Nullable Integer floor,

@@ -6,8 +6,8 @@ import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Objects;
 import java.util.Optional;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -19,37 +19,26 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record Report(
-        ReportId id,
-        MemberId reporter,
-        MemberId target,
-        ReportReason reason,
-        Optional<String> detail,
-        ReportContext context,
-        Instant createdAt,
-        ReportSubject subject) {
+        @NonNull ReportId id,
+        @NonNull MemberId reporter,
+        @NonNull MemberId target,
+        @NonNull ReportReason reason,
+        @Nullable String detail,
+        @NonNull ReportContext context,
+        @NonNull Instant createdAt,
+        @NonNull ReportSubject subject) {
     public Report(
             ReportId id,
             MemberId reporter,
             MemberId target,
             ReportReason reason,
-            Optional<String> detail,
+            @Nullable String detail,
             ReportContext context,
             Instant createdAt) {
         this(id, reporter, target, reason, detail, context, createdAt, ReportSubject.member());
     }
 
     public static final int MAX_DETAIL_CODE_POINTS = 500;
-
-    public Report {
-        Objects.requireNonNull(subject, "subject");
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(reporter, "reporter");
-        Objects.requireNonNull(target, "target");
-        Objects.requireNonNull(reason, "reason");
-        Objects.requireNonNull(detail, "detail");
-        Objects.requireNonNull(context, "context");
-        Objects.requireNonNull(createdAt, "createdAt");
-    }
 
     /**
      * Files a report.
@@ -69,11 +58,11 @@ public record Report(
         if (reporter.equals(target)) {
             throw ExceptionCreator.create(ModerationErrorCode.CANNOT_REPORT_SELF);
         }
-        Optional<String> text = Optional.ofNullable(detail).map(String::strip).filter(s -> !s.isEmpty());
-        if (text.isPresent() && text.get().codePointCount(0, text.get().length()) > MAX_DETAIL_CODE_POINTS) {
+        String text = detail == null || detail.isBlank() ? null : detail.strip();
+        if (text != null && text.codePointCount(0, text.length()) > MAX_DETAIL_CODE_POINTS) {
             throw ExceptionCreator.create(ModerationErrorCode.REPORT_DETAIL_TOO_LONG);
         }
-        if (reason == ReportReason.OTHER && text.isEmpty()) {
+        if (reason == ReportReason.OTHER && text == null) {
             throw ExceptionCreator.create(ModerationErrorCode.REPORT_DETAIL_REQUIRED);
         }
         return new Report(id, reporter, target, reason, text, context, now.truncatedTo(ChronoUnit.MICROS));
@@ -92,6 +81,10 @@ public record Report(
         return new Report(id, reporter, target, reason, validated.detail(), context, validated.createdAt(), subject);
     }
 
+    public Optional<String> detailText() {
+        return Optional.ofNullable(detail);
+    }
+
     /** Rebuilds an old member report (persistence adapters/tests). */
     public static Report restore(
             ReportId id,
@@ -101,6 +94,6 @@ public record Report(
             @Nullable String detail,
             ReportContext context,
             Instant createdAt) {
-        return new Report(id, reporter, target, reason, Optional.ofNullable(detail), context, createdAt);
+        return new Report(id, reporter, target, reason, detail, context, createdAt);
     }
 }

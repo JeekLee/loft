@@ -64,7 +64,7 @@ public class DevLoginController {
         User user = logins.login(new GoogleAccount(subject, email, true), bootstrap.email());
         if (name != null) {
             user = nicknames.set(user.id(), name);
-            if (!Boolean.FALSE.equals(body.avatar()) && user.avatar().isEmpty()) {
+            if (!Boolean.FALSE.equals(body.avatar()) && user.avatarIfSet().isEmpty()) {
                 user = avatars.set(user.id(), avatars.defaultAppearance());
             }
         }

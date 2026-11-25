@@ -22,7 +22,6 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
-import java.util.OptionalInt;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -98,14 +97,20 @@ public class StudioPlaylistService {
         return new SoundCloudResolveService.ResolvedTrack(track.permalink(), track.title(), track.thumbnailUrl());
     }
 
-    public ItemView addSoundCloud(Actor actor, ChannelId channel, String url, OptionalInt duration, boolean perform) {
+    public ItemView addSoundCloud(
+            Actor actor, ChannelId channel, String url, @Nullable Integer duration, boolean perform) {
         return Objects.requireNonNull(
                 addSoundCloud(actor, channel, url, duration, perform, false).item());
     }
 
     /** Source-id duplicate handling for a future batch caller; metadata lookup remains outside the channel lock. */
     public AddOutcome addSoundCloud(
-            Actor actor, ChannelId channel, String url, OptionalInt duration, boolean perform, boolean skipDuplicate) {
+            Actor actor,
+            ChannelId channel,
+            String url,
+            @Nullable Integer duration,
+            boolean perform,
+            boolean skipDuplicate) {
         checkCanWrite(actor, channel);
         refusePerform(perform);
         return addPrepared(

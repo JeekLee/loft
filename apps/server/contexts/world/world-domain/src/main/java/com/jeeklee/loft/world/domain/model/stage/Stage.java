@@ -8,16 +8,17 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import lombok.NonNull;
 
 /** One room's performance. A repeated hold never extends its server-side deadline. */
 @CheckReturnValue
 public record Stage(
-        String itemId,
-        ParticipantId performer,
-        WorldPoint savedSpot,
-        Facing savedFacing,
+        @NonNull String itemId,
+        @NonNull ParticipantId performer,
+        @NonNull WorldPoint savedSpot,
+        @NonNull Facing savedFacing,
         boolean talkbackEnabled,
-        Map<ParticipantId, Instant> holders) {
+        @NonNull Map<ParticipantId, Instant> holders) {
     public Stage {
         holders = Map.copyOf(holders);
     }

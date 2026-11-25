@@ -3,7 +3,6 @@ package com.jeeklee.loft.playback.infrastructure.external.track;
 import com.jeeklee.loft.playback.application.port.MediaUrls;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.track.application.service.TrackQueries;
-import java.net.URI;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -23,7 +22,7 @@ public class TrackMediaUrls implements MediaUrls {
         return queries.media(new com.jeeklee.loft.track.domain.model.track.TrackId(uploadId.value()))
                 .map(media -> new ItemMedia(
                         media.audioUrl().toString(),
-                        media.coverUrl().map(URI::toString).orElse(null),
+                        media.coverUrl() == null ? null : media.coverUrl().toString(),
                         media.expiresAt(),
                         media.encoderDelaySamples(),
                         media.encoderPaddingSamples()));

@@ -2,7 +2,7 @@ package com.jeeklee.loft.moderation.domain.model.report;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.time.Instant;
-import java.util.Objects;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -18,14 +18,10 @@ import org.jspecify.annotations.Nullable;
 @CheckReturnValue
 public record ReportContext(
         @Nullable String targetNickname,
-        Instant capturedAt,
+        @NonNull Instant capturedAt,
         @Nullable String floorId,
         @Nullable ContextPosition reporterPosition,
         @Nullable ContextPosition targetPosition) {
-
-    public ReportContext {
-        Objects.requireNonNull(capturedAt, "capturedAt");
-    }
 
     /** The minimal context: the target's nickname snapshot and the time, no location. */
     public static ReportContext snapshot(@Nullable String targetNickname, Instant capturedAt) {

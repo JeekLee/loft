@@ -1,8 +1,8 @@
 package com.jeeklee.loft.playback.domain.model.channel;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
-import java.util.Objects;
-import java.util.Optional;
+import lombok.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The result of a {@link Timeline} event.
@@ -13,10 +13,5 @@ import java.util.Optional;
  * @param changed whether the timeline changed (a new item, a stop, or a different occupancy)
  */
 @CheckReturnValue
-public record Transition(Timeline timeline, Optional<ItemId> finished, boolean changed) {
-
-    public Transition {
-        Objects.requireNonNull(timeline, "timeline");
-        Objects.requireNonNull(finished, "finished");
-    }
-}
+public record Transition(
+        @NonNull Timeline timeline, @Nullable ItemId finished, boolean changed) {}

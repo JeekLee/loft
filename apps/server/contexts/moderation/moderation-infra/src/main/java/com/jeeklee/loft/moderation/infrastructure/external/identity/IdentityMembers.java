@@ -44,7 +44,7 @@ class IdentityMembers implements Members {
     private static Member member(User user) {
         return new Member(
                 new MemberId(user.id().value()),
-                user.nickname()
+                user.nicknameIfSet()
                         .map(n -> new MemberNickname(n.name().value(), n.tag().value()))
                         .orElse(null),
                 user.role() == Role.ADMIN);

@@ -45,7 +45,7 @@ class UserRepositoryIT {
         assertThat(loaded.googleSubject()).isEqualTo("sub-1");
         assertThat(loaded.email()).isEqualTo("sub-1@example.com");
         assertThat(loaded.role()).isEqualTo(Role.USER);
-        assertThat(loaded.nickname()).isEmpty();
+        assertThat(loaded.nicknameIfSet()).isEmpty();
         assertThat(loaded.onboarded()).isFalse();
         assertThat(loaded.createdAt()).isEqualTo(NOW);
         assertThat(loaded.lastLoginAt()).isEqualTo(NOW);
@@ -58,7 +58,7 @@ class UserRepositoryIT {
 
         User loaded = users.findById(saved.id()).orElseThrow();
 
-        assertThat(loaded.nickname()).hasValueSatisfying(n -> {
+        assertThat(loaded.nicknameIfSet()).hasValueSatisfying(n -> {
             assertThat(n.name().value()).isEqualTo("Luna Moon");
             assertThat(n.tag()).isEqualTo(NicknameTag.of(42));
             assertThat(n.display()).isEqualTo("Luna Moon#0042");
@@ -74,7 +74,7 @@ class UserRepositoryIT {
         AvatarAppearance look = new AvatarAppearance("tone-3", "ponytail", "rose", "overalls", "headphones");
         User saved = users.save(user("sub-1").changeAvatar(look));
 
-        assertThat(users.findById(saved.id()).orElseThrow().avatar()).contains(look);
+        assertThat(users.findById(saved.id()).orElseThrow().avatarIfSet()).contains(look);
         assertThat(jdbc.queryForMap("select avatar_skin, avatar_hair_style, avatar_hair_color, avatar_outfit,"
                         + " avatar_accessory from loft.users"))
                 .containsEntry("avatar_skin", "tone-3")
@@ -123,7 +123,7 @@ class UserRepositoryIT {
                 .hasFieldOrPropertyWithValue("errorCode", CommonErrorCode.CONFLICT)
                 .hasCauseInstanceOf(OptimisticLockingFailureException.class);
         User stored = users.findById(id).orElseThrow();
-        assertThat(stored.nickname()).isPresent();
+        assertThat(stored.nicknameIfSet()).isPresent();
         assertThat(stored.role()).isEqualTo(Role.USER);
     }
 

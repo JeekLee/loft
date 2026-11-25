@@ -73,7 +73,7 @@ class ReportApiIT {
         Login bob = support.login("bob@example.com", "Bobby");
         String bobNickname = users.findById(new com.jeeklee.loft.identity.domain.model.user.UserId(bob.id()))
                 .orElseThrow()
-                .nickname()
+                .nicknameIfSet()
                 .orElseThrow()
                 .display();
 

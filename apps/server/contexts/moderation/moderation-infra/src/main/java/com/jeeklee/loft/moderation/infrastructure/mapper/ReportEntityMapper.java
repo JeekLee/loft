@@ -32,7 +32,7 @@ public final class ReportEntityMapper {
                 report.reporter().uuid(),
                 report.target().uuid(),
                 report.reason(),
-                report.detail().orElse(null),
+                report.detail(),
                 write(report.context()),
                 report.createdAt(),
                 report.subject());
@@ -44,7 +44,7 @@ public final class ReportEntityMapper {
                 MemberId.of(row.reporterId()),
                 MemberId.of(row.targetId()),
                 row.reason(),
-                java.util.Optional.ofNullable(row.detail()),
+                row.detail(),
                 read(row.context()),
                 row.createdAt(),
                 row.subject());

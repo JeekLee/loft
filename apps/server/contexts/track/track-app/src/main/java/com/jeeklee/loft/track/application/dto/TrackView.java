@@ -5,6 +5,7 @@ import com.jeeklee.loft.track.domain.model.common.MemberId;
 import com.jeeklee.loft.track.domain.model.track.TrackId;
 import com.jeeklee.loft.track.domain.model.track.UploadTrack;
 import java.time.Instant;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,15 +15,15 @@ import org.jspecify.annotations.Nullable;
  *     sign a URL without reading the row again)
  */
 public record TrackView(
-        TrackId uploadId,
-        MemberId ownerId,
-        String title,
+        @NonNull TrackId uploadId,
+        @NonNull MemberId ownerId,
+        @NonNull String title,
         long durationMs,
         long sizeBytes,
         boolean hasCover,
         @Nullable Integer encoderDelaySamples,
         @Nullable Integer encoderPaddingSamples,
-        Instant createdAt,
+        @NonNull Instant createdAt,
         @Nullable String coverKey) {
 
     public static TrackView of(UploadTrack upload) {

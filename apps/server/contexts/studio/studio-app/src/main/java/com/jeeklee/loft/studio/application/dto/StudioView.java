@@ -11,6 +11,7 @@ import com.jeeklee.loft.studio.domain.model.studio.StudioDesign;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioKind;
 import java.time.Instant;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -20,19 +21,19 @@ import org.jspecify.annotations.Nullable;
  * @param lockVersion the lock state an entry grant must match (see {@link Studio#lockVersion()})
  */
 public record StudioView(
-        StudioId studioId,
-        StudioKind kind,
-        FloorSlot location,
-        StudioName name,
-        StudioIntro intro,
+        @NonNull StudioId studioId,
+        @NonNull StudioKind kind,
+        @NonNull FloorSlot location,
+        @NonNull StudioName name,
+        @NonNull StudioIntro intro,
         @Nullable MemberId ownerId,
         boolean locked,
         long lockVersion,
-        Instant allocatedAt,
+        @NonNull Instant allocatedAt,
         @Nullable DoorPlateColor plateColor,
-        DoorIntro doorIntro,
+        @NonNull DoorIntro doorIntro,
         long doorPhotoVersion,
-        StudioDesign design,
+        @NonNull StudioDesign design,
         long announcementsRevision) {
     public StudioView(
             StudioId studioId,

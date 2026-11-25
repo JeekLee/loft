@@ -3,6 +3,7 @@ package com.jeeklee.loft.moderation.domain.model.report;
 import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
 import com.jeeklee.loft.moderation.domain.model.common.ReportStudioId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -10,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * studio and version, a message (M22) its snapshot; a member report carries nothing.
  */
 public record ReportSubject(
-        Kind kind,
+        @NonNull Kind kind,
         @Nullable ReportStudioId studioId,
         @Nullable Long photoVersion,
         @Nullable ReportedMessage message) {

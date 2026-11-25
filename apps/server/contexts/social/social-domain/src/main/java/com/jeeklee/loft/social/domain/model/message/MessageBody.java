@@ -1,7 +1,7 @@
 package com.jeeklee.loft.social.domain.model.message;
 
-import java.util.Objects;
 import java.util.Optional;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -11,13 +11,9 @@ import org.jspecify.annotations.Nullable;
  * blank-only. Never interpreted as HTML or
  * markup anywhere. "Blank-only" includes invisible fillers ({@link #looksBlank}).
  */
-public record MessageBody(String value) {
+public record MessageBody(@NonNull String value) {
     public static final int MAX_CODE_POINTS = 500;
     public static final int PREVIEW_CODE_POINTS = 80;
-
-    public MessageBody {
-        Objects.requireNonNull(value);
-    }
 
     /** Client input: empty when the cleaned text is blank or longer than 500 code points (MSG-001). */
     public static Optional<MessageBody> parse(@Nullable String raw) {

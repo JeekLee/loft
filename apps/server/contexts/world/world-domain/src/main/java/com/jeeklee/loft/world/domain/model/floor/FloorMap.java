@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import lombok.NonNull;
 
 /**
  * Everything the server needs to know about one floor's map, as plain data. The realtime adapter builds it from the
@@ -32,17 +33,17 @@ import java.util.Set;
  */
 @CheckReturnValue
 public record FloorMap(
-        FloorInfo info,
+        @NonNull FloorInfo info,
         int columns,
         int rows,
         int tileSize,
-        List<Area> collisions,
-        List<WorldPoint> spawns,
-        List<Seat> seats,
-        List<Door> doors,
-        List<Area> elevators,
+        @NonNull List<Area> collisions,
+        @NonNull List<WorldPoint> spawns,
+        @NonNull List<Seat> seats,
+        @NonNull List<Door> doors,
+        @NonNull List<Area> elevators,
         int studioSlots,
-        List<Area> booths) {
+        @NonNull List<Area> booths) {
 
     public FloorMap {
         if (columns <= 0 || rows <= 0 || tileSize <= 0) {

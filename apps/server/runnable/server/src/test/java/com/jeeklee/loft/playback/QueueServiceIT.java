@@ -27,7 +27,6 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -82,8 +81,8 @@ class QueueServiceIT {
     @Test
     void soundCloudPersistsAcrossReloadAndReorder() {
         Server server = new Server();
-        ItemView item = server.queue.addSoundCloud(
-                actor(901), PUBLIC_1, "https://m.soundcloud.com/artist/track?si=1", OptionalInt.of(120000));
+        ItemView item =
+                server.queue.addSoundCloud(actor(901), PUBLIC_1, "https://m.soundcloud.com/artist/track?si=1", 120000);
         assertThat(item.sourceRef()).isEqualTo("12345");
         assertThat(item.title()).isEqualTo("Artist - Track");
         assertThat(item.sourceUrl()).isEqualTo("https://soundcloud.com/artist/track");
@@ -334,8 +333,7 @@ class QueueServiceIT {
         }
 
         ItemView add(Actor actor, int durationMs) {
-            return queue.addSoundCloud(
-                    actor, PUBLIC_1, "https://soundcloud.com/artist/dQw4w9WgXcQ", OptionalInt.of(durationMs));
+            return queue.addSoundCloud(actor, PUBLIC_1, "https://soundcloud.com/artist/dQw4w9WgXcQ", durationMs);
         }
     }
 }

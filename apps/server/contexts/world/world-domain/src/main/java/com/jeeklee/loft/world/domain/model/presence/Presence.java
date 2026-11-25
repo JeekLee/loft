@@ -5,6 +5,7 @@ import com.jeeklee.loft.world.domain.model.common.Facing;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.common.Seat;
 import com.jeeklee.loft.world.domain.model.common.WorldPoint;
+import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,10 +15,10 @@ import org.jspecify.annotations.Nullable;
  */
 @CheckReturnValue
 public record Presence(
-        ParticipantId userId,
-        Profile profile,
-        WorldPoint position,
-        Facing facing,
+        @NonNull ParticipantId userId,
+        @NonNull Profile profile,
+        @NonNull WorldPoint position,
+        @NonNull Facing facing,
         boolean moving,
         @Nullable String seatId,
         boolean away) {

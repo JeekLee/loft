@@ -214,7 +214,7 @@ class SecurityChainWebTest {
     @Test
     void userWithNicknameButNoAvatarIsLimitedToTheAllowList() throws Exception {
         MockHttpSession session = devLogin(null, "a@example.com", "루나", false);
-        assertThat(users.findByGoogleSubject("dev:a@example.com").orElseThrow().nickname())
+        assertThat(users.findByGoogleSubject("dev:a@example.com").orElseThrow().nicknameIfSet())
                 .isPresent();
 
         mvc.perform(get("/api/rooms").session(session))
@@ -234,7 +234,7 @@ class SecurityChainWebTest {
         // The name and the manifest's default avatar: both onboarding steps.
         User user = users.findByGoogleSubject("dev:a@example.com").orElseThrow();
         assertThat(user.onboarded()).isTrue();
-        assertThat(user.avatar()).contains(IdentityFixtures.AVATARS.defaultAppearance());
+        assertThat(user.avatarIfSet()).contains(IdentityFixtures.AVATARS.defaultAppearance());
         mvc.perform(get("/api/rooms").session(session)).andExpect(status().isOk());
     }
 

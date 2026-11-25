@@ -1,12 +1,9 @@
 package com.jeeklee.loft.studio.domain.model.event;
 
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
-import java.util.Objects;
+import lombok.NonNull;
 
-public record StudioVenue(StudioId studioId) {
-    public StudioVenue {
-        Objects.requireNonNull(studioId);
-    }
+public record StudioVenue(@NonNull StudioId studioId) {
 
     public StudioVenue(String id) {
         this(new StudioId(id));

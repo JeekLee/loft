@@ -28,8 +28,8 @@ import com.jeeklee.loft.playback.domain.service.PlaybackPermissions.Action;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.util.Objects;
-import java.util.OptionalInt;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -68,14 +68,14 @@ public class QueueService {
         return engine.stateOf(channel);
     }
 
-    public ItemView addSoundCloud(Actor actor, ChannelId channel, String url, OptionalInt durationMs) {
+    public ItemView addSoundCloud(Actor actor, ChannelId channel, String url, @Nullable Integer durationMs) {
         checkCanAdd(actor, channel);
         return add(channel, soundCloudItem(actor, channel, url, durationMs, soundcloud, ids, clock));
     }
 
     /** Batch variant; duplicate detection and the add share one channel change. */
     public StudioPlaylistService.AddOutcome addSoundCloudUnlessPresent(
-            Actor actor, ChannelId channel, String url, OptionalInt durationMs) {
+            Actor actor, ChannelId channel, String url, @Nullable Integer durationMs) {
         checkCanAdd(actor, channel);
         return addUnlessPresent(channel, soundCloudItem(actor, channel, url, durationMs, soundcloud, ids, clock));
     }
@@ -117,12 +117,12 @@ public class QueueService {
             Actor actor,
             ChannelId channel,
             String url,
-            OptionalInt durationMs,
+            @Nullable Integer durationMs,
             SoundCloudMetadata soundcloud,
             ItemIdGenerator ids,
             Clock clock) {
-        if (durationMs.isEmpty()) throw ExceptionCreator.create(PlaybackErrorCode.DURATION_OUT_OF_RANGE);
-        SongDuration duration = SongDuration.ofMillis(durationMs.getAsInt());
+        if (durationMs == null) throw ExceptionCreator.create(PlaybackErrorCode.DURATION_OUT_OF_RANGE);
+        SongDuration duration = SongDuration.ofMillis(durationMs);
         SoundCloudMetadata.TrackInfo info = soundcloud.lookup(SoundCloudUrl.fromShareText(url));
         String author = info.author().strip();
         String title = info.title().strip();

@@ -8,9 +8,11 @@ import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import lombok.NonNull;
 
 @CheckReturnValue
-public record StudioRegulars(StudioId studioId, Map<MemberId, Instant> members) {
+public record StudioRegulars(
+        @NonNull StudioId studioId, @NonNull Map<MemberId, Instant> members) {
     public static final int MAX = 50;
 
     public StudioRegulars {

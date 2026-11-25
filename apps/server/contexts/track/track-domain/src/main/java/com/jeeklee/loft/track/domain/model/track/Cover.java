@@ -2,8 +2,8 @@ package com.jeeklee.loft.track.domain.model.track;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.track.domain.exception.TrackErrorCode;
-import java.util.Objects;
 import java.util.regex.Pattern;
+import lombok.NonNull;
 
 /**
  * A stored cover image: jpg, png or webp of 1 byte to {@value TrackLimits#MAX_COVER_BYTES} bytes.
@@ -12,13 +12,14 @@ import java.util.regex.Pattern;
  *     covers/<uploadId>-<token>.<ext>} is never reused, so removing an old cover (queued, retried later) can never
  *     hit a newer one, and a replacement never overwrites the live object before its transaction commits
  */
-public record Cover(CoverFormat format, long sizeBytes, String token) {
+public record Cover(
+        @NonNull CoverFormat format,
+        long sizeBytes,
+        @NonNull String token) {
 
     private static final Pattern TOKEN = Pattern.compile("[0-9a-f]{16}");
 
     public Cover {
-        Objects.requireNonNull(format, "format");
-        Objects.requireNonNull(token, "token");
         if (sizeBytes < 1 || sizeBytes > TrackLimits.MAX_COVER_BYTES) {
             throw ExceptionCreator.create(TrackErrorCode.INVALID_COVER);
         }

@@ -70,10 +70,11 @@ class IdentityServicesIT {
         User named = nicknames.set(user.id(), "Luna");
         User renamed = nicknames.set(user.id(), "Moon");
 
-        Nickname stored = users.findById(user.id()).orElseThrow().nickname().orElseThrow();
+        Nickname stored =
+                users.findById(user.id()).orElseThrow().nicknameIfSet().orElseThrow();
         assertThat(stored.name().value()).isEqualTo("Moon");
-        assertThat(stored.tag()).isEqualTo(named.nickname().orElseThrow().tag());
-        assertThat(renamed.nickname()).contains(stored);
+        assertThat(stored.tag()).isEqualTo(named.nicknameIfSet().orElseThrow().tag());
+        assertThat(renamed.nicknameIfSet()).contains(stored);
     }
 
     /** M2 W4: the real manifest catalog validates, the look is stored, and the change is announced once. */
@@ -85,7 +86,7 @@ class IdentityServicesIT {
         avatars.set(user.id(), look);
         avatars.set(user.id(), look); // the same look again: no second event
 
-        assertThat(users.findById(user.id()).orElseThrow().avatar()).contains(look);
+        assertThat(users.findById(user.id()).orElseThrow().avatarIfSet()).contains(look);
         assertThat(events.stream(AvatarChangedEvent.class)).containsExactly(new AvatarChangedEvent(user.id(), look));
         assertThat(avatars.appearanceOf(user.id())).contains(look);
     }

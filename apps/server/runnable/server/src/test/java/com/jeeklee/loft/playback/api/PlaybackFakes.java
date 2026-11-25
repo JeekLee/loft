@@ -96,7 +96,7 @@ class PlaybackFakes {
     @Bean
     PlaybackActors playbackActors(UserRepository users) {
         PlaybackMembers members = id -> users.findById(new UserId(id.value()))
-                .flatMap(user -> user.nickname()
+                .flatMap(user -> user.nicknameIfSet()
                         .map(n -> new PlaybackMembers.Member(n.name().value(), user.role() == Role.ADMIN)));
         return new PlaybackActors(members);
     }

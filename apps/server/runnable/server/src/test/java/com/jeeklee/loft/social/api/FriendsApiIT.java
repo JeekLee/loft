@@ -190,7 +190,7 @@ class FriendsApiIT {
         assertThat(request(b, aid).body()).isEqualTo(expected.body());
         var u = users.findByGoogleSubject("dev:social-b@example.com")
                 .orElseThrow()
-                .nickname()
+                .nicknameIfSet()
                 .orElseThrow();
         assertThat(send(a, "POST", "/api/friends/requests", "{\"handle\":\"" + u.display() + "\"}")
                         .body())
@@ -290,7 +290,7 @@ class FriendsApiIT {
     void exactHandleUsesIdentityNormalization() {
         var nickname = users.findByGoogleSubject("dev:social-b@example.com")
                 .orElseThrow()
-                .nickname()
+                .nicknameIfSet()
                 .orElseThrow();
         var r = send(
                 a,
