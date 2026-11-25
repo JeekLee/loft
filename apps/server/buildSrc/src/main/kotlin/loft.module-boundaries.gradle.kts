@@ -75,7 +75,7 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
     if (self.startsWith(":runnable:")) {
         return target == ":shared:kernel" || target == ":shared:protocol" ||
             (self == ":runnable:server" &&
-                (target.startsWith(":shared:setting:") || target.startsWith(":shared:support:"))) ||
+                target in setOf(":shared:setting:storage", ":shared:support:concurrency")) ||
             (other != null && other.groupValues[2] in setOf("api", "app"))
     }
     if (self.startsWith(":shared:setting:") || self.startsWith(":shared:support:"))
