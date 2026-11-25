@@ -27,7 +27,7 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${serverPort}` },
   webServer: {
     command: `java -jar ${required("LOFT_LOAD_SERVER_JAR")}`,
-    url: `http://127.0.0.1:${serverPort}/actuator/health`,
+    url: `http://127.0.0.1:${serverPort}/actuator/health/liveness`,
     reuseExistingServer: false,
     timeout: 120_000,
     stdout: process.env.LOFT_LOAD_SERVER_LOGS === "1" ? "pipe" : "ignore",
@@ -38,6 +38,12 @@ export default defineConfig({
       SERVER_PORT: String(serverPort),
       LOFT_DB_URL: required("LOFT_LOAD_DB_URL"),
       LOFT_DB_USER: "loft",
+      // Redis has no auth consumer yet; isolate it and wait for application liveness.
+      LOFT_REDIS_HOST: "127.0.0.1",
+      LOFT_REDIS_PORT: "1",
+      LOFT_REDIS_PASSWORD: "e2e-unused-placeholder",
+      LOFT_REDIS_CONNECT_TIMEOUT: "250ms",
+      LOFT_REDIS_COMMAND_TIMEOUT: "250ms",
       LOFT_DB_PASSWORD: "loft",
       LOFT_WS_ALLOWED_ORIGINS: LOAD_ORIGIN,
       // The studio smoke's admin (approves its two studios). The dev profile supplies the test login.

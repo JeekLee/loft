@@ -52,6 +52,10 @@ fun contextMapAllowList(): Map<String, Set<String>>? {
 fun allowed(target: String, configuration: String, contextMap: Map<String, Set<String>>?): Boolean {
     val self = project.path
     if (target == self) return true // e.g. java-test-fixtures' own dependency on the main source set
+    // Redis is narrower than the general setting/support rules.
+    if (self == ":shared:setting:redis") return target == ":shared:kernel"
+    if (target == ":shared:setting:redis")
+        return self == ":runnable:server" || bcModule.matchEntire(self)?.groupValues?.get(2) == "infra"
     val me = bcModule.matchEntire(self)
     val other = bcModule.matchEntire(target)
     if (me != null) {

@@ -62,6 +62,7 @@ touch "$work/credentials"
 cat >"$LOFT_DEPLOY_ENV_FILE" <<EOF
 LOFT_DB_USER=test
 LOFT_DB_PASSWORD=test
+LOFT_REDIS_PASSWORD=deadc0de
 LOFT_WS_ALLOWED_ORIGINS=https://example.test
 LOFT_CLOUDFLARED_CREDENTIALS=$work/credentials
 LOFT_GOOGLE_CLIENT_ID=test

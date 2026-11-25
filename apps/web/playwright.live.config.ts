@@ -67,7 +67,7 @@ export default defineConfig({
   webServer: [
     {
       command: `java -jar ${required("LOFT_E2E_SERVER_JAR")}`,
-      url: `${backendURL}/actuator/health`,
+      url: `${backendURL}/actuator/health/liveness`,
       reuseExistingServer: false,
       timeout: 120_000,
       // The Spring log only on request (LOFT_E2E_SERVER_LOGS=1), e.g. when the server does not start.
@@ -87,6 +87,12 @@ export default defineConfig({
         // R36: leave-grace stays at application.yml's production 10 s for intentional-exit.spec.
         LOFT_DB_URL: required("LOFT_E2E_DB_URL"),
         LOFT_DB_USER: process.env.LOFT_E2E_DB_USER ?? "loft",
+        // Redis has no auth consumer yet; isolate it and wait for application liveness.
+        LOFT_REDIS_HOST: "127.0.0.1",
+        LOFT_REDIS_PORT: "1",
+        LOFT_REDIS_PASSWORD: "e2e-unused-placeholder",
+        LOFT_REDIS_CONNECT_TIMEOUT: "250ms",
+        LOFT_REDIS_COMMAND_TIMEOUT: "250ms",
         LOFT_DB_PASSWORD: process.env.LOFT_E2E_DB_PASSWORD ?? "loft",
         // The browser's origin is the Vite page; the proxy keeps it on the WebSocket handshake.
         LOFT_WS_ALLOWED_ORIGINS: baseURL,

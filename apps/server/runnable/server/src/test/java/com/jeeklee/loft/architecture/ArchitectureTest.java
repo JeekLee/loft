@@ -207,6 +207,8 @@ class ArchitectureTest {
             case "protocol":
                 return "/shared/protocol/";
             case "shared":
+                if (parts.length > 2 && parts[1].equals("setting") && parts[2].equals("redis"))
+                    return "/shared/setting/redis/";
                 if (parts.length > 2 && parts[1].equals("setting") && parts[2].equals("database"))
                     return "/shared/setting/database/";
                 if (parts.length > 2 && parts[1].equals("setting") && parts[2].equals("storage"))

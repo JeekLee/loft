@@ -132,6 +132,7 @@ up_stack() {
       fi
     done
   done
+  remote "$compose pull redis" || die "cannot pull pinned Redis image"
   note "starting on $host: docker compose -p loft ${profiles[*]} up -d --no-build"
   remote "$compose ${profiles[*]} up -d --no-build --remove-orphans" \
     || die "compose up failed on $host (see above); markers: ${profiles[*]:-none} (absent: ${absent_profiles[*]:-none})"
@@ -159,6 +160,7 @@ wait_healthy() {
 
 # Server always; LiveKit and Caddy too when the livekit marker turned their profile on.
 wait_stack_healthy() {
+  wait_healthy redis
   wait_healthy server
   if [[ " ${profiles[*]} " == *" livekit "* ]]; then
     wait_healthy livekit 24
@@ -313,7 +315,7 @@ env_value() { sed -n "s/^$1=//p" "$env_file" | tail -n 1; }
 compose_keys="$(grep -oE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_[A-Z0-9_]*' "$env_file" | sort -u | tr '\n' ' ' || true)"
 [ -z "$compose_keys" ] || die "$env_file sets $compose_keys; remove them (profiles come only from the VM markers)"
 
-for key in LOFT_DB_USER LOFT_DB_PASSWORD LOFT_WS_ALLOWED_ORIGINS; do
+for key in LOFT_DB_USER LOFT_DB_PASSWORD LOFT_REDIS_PASSWORD LOFT_WS_ALLOWED_ORIGINS; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file"
 done
 creds="$(env_value LOFT_CLOUDFLARED_CREDENTIALS)"

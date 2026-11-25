@@ -690,22 +690,46 @@ public final class ArchitectureRules {
                         root + ".*.infrastructure..",
                         root + ".api..",
                         storage,
+                        root + ".shared.setting.redis..",
                         root + ".shared.setting.database..",
                         root + ".shared.support.concurrency..",
                         root + ".shared.support.security..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(
-                        storage, root + ".shared.setting.database..", root + ".shared.support.concurrency..");
+                        storage,
+                        root + ".shared.setting.redis..",
+                        root + ".shared.setting.database..",
+                        root + ".shared.support.concurrency..");
         ArchRule independent = noClasses()
                 .that()
                 .resideInAnyPackage(
                         storage,
+                        root + ".shared.setting.redis..",
                         root + ".shared.setting.database..",
                         root + ".shared.support.concurrency..",
                         root + ".shared.support.security..")
                 .should()
                 .dependOnClassesThat(resideInAPackage(root + "..").and(not(resideInAPackage(root + ".shared.."))));
+        ArchRule redisCallers = noClasses()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .resideOutsideOfPackages(
+                        root + ".*.infrastructure..", root + ".api..", root + ".shared.setting.redis..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage(root + ".shared.setting.redis..");
+        var kernelOnly = resideInAPackage(root + ".shared..")
+                .and(not(resideInAPackage(root + ".shared.setting..")))
+                .and(not(resideInAPackage(root + ".shared.support..")));
+        ArchRule redisIndependent = noClasses()
+                .that()
+                .resideInAPackage(root + ".shared.setting.redis..")
+                .should()
+                .dependOnClassesThat(resideInAPackage(root + "..")
+                        .and(not(resideInAPackage(root + ".shared.setting.redis..")))
+                        .and(not(kernelOnly)));
         ArchRule securityCallers = noClasses()
                 .that()
                 .resideInAPackage(root + "..")
@@ -717,6 +741,8 @@ public final class ArchitectureRules {
         return CompositeArchRule.of(callers)
                 .and(securityCallers)
                 .and(independent)
+                .and(redisCallers)
+                .and(redisIndependent)
                 .allowEmptyShould(true)
                 .because("shared storage is technical infrastructure, never a domain/application/API dependency");
     }
@@ -725,6 +751,7 @@ public final class ArchitectureRules {
         String shared = root + "." + SHARED + "..";
         var kernel = resideInAPackage(shared)
                 .and(not(resideInAPackage(root + ".shared.setting.storage..")))
+                .and(not(resideInAPackage(root + ".shared.setting.redis..")))
                 .and(not(resideInAPackage(root + ".shared.setting.database..")))
                 .and(not(resideInAPackage(root + ".shared.support.concurrency..")))
                 .and(not(resideInAPackage(root + ".shared.support.security..")));
@@ -734,6 +761,7 @@ public final class ArchitectureRules {
                 .and()
                 .resideOutsideOfPackages(
                         root + ".shared.setting.storage..",
+                        root + ".shared.setting.redis..",
                         root + ".shared.setting.database..",
                         root + ".shared.support.concurrency..",
                         root + ".shared.support.security..")
@@ -746,6 +774,7 @@ public final class ArchitectureRules {
                 .and()
                 .resideOutsideOfPackages(
                         root + ".shared.setting.storage..",
+                        root + ".shared.setting.redis..",
                         root + ".shared.setting.database..",
                         root + ".shared.support.concurrency..",
                         root + ".shared.support.security..")

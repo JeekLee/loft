@@ -8,6 +8,37 @@
 name: loft-dev
 
 services:
+  redis:
+    image: redis:7.4.12-alpine3.22
+    environment:
+      LOFT_REDIS_PASSWORD: ${LOFT_REDIS_PASSWORD:-deadc0de}
+    # A private config keeps auth out of process arguments; hex prevents config injection.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        case "$$LOFT_REDIS_PASSWORD" in
+          *[!0-9a-fA-F]*|"") echo "LOFT_REDIS_PASSWORD must be nonempty hex" >&2; exit 1 ;;
+        esac
+        umask 077
+        # Remove the redis-owned file before rewriting on container restart (sticky /tmp protection).
+        rm -f /tmp/redis.conf
+        printf 'requirepass %s\nmaxmemory 128mb\nmaxmemory-policy noeviction\nappendonly no\nsave ""\n' "$$LOFT_REDIS_PASSWORD" > /tmp/redis.conf
+        chown redis:redis /tmp/redis.conf
+        exec /usr/local/bin/docker-entrypoint.sh redis-server /tmp/redis.conf
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$LOFT_REDIS_PASSWORD" redis-cli ping | grep -qx PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Override the image-declared /data volume with volatile memory only.
+    tmpfs: [/data]
+    mem_limit: 256m
+    cpus: 0.25
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:16379:6379"
+    networks: [default]
+
   postgres:
     image: postgres:17
     environment:

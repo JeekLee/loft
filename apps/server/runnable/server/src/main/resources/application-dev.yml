@@ -14,6 +14,9 @@ springdoc:
     enabled: true
 
 loft:
+  redis:
+    port: ${LOFT_REDIS_PORT:16379}
+    password: ${LOFT_REDIS_PASSWORD:deadc0de}
   voice:
     livekit:
       # infra/compose.dev.yml's LiveKit; key and secret are infra/.env's (pnpm dev:server exports them).
