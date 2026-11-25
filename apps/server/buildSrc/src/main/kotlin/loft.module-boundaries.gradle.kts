@@ -63,11 +63,11 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
             "domain" -> false
             "app" -> sameBc && otherLayer == "domain"
             "infra" -> (sameBc && otherLayer in setOf("app", "domain")) ||
-                target.startsWith(":shared:setting:") || target.startsWith(":shared:support:") ||
+                target.startsWith(":shared:setting:") || (target.startsWith(":shared:support:") && target != ":shared:support:security") ||
                 (other != null && !sameBc && otherLayer == "app" &&
                     (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty()))
             // Controllers must not compile against JPA adapters: infra reaches an api module only at runtime.
-            "api" -> sameBc && (otherLayer in setOf("app", "domain") ||
+            "api" -> target == ":shared:support:security" || sameBc && (otherLayer in setOf("app", "domain") ||
                 (otherLayer == "infra" && configuration in setOf("runtimeOnly", "testRuntimeOnly")))
             else -> false
         }
@@ -75,7 +75,7 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
     if (self.startsWith(":runnable:")) {
         return target == ":shared:kernel" || target == ":shared:protocol" ||
             (self == ":runnable:server" &&
-                target in setOf(":shared:setting:storage", ":shared:support:concurrency")) ||
+                target in setOf(":shared:setting:storage", ":shared:support:concurrency", ":shared:support:security")) ||
             (other != null && other.groupValues[2] in setOf("api", "app"))
     }
     if (self.startsWith(":shared:setting:") || self.startsWith(":shared:support:"))

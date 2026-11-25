@@ -14,7 +14,6 @@ import com.jeeklee.loft.track.application.testing.InMemoryTrackRepository;
 import com.jeeklee.loft.track.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.track.application.testing.StubMp3Probe;
 import java.nio.file.Path;
-import java.security.Principal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -34,7 +33,7 @@ import org.springframework.mock.web.MockMultipartFile;
  */
 class UploadControllerTest {
 
-    private static final Principal LUNA = () -> "0190a000-0000-7000-8000-0000000000aa";
+    private static final String LUNA = "0190a000-0000-7000-8000-0000000000aa";
 
     @TempDir
     Path staging;
@@ -84,7 +83,7 @@ class UploadControllerTest {
         assertThat(body).isNotNull();
         assertThat(body.hasCover()).isTrue();
         assertThat(body.coverUrl()).isNull();
-        assertThat(uploads.byOwner(new com.jeeklee.loft.track.domain.model.common.MemberId(LUNA.getName())))
+        assertThat(uploads.byOwner(new com.jeeklee.loft.track.domain.model.common.MemberId(LUNA)))
                 .hasSize(1);
 
         UploadResponse replaced =

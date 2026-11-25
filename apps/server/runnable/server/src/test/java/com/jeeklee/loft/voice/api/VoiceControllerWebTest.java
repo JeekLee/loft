@@ -6,13 +6,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jeeklee.loft.api.LoftApplication;
-import com.jeeklee.loft.api.error.ErrorResponseAccessDeniedHandler;
-import com.jeeklee.loft.api.error.ErrorResponseAuthenticationEntryPoint;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
 import com.jeeklee.loft.identity.api.dev.DevLoginController;
 import com.jeeklee.loft.identity.api.security.SecurityConfig;
 import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAccessDeniedHandler;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAuthenticationEntryPoint;
 import com.jeeklee.loft.voice.api.controller.VoiceController;
 import com.jeeklee.loft.voice.application.dto.VoiceToken;
 import com.jeeklee.loft.voice.application.port.VoiceDirectory;

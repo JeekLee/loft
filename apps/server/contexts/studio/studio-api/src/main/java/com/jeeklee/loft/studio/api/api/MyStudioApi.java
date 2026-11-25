@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.api.api;
 
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.studio.api.controller.MyStudioController;
 import com.jeeklee.loft.studio.api.request.StudioApplicationRequest;
 import com.jeeklee.loft.studio.api.request.StudioLockRequest;
@@ -16,7 +17,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.security.Principal;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -43,7 +43,7 @@ public interface MyStudioApi {
             responseCode = "401",
             description = "COM-401: not logged in",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    MyStudioStateResponse getMyStudio(@Parameter(hidden = true) Principal principal);
+    MyStudioStateResponse getMyStudio(@Parameter(hidden = true) @CurrentUserId String callerId);
 
     @PostMapping(path = "/api/studio-applications", produces = MediaType.APPLICATION_JSON_VALUE)
     @RateLimited(key = "studio-apply", permits = 5, windowSeconds = 600)
@@ -69,7 +69,8 @@ public interface MyStudioApi {
             description = "STU-008: the viewer already has a studio or a pending application",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<ApplicationCreatedResponse> applyForStudio(
-            @Parameter(hidden = true) Principal principal, @Valid @RequestBody StudioApplicationRequest request);
+            @Parameter(hidden = true) @CurrentUserId String callerId,
+            @Valid @RequestBody StudioApplicationRequest request);
 
     @PutMapping(path = "/api/me/studio/name", produces = MediaType.APPLICATION_JSON_VALUE)
     @RateLimited(key = "studio-rename", permits = 10, windowSeconds = 60)
@@ -91,7 +92,7 @@ public interface MyStudioApi {
             description = "STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     MyStudioResponse renameMyStudio(
-            @Parameter(hidden = true) Principal principal, @Valid @RequestBody StudioNameRequest request);
+            @Parameter(hidden = true) @CurrentUserId String callerId, @Valid @RequestBody StudioNameRequest request);
 
     @PutMapping("/api/me/studio/lock")
     @RateLimited(key = "studio-lock", permits = 10, windowSeconds = 60)
@@ -114,7 +115,7 @@ public interface MyStudioApi {
             description = "STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<Void> lockMyStudio(
-            @Parameter(hidden = true) Principal principal, @Valid @RequestBody StudioLockRequest request);
+            @Parameter(hidden = true) @CurrentUserId String callerId, @Valid @RequestBody StudioLockRequest request);
 
     @DeleteMapping("/api/me/studio/lock")
     @RateLimited(key = "studio-lock", permits = 10, windowSeconds = 60)
@@ -131,7 +132,7 @@ public interface MyStudioApi {
             responseCode = "403",
             description = "STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<Void> unlockMyStudio(@Parameter(hidden = true) Principal principal);
+    ResponseEntity<Void> unlockMyStudio(@Parameter(hidden = true) @CurrentUserId String callerId);
 
     @PostMapping("/api/me/studio/return")
     @RateLimited(key = "studio-return", permits = 5, windowSeconds = 60)
@@ -148,5 +149,5 @@ public interface MyStudioApi {
             responseCode = "403",
             description = "STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<Void> returnMyStudio(@Parameter(hidden = true) Principal principal);
+    ResponseEntity<Void> returnMyStudio(@Parameter(hidden = true) @CurrentUserId String callerId);
 }

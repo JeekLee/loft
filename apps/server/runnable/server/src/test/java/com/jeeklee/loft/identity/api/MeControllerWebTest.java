@@ -11,8 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jeeklee.loft.api.LoftApplication;
-import com.jeeklee.loft.api.error.ErrorResponseAccessDeniedHandler;
-import com.jeeklee.loft.api.error.ErrorResponseAuthenticationEntryPoint;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
 import com.jeeklee.loft.identity.api.controller.MeController;
 import com.jeeklee.loft.identity.api.dev.DevLoginController;
@@ -29,6 +27,8 @@ import com.jeeklee.loft.identity.domain.model.user.NicknameTag;
 import com.jeeklee.loft.identity.domain.model.user.OnboardingStep;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAccessDeniedHandler;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAuthenticationEntryPoint;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.UUID;

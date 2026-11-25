@@ -10,20 +10,29 @@ import com.jeeklee.loft.identity.domain.model.user.UserId;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
-import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 /**
  * {@code /api/admin/**}: only a session with {@code ROLE_ADMIN} whose stored account is still an admin (KI-005).
  */
-class CurrentAdminAuthorizationManagerTest {
+class RequireAuthorityAspectTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
-    private final CurrentAdminAuthorizationManager manager = new CurrentAdminAuthorizationManager(users);
+    private final IdentityAuthorityVerifier verifier = new IdentityAuthorityVerifier(users);
+
+    @com.jeeklee.loft.shared.support.security.annotation.RequireAuthority(
+            com.jeeklee.loft.shared.support.security.enums.Authority.ADMIN)
+    public static class Handler {
+        int calls;
+
+        public boolean invoked() {
+            calls++;
+            return true;
+        }
+    }
 
     @Test
     void aSessionAdminWhoIsStillAnAdminIsGranted() {
@@ -65,8 +74,21 @@ class CurrentAdminAuthorizationManagerTest {
     }
 
     private boolean granted(@Nullable Authentication authentication) {
-        return manager.authorize(() -> authentication, new RequestAuthorizationContext(new MockHttpServletRequest()))
-                .isGranted();
+        var handler = new Handler();
+        var proxy = new org.springframework.aop.aspectj.annotation.AspectJProxyFactory(handler);
+        proxy.addAspect(new com.jeeklee.loft.shared.support.security.annotation.RequireAuthorityAspect(
+                new com.jeeklee.loft.shared.support.security.handler.AuthorityChecks(verifier)));
+        org.springframework.security.core.context.SecurityContextHolder.getContext()
+                .setAuthentication(authentication);
+        try {
+            return ((Handler) proxy.getProxy()).invoked();
+        } catch (org.springframework.security.core.AuthenticationException
+                | org.springframework.security.access.AccessDeniedException e) {
+            assertThat(handler.calls).isZero();
+            return false;
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
     }
 
     private static Authentication session(String principal, String... roles) {

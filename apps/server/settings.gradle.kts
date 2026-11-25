@@ -4,6 +4,7 @@ include(
     "shared:kernel",
     "shared:setting:storage",
     "shared:support:concurrency",
+    "shared:support:security",
     "shared:setting:database",
     "shared:protocol",
     "identity:identity-domain",

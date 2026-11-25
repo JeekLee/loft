@@ -4,6 +4,7 @@ import com.jeeklee.loft.bulletin.api.request.NoticeRequest;
 import com.jeeklee.loft.bulletin.api.response.AdminNoticeResponse;
 import com.jeeklee.loft.bulletin.api.response.NoticeResponse;
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -12,7 +13,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.security.Principal;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -41,7 +41,7 @@ public interface AdminNoticeApi {
             responseCode = "403",
             description = "COM-403: forbidden or missing CSRF; IDN-004: onboarding required",
             content = @Content(schema = @Schema(ref = ERROR)))
-    List<AdminNoticeResponse> listAdminNotices(@Parameter(hidden = true) Principal principal);
+    List<AdminNoticeResponse> listAdminNotices(@Parameter(hidden = true) @CurrentUserId String callerId);
 
     @PostMapping(path = "/api/admin/notices", consumes = "application/json", produces = "application/json")
     @ResponseStatus(HttpStatus.CREATED)
@@ -70,7 +70,7 @@ public interface AdminNoticeApi {
             content = @Content(schema = @Schema(ref = ERROR)))
     @RateLimited(key = "bulletin-admin-write", permits = 30, windowSeconds = 60)
     NoticeResponse createNotice(
-            @Parameter(hidden = true) Principal principal, @Valid @RequestBody NoticeRequest request);
+            @Parameter(hidden = true) @CurrentUserId String callerId, @Valid @RequestBody NoticeRequest request);
 
     @PutMapping(path = "/api/admin/notices/{id}", consumes = "application/json", produces = "application/json")
     @Operation(operationId = "editNotice", summary = "Edit a notice without changing its creation time")
@@ -102,7 +102,7 @@ public interface AdminNoticeApi {
             content = @Content(schema = @Schema(ref = ERROR)))
     @RateLimited(key = "bulletin-admin-write", permits = 30, windowSeconds = 60)
     NoticeResponse editNotice(
-            @Parameter(hidden = true) Principal principal,
+            @Parameter(hidden = true) @CurrentUserId String callerId,
             @PathVariable("id") String id,
             @Valid @RequestBody NoticeRequest request);
 
@@ -131,5 +131,5 @@ public interface AdminNoticeApi {
             description = "COM-409: concurrent modification",
             content = @Content(schema = @Schema(ref = ERROR)))
     @RateLimited(key = "bulletin-admin-write", permits = 30, windowSeconds = 60)
-    void deleteNotice(@Parameter(hidden = true) Principal principal, @PathVariable("id") String id);
+    void deleteNotice(@Parameter(hidden = true) @CurrentUserId String callerId, @PathVariable("id") String id);
 }

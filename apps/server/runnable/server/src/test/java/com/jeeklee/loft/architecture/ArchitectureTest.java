@@ -211,8 +211,10 @@ class ArchitectureTest {
                     return "/shared/setting/database/";
                 if (parts.length > 2 && parts[1].equals("setting") && parts[2].equals("storage"))
                     return "/shared/setting/storage/";
-                if (parts.length > 2 && parts[1].equals("support") && parts[2].equals("concurrency"))
-                    return "/shared/support/concurrency/";
+                if (parts.length > 2
+                        && parts[1].equals("support")
+                        && Set.of("concurrency", "security").contains(parts[2]))
+                    return "/shared/support/" + parts[2] + "/";
                 return "/shared/kernel/";
             default:
                 break;

@@ -1,6 +1,7 @@
 package com.jeeklee.loft.notification.api.api;
 
 import com.jeeklee.loft.notification.api.response.NotificationResponses;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.*;
@@ -41,6 +42,7 @@ public interface NotificationsApi {
                     "Default: newest-first inbox pages. filter=unread-studio: oldest-first unread studio results, capped at 50, nextBefore null; before/limit forbidden.")
     @ApiResponse(responseCode = "200", description = "Inbox page and total unread count")
     NotificationResponses.Page list(
+            @CurrentUserId String callerId,
             @RequestParam(required = false) @Nullable String before,
             @Parameter(schema = @Schema(type = "integer", minimum = "1", maximum = "50", defaultValue = "20"))
                     @RequestParam(required = false)
@@ -58,5 +60,5 @@ public interface NotificationsApi {
             operationId = "readNotifications",
             summary = "Mark my notifications read; foreign and unknown IDs are silently ignored")
     @ApiResponse(responseCode = "200", description = "Updated unread count")
-    NotificationResponses.ReadResult read(@RequestBody ReadRequest body);
+    NotificationResponses.ReadResult read(@CurrentUserId String callerId, @RequestBody ReadRequest body);
 }

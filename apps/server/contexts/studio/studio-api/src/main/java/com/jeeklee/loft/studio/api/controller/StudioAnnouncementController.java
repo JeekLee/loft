@@ -1,11 +1,13 @@
 package com.jeeklee.loft.studio.api.controller;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
+import com.jeeklee.loft.shared.support.security.annotation.RequireAuthority;
+import com.jeeklee.loft.shared.support.security.enums.Authority;
 import com.jeeklee.loft.studio.api.api.StudioAnnouncementApi;
 import com.jeeklee.loft.studio.application.service.StudioAnnouncementService;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.announcement.StudioAnnouncement;
-import java.security.Principal;
 import java.time.*;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
@@ -19,57 +21,61 @@ public class StudioAnnouncementController implements StudioAnnouncementApi {
     private final Clock clock;
 
     @Override
-    public AnnouncementManagement myAnnouncementList(Principal principal) {
-        var result = studioAnnouncementService.list(StudioIds.member(principal));
+    public AnnouncementManagement myAnnouncementList(@CurrentUserId String callerId) {
+        var result = studioAnnouncementService.list(StudioIds.member(callerId));
         return new AnnouncementManagement(
                 result.items().stream().map(this::item).toList(),
                 result.ended().stream().map(this::item).toList());
     }
 
     @Override
-    public AnnouncementItem myAnnouncementCreate(Principal principal, AnnouncementCreateRequest request) {
+    public AnnouncementItem myAnnouncementCreate(@CurrentUserId String callerId, AnnouncementCreateRequest request) {
         return item(studioAnnouncementService.create(
-                StudioIds.member(principal),
+                StudioIds.member(callerId),
                 input(request.title(), request.body(), request.startDate(), request.endDate(), request.pinned())));
     }
 
     @Override
-    public AnnouncementItem myAnnouncementEdit(Principal principal, String id, AnnouncementEditRequest request) {
+    public AnnouncementItem myAnnouncementEdit(
+            @CurrentUserId String callerId, String id, AnnouncementEditRequest request) {
         return item(studioAnnouncementService.edit(
-                StudioIds.member(principal),
+                StudioIds.member(callerId),
                 id(id),
                 input(request.title(), request.body(), request.startDate(), request.endDate(), request.pinned()),
                 version(request.version())));
     }
 
     @Override
-    public AnnouncementItem myAnnouncementTakeDown(Principal principal, String id, AnnouncementVersionRequest request) {
-        return item(
-                studioAnnouncementService.takeDown(StudioIds.member(principal), id(id), version(request.version())));
+    public AnnouncementItem myAnnouncementTakeDown(
+            @CurrentUserId String callerId, String id, AnnouncementVersionRequest request) {
+        return item(studioAnnouncementService.takeDown(StudioIds.member(callerId), id(id), version(request.version())));
     }
 
     @Override
-    public AnnouncementManagement adminAnnouncementList(Principal principal, String studioId) {
-        var result = studioAnnouncementService.listAsAdmin(StudioIds.member(principal), StudioIds.studio(studioId));
+    @RequireAuthority(Authority.ADMIN)
+    public AnnouncementManagement adminAnnouncementList(@CurrentUserId String callerId, String studioId) {
+        var result = studioAnnouncementService.listAsAdmin(StudioIds.member(callerId), StudioIds.studio(studioId));
         return new AnnouncementManagement(
                 result.items().stream().map(this::item).toList(),
                 result.ended().stream().map(this::item).toList());
     }
 
     @Override
+    @RequireAuthority(Authority.ADMIN)
     public AnnouncementItem adminAnnouncementCreate(
-            Principal principal, String studioId, AnnouncementCreateRequest request) {
+            @CurrentUserId String callerId, String studioId, AnnouncementCreateRequest request) {
         return item(studioAnnouncementService.createAsAdmin(
-                StudioIds.member(principal),
+                StudioIds.member(callerId),
                 StudioIds.studio(studioId),
                 input(request.title(), request.body(), request.startDate(), request.endDate(), request.pinned())));
     }
 
     @Override
+    @RequireAuthority(Authority.ADMIN)
     public AnnouncementItem adminAnnouncementEdit(
-            Principal principal, String studioId, String id, AnnouncementEditRequest request) {
+            @CurrentUserId String callerId, String studioId, String id, AnnouncementEditRequest request) {
         return item(studioAnnouncementService.editAsAdmin(
-                StudioIds.member(principal),
+                StudioIds.member(callerId),
                 StudioIds.studio(studioId),
                 id(id),
                 input(request.title(), request.body(), request.startDate(), request.endDate(), request.pinned()),
@@ -77,26 +83,28 @@ public class StudioAnnouncementController implements StudioAnnouncementApi {
     }
 
     @Override
+    @RequireAuthority(Authority.ADMIN)
     public AnnouncementItem adminAnnouncementTakeDown(
-            Principal principal, String studioId, String id, AnnouncementVersionRequest request) {
+            @CurrentUserId String callerId, String studioId, String id, AnnouncementVersionRequest request) {
         return item(studioAnnouncementService.takeDownAsAdmin(
-                StudioIds.member(principal), StudioIds.studio(studioId), id(id), version(request.version())));
+                StudioIds.member(callerId), StudioIds.studio(studioId), id(id), version(request.version())));
     }
 
     @Override
-    public List<AnnouncementSummary> adminAnnouncementSummaries(Principal principal) {
-        return studioAnnouncementService.summaries(StudioIds.member(principal)).stream()
+    @RequireAuthority(Authority.ADMIN)
+    public List<AnnouncementSummary> adminAnnouncementSummaries(@CurrentUserId String callerId) {
+        return studioAnnouncementService.summaries(StudioIds.member(callerId)).stream()
                 .map(s -> new AnnouncementSummary(s.studioId(), s.name(), s.activeCount()))
                 .toList();
     }
 
     @Override
-    public AnnouncementVisitor studioAnnouncements(Principal principal, String studioId) {
+    public AnnouncementVisitor studioAnnouncements(@CurrentUserId String callerId, String studioId) {
         var request = ((org.springframework.web.context.request.ServletRequestAttributes)
                         org.springframework.web.context.request.RequestContextHolder.currentRequestAttributes())
                 .getRequest();
         boolean admin = request.isUserInRole("ADMIN");
-        var result = studioAnnouncementService.visitor(StudioIds.member(principal), admin, StudioIds.studio(studioId));
+        var result = studioAnnouncementService.visitor(StudioIds.member(callerId), admin, StudioIds.studio(studioId));
         return new AnnouncementVisitor(
                 result.revision(), result.items().stream().map(this::item).toList(), result.nextChangeAt());
     }

@@ -1,6 +1,7 @@
 package com.jeeklee.loft.track.api.api;
 
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.track.api.request.UploadForm;
 import com.jeeklee.loft.track.api.request.UploadPatchRequest;
 import com.jeeklee.loft.track.api.response.MyUploadsResponse;
@@ -12,7 +13,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.security.Principal;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -84,7 +84,7 @@ public interface UploadApi {
             description = "UPL-008: storage unavailable, try again",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<UploadResponse> createUpload(
-            @Parameter(hidden = true) Principal principal,
+            @Parameter(hidden = true) @CurrentUserId String callerId,
             @Parameter(hidden = true) @RequestPart("file") MultipartFile file,
             @Parameter(hidden = true) @RequestParam(name = "title", required = false) @Nullable String title,
             @Parameter(hidden = true) @RequestPart(name = "cover", required = false) @Nullable MultipartFile cover);
@@ -104,7 +104,7 @@ public interface UploadApi {
             responseCode = "503",
             description = "UPL-008: storage unavailable (cover URLs), try again",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    MyUploadsResponse listMyUploads(@Parameter(hidden = true) Principal principal);
+    MyUploadsResponse listMyUploads(@Parameter(hidden = true) @CurrentUserId String callerId);
 
     @PatchMapping(
             path = "/api/uploads/{id}",
@@ -133,7 +133,7 @@ public interface UploadApi {
             description = "UPL-004: no such upload of mine",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     UploadResponse updateUpload(
-            @Parameter(hidden = true) Principal principal,
+            @Parameter(hidden = true) @CurrentUserId String callerId,
             @PathVariable("id") String id,
             @RequestBody UploadPatchRequest request);
 
@@ -172,7 +172,7 @@ public interface UploadApi {
             description = "UPL-008: storage unavailable, try again",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     UploadResponse replaceUploadCover(
-            @Parameter(hidden = true) Principal principal,
+            @Parameter(hidden = true) @CurrentUserId String callerId,
             @PathVariable("id") String id,
             @Parameter(description = "jpg, png or webp, at most 2 MB") @RequestPart("cover") MultipartFile cover);
 
@@ -196,5 +196,6 @@ public interface UploadApi {
             responseCode = "404",
             description = "UPL-004: no such upload of mine",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<Void> deleteUpload(@Parameter(hidden = true) Principal principal, @PathVariable("id") String id);
+    ResponseEntity<Void> deleteUpload(
+            @Parameter(hidden = true) @CurrentUserId String callerId, @PathVariable("id") String id);
 }

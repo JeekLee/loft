@@ -1,9 +1,9 @@
 package com.jeeklee.loft.social.api.controller;
 
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.social.api.api.BlockApi;
 import com.jeeklee.loft.social.api.response.BlockedUserResponse;
 import com.jeeklee.loft.social.application.service.BlockService;
-import java.security.Principal;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -17,21 +17,21 @@ public class BlockController implements BlockApi {
     private final BlockService blockService;
 
     @Override
-    public List<BlockedUserResponse> listBlocks(Principal principal) {
-        return blockService.blockedBy(BlockUserIds.viewer(principal)).stream()
+    public List<BlockedUserResponse> listBlocks(@CurrentUserId String callerId) {
+        return blockService.blockedBy(BlockUserIds.viewer(callerId)).stream()
                 .map(BlockedUserResponse::of)
                 .toList();
     }
 
     @Override
-    public ResponseEntity<Void> blockUser(Principal principal, String userId) {
-        blockService.block(BlockUserIds.viewer(principal), BlockUserIds.parse(userId));
+    public ResponseEntity<Void> blockUser(@CurrentUserId String callerId, String userId) {
+        blockService.block(BlockUserIds.viewer(callerId), BlockUserIds.parse(userId));
         return ResponseEntity.noContent().build();
     }
 
     @Override
-    public ResponseEntity<Void> unblockUser(Principal principal, String userId) {
-        blockService.unblock(BlockUserIds.viewer(principal), BlockUserIds.parse(userId));
+    public ResponseEntity<Void> unblockUser(@CurrentUserId String callerId, String userId) {
+        blockService.unblock(BlockUserIds.viewer(callerId), BlockUserIds.parse(userId));
         return ResponseEntity.noContent().build();
     }
 }

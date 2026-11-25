@@ -13,9 +13,10 @@ public class StudioInfoController implements StudioInfoApi {
     private final com.jeeklee.loft.studio.application.service.StudioRegularsService studioRegularsService;
 
     @Override
-    public StudioInfoResponse getStudioInfo(String id, java.security.Principal principal) {
+    public StudioInfoResponse getStudioInfo(
+            String id, @com.jeeklee.loft.shared.support.security.annotation.CurrentUserId String callerId) {
         return StudioInfoResponse.of(
                 studioInfoQueries.get(StudioIds.studio(id)),
-                studioRegularsService.isRegular(StudioIds.studio(id), StudioIds.member(principal)));
+                studioRegularsService.isRegular(StudioIds.studio(id), StudioIds.member(callerId)));
     }
 }

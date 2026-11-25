@@ -12,8 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jeeklee.loft.api.LoftApplication;
-import com.jeeklee.loft.api.error.ErrorResponseAccessDeniedHandler;
-import com.jeeklee.loft.api.error.ErrorResponseAuthenticationEntryPoint;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
 import com.jeeklee.loft.identity.api.dev.DevLoginController;
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;
@@ -21,8 +19,9 @@ import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.identity.domain.model.user.Role;
 import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAccessDeniedHandler;
+import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAuthenticationEntryPoint;
 import jakarta.servlet.http.Cookie;
-import java.security.Principal;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +50,11 @@ import org.springframework.web.bind.annotation.RestController;
 @ContextConfiguration(classes = LoftApplication.class)
 @Import({
     SecurityConfig.class,
+    com.jeeklee.loft.shared.support.security.config.SecuritySupportConfig.class,
+    com.jeeklee.loft.shared.support.security.annotation.RequireAuthorityAspect.class,
+    IdentityAuthorityVerifier.class,
+    SecurityChainWebTest.AopConfig.class,
+    SecurityChainWebTest.AdminProbeController.class,
     IdentityTestConfig.class,
     SecurityChainWebTest.ProbeController.class,
     ErrorResponseWriter.class,
@@ -316,6 +320,59 @@ class SecurityChainWebTest {
         assertThat(session.isInvalid()).isTrue();
     }
 
+    @Test
+    void adminAuthorityRunsBeforeTheHandlerAndRechecksStoredRole() throws Exception {
+        AdminProbeController.calls = 0;
+        mvc.perform(get("/api/admin/probe"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("COM-401"));
+        var member = devLogin(null, "member@example.com", "루나");
+        mvc.perform(get("/api/admin/probe").session(member))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COM-403"));
+        // This route bypasses the admin-path filter precheck: only the controller aspect can deny it.
+        mvc.perform(get("/api/authority-probe").session(member))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COM-403"));
+        var incomplete = devLogin(null, "incomplete@example.com", null);
+        mvc.perform(get("/api/admin/probe").session(incomplete))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COM-403"));
+        assertThat(AdminProbeController.calls).isZero();
+        var admin = devLogin(null, "owner@example.com", "루나");
+        mvc.perform(get("/api/admin/probe").session(admin)).andExpect(status().isOk());
+        assertThat(AdminProbeController.calls).isEqualTo(1);
+        User stored = users.findByGoogleSubject("dev:owner@example.com").orElseThrow();
+        users.save(User.register(
+                        stored.id(),
+                        new com.jeeklee.loft.identity.domain.model.user.GoogleAccount(
+                                "dev:owner@example.com", "owner@example.com", true),
+                        IdentityFixtures.NOW)
+                .changeNickname(stored.nicknameIfSet().orElseThrow())
+                .changeAvatar(stored.avatarIfSet().orElseThrow()));
+        mvc.perform(get("/api/admin/probe").session(admin))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COM-403"));
+        assertThat(AdminProbeController.calls).isEqualTo(1);
+    }
+
+    @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
+    @org.springframework.context.annotation.EnableAspectJAutoProxy(proxyTargetClass = true)
+    static class AopConfig {}
+
+    @RestController
+    @com.jeeklee.loft.shared.support.security.annotation.RequireAuthority(
+            com.jeeklee.loft.shared.support.security.enums.Authority.ADMIN)
+    static class AdminProbeController {
+        static int calls;
+
+        @GetMapping({"/api/admin/probe", "/api/authority-probe"})
+        public String probe() {
+            calls++;
+            return "ok";
+        }
+    }
+
     private MockHttpSession devLogin(@Nullable MockHttpSession session, String email, @Nullable String name)
             throws Exception {
         return devLogin(session, email, name, true);
@@ -359,23 +416,23 @@ class SecurityChainWebTest {
         record Who(String name) {}
 
         @GetMapping("/api/me")
-        Who me(Principal principal) {
-            return new Who(principal.getName());
+        Who me(@com.jeeklee.loft.shared.support.security.annotation.CurrentUserId String callerId) {
+            return new Who(callerId);
         }
 
         @PutMapping("/api/me/nickname")
-        Who rename(Principal principal) {
-            return new Who(principal.getName());
+        Who rename(@com.jeeklee.loft.shared.support.security.annotation.CurrentUserId String callerId) {
+            return new Who(callerId);
         }
 
         @PutMapping("/api/me/avatar")
-        Who avatar(Principal principal) {
-            return new Who(principal.getName());
+        Who avatar(@com.jeeklee.loft.shared.support.security.annotation.CurrentUserId String callerId) {
+            return new Who(callerId);
         }
 
         @DeleteMapping("/api/me")
-        Who delete(Principal principal) {
-            return new Who(principal.getName());
+        Who delete(@com.jeeklee.loft.shared.support.security.annotation.CurrentUserId String callerId) {
+            return new Who(callerId);
         }
 
         @GetMapping("/actuator/health")

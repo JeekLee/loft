@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.api.api;
 
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.studio.api.request.StudioEventRequests;
 import com.jeeklee.loft.studio.api.response.StudioEventResponses;
 import io.swagger.v3.oas.annotations.*;
@@ -43,7 +44,7 @@ public interface StudioEventsApi {
             description = "Gatherings",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Page.class)))
     @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
-    StudioEventResponses.Page publicList();
+    StudioEventResponses.Page publicList(@CurrentUserId String callerId);
 
     @GetMapping("/api/studios/{studioId}/gatherings")
     @Operation(summary = "studioList")
@@ -52,7 +53,7 @@ public interface StudioEventsApi {
             description = "Gatherings",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Page.class)))
     @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
-    StudioEventResponses.Page studioList(@PathVariable String studioId);
+    StudioEventResponses.Page studioList(@CurrentUserId String callerId, @PathVariable String studioId);
 
     @GetMapping("/api/gatherings/{id}")
     @Operation(summary = "one")
@@ -67,7 +68,7 @@ public interface StudioEventsApi {
                                                 StudioEventResponses.TakenDown.class
                                             })))
     @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
-    Object one(@PathVariable String id);
+    Object one(@CurrentUserId String callerId, @PathVariable String id);
 
     @GetMapping("/api/me/studio/gatherings")
     @Operation(summary = "mine")
@@ -76,7 +77,7 @@ public interface StudioEventsApi {
             description = "Gatherings",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Page.class)))
     @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
-    StudioEventResponses.Page mine();
+    StudioEventResponses.Page mine(@CurrentUserId String callerId);
 
     @GetMapping("/api/me/studio/gatherings/past")
     @Operation(summary = "myPast")
@@ -85,7 +86,7 @@ public interface StudioEventsApi {
             description = "Gatherings",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Page.class)))
     @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
-    StudioEventResponses.Page myPast();
+    StudioEventResponses.Page myPast(@CurrentUserId String callerId);
 
     @PostMapping("/api/me/studio/gatherings")
     @Operation(
@@ -100,7 +101,7 @@ public interface StudioEventsApi {
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Created.class)))
     @ResponseStatus(HttpStatus.CREATED)
     @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
-    StudioEventResponses.Created createMine(@RequestBody StudioEventRequests.Form body);
+    StudioEventResponses.Created createMine(@CurrentUserId String callerId, @RequestBody StudioEventRequests.Form body);
 
     @PutMapping("/api/me/studio/gatherings/{id}")
     @Operation(
@@ -114,7 +115,8 @@ public interface StudioEventsApi {
             description = "Updated gathering",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Item.class)))
     @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
-    StudioEventResponses.Item editMine(@PathVariable String id, @RequestBody StudioEventRequests.Form body);
+    StudioEventResponses.Item editMine(
+            @CurrentUserId String callerId, @PathVariable String id, @RequestBody StudioEventRequests.Form body);
 
     @PostMapping("/api/me/studio/gatherings/{id}/cancel")
     @Operation(summary = "cancelMine")
@@ -123,7 +125,8 @@ public interface StudioEventsApi {
             description = "Updated gathering",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Item.class)))
     @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
-    StudioEventResponses.Item cancelMine(@PathVariable String id, @RequestBody StudioEventRequests.Version body);
+    StudioEventResponses.Item cancelMine(
+            @CurrentUserId String callerId, @PathVariable String id, @RequestBody StudioEventRequests.Version body);
 
     @PostMapping("/api/me/studio/gatherings/{id}/end")
     @Operation(summary = "endMine")
@@ -132,7 +135,8 @@ public interface StudioEventsApi {
             description = "Updated gathering",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Item.class)))
     @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
-    StudioEventResponses.Item endMine(@PathVariable String id, @RequestBody StudioEventRequests.Version body);
+    StudioEventResponses.Item endMine(
+            @CurrentUserId String callerId, @PathVariable String id, @RequestBody StudioEventRequests.Version body);
 
     @GetMapping("/api/admin/gatherings/venues")
     @Operation(summary = "venues")
@@ -141,7 +145,7 @@ public interface StudioEventsApi {
             description = "Fixed admin venues",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Venues.class)))
     @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
-    StudioEventResponses.Venues venues();
+    StudioEventResponses.Venues venues(@CurrentUserId String callerId);
 
     @GetMapping("/api/admin/gatherings")
     @Operation(summary = "adminList")
@@ -150,7 +154,7 @@ public interface StudioEventsApi {
             description = "Gatherings",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Page.class)))
     @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
-    StudioEventResponses.Page adminList(@RequestParam String venue);
+    StudioEventResponses.Page adminList(@CurrentUserId String callerId, @RequestParam String venue);
 
     @GetMapping("/api/admin/gatherings/past")
     @Operation(summary = "adminPast")
@@ -159,7 +163,7 @@ public interface StudioEventsApi {
             description = "Gatherings",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Page.class)))
     @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
-    StudioEventResponses.Page adminPast(@RequestParam String venue);
+    StudioEventResponses.Page adminPast(@CurrentUserId String callerId, @RequestParam String venue);
 
     @PostMapping("/api/admin/gatherings")
     @Operation(
@@ -174,7 +178,8 @@ public interface StudioEventsApi {
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Created.class)))
     @ResponseStatus(HttpStatus.CREATED)
     @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
-    StudioEventResponses.Created createAdmin(@RequestParam String venue, @RequestBody StudioEventRequests.Form body);
+    StudioEventResponses.Created createAdmin(
+            @CurrentUserId String callerId, @RequestParam String venue, @RequestBody StudioEventRequests.Form body);
 
     @PutMapping("/api/admin/gatherings/{id}")
     @Operation(
@@ -188,7 +193,8 @@ public interface StudioEventsApi {
             description = "Updated gathering",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Item.class)))
     @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
-    StudioEventResponses.Item editAdmin(@PathVariable String id, @RequestBody StudioEventRequests.Form body);
+    StudioEventResponses.Item editAdmin(
+            @CurrentUserId String callerId, @PathVariable String id, @RequestBody StudioEventRequests.Form body);
 
     @PostMapping("/api/admin/gatherings/{id}/cancel")
     @Operation(summary = "cancelAdmin")
@@ -197,7 +203,8 @@ public interface StudioEventsApi {
             description = "Updated gathering",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Item.class)))
     @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
-    StudioEventResponses.Item cancelAdmin(@PathVariable String id, @RequestBody StudioEventRequests.Version body);
+    StudioEventResponses.Item cancelAdmin(
+            @CurrentUserId String callerId, @PathVariable String id, @RequestBody StudioEventRequests.Version body);
 
     @PostMapping("/api/admin/gatherings/{id}/end")
     @Operation(summary = "endAdmin")
@@ -206,7 +213,8 @@ public interface StudioEventsApi {
             description = "Updated gathering",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Item.class)))
     @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
-    StudioEventResponses.Item endAdmin(@PathVariable String id, @RequestBody StudioEventRequests.Version body);
+    StudioEventResponses.Item endAdmin(
+            @CurrentUserId String callerId, @PathVariable String id, @RequestBody StudioEventRequests.Version body);
 
     @GetMapping("/api/admin/studios/{studioId}/gatherings")
     @Operation(summary = "moderation")
@@ -215,7 +223,7 @@ public interface StudioEventsApi {
             description = "Gatherings",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Page.class)))
     @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
-    StudioEventResponses.Page moderation(@PathVariable String studioId);
+    StudioEventResponses.Page moderation(@CurrentUserId String callerId, @PathVariable String studioId);
 
     @PostMapping("/api/admin/gatherings/{id}/takedown")
     @Operation(summary = "takedown")
@@ -224,11 +232,12 @@ public interface StudioEventsApi {
             description = "Updated gathering",
             content = @Content(schema = @Schema(implementation = StudioEventResponses.Item.class)))
     @RateLimited(key = "gathering-write", permits = 30, windowSeconds = 60)
-    StudioEventResponses.Item takedown(@PathVariable String id, @RequestBody StudioEventRequests.Version body);
+    StudioEventResponses.Item takedown(
+            @CurrentUserId String callerId, @PathVariable String id, @RequestBody StudioEventRequests.Version body);
 
     @GetMapping("/api/admin/gatherings/counts")
     @Operation(summary = "counts")
     @ApiResponse(responseCode = "200", description = "Active gathering counts by studio")
     @RateLimited(key = "gathering-read", permits = 120, windowSeconds = 60)
-    Map<String, Long> counts();
+    Map<String, Long> counts(@CurrentUserId String callerId);
 }

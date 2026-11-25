@@ -14,10 +14,12 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /** The admin route retains normal session/CSRF/current-admin authorization and also requires loopback. */
+@com.jeeklee.loft.shared.support.security.annotation.RequireAuthority(
+        com.jeeklee.loft.shared.support.security.enums.Authority.ADMIN)
 @RestController
 @Profile("e2e")
 @RequiredArgsConstructor
-public final class E2eStudioEventClockController {
+public class E2eStudioEventClockController {
     private final E2eStudioEventClock e2eStudioEventClock;
     private final StudioEventPusher studioEventPusher;
 

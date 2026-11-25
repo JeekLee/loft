@@ -1,9 +1,11 @@
 package com.jeeklee.loft.studio.api.controller;
 
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
+import com.jeeklee.loft.shared.support.security.annotation.RequireAuthority;
+import com.jeeklee.loft.shared.support.security.enums.Authority;
 import com.jeeklee.loft.studio.api.api.StudioDesignApi;
 import com.jeeklee.loft.studio.application.service.StudioDesignService;
 import com.jeeklee.loft.studio.domain.model.studio.StudioDesign;
-import java.security.Principal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -13,13 +15,14 @@ public class StudioDesignController implements StudioDesignApi {
     private final StudioDesignService studioDesignService;
 
     @Override
-    public DesignResponse putStudioDesign(Principal principal, DesignRequest request) {
+    public DesignResponse putStudioDesign(@CurrentUserId String callerId, DesignRequest request) {
         return new DesignResponse(studioDesignService
-                .change(StudioIds.member(principal), StudioDesign.fromId(request.design()))
+                .change(StudioIds.member(callerId), StudioDesign.fromId(request.design()))
                 .id());
     }
 
     @Override
+    @RequireAuthority(Authority.ADMIN)
     public DesignResponse adminPutStudioDesign(String id, DesignRequest request) {
         return new DesignResponse(studioDesignService
                 .changeAsAdmin(StudioIds.studio(id), StudioDesign.fromId(request.design()))

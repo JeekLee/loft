@@ -8,6 +8,9 @@ import com.jeeklee.loft.playback.application.service.StudioPlaylistService;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
+import com.jeeklee.loft.shared.support.security.annotation.RequireAuthority;
+import com.jeeklee.loft.shared.support.security.enums.Authority;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -23,14 +26,16 @@ public class StudioPlaylistController implements StudioPlaylistApi {
     private final StudioPlaylistService studioPlaylistService;
 
     @Override
-    public StudioPlaylistResponse getStudioPlaylist(String studioId) {
-        return StudioPlaylistResponse.of(studioPlaylistService.get(currentActor.get(), PlaybackIds.studio(studioId)));
+    public StudioPlaylistResponse getStudioPlaylist(@CurrentUserId String callerId, String studioId) {
+        return StudioPlaylistResponse.of(
+                studioPlaylistService.get(currentActor.get(callerId), PlaybackIds.studio(studioId)));
     }
 
     @Override
-    public ResponseEntity<PlaybackItemResponse> addToStudioPlaylist(String studioId, QueueAddRequest request) {
+    public ResponseEntity<PlaybackItemResponse> addToStudioPlaylist(
+            @CurrentUserId String callerId, String studioId, QueueAddRequest request) {
         ChannelId channel = PlaybackIds.studio(studioId);
-        var caller = currentActor.get();
+        var caller = currentActor.get(callerId);
         boolean perform = Boolean.TRUE.equals(request.perform());
         var item = switch (Objects.requireNonNull(request.source())) {
             case SOUNDCLOUD ->
@@ -44,21 +49,25 @@ public class StudioPlaylistController implements StudioPlaylistApi {
     }
 
     @Override
-    public SoundCloudResolveResponse resolveStudioPlaylistSoundCloud(String studioId, String input) {
+    public SoundCloudResolveResponse resolveStudioPlaylistSoundCloud(
+            @CurrentUserId String callerId, String studioId, String input) {
         return SoundCloudResolveResponse.of(
-                studioPlaylistService.resolve(currentActor.get(), PlaybackIds.studio(studioId), input));
+                studioPlaylistService.resolve(currentActor.get(callerId), PlaybackIds.studio(studioId), input));
     }
 
     @Override
-    public ResponseEntity<Void> removeFromStudioPlaylist(String studioId, String itemId) {
-        studioPlaylistService.remove(currentActor.get(), PlaybackIds.studio(studioId), PlaybackIds.item(itemId));
+    public ResponseEntity<Void> removeFromStudioPlaylist(
+            @CurrentUserId String callerId, String studioId, String itemId) {
+        studioPlaylistService.remove(
+                currentActor.get(callerId), PlaybackIds.studio(studioId), PlaybackIds.item(itemId));
         return ResponseEntity.noContent().build();
     }
 
     @Override
-    public ResponseEntity<Void> moveInStudioPlaylist(String studioId, String itemId, PositionRequest request) {
+    public ResponseEntity<Void> moveInStudioPlaylist(
+            @CurrentUserId String callerId, String studioId, String itemId, PositionRequest request) {
         studioPlaylistService.move(
-                currentActor.get(),
+                currentActor.get(callerId),
                 PlaybackIds.studio(studioId),
                 PlaybackIds.item(itemId),
                 Objects.requireNonNull(request.index()));
@@ -66,8 +75,9 @@ public class StudioPlaylistController implements StudioPlaylistApi {
     }
 
     @Override
-    public List<StudioPlaylistSummaryResponse> getAdminStudioPlaylists() {
-        return studioPlaylistService.summaries(currentActor.get()).stream()
+    @RequireAuthority(Authority.ADMIN)
+    public List<StudioPlaylistSummaryResponse> getAdminStudioPlaylists(@CurrentUserId String callerId) {
+        return studioPlaylistService.summaries(currentActor.get(callerId)).stream()
                 .map(s -> new StudioPlaylistSummaryResponse(s.studioId(), s.name(), s.count()))
                 .toList();
     }

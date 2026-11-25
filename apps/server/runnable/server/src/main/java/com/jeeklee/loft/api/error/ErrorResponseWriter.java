@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
-public class ErrorResponseWriter {
+public class ErrorResponseWriter implements com.jeeklee.loft.shared.support.security.spi.SecurityErrorWriter {
 
     private final Clock clock;
     private final ObjectMapper objectMapper;

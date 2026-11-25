@@ -1,6 +1,7 @@
-package com.jeeklee.loft.api.error;
+package com.jeeklee.loft.shared.support.security.handler;
 
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
+import com.jeeklee.loft.shared.support.security.spi.SecurityErrorWriter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -20,12 +21,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ErrorResponseAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
-    private final ErrorResponseWriter errorResponseWriter;
+    private final SecurityErrorWriter securityErrorWriter;
 
     @Override
     public void commence(
             HttpServletRequest request, HttpServletResponse response, AuthenticationException authException)
             throws IOException {
-        errorResponseWriter.write(response, CommonErrorCode.UNAUTHENTICATED, authException);
+        securityErrorWriter.write(response, CommonErrorCode.UNAUTHENTICATED, authException);
     }
 }

@@ -1,6 +1,7 @@
 package com.jeeklee.loft.moderation.api.api;
 
 import com.jeeklee.loft.moderation.api.response.ReportPageResponse;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -8,7 +9,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.security.Principal;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,7 +40,7 @@ public interface AdminReportApi {
             description = "COM-403: not a service admin; IDN-004: onboarding not complete",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ReportPageResponse listReports(
-            @Parameter(hidden = true) Principal principal,
+            @Parameter(hidden = true) @CurrentUserId String callerId,
             @Parameter(description = "nextCursor of the previous page; omit for the newest")
                     @RequestParam(name = "cursor", required = false)
                     @Nullable

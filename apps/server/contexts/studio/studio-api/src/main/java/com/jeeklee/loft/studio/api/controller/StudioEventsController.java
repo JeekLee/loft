@@ -1,13 +1,15 @@
 package com.jeeklee.loft.studio.api.controller;
 
 import com.jeeklee.loft.shared.exception.*;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
+import com.jeeklee.loft.shared.support.security.annotation.RequireAuthority;
+import com.jeeklee.loft.shared.support.security.enums.Authority;
 import com.jeeklee.loft.studio.api.api.StudioEventsApi;
 import com.jeeklee.loft.studio.api.request.StudioEventRequests;
 import com.jeeklee.loft.studio.api.response.StudioEventResponses;
 import com.jeeklee.loft.studio.application.service.*;
 import com.jeeklee.loft.studio.domain.model.event.CancelReason;
 import com.jeeklee.loft.studio.domain.model.event.StudioEventState;
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,122 +20,142 @@ public class StudioEventsController implements StudioEventsApi {
     private final StudioEventService studioEventService;
     private final StudioEventCreation studioEventCreation;
     private final StudioEventQueries studioEventQueries;
-    private final HttpServletRequest httpServletRequest;
 
-    private UUID me() {
-        var p = httpServletRequest.getUserPrincipal();
-        if (p == null) throw ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED);
-        return UUID.fromString(p.getName());
+    private UUID me(String callerId) {
+        return UUID.fromString(callerId);
     }
 
     @Override
-    public StudioEventResponses.Page publicList() {
-        return StudioEventResponses.Page.of(studioEventQueries.publicList(me(), null));
+    public StudioEventResponses.Page publicList(@CurrentUserId String callerId) {
+        return StudioEventResponses.Page.of(studioEventQueries.publicList(me(callerId), null));
     }
 
     @Override
-    public StudioEventResponses.Page studioList(String studioId) {
-        return StudioEventResponses.Page.of(studioEventQueries.publicList(me(), studioId));
+    public StudioEventResponses.Page studioList(@CurrentUserId String callerId, String studioId) {
+        return StudioEventResponses.Page.of(studioEventQueries.publicList(me(callerId), studioId));
     }
 
     @Override
-    public Object one(String id) {
+    public Object one(@CurrentUserId String callerId, String id) {
         var g = studioEventQueries.get(id);
         if (g.cancelReason() == CancelReason.TAKEDOWN)
             return new StudioEventResponses.TakenDown(id, StudioEventState.CANCELLED, true);
-        return StudioEventResponses.Item.of(studioEventQueries.item(me(), g, false, false, studioEventQueries.now()));
+        return StudioEventResponses.Item.of(
+                studioEventQueries.item(me(callerId), g, false, false, studioEventQueries.now()));
     }
 
     @Override
-    public StudioEventResponses.Page mine() {
-        return StudioEventResponses.Page.of(studioEventQueries.owner(me(), false));
+    public StudioEventResponses.Page mine(@CurrentUserId String callerId) {
+        return StudioEventResponses.Page.of(studioEventQueries.owner(me(callerId), false));
     }
 
     @Override
-    public StudioEventResponses.Page myPast() {
-        return StudioEventResponses.Page.of(studioEventQueries.owner(me(), true));
+    public StudioEventResponses.Page myPast(@CurrentUserId String callerId) {
+        return StudioEventResponses.Page.of(studioEventQueries.owner(me(callerId), true));
     }
 
     @Override
-    public StudioEventResponses.Created createMine(StudioEventRequests.Form body) {
-        var user = me();
+    public StudioEventResponses.Created createMine(@CurrentUserId String callerId, StudioEventRequests.Form body) {
+        var user = me(callerId);
         var g = studioEventCreation.create(user, studioEventService.ownedVenue(user), false, body.command(true));
         return new StudioEventResponses.Created(
                 StudioEventResponses.Item.of(studioEventQueries.mutation(user, g, true)), g.invitedCount());
     }
 
     @Override
-    public StudioEventResponses.Item editMine(String id, StudioEventRequests.Form body) {
+    public StudioEventResponses.Item editMine(
+            @CurrentUserId String callerId, String id, StudioEventRequests.Form body) {
         return StudioEventResponses.Item.of(studioEventQueries.mutation(
-                me(), studioEventService.edit(me(), id, false, body.command(false), body.expectedVersion()), true));
+                me(callerId),
+                studioEventService.edit(me(callerId), id, false, body.command(false), body.expectedVersion()),
+                true));
     }
 
     @Override
-    public StudioEventResponses.Item cancelMine(String id, StudioEventRequests.Version body) {
-        return StudioEventResponses.Item.of(
-                studioEventQueries.mutation(me(), studioEventService.cancel(me(), id, false, body.expected()), true));
+    public StudioEventResponses.Item cancelMine(
+            @CurrentUserId String callerId, String id, StudioEventRequests.Version body) {
+        return StudioEventResponses.Item.of(studioEventQueries.mutation(
+                me(callerId), studioEventService.cancel(me(callerId), id, false, body.expected()), true));
     }
 
     @Override
-    public StudioEventResponses.Item endMine(String id, StudioEventRequests.Version body) {
-        return StudioEventResponses.Item.of(
-                studioEventQueries.mutation(me(), studioEventService.end(me(), id, false, body.expected()), true));
+    public StudioEventResponses.Item endMine(
+            @CurrentUserId String callerId, String id, StudioEventRequests.Version body) {
+        return StudioEventResponses.Item.of(studioEventQueries.mutation(
+                me(callerId), studioEventService.end(me(callerId), id, false, body.expected()), true));
     }
 
     @Override
-    public StudioEventResponses.Venues venues() {
-        return StudioEventResponses.Venues.of(studioEventQueries.venues(me()));
+    @RequireAuthority(Authority.ADMIN)
+    public StudioEventResponses.Venues venues(@CurrentUserId String callerId) {
+        return StudioEventResponses.Venues.of(studioEventQueries.venues(me(callerId)));
     }
 
     @Override
-    public StudioEventResponses.Page adminList(String venue) {
-        return StudioEventResponses.Page.of(studioEventQueries.admin(me(), venue, false));
+    @RequireAuthority(Authority.ADMIN)
+    public StudioEventResponses.Page adminList(@CurrentUserId String callerId, String venue) {
+        return StudioEventResponses.Page.of(studioEventQueries.admin(me(callerId), venue, false));
     }
 
     @Override
-    public StudioEventResponses.Page adminPast(String venue) {
-        return StudioEventResponses.Page.of(studioEventQueries.admin(me(), venue, true));
+    @RequireAuthority(Authority.ADMIN)
+    public StudioEventResponses.Page adminPast(@CurrentUserId String callerId, String venue) {
+        return StudioEventResponses.Page.of(studioEventQueries.admin(me(callerId), venue, true));
     }
 
     @Override
-    public StudioEventResponses.Created createAdmin(String venue, StudioEventRequests.Form body) {
-        var user = me();
+    @RequireAuthority(Authority.ADMIN)
+    public StudioEventResponses.Created createAdmin(
+            @CurrentUserId String callerId, String venue, StudioEventRequests.Form body) {
+        var user = me(callerId);
         var g = studioEventCreation.create(user, venue, true, body.command(true));
         return new StudioEventResponses.Created(
                 StudioEventResponses.Item.of(studioEventQueries.mutation(user, g, false)), g.invitedCount());
     }
 
     @Override
-    public StudioEventResponses.Item editAdmin(String id, StudioEventRequests.Form body) {
+    @RequireAuthority(Authority.ADMIN)
+    public StudioEventResponses.Item editAdmin(
+            @CurrentUserId String callerId, String id, StudioEventRequests.Form body) {
         return StudioEventResponses.Item.of(studioEventQueries.mutation(
-                me(), studioEventService.edit(me(), id, true, body.command(false), body.expectedVersion()), false));
+                me(callerId),
+                studioEventService.edit(me(callerId), id, true, body.command(false), body.expectedVersion()),
+                false));
     }
 
     @Override
-    public StudioEventResponses.Item cancelAdmin(String id, StudioEventRequests.Version body) {
-        return StudioEventResponses.Item.of(
-                studioEventQueries.mutation(me(), studioEventService.cancel(me(), id, true, body.expected()), false));
+    @RequireAuthority(Authority.ADMIN)
+    public StudioEventResponses.Item cancelAdmin(
+            @CurrentUserId String callerId, String id, StudioEventRequests.Version body) {
+        return StudioEventResponses.Item.of(studioEventQueries.mutation(
+                me(callerId), studioEventService.cancel(me(callerId), id, true, body.expected()), false));
     }
 
     @Override
-    public StudioEventResponses.Item endAdmin(String id, StudioEventRequests.Version body) {
-        return StudioEventResponses.Item.of(
-                studioEventQueries.mutation(me(), studioEventService.end(me(), id, true, body.expected()), false));
+    @RequireAuthority(Authority.ADMIN)
+    public StudioEventResponses.Item endAdmin(
+            @CurrentUserId String callerId, String id, StudioEventRequests.Version body) {
+        return StudioEventResponses.Item.of(studioEventQueries.mutation(
+                me(callerId), studioEventService.end(me(callerId), id, true, body.expected()), false));
     }
 
     @Override
-    public StudioEventResponses.Page moderation(String studioId) {
-        return StudioEventResponses.Page.of(studioEventQueries.moderation(me(), studioId));
+    @RequireAuthority(Authority.ADMIN)
+    public StudioEventResponses.Page moderation(@CurrentUserId String callerId, String studioId) {
+        return StudioEventResponses.Page.of(studioEventQueries.moderation(me(callerId), studioId));
     }
 
     @Override
-    public StudioEventResponses.Item takedown(String id, StudioEventRequests.Version body) {
-        return StudioEventResponses.Item.of(
-                studioEventQueries.mutation(me(), studioEventService.takeDown(me(), id, body.expected()), false));
+    @RequireAuthority(Authority.ADMIN)
+    public StudioEventResponses.Item takedown(
+            @CurrentUserId String callerId, String id, StudioEventRequests.Version body) {
+        return StudioEventResponses.Item.of(studioEventQueries.mutation(
+                me(callerId), studioEventService.takeDown(me(callerId), id, body.expected()), false));
     }
 
     @Override
-    public Map<String, Long> counts() {
-        return studioEventQueries.counts(me());
+    @RequireAuthority(Authority.ADMIN)
+    public Map<String, Long> counts(@CurrentUserId String callerId) {
+        return studioEventQueries.counts(me(callerId));
     }
 }

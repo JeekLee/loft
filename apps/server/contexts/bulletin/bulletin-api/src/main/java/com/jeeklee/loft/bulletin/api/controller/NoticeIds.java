@@ -4,13 +4,12 @@ import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import com.jeeklee.loft.bulletin.domain.model.notice.NoticeId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
-import java.security.Principal;
 
 final class NoticeIds {
     private NoticeIds() {}
 
-    static AuthorId viewer(Principal p) {
-        return new AuthorId(p.getName());
+    static AuthorId viewer(String callerId) {
+        return new AuthorId(callerId);
     }
 
     static NoticeId parse(String id) {

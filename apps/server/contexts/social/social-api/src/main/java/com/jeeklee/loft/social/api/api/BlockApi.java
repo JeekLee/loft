@@ -1,6 +1,7 @@
 package com.jeeklee.loft.social.api.api;
 
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.social.api.response.BlockedUserResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -9,7 +10,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.security.Principal;
 import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -40,7 +40,7 @@ public interface BlockApi {
             responseCode = "403",
             description = "IDN-004: onboarding not complete",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    List<BlockedUserResponse> listBlocks(@Parameter(hidden = true) Principal principal);
+    List<BlockedUserResponse> listBlocks(@Parameter(hidden = true) @CurrentUserId String callerId);
 
     @PutMapping("/api/me/blocks/{userId}")
     @RateLimited(key = "block", permits = 20, windowSeconds = 60)
@@ -70,7 +70,8 @@ public interface BlockApi {
             responseCode = "409",
             description = "MOD-003: already blocking 200 people",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<Void> blockUser(@Parameter(hidden = true) Principal principal, @PathVariable String userId);
+    ResponseEntity<Void> blockUser(
+            @Parameter(hidden = true) @CurrentUserId String callerId, @PathVariable String userId);
 
     @DeleteMapping("/api/me/blocks/{userId}")
     @RateLimited(key = "block", permits = 20, windowSeconds = 60)
@@ -93,5 +94,6 @@ public interface BlockApi {
             responseCode = "403",
             description = "COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding not complete",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    ResponseEntity<Void> unblockUser(@Parameter(hidden = true) Principal principal, @PathVariable String userId);
+    ResponseEntity<Void> unblockUser(
+            @Parameter(hidden = true) @CurrentUserId String callerId, @PathVariable String userId);
 }

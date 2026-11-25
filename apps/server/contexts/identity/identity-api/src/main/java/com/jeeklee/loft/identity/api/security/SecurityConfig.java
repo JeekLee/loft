@@ -23,7 +23,6 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.authentication.logout.LogoutHandler;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.savedrequest.NullRequestCache;
@@ -51,7 +50,7 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
  *   <li>{@code POST /api/logout} → 204 through {@link SessionLogout} (R2), the same steps {@code DELETE /api/me}
  *       runs.
  *   <li>{@code /api/admin/**}: the session's {@code ROLE_ADMIN} and the stored role must both say admin
- *       ({@link CurrentAdminAuthorizationManager}, KI-005); otherwise 403 {@code COM-403}.
+ *       ({@code @RequireAuthority}, KI-005); otherwise 403 {@code COM-403}.
  *   <li>{@link OnboardingGuardFilter} after authorization: account must still exist; onboarding gate (IDN-004).
  * </ul>
  *
@@ -59,6 +58,10 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
  * {@code server.servlet.session.cookie.*}.
  */
 @Configuration(proxyBeanMethods = false)
+@org.springframework.context.annotation.Import({
+    com.jeeklee.loft.shared.support.security.config.SecuritySupportConfig.class,
+    IdentityAuthorityVerifier.class
+})
 @EnableConfigurationProperties(AdminBootstrapProperties.class)
 public class SecurityConfig {
 
@@ -68,6 +71,7 @@ public class SecurityConfig {
             AuthenticationEntryPoint entryPoint,
             AccessDeniedHandler accessDeniedHandler,
             UserRepository users,
+            com.jeeklee.loft.shared.support.security.handler.AuthorityChecks authorityChecks,
             GoogleLoginService logins,
             AdminBootstrapProperties bootstrap,
             CsrfTokenRepository csrfTokens,
@@ -116,7 +120,7 @@ public class SecurityConfig {
                             .requestMatchers(HttpMethod.GET, "/api/storage/local/**")
                             .permitAll();
                     // Admin screens (M4 studio-api, M3 moderation): session ROLE_ADMIN and the stored role (KI-005).
-                    authorize.requestMatchers("/api/admin/**").access(new CurrentAdminAuthorizationManager(users));
+                    authorize.requestMatchers("/api/admin/**").authenticated();
                     authorize.anyRequest().authenticated();
                 })
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(csrfHandler))
@@ -139,16 +143,9 @@ public class SecurityConfig {
                         .invalidateHttpSession(true)
                         .clearAuthentication(true))
                 .addFilterAfter(
-                        new OnboardingGuardFilter(users, entryPoint, accessDeniedHandler), AuthorizationFilter.class);
+                        new OnboardingGuardFilter(users, entryPoint, accessDeniedHandler, authorityChecks),
+                        AuthorizationFilter.class);
         return http.build();
-    }
-
-    /** Double-submit CSRF cookie {@code XSRF-TOKEN} (readable by the SPA, SameSite=Lax). */
-    @Bean
-    CsrfTokenRepository csrfTokenRepository() {
-        CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
-        csrfTokens.setCookieCustomizer(cookie -> cookie.sameSite("Lax"));
-        return csrfTokens;
     }
 
     @Bean

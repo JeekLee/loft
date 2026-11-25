@@ -1,6 +1,7 @@
 package com.jeeklee.loft.track.api.api;
 
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.track.api.request.LibraryRequests.*;
 import com.jeeklee.loft.track.api.response.LibraryResponses.*;
 import com.jeeklee.loft.track.application.service.*;
@@ -42,28 +43,28 @@ public interface LibraryApi {
     @GetMapping
     @ApiResponse(responseCode = "200", description = "Success")
     @Operation(operationId = "getLibrary", summary = "Read my entire bag")
-    Bag get();
+    Bag get(@CurrentUserId String callerId);
 
     @PostMapping("/folders")
     @Operation(operationId = "createLibraryFolder", summary = "Create a folder")
     @ApiResponse(responseCode = "201", description = "Created")
-    ResponseEntity<Folder> create(@Valid @RequestBody FolderCreate body);
+    ResponseEntity<Folder> create(@CurrentUserId String callerId, @Valid @RequestBody FolderCreate body);
 
     @PatchMapping("/folders/{id}")
     @ApiResponse(responseCode = "200", description = "Success")
     @Operation(operationId = "renameLibraryFolder", summary = "Rename a folder")
-    Folder rename(@PathVariable UUID id, @Valid @RequestBody FolderRename body);
+    Folder rename(@CurrentUserId String callerId, @PathVariable UUID id, @Valid @RequestBody FolderRename body);
 
     @PostMapping("/folders/{id}/move")
     @ApiResponse(responseCode = "200", description = "Success")
     @Operation(operationId = "moveLibraryFolder", summary = "Move a folder and descendants")
-    Folder move(@PathVariable UUID id, @Valid @RequestBody FolderMove body);
+    Folder move(@CurrentUserId String callerId, @PathVariable UUID id, @Valid @RequestBody FolderMove body);
 
     @DeleteMapping("/folders/{id}")
     @ApiResponse(responseCode = "204", description = "Deleted")
     @Operation(operationId = "deleteLibraryFolder", summary = "Delete a folder tree, retaining tracks")
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
-    void deleteFolder(@PathVariable UUID id);
+    void deleteFolder(@CurrentUserId String callerId, @PathVariable UUID id);
 
     @RateLimited(key = "playback-soundcloud-resolve", permits = 20, windowSeconds = 60)
     @ApiResponse(
@@ -75,7 +76,7 @@ public interface LibraryApi {
     @Operation(
             operationId = "resolveLibrarySoundCloud",
             summary = "Resolve a SoundCloud share text or link without a studio")
-    Resolved resolve(@Valid @RequestBody Resolve body);
+    Resolved resolve(@CurrentUserId String callerId, @Valid @RequestBody Resolve body);
 
     @RateLimited(key = "playback-soundcloud-resolve", permits = 20, windowSeconds = 60)
     @ApiResponse(
@@ -88,29 +89,29 @@ public interface LibraryApi {
             summary = "Save a SoundCloud track, unioning folders on duplicate")
     @ApiResponse(responseCode = "201", description = "New track")
     @ApiResponse(responseCode = "200", description = "Existing track refreshed")
-    ResponseEntity<Item> soundcloud(@Valid @RequestBody SoundCloudSave body);
+    ResponseEntity<Item> soundcloud(@CurrentUserId String callerId, @Valid @RequestBody SoundCloudSave body);
 
     @PostMapping("/items/upload")
     @ApiResponse(responseCode = "200", description = "Success")
     @Operation(operationId = "saveLibraryUpload", summary = "Add my automatic upload item to folders")
-    Item upload(@Valid @RequestBody UploadSave body);
+    Item upload(@CurrentUserId String callerId, @Valid @RequestBody UploadSave body);
 
     @PutMapping("/items/{id}/folders")
     @ApiResponse(responseCode = "200", description = "Success")
     @Operation(operationId = "replaceLibraryMemberships", summary = "Replace a track's memberships")
-    Item folders(@PathVariable UUID id, @Valid @RequestBody Folders body);
+    Item folders(@CurrentUserId String callerId, @PathVariable UUID id, @Valid @RequestBody Folders body);
 
     @DeleteMapping("/items/{id}/folders/{folderId}")
     @ApiResponse(responseCode = "204", description = "Deleted")
     @Operation(operationId = "removeLibraryMembership", summary = "Remove one membership")
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
-    void removeMembership(@PathVariable UUID id, @PathVariable UUID folderId);
+    void removeMembership(@CurrentUserId String callerId, @PathVariable UUID id, @PathVariable UUID folderId);
 
     @DeleteMapping("/items/{id}")
     @ApiResponse(responseCode = "204", description = "Deleted")
     @Operation(operationId = "deleteLibraryItem", summary = "Delete a saved SoundCloud item")
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
-    void deleteItem(@PathVariable UUID id);
+    void deleteItem(@CurrentUserId String callerId, @PathVariable UUID id);
 
     @RateLimited(key = "playback-add", permits = 10, windowSeconds = 60)
     @ApiResponse(
@@ -122,5 +123,6 @@ public interface LibraryApi {
             operationId = "enqueueLibraryItem",
             summary = "Enqueue through existing playback rules; PLY errors propagate")
     @ApiResponse(responseCode = "201", description = "Queued playback item")
-    ResponseEntity<Queued> enqueue(@PathVariable UUID id, @Valid @RequestBody Enqueue body);
+    ResponseEntity<Queued> enqueue(
+            @CurrentUserId String callerId, @PathVariable UUID id, @Valid @RequestBody Enqueue body);
 }

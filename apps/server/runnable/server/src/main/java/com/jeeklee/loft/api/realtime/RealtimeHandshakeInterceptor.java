@@ -99,7 +99,11 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
         }
         UserId id;
         try {
-            id = new UserId(authentication.getName());
+            id = new UserId(
+                    authentication.getPrincipal()
+                                    instanceof com.jeeklee.loft.shared.support.security.dto.UserPrincipal caller
+                            ? caller.getUserId()
+                            : authentication.getName());
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
