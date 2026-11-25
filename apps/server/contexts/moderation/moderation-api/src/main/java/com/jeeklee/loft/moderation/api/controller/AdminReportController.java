@@ -21,6 +21,6 @@ public class AdminReportController implements AdminReportApi {
     @Override
     public ReportPageResponse listReports(
             @CurrentUserId String callerId, @Nullable String cursor, @Nullable Integer limit) {
-        return ReportPageResponse.of(reportAdminService.page(MemberIds.viewer(callerId), cursor, limit));
+        return ReportPageResponse.of(reportAdminService.pageForCaller(callerId, cursor, limit));
     }
 }

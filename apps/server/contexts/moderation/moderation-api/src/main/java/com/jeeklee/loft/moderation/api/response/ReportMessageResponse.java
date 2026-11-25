@@ -1,6 +1,6 @@
 package com.jeeklee.loft.moderation.api.response;
 
-import com.jeeklee.loft.moderation.domain.model.report.ReportedMessage;
+import com.jeeklee.loft.moderation.application.dto.ReportMessageView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
@@ -16,7 +16,7 @@ public record ReportMessageResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, format = "date-time")
         Instant sentAt) {
 
-    public static ReportMessageResponse of(ReportedMessage message) {
+    public static ReportMessageResponse of(ReportMessageView message) {
         return new ReportMessageResponse(
                 message.messageId(), message.conversationId(), message.body(), message.sentAt());
     }

@@ -48,6 +48,21 @@ import java.util.stream.Collectors;
  */
 public final class ArchitectureRules {
 
+    static final List<String> API_DOMAIN_FREE_CONTEXTS = List.of("social", "notification", "moderation", "bulletin");
+
+    static ArchRule apiDoesNotDependOnDomain(String root) {
+        String[] packages = API_DOMAIN_FREE_CONTEXTS.stream()
+                .map(bc -> root + "." + bc + ".api..")
+                .toArray(String[]::new);
+        return noClasses()
+                .that()
+                .resideInAnyPackage(packages)
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage("..domain..")
+                .allowEmptyShould(true);
+    }
+
     public static final String ROOT_PACKAGE = "com.jeeklee.loft";
 
     /**

@@ -30,6 +30,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class MessageService {
+
+    @Transactional
+    public Sent sendForCaller(
+            String sender, @Nullable String recipientId, @Nullable String body, @Nullable String clientId) {
+        return send(UserId.of(sender), recipientId, body, clientId);
+    }
+
+    @Transactional
+    public ReadResult readForCaller(String reader, @Nullable String conversationId, @Nullable String upTo) {
+        return read(UserId.of(reader), conversationId, upTo);
+    }
+
     private final ConversationRepository conversationRepository;
     private final MessageDao messageDao;
     private final MessageViews messageViews;

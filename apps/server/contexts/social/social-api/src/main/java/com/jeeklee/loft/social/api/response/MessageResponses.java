@@ -5,7 +5,6 @@ import com.jeeklee.loft.social.application.dto.Counterpart;
 import com.jeeklee.loft.social.application.dto.MessageItem;
 import com.jeeklee.loft.social.application.dto.Recipient;
 import com.jeeklee.loft.social.application.service.*;
-import com.jeeklee.loft.social.domain.model.message.MessageKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.*;
@@ -86,8 +85,10 @@ public final class MessageResponses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             Instant createdAt,
 
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            MessageKind kind) {}
+            @Schema(
+                    requiredMode = Schema.RequiredMode.REQUIRED,
+                    allowableValues = {"TEXT", "GATHERING_INVITE"})
+            String kind) {}
 
     @Schema(name = "ConversationSummary")
     public record Summary(
@@ -144,8 +145,10 @@ public final class MessageResponses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             Instant createdAt,
 
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            MessageKind kind,
+            @Schema(
+                    requiredMode = Schema.RequiredMode.REQUIRED,
+                    allowableValues = {"TEXT", "GATHERING_INVITE"})
+            String kind,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
             String gatheringId) {

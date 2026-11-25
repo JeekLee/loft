@@ -30,6 +30,28 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class MessageQueries {
+
+    @Transactional(readOnly = true)
+    public ConversationPage conversationsForCaller(String user, @Nullable String before, @Nullable String limit) {
+        return conversations(UserId.of(user), before, limit);
+    }
+
+    @Transactional(readOnly = true)
+    public ThreadPage threadForCaller(
+            String user, @Nullable String id, @Nullable String before, @Nullable String limit) {
+        return thread(UserId.of(user), id, before, limit);
+    }
+
+    @Transactional(readOnly = true)
+    public WithUser withUserForCaller(String user, @Nullable String userId) {
+        return withUser(UserId.of(user), userId);
+    }
+
+    @Transactional(readOnly = true)
+    public Recipient recipientForCaller(String user, @Nullable String handle) {
+        return recipient(UserId.of(user), handle);
+    }
+
     private final MessageDao messageDao;
     private final MessageViews messageViews;
     private final SocialMembers socialMembers;

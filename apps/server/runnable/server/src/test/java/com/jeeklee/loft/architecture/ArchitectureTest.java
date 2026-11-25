@@ -22,6 +22,12 @@ import org.junit.jupiter.api.Test;
 /** Checks {@link ArchitectureRules} against all production classes of every server module. */
 class ArchitectureTest {
 
+    @Test
+    void apiDoesNotDependOnDomain() {
+        ArchitectureRules.apiDoesNotDependOnDomain(ArchitectureRules.ROOT_PACKAGE)
+                .check(PRODUCTION_CLASSES);
+    }
+
     /** Production classes only: test sources, the self-test fixtures and java-test-fixtures source sets are excluded. */
     private static final JavaClasses PRODUCTION_CLASSES = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)

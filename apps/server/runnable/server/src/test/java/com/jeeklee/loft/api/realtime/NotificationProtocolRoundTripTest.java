@@ -34,7 +34,7 @@ class NotificationProtocolRoundTripTest {
     void friendPerformItemsCarryKindSixAndThePerformOnFieldEight() {
         var item = WorldNotificationPusher.proto(new com.jeeklee.loft.notification.application.dto.NotificationItem(
                 "0190a000-0000-7000-8000-000000000001",
-                com.jeeklee.loft.notification.domain.model.notification.NotificationKind.FRIEND_PERFORM_STARTED,
+                "FRIEND_PERFORM_STARTED",
                 java.time.Instant.ofEpochMilli(5),
                 false,
                 new com.jeeklee.loft.notification.application.dto.NotificationItem.Actor(
@@ -62,7 +62,7 @@ class NotificationProtocolRoundTripTest {
     void messageItemsCarryKindSevenAndTheMessageOnFieldNine() throws Exception {
         var item = WorldNotificationPusher.proto(new com.jeeklee.loft.notification.application.dto.NotificationItem(
                 "0190a000-0000-7000-8000-000000000001",
-                com.jeeklee.loft.notification.domain.model.notification.NotificationKind.MESSAGE_RECEIVED,
+                "MESSAGE_RECEIVED",
                 java.time.Instant.ofEpochMilli(5),
                 false,
                 new com.jeeklee.loft.notification.application.dto.NotificationItem.Actor(

@@ -32,6 +32,23 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class BlockService {
 
+    @Transactional
+    @AdvisoryLock(namespace = LockNamespace.BLOCK, key = "#blocker.toLowerCase()")
+    public void blockForCaller(String blocker, String blocked) {
+        block(BlockUserIds.viewer(blocker), BlockUserIds.parse(blocked));
+    }
+
+    @Transactional
+    @AdvisoryLock(namespace = LockNamespace.BLOCK, key = "#blocker.toLowerCase()")
+    public void unblockForCaller(String blocker, String blocked) {
+        unblock(BlockUserIds.viewer(blocker), BlockUserIds.parse(blocked));
+    }
+
+    @Transactional(readOnly = true)
+    public List<BlockedMember> blockedByForCaller(String blocker) {
+        return blockedBy(BlockUserIds.viewer(blocker));
+    }
+
     private final BlockRepository blockRepository;
     private final BlockDao blockDao;
     private final SocialMembers socialMembers;
@@ -86,7 +103,7 @@ public class BlockService {
                 socialMembers.nicknames(list.stream().map(Block::blocked).toList());
         return list.stream()
                 .map(block -> new BlockedMember(
-                        block.blocked(),
+                        block.blocked().toString(),
                         found.containsKey(block.blocked()) ? found.get(block.blocked()) : null,
                         block.createdAt()))
                 .toList();

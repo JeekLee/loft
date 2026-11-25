@@ -4,5 +4,12 @@ package com.jeeklee.loft.social.domain.model.setting;
 public enum ReceiveSetting {
     EVERYONE,
     FRIENDS,
-    NOBODY
+    NOBODY;
+
+    public static ReceiveSetting of(@org.jspecify.annotations.Nullable String value) {
+        for (ReceiveSetting setting : values()) {
+            if (setting.name().equals(value)) return setting;
+        }
+        throw new IllegalArgumentException("Unknown receiving preference");
+    }
 }

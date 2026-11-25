@@ -18,6 +18,8 @@ public final class FriendRequests {
 
     @Schema(name = "FriendRequestResult")
     public record Result(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            com.jeeklee.loft.social.domain.model.request.FriendRules.Result result) {}
+            @Schema(
+                    requiredMode = Schema.RequiredMode.REQUIRED,
+                    allowableValues = {"SENT", "FRIENDS"})
+            String result) {}
 }

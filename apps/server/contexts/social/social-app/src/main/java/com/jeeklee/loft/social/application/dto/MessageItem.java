@@ -1,7 +1,6 @@
 package com.jeeklee.loft.social.application.dto;
 
 import com.jeeklee.loft.social.domain.model.message.Message;
-import com.jeeklee.loft.social.domain.model.message.MessageKind;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.NonNull;
@@ -13,7 +12,7 @@ public record MessageItem(
         @NonNull UUID senderId,
         @NonNull String body,
         @NonNull Instant createdAt,
-        @NonNull MessageKind kind,
+        @NonNull String kind,
         @Nullable String gatheringId) {
     public static MessageItem of(Message m) {
         return new MessageItem(
@@ -22,7 +21,7 @@ public record MessageItem(
                 m.senderId().value(),
                 m.body().value(),
                 m.createdAt(),
-                m.kind(),
+                m.kind().name(),
                 m.gatheringId());
     }
 }

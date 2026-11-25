@@ -7,7 +7,6 @@ import com.jeeklee.loft.social.domain.exception.MessageErrorCode;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import com.jeeklee.loft.social.domain.model.setting.ReceiveSetting;
 import java.time.Clock;
-import java.util.Arrays;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -17,6 +16,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class MessageSettingsService {
+
+    @Transactional(readOnly = true)
+    public String getForCaller(String user) {
+        return get(UserId.of(user)).name();
+    }
+
+    @Transactional
+    public String putForCaller(String user, @Nullable String receive) {
+        return put(UserId.of(user), receive).name();
+    }
+
     private final MessageSettingRepository messageSettingRepository;
     private final MessageDao messageDao;
     private final Clock clock;
@@ -28,10 +38,12 @@ public class MessageSettingsService {
 
     @Transactional
     public ReceiveSetting put(UserId user, @Nullable String receive) {
-        ReceiveSetting value = Arrays.stream(ReceiveSetting.values())
-                .filter(s -> s.name().equals(receive))
-                .findFirst()
-                .orElseThrow(() -> ExceptionCreator.create(MessageErrorCode.INVALID_REQUEST));
+        ReceiveSetting value;
+        try {
+            value = ReceiveSetting.of(receive);
+        } catch (IllegalArgumentException e) {
+            throw ExceptionCreator.create(MessageErrorCode.INVALID_REQUEST, e);
+        }
         messageSettingRepository.save(user, value, clock.instant());
         return value;
     }

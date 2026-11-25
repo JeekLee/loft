@@ -42,6 +42,12 @@ dependencies {
     implementation(project(":social:social-app"))
     implementation(project(":notification:notification-api"))
     implementation(project(":notification:notification-app"))
+    // ADR-0049: api.realtime composition adapters explicitly use these BC internals.
+    implementation(project(":social:social-domain"))
+    implementation(project(":notification:notification-domain"))
+    implementation(project(":moderation:moderation-domain"))
+    // Domain fixtures and persistence regressions in runnable tests.
+    testImplementation(project(":bulletin:bulletin-domain"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":shared:protocol"))
 

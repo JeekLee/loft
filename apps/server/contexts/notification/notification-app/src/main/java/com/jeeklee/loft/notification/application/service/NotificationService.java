@@ -17,6 +17,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
+
+    @Transactional(readOnly = true)
+    public Page listForCaller(
+            String recipient, @Nullable String filter, @Nullable String before, @Nullable String limit) {
+        return list(UUID.fromString(recipient), filter, before, limit);
+    }
+
+    @Transactional
+    public ReadResult markReadForCaller(String recipient, @Nullable List<String> ids) {
+        return markRead(UUID.fromString(recipient), ids);
+    }
+
     private static final System.Logger LOG = System.getLogger(NotificationService.class.getName());
     private final NotificationRepository notificationRepository;
     private final NotificationDao notificationDao;

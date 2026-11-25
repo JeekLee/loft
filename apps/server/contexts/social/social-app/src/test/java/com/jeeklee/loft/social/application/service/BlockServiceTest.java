@@ -97,7 +97,8 @@ class BlockServiceTest {
     void existingAccountsWithoutOnboardingCanStillBeBlocked() {
         UserId fresh = members.addAccount();
         service.block(alice, fresh);
-        assertThat(service.blockedBy(alice)).containsExactly(new BlockedMember(fresh, null, clock.instant()));
+        assertThat(service.blockedBy(alice))
+                .containsExactly(new BlockedMember(fresh.toString(), null, clock.instant()));
     }
 
     @Test
@@ -163,8 +164,9 @@ class BlockServiceTest {
 
         assertThat(service.blockedBy(alice))
                 .containsExactly(
-                        new BlockedMember(carol, null, Instant.parse("2026-11-05T10:01:00Z")),
-                        new BlockedMember(bob, new Nickname("밥", "0002"), Instant.parse("2026-11-05T10:00:00Z")));
+                        new BlockedMember(carol.toString(), null, Instant.parse("2026-11-05T10:01:00Z")),
+                        new BlockedMember(
+                                bob.toString(), new Nickname("밥", "0002"), Instant.parse("2026-11-05T10:00:00Z")));
         assertThat(service.blockedBy(bob)).isEmpty();
     }
 

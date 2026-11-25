@@ -1,4 +1,4 @@
-package com.jeeklee.loft.social.api.controller;
+package com.jeeklee.loft.social.application.service;
 
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;

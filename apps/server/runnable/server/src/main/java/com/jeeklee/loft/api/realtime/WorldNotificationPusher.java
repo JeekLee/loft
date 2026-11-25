@@ -29,8 +29,7 @@ public class WorldNotificationPusher implements NotificationPusher {
     static com.jeeklee.loft.protocol.v1.NotificationItem proto(NotificationItem item) {
         var result = com.jeeklee.loft.protocol.v1.NotificationItem.newBuilder()
                 .setId(item.id())
-                .setKind(NotificationKind.valueOf(
-                        "NOTIFICATION_KIND_" + item.kind().name()))
+                .setKind(NotificationKind.valueOf("NOTIFICATION_KIND_" + item.kind()))
                 .setCreatedAtMs(item.createdAt().toEpochMilli())
                 .setRead(item.read());
         var a = item.actor();
@@ -49,9 +48,7 @@ public class WorldNotificationPusher implements NotificationPusher {
             result.setStudio(studio);
         }
         var f = item.friendRequest();
-        if (f != null)
-            result.setFriendRequestState(FriendRequestState.valueOf(
-                    "FRIEND_REQUEST_STATE_" + f.state().name()));
+        if (f != null) result.setFriendRequestState(FriendRequestState.valueOf("FRIEND_REQUEST_STATE_" + f.state()));
         var p = item.perform();
         if (p != null)
             result.setPerform(NotificationPerform.newBuilder()

@@ -92,7 +92,7 @@ class NoticeWritesTest {
         var edited = editService.edit(admin, id, " 새 제목 ", " 새 본문 ", true);
         assertThat(edited.createdAt()).isEqualTo(created.createdAt());
         assertThat(edited.updatedAt()).isEqualTo(created.updatedAt().plusSeconds(3600));
-        assertThat(edited.author()).isEqualTo(admin);
+        assertThat(edited.author()).isEqualTo(admin.value());
         assertThat(edited.title()).isEqualTo("새 제목");
         assertThat(edited.pinned()).isTrue();
         assertThat(UUID.fromString(id.value()).version()).isEqualTo(7);

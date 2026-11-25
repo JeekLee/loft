@@ -7,5 +7,9 @@ public enum NotificationKind {
     FRIEND_REQUEST_RECEIVED,
     FRIEND_REQUEST_ACCEPTED,
     FRIEND_PERFORM_STARTED,
-    MESSAGE_RECEIVED
+    MESSAGE_RECEIVED;
+
+    public static NotificationKind of(String value) {
+        return valueOf(value);
+    }
 }

@@ -1,6 +1,5 @@
 package com.jeeklee.loft.social.application.dto;
 
-import com.jeeklee.loft.social.domain.model.message.MessageKind;
 import java.time.Instant;
 import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -21,5 +20,5 @@ public record ConversationSummary(
             boolean senderIsMe,
             @NonNull String preview,
             @NonNull Instant createdAt,
-            @NonNull MessageKind kind) {}
+            @NonNull String kind) {}
 }

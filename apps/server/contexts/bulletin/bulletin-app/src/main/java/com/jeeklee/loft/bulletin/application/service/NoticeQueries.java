@@ -11,6 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NoticeQueries {
+    @Transactional(readOnly = true)
+    public NoticeList listForCaller(String user) {
+        return list(NoticeIds.viewer(user));
+    }
+
     private final NoticeDao noticeDao;
 
     @Transactional(readOnly = true)

@@ -1,6 +1,6 @@
 package com.jeeklee.loft.moderation.api.response;
 
-import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
+import com.jeeklee.loft.moderation.application.dto.ReportContextView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
@@ -36,7 +36,7 @@ public record ReportContextResponse(
         @Nullable
         ContextPositionResponse targetPosition) {
 
-    static ReportContextResponse of(ReportContext context) {
+    static ReportContextResponse of(ReportContextView context) {
         return new ReportContextResponse(
                 context.targetNickname(),
                 context.capturedAt(),

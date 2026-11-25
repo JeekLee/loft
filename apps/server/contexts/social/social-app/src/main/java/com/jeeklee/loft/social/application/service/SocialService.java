@@ -27,6 +27,53 @@ import org.springframework.transaction.support.*;
 @Service
 @RequiredArgsConstructor
 public class SocialService implements FriendVisits {
+
+    @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
+    public Sent sendForCaller(String me, @Nullable UUID id, @Nullable String handle) {
+        return send(UserId.of(me), id == null ? null : new UserId(id), handle);
+    }
+
+    @Transactional(readOnly = true)
+    public SocialView listForCaller(String me) {
+        return list(UserId.of(me));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean settingsForCaller(String me) {
+        return settings(UserId.of(me));
+    }
+
+    @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
+    public void settingsForCaller(String me, boolean accepts) {
+        settings(UserId.of(me), accepts);
+    }
+
+    @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
+    public void acceptForCaller(String me, UUID other) {
+        accept(UserId.of(me), new UserId(other));
+    }
+
+    @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
+    public void declineForCaller(String me, UUID other) {
+        decline(UserId.of(me), new UserId(other));
+    }
+
+    @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
+    public void cancelForCaller(String me, UUID other) {
+        cancel(UserId.of(me), new UserId(other));
+    }
+
+    @Transactional
+    @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
+    public void unfriendForCaller(String me, UUID other) {
+        unfriend(UserId.of(me), new UserId(other));
+    }
+
     private static final System.Logger LOG = System.getLogger(SocialService.class.getName());
     private final SocialRepository socialRepository;
     private final com.jeeklee.loft.social.application.dao.SocialDao socialDao;
@@ -45,7 +92,7 @@ public class SocialService implements FriendVisits {
 
     private record Cached(Instant at, Set<UserId> asked, Map<UserId, FriendPresence.Presence> values) {}
 
-    public record Sent(FriendRules.Result result, boolean created) {}
+    public record Sent(String result, boolean created) {}
 
     @Transactional
     @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
@@ -68,10 +115,10 @@ public class SocialService implements FriendVisits {
                 friends.size(),
                 socialRepository.friends(other).size(),
                 (int) requests.stream().filter(r -> r.requester().equals(me)).count());
-        if (repeated) return new Sent(result, false);
+        if (repeated) return new Sent(result.name(), false);
         if (mutual) {
             friend(me, other);
-            return new Sent(result, true);
+            return new Sent(result.name(), true);
         }
         Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         windows.values()
@@ -83,7 +130,7 @@ public class SocialService implements FriendVisits {
         socialRepository.request(new FriendRequest(me, other, FriendRequest.Status.PENDING, now));
         applicationEventPublisher.publishEvent(new FriendRequestSent(me, other, now));
         notifyAfter(Set.of(me, other), FriendNotifier.Kind.REQUESTED);
-        return new Sent(result, true);
+        return new Sent(result.name(), true);
     }
 
     private void requireActive(UserId me) {

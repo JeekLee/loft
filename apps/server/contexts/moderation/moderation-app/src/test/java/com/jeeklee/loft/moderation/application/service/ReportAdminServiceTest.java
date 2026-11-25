@@ -15,7 +15,6 @@ import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
 import com.jeeklee.loft.moderation.domain.model.report.ReportId;
 import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
-import com.jeeklee.loft.moderation.domain.model.report.ReportSubject;
 import com.jeeklee.loft.moderation.domain.model.report.ReportedMessage;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
@@ -78,11 +77,12 @@ class ReportAdminServiceTest {
         members.delete(bob);
 
         ReportView view = service.page(admin, null, null).items().get(0);
-        assertThat(view.targetId()).isEqualTo(bob);
+        assertThat(view.targetId()).isEqualTo(bob.value());
         assertThat(view.targetName()).isNull();
         assertThat(view.context().targetNickname()).isEqualTo("밥#0002");
-        assertThat(view.subject().kind()).isEqualTo(ReportSubject.Kind.MESSAGE);
-        assertThat(view.subject().message()).isEqualTo(message);
+        assertThat(view.subject().kind()).isEqualTo("MESSAGE");
+        assertThat(view.subject().message())
+                .isEqualTo(com.jeeklee.loft.moderation.application.dto.ReportMessageView.of(message));
         assertThat(view.subject().studioId()).isNull();
     }
 
@@ -103,9 +103,9 @@ class ReportAdminServiceTest {
         ReportPage page = service.page(admin, null, null);
 
         assertThat(page.nextCursor()).isNull();
-        assertThat(page.items()).extracting(ReportView::id).containsExactly(newer, older);
+        assertThat(page.items()).extracting(ReportView::id).containsExactly(newer.value(), older.value());
         ReportView first = page.items().get(0);
-        assertThat(first.reporterId()).isEqualTo(bob);
+        assertThat(first.reporterId()).isEqualTo(bob.value());
         assertThat(first.reporterName()).isNull();
         assertThat(first.targetName()).isEqualTo("앨리스#0001");
         assertThat(first.detail()).isEqualTo("설명");
@@ -123,7 +123,7 @@ class ReportAdminServiceTest {
                 clock.advance(Duration.ofMillis(1)); // pairs share a timestamp: the id breaks the tie
             }
         }
-        List<ReportId> seen = new ArrayList<>();
+        List<String> seen = new ArrayList<>();
         @Nullable String cursor = null;
         int pages = 0;
         do {
@@ -134,10 +134,14 @@ class ReportAdminServiceTest {
         } while (cursor != null);
 
         assertThat(pages).isEqualTo(3);
-        assertThat(seen).containsExactlyInAnyOrderElementsOf(filed).doesNotHaveDuplicates();
         assertThat(seen)
-                .isEqualTo(
-                        store.newestFirst(null, 100).stream().map(r -> r.id()).toList());
+                .containsExactlyInAnyOrderElementsOf(
+                        filed.stream().map(ReportId::value).toList())
+                .doesNotHaveDuplicates();
+        assertThat(seen)
+                .isEqualTo(store.newestFirst(null, 100).stream()
+                        .map(r -> r.id().value())
+                        .toList());
     }
 
     @Test

@@ -1,13 +1,15 @@
 package com.jeeklee.loft.moderation.api.response;
 
 import com.jeeklee.loft.moderation.application.dto.ReportSubjectView;
-import com.jeeklee.loft.moderation.domain.model.report.ReportSubject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
 @Schema(name = "AdminReportSubject")
 public record ReportSubjectResponse(
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ReportSubject.Kind kind,
+        @Schema(
+                requiredMode = Schema.RequiredMode.REQUIRED,
+                allowableValues = {"MEMBER", "DOOR_PHOTO", "MESSAGE"})
+        String kind,
 
         @Schema(
                 requiredMode = Schema.RequiredMode.REQUIRED,

@@ -1,4 +1,4 @@
-package com.jeeklee.loft.social.api.config;
+package com.jeeklee.loft.social.infrastructure.config;
 
 import com.jeeklee.loft.social.application.port.*;
 import java.util.*;

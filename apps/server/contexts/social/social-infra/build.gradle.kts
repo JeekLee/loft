@@ -10,5 +10,6 @@ dependencies {
     implementation(project(":identity:identity-app"))
     implementation(project(":studio:studio-app"))
     implementation(project(":moderation:moderation-app"))
+    implementation(libs.spring.boot.autoconfigure)
     testImplementation(libs.spring.boot.starter.test)
 }

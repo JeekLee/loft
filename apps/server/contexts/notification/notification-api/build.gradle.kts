@@ -1,7 +1,7 @@
 plugins { id("loft.bc-api") }
 
 dependencies {
-    // notification-app exports notification-domain and shared-kernel (api scope).
+    // notification-app exposes application contracts; domain is implementation-only (ADR-0049).
     implementation(project(":notification:notification-app"))
     // JPA persistence and producer-event/identity adapters reach the API only at runtime (ADR-0011).
     runtimeOnly(project(":notification:notification-infra"))
