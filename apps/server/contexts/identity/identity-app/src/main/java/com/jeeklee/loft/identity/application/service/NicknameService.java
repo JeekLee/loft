@@ -1,5 +1,6 @@
 package com.jeeklee.loft.identity.application.service;
 
+import com.jeeklee.loft.identity.application.dto.UserData;
 import com.jeeklee.loft.identity.application.event.NicknameChangedEvent;
 import com.jeeklee.loft.identity.application.exception.NicknameAlreadyTakenException;
 import com.jeeklee.loft.identity.application.port.RandomPort;
@@ -30,6 +31,14 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class NicknameService {
+
+    public UserData setNickname(String rawId, String name) {
+        return UserData.of(set(new UserId(rawId), name));
+    }
+
+    public static void validate(String name) {
+        NicknameName.of(name);
+    }
 
     static final int ATTEMPTS = 2;
 

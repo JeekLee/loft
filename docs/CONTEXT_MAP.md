@@ -56,10 +56,10 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | 모듈 | 의존할 수 있는 loft 모듈 |
 |---|---|
 | `<bc>-domain` | `shared-kernel` |
-| `<bc>-app` | `shared-kernel`, 자기 `-domain` (social/notification/moderation/bulletin/playback/track/voice/world: `implementation`, ADR-0049) |
+| `<bc>-app` | `shared-kernel`, 자기 `-domain` (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: `implementation`, ADR-0049) |
 | `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `support:*`, 위 표가 허용한 BC 의 `-app` |
-| `<bc>-api` | `shared-kernel`, `shared:support:security`, 자기 `-app` (social/notification/moderation/bulletin/playback/track/voice/world: domain 금지; 나머지 BC 는 자기 `-domain` 허용), 자기 `-infra`(`runtimeOnly`/`testRuntimeOnly` 만) |
-| `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:setting:redis`, `shared:support:concurrency`, `shared:support:security`, `protocol`, 모든 `<bc>-api`, `<bc>-app`, social/notification/moderation/playback/world/voice `-domain`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
+| `<bc>-api` | `shared-kernel`, `shared:support:security`, 자기 `-app` (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), 자기 `-infra`(`runtimeOnly`/`testRuntimeOnly` 만) |
+| `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:setting:redis`, `shared:support:concurrency`, `shared:support:security`, `protocol`, 모든 `<bc>-api`, `<bc>-app`, identity/studio/social/notification/moderation/playback/world/voice `-domain`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `protocol` | 없음 |
 | `shared:setting:*` | `shared:kernel`, 다른 `shared:setting:*` |
 | `shared:support:*` | `shared:kernel`, `shared:setting:*` |
@@ -338,7 +338,7 @@ ADR-0040 separates application `service` beans, `dto` data carriers (including D
 
 ### Caller and authority surface (ADR-0047)
 
-BC API handlers use `@CurrentUserId String callerId` from `shared.support.security.annotation`; subject ids keep their own names. `UserPrincipal.getUserId()` is the identity id, never the provider subject. For social, notification, moderation, bulletin, playback, track, voice and world, controllers pass raw ids and enum strings; application services convert and own validation/error codes (ADR-0049). Their `-app` → `-domain` dependency is `implementation`, and `-api` cannot depend on any domain module. Springdoc ignores CurrentUserId. Admin-only controllers use class-level `@RequireAuthority(Authority.ADMIN)`; mixed controllers guard only admin methods. The aspect requires both session ROLE_ADMIN and the identity AuthorityVerifier current stored role (KI-005). `/api/admin/**` remains authenticated in the chain.
+BC API handlers use `@CurrentUserId String callerId` from `shared.support.security.annotation`; subject ids keep their own names. `UserPrincipal.getUserId()` is the identity id, never the provider subject. For identity, studio, social, notification, moderation, bulletin, playback, track, voice and world, controllers pass raw ids and enum strings; application services convert and own validation/error codes (ADR-0049). Their `-app` → `-domain` dependency is `implementation`, and `-api` cannot depend on any domain module. Springdoc ignores CurrentUserId. Admin-only controllers use class-level `@RequireAuthority(Authority.ADMIN)`; mixed controllers guard only admin methods. The aspect requires both session ROLE_ADMIN and the identity AuthorityVerifier current stored role (KI-005). `/api/admin/**` remains authenticated in the chain.
 
 `:shared:support:security` may depend only on kernel/setting, and BC API modules plus runnable may consume it. Other technical shared-module restrictions remain unchanged. Generic security handlers and CSRF configuration live in support/security; identity retains OIDC/session/onboarding composition. See [ADR-0047](adr/0047-support-security-caller-and-authority-annotations.md).
 

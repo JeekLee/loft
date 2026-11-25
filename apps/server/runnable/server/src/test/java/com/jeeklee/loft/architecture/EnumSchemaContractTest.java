@@ -30,6 +30,42 @@ class EnumSchemaContractTest {
     private record Field(Class<?> owner, String name) {}
 
     private static final Map<Field, Class<? extends Enum<?>>> MIRRORS = Map.ofEntries(
+            Map.entry(
+                    new Field(com.jeeklee.loft.identity.api.response.ViewerResponse.class, "role"),
+                    com.jeeklee.loft.identity.domain.model.user.Role.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.identity.api.response.ViewerResponse.class, "onboarding"),
+                    com.jeeklee.loft.identity.domain.model.user.OnboardingStep.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.studio.api.api.DoorApi.PlateRequest.class, "color"),
+                    com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.studio.api.response.MyStudioResponse.class, "plateColor"),
+                    com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.studio.api.response.StudioInfoResponse.class, "plateColor"),
+                    com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.studio.api.response.StudioInfoResponse.class, "kind"),
+                    com.jeeklee.loft.studio.domain.model.studio.StudioKind.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.studio.api.response.AdminStudioResponse.class, "kind"),
+                    com.jeeklee.loft.studio.domain.model.studio.StudioKind.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.studio.api.response.StudioEventResponses.Item.class, "kind"),
+                    com.jeeklee.loft.studio.domain.model.event.StudioEventKind.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.studio.api.response.StudioEventResponses.Item.class, "state"),
+                    com.jeeklee.loft.studio.domain.model.event.StudioEventState.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.studio.api.response.StudioEventResponses.Item.class, "cancelReason"),
+                    com.jeeklee.loft.studio.domain.model.event.CancelReason.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.studio.api.response.StudioEventResponses.TakenDown.class, "state"),
+                    com.jeeklee.loft.studio.domain.model.event.StudioEventState.class),
+            Map.entry(
+                    new Field(com.jeeklee.loft.studio.api.api.StudioAnnouncementApi.AnnouncementItem.class, "state"),
+                    com.jeeklee.loft.studio.domain.model.announcement.StudioAnnouncement.State.class),
             Map.entry(new Field(QueueAddRequest.class, "source"), ItemSource.class),
             Map.entry(new Field(HallAddRequest.class, "source"), ItemSource.class),
             Map.entry(new Field(QueuePolicyRequest.class, "policy"), QueuePolicy.class),
@@ -105,5 +141,21 @@ class EnumSchemaContractTest {
                         .map(Enum::name))
                 .containsExactly(
                         Arrays.stream(ReportReason.values()).map(Enum::name).toArray(String[]::new));
+    }
+
+    @Test
+    void existingDesignWireIdsAndPendingSubsetRetainTheirDomainMeaning() throws Exception {
+        var design = com.jeeklee.loft.studio.api.api.StudioDesignApi.DesignRequest.class
+                .getDeclaredField("design")
+                .getAnnotation(Schema.class);
+        assertThat(design.allowableValues())
+                .containsExactly(Arrays.stream(com.jeeklee.loft.studio.domain.model.studio.StudioDesign.values())
+                        .map(com.jeeklee.loft.studio.domain.model.studio.StudioDesign::id)
+                        .toArray(String[]::new));
+        var pending = com.jeeklee.loft.studio.api.response.MyStudioApplicationResponse.class
+                .getDeclaredField("status")
+                .getAnnotation(Schema.class);
+        assertThat(pending.allowableValues())
+                .containsExactly(com.jeeklee.loft.studio.domain.model.application.ApplicationStatus.PENDING.name());
     }
 }

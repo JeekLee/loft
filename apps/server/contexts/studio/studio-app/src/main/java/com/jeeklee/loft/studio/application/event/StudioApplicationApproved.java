@@ -8,4 +8,28 @@ import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 
 /** A studio decision; notification storage consumes BEFORE_COMMIT, external side effects AFTER_COMMIT. */
 public record StudioApplicationApproved(
-        ApplicationId applicationId, MemberId applicantId, StudioId studioId, FloorSlot location, StudioName name) {}
+        ApplicationId applicationId, MemberId applicantId, StudioId studioId, FloorSlot location, StudioName name) {
+    public String studioIdValue() {
+        return studioId.value();
+    }
+
+    public String applicantIdValue() {
+        return applicantId.value();
+    }
+
+    public String nameValue() {
+        return name.value();
+    }
+
+    public String applicationIdValue() {
+        return applicationId.value();
+    }
+
+    public int floorValue() {
+        return location.floor().value();
+    }
+
+    public int slotValue() {
+        return location.slot().value();
+    }
+}

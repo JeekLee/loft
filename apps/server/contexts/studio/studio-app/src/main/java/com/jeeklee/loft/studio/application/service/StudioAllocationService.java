@@ -2,6 +2,7 @@ package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.studio.application.dto.*;
 import com.jeeklee.loft.studio.application.dto.AllocatedStudio;
 import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.application.event.FloorAdded;

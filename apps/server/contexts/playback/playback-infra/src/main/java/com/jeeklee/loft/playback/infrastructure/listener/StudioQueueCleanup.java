@@ -4,7 +4,6 @@ import com.jeeklee.loft.playback.application.service.QueueService;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.studio.application.event.StudioReturned;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -26,17 +25,17 @@ class StudioQueueCleanup {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(StudioRevoked event) {
-        clear(event.studioId());
+        clear(event.studioIdValue());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(StudioReturned event) {
-        clear(event.studioId());
+        clear(event.studioIdValue());
     }
 
-    private void clear(StudioId studio) {
+    private void clear(String studio) {
         try {
-            queueService.clear(ChannelId.studio(studio.value()));
+            queueService.clear(ChannelId.studio(studio));
         } catch (RuntimeException e) {
             LOG.log(
                     System.Logger.Level.ERROR,

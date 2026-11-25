@@ -31,8 +31,9 @@ class IdentityParticipantProfilesTest {
 
     private final Map<UserId, User> stored = new HashMap<>();
     private final StubUsers users = new StubUsers(stored);
-    private final IdentityParticipantProfiles profiles =
-            new IdentityParticipantProfiles(users, new AvatarService(users, new Catalog(), event -> {}));
+    private final IdentityParticipantProfiles profiles = new IdentityParticipantProfiles(
+            new com.jeeklee.loft.identity.application.service.UserQueries(users),
+            new AvatarService(users, new Catalog(), event -> {}));
 
     @Test
     void theProfileIsTheNicknameAndTheStoredLook() {

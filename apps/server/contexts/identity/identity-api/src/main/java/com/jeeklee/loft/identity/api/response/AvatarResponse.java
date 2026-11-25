@@ -1,6 +1,6 @@
 package com.jeeklee.loft.identity.api.response;
 
-import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
+import com.jeeklee.loft.identity.application.dto.UserData.AvatarData;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -24,7 +24,7 @@ public record AvatarResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "none")
         String accessory) {
 
-    public static AvatarResponse of(AvatarAppearance look) {
+    public static AvatarResponse of(AvatarData look) {
         return new AvatarResponse(look.skin(), look.hairStyle(), look.hairColor(), look.outfit(), look.accessory());
     }
 }

@@ -16,7 +16,7 @@ public record StudioRegularsResponse(
                 regulars.stream()
                         .map(r -> new Regular(r.userId(), r.name(), r.tag(), r.addedAt()))
                         .toList(),
-                com.jeeklee.loft.studio.domain.model.regulars.StudioRegulars.MAX);
+                StudioRegularsService.MAX_REGULARS);
     }
 
     @Schema(name = "StudioRegular")

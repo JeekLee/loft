@@ -1,10 +1,7 @@
 package com.jeeklee.loft.identity.api.security;
 
-import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
-import com.jeeklee.loft.identity.domain.model.user.User;
-import com.jeeklee.loft.identity.domain.model.user.UserId;
-import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.identity.application.dto.UserData;
+import com.jeeklee.loft.identity.application.service.AccountPresentationService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,7 +22,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Runs after authorization for logged-in callers of {@code /api/**} and {@code /ws}. Reads the account from
- * {@link UserRepository} on every such request (one primary-key lookup; R5), so a nickname or avatar set in this
+ * {@link AccountPresentationService} on every such request (one primary-key lookup; R5), so a nickname or avatar set in this
  * session counts at once and a deleted account cannot keep using its session:
  *
  * <ul>
@@ -49,18 +46,18 @@ public class OnboardingGuardFilter extends OncePerRequestFilter {
     private static final String DEV_LOGIN = "POST /api/dev/login";
 
     private final org.springframework.security.web.util.matcher.RequestMatcher adminRequests;
-    private final UserRepository users;
+    private final AccountPresentationService accountPresentationService;
     private final AuthenticationEntryPoint entryPoint;
     private final AccessDeniedHandler accessDeniedHandler;
     private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
 
     public OnboardingGuardFilter(
-            UserRepository users,
+            AccountPresentationService accountPresentationService,
             AuthenticationEntryPoint entryPoint,
             AccessDeniedHandler accessDeniedHandler,
             org.springframework.security.web.util.matcher.RequestMatcher adminRequests) {
         this.adminRequests = adminRequests;
-        this.users = users;
+        this.accountPresentationService = accountPresentationService;
         this.entryPoint = entryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
     }
@@ -74,7 +71,7 @@ public class OnboardingGuardFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        Optional<User> user = findUser(authentication.getName());
+        Optional<UserData> user = findUser(authentication.getName());
         if (user.isEmpty() && adminRequests.matches(request)) {
             // No authority decision here: a valid admin handler request reaches its aspect, whose
             // current-account verifier refuses the deleted account. Binding/404 may precede the aspect.
@@ -94,21 +91,14 @@ public class OnboardingGuardFilter extends OncePerRequestFilter {
             accessDeniedHandler.handle(
                     request,
                     response,
-                    new AccessDeniedException(
-                            "Onboarding required", ExceptionCreator.create(IdentityErrorCode.ONBOARDING_REQUIRED)));
+                    new AccessDeniedException("Onboarding required", AccountPresentationService.onboardingRequired()));
             return;
         }
         chain.doFilter(request, response);
     }
 
-    private Optional<User> findUser(String principalName) {
-        UserId id;
-        try {
-            id = new UserId(principalName);
-        } catch (IllegalArgumentException e) {
-            return Optional.empty();
-        }
-        return users.findById(id);
+    private Optional<UserData> findUser(String principalName) {
+        return accountPresentationService.find(principalName);
     }
 
     private boolean isLoggedIn(Authentication authentication) {

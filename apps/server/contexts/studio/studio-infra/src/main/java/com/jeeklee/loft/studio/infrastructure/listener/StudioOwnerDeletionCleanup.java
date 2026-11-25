@@ -21,7 +21,6 @@ class StudioOwnerDeletionCleanup {
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void deleted(UserDeletedEvent event) {
-        studioAllocationService.returnStudioOfDeletedAccount(
-                new MemberId(event.userId().value()));
+        studioAllocationService.returnStudioOfDeletedAccount(new MemberId(event.userIdValue()));
     }
 }

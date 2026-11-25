@@ -1,9 +1,7 @@
 package com.jeeklee.loft.identity.api.response;
 
-import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
-import com.jeeklee.loft.identity.domain.model.user.OnboardingStep;
-import com.jeeklee.loft.identity.domain.model.user.Role;
-import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.identity.application.dto.UserData;
+import com.jeeklee.loft.identity.application.dto.UserData.AvatarData;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
@@ -20,7 +18,10 @@ public record ViewerResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Google account email")
         String email,
 
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Role role,
+        @Schema(
+                requiredMode = Schema.RequiredMode.REQUIRED,
+                allowableValues = {"USER", "ADMIN"})
+        String role,
 
         @Schema(
                 requiredMode = Schema.RequiredMode.REQUIRED,
@@ -38,21 +39,22 @@ public record ViewerResponse(
 
         @Schema(
                 requiredMode = Schema.RequiredMode.REQUIRED,
+                allowableValues = {"NICKNAME", "AVATAR", "COMPLETE"},
                 description = "Next onboarding step: NICKNAME (no nickname yet), AVATAR (nickname set, no avatar yet)"
                         + " or COMPLETE. Until COMPLETE only the onboarding calls work and /ws answers 403 IDN-004.")
-        OnboardingStep onboarding) {
+        String onboarding) {
 
     /**
      * @param avatar the user's look already resolved against the current manifest ({@code AvatarService.resolve}),
      *     or null before the avatar step
      */
-    public static ViewerResponse of(User user, @Nullable AvatarAppearance avatar) {
+    public static ViewerResponse of(UserData user, @Nullable AvatarData avatar) {
         return new ViewerResponse(
-                user.id().value(),
+                user.id(),
                 user.email(),
                 user.role(),
-                user.nicknameIfSet().map(NicknameResponse::of).orElse(null),
+                user.nickname() == null ? null : NicknameResponse.of(user.nickname()),
                 avatar == null ? null : AvatarResponse.of(avatar),
-                user.onboardingStep());
+                user.onboarding());
     }
 }

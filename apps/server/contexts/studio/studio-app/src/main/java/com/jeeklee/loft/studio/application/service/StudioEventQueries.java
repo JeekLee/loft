@@ -146,14 +146,14 @@ public class StudioEventQueries {
                 g.ownerId() != null
                         && studioEventFriends.areFriends(
                                 user, UUID.fromString(g.ownerId().value())),
-                g.kind(),
+                g.kind().name(),
                 g.title().value(),
                 g.description().value(),
                 g.schedule().startsAt(),
                 g.schedule().effectiveEnd(),
                 g.schedule().endsAt(),
-                g.state(now),
-                g.cancelReason(),
+                g.state(now).name(),
+                g.cancelReason() == null ? null : g.cancelReason().name(),
                 privateView ? g.invitedCount() : null,
                 owner ? g.notifyFriends() : null,
                 g.version());

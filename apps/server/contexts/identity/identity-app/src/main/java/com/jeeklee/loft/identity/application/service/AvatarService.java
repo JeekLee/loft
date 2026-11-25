@@ -1,5 +1,6 @@
 package com.jeeklee.loft.identity.application.service;
 
+import com.jeeklee.loft.identity.application.dto.UserData;
 import com.jeeklee.loft.identity.application.event.AvatarChangedEvent;
 import com.jeeklee.loft.identity.application.port.AvatarCatalog;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
@@ -24,6 +25,21 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class AvatarService {
+
+    public UserData setAvatar(String rawId, UserData.AvatarData a) {
+        return UserData.of(set(
+                new UserId(rawId),
+                new AvatarAppearance(a.skin(), a.hairStyle(), a.hairColor(), a.outfit(), a.accessory())));
+    }
+
+    public UserData.AvatarData defaultAvatar() {
+        return UserData.AvatarData.of(defaultAppearance());
+    }
+
+    public UserData.AvatarData resolveAvatar(UserData.AvatarData a) {
+        return UserData.AvatarData.of(
+                resolve(new AvatarAppearance(a.skin(), a.hairStyle(), a.hairColor(), a.outfit(), a.accessory())));
+    }
 
     private final UserRepository userRepository;
     private final AvatarCatalog avatarCatalog;

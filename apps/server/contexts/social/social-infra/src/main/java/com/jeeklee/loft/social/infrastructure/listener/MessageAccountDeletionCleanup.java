@@ -24,7 +24,7 @@ class MessageAccountDeletionCleanup {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void deleted(UserDeletedEvent event) {
-        UserId user = new UserId(UUID.fromString(event.userId().value()));
+        UserId user = new UserId(UUID.fromString(event.userIdValue()));
         for (int attempt = 1; ; attempt++) {
             try {
                 messageAccountDeletion.delete(user);

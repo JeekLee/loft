@@ -24,8 +24,7 @@ class StudioApplicationDeletionCleanup {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {
         try {
-            int removed = studioApplicationService.deletePendingOf(
-                    new MemberId(event.userId().value()));
+            int removed = studioApplicationService.deletePendingOf(new MemberId(event.userIdValue()));
             if (removed > 0) {
                 log.info("Account deleted, its pending studio application removed");
             }

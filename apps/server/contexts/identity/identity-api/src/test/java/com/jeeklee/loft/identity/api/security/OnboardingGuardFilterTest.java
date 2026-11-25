@@ -32,7 +32,8 @@ class OnboardingGuardFilterTest {
     private @Nullable AuthenticationException commenced;
     private @Nullable AccessDeniedException denied;
     private final OnboardingGuardFilter filter = new OnboardingGuardFilter(
-            users,
+            new com.jeeklee.loft.identity.application.service.AccountPresentationService(
+                    new com.jeeklee.loft.identity.application.service.AccountService(users, event -> {})),
             (request, response, e) -> {
                 commenced = e;
                 response.setStatus(401);

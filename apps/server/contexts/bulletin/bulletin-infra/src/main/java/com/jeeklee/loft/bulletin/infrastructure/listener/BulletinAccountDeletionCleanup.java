@@ -15,6 +15,6 @@ class BulletinAccountDeletionCleanup {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {
-        bulletinAccountService.deleteUser(new AuthorId(event.userId().value()));
+        bulletinAccountService.deleteUser(new AuthorId(event.userIdValue()));
     }
 }

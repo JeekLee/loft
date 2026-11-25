@@ -1,7 +1,6 @@
 package com.jeeklee.loft.studio.api.response;
 
-import com.jeeklee.loft.studio.application.dto.StudioView;
-import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
+import com.jeeklee.loft.studio.application.dto.StudioData;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** The viewer's own active studio ({@code MyStudio} in the web). */
@@ -22,24 +21,28 @@ public record MyStudioResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "True while a password is set")
         boolean locked,
 
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @org.jspecify.annotations.Nullable
-        DoorPlateColor plateColor,
+        @Schema(
+                allowableValues = {"VIOLET", "MINT", "AMBER", "PINK", "SKY", "ORANGE", "LEAF", "BONE"},
+                requiredMode = Schema.RequiredMode.REQUIRED,
+                nullable = true)
+        @org.jspecify.annotations.Nullable
+        String plateColor,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String doorIntro,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long doorPhotoVersion,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String design) {
 
-    public static MyStudioResponse of(StudioView studio) {
+    public static MyStudioResponse of(StudioData studio) {
         return new MyStudioResponse(
-                studio.studioId().value(),
-                studio.name().value(),
-                studio.intro().value(),
-                studio.location().floor().value(),
-                studio.location().slot().value(),
+                studio.studioId(),
+                studio.name(),
+                studio.intro(),
+                studio.floor(),
+                studio.slot(),
                 studio.locked(),
                 studio.plateColor(),
-                studio.doorIntro().value(),
+                studio.doorIntro(),
                 studio.doorPhotoVersion(),
-                studio.design().id());
+                studio.design());
     }
 }

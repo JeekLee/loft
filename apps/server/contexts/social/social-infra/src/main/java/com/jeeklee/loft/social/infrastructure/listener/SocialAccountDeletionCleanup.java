@@ -14,6 +14,6 @@ class SocialAccountDeletionCleanup {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void deleted(UserDeletedEvent e) {
-        socialService.forget(UserId.of(e.userId().value()));
+        socialService.forget(UserId.of(e.userIdValue()));
     }
 }

@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
-contexts=(social notification moderation bulletin playback track voice world)
+contexts=(identity studio social notification moderation bulletin playback track voice world)
 if (( $# )); then contexts=("$@"); fi
 for context in "${contexts[@]}"; do
     if [[ ! -d "buildSrc/src/testFixtures/api-domain-import/$context" ]]; then

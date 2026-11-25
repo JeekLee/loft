@@ -1,7 +1,6 @@
 package com.jeeklee.loft.studio.api.response;
 
 import com.jeeklee.loft.studio.application.dto.MemberName;
-import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
@@ -29,8 +28,7 @@ public record StudioUserRefResponse(
         @Nullable
         String tag) {
 
-    public static StudioUserRefResponse of(MemberId member, @Nullable MemberName name) {
-        return new StudioUserRefResponse(
-                member.value(), name == null ? null : name.name(), name == null ? null : name.tag());
+    public static StudioUserRefResponse of(String member, @Nullable MemberName name) {
+        return new StudioUserRefResponse(member, name == null ? null : name.name(), name == null ? null : name.tag());
     }
 }

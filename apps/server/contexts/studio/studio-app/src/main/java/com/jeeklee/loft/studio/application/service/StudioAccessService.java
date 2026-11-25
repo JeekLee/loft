@@ -34,6 +34,15 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class StudioAccessService {
+    public PasswordCheck admitMember(String studio, String member, String password) {
+        StudioId id;
+        try {
+            id = new StudioId(studio);
+        } catch (IllegalArgumentException e) {
+            return new PasswordCheck.NotFound();
+        }
+        return admit(id, new MemberId(member), password);
+    }
 
     public static final int MAX_FAILURES = 5;
     public static final Duration WINDOW = Duration.ofMinutes(10);

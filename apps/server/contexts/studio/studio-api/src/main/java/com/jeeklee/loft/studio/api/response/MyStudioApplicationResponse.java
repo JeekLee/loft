@@ -1,6 +1,6 @@
 package com.jeeklee.loft.studio.api.response;
 
-import com.jeeklee.loft.studio.domain.model.application.StudioApplication;
+import com.jeeklee.loft.studio.application.dto.StudioApplicationData;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
@@ -18,12 +18,12 @@ public record MyStudioApplicationResponse(
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant submittedAt) {
 
-    public static MyStudioApplicationResponse of(StudioApplication application) {
+    public static MyStudioApplicationResponse of(StudioApplicationData application) {
         return new MyStudioApplicationResponse(
-                application.id().value(),
-                application.name().value(),
-                application.intro().value(),
-                application.status().name(),
+                application.id(),
+                application.name(),
+                application.intro(),
+                application.status(),
                 application.submittedAt());
     }
 }

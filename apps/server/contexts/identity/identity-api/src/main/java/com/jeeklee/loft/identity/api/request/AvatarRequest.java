@@ -1,6 +1,6 @@
 package com.jeeklee.loft.identity.api.request;
 
-import com.jeeklee.loft.identity.domain.model.user.AvatarAppearance;
+import com.jeeklee.loft.identity.application.dto.UserData.AvatarData;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 
@@ -31,7 +31,7 @@ public record AvatarRequest(
         @NotNull
         String accessory) {
 
-    public AvatarAppearance toAppearance() {
-        return new AvatarAppearance(skin, hairStyle, hairColor, outfit, accessory);
+    public AvatarData toAppearance() {
+        return new AvatarData(skin, hairStyle, hairColor, outfit, accessory);
     }
 }

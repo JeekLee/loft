@@ -21,7 +21,9 @@ import org.springframework.security.core.authority.AuthorityUtils;
 class RequireAuthorityAspectTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
-    private final IdentityAuthorityVerifier verifier = new IdentityAuthorityVerifier(users);
+    private final IdentityAuthorityVerifier verifier =
+            new IdentityAuthorityVerifier(new com.jeeklee.loft.identity.application.service.AccountPresentationService(
+                    new com.jeeklee.loft.identity.application.service.AccountService(users, event -> {})));
 
     @com.jeeklee.loft.shared.support.security.annotation.RequireAuthority(
             com.jeeklee.loft.shared.support.security.enums.Authority.ADMIN)

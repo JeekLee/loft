@@ -27,8 +27,8 @@ class TrackAccountDeletionCleanup {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {
         try {
-            int removed = trackService.deleteAllOf(new MemberId(event.userId().value()));
-            trackAccountDeletion.delete(java.util.UUID.fromString(event.userId().value()));
+            int removed = trackService.deleteAllOf(new MemberId(event.userIdValue()));
+            trackAccountDeletion.delete(java.util.UUID.fromString(event.userIdValue()));
             if (removed > 0) {
                 log.info("Account deleted, {} upload(s) removed", removed);
             }

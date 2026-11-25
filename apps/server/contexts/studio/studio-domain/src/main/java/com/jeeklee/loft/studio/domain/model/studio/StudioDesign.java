@@ -21,7 +21,14 @@ public enum StudioDesign {
     }
 
     public static StudioDesign fromId(@Nullable String id) {
-        for (StudioDesign design : values()) if (design.id().equals(id)) return design;
-        throw ExceptionCreator.create(StudioErrorCode.INVALID_DESIGN);
+        try {
+            return com.jeeklee.loft.shared.enums.EnumValues.of(StudioDesign.class, id, StudioDesign::id, false);
+        } catch (IllegalArgumentException e) {
+            throw ExceptionCreator.create(StudioErrorCode.INVALID_DESIGN);
+        }
+    }
+
+    public static StudioDesign of(@Nullable String value) {
+        return fromId(value);
     }
 }

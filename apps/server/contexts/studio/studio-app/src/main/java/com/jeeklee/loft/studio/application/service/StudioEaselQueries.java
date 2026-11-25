@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.*;
 @Service
 @RequiredArgsConstructor
 public class StudioEaselQueries {
+
     private final StudioInfoQueries studioInfoQueries;
     private final StudioAnnouncementService studioAnnouncementService;
 

@@ -1,5 +1,6 @@
 package com.jeeklee.loft.studio.application.service;
 
+import com.jeeklee.loft.studio.application.dto.*;
 import com.jeeklee.loft.studio.application.dto.MemberName;
 import com.jeeklee.loft.studio.application.dto.StudioView;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
@@ -19,6 +20,14 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class StudioAdminQueries {
+    public List<PendingApplicationData> pendingApplicationData() {
+        return pendingApplications().stream().map(PendingApplicationData::of).toList();
+    }
+
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public List<ActiveStudioData> studioData() {
+        return studios().stream().map(ActiveStudioData::of).toList();
+    }
 
     private final StudioQueries studioQueries;
     private final StudioMembers studioMembers;

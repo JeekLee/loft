@@ -1,6 +1,6 @@
 package com.jeeklee.loft.studio.api.response;
 
-import com.jeeklee.loft.studio.application.dto.AllocatedStudio;
+import com.jeeklee.loft.studio.application.dto.AllocatedStudioData;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** {@code POST /api/admin/studio-applications/{id}/approve}: the new studio and where it sits. */
@@ -15,10 +15,7 @@ public record ApproveResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         int slot) {
 
-    public static ApproveResponse of(AllocatedStudio allocated) {
-        return new ApproveResponse(
-                allocated.studioId().value(),
-                allocated.location().floor().value(),
-                allocated.location().slot().value());
+    public static ApproveResponse of(AllocatedStudioData allocated) {
+        return new ApproveResponse(allocated.studioId(), allocated.floor(), allocated.slot());
     }
 }

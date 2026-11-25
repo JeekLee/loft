@@ -3,8 +3,7 @@ package com.jeeklee.loft.studio.api.api;
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
 import com.jeeklee.loft.shared.support.security.annotation.CurrentUserId;
 import com.jeeklee.loft.studio.api.response.MyStudioResponse;
-import com.jeeklee.loft.studio.domain.model.studio.DoorPhoto;
-import com.jeeklee.loft.studio.domain.model.studio.DoorPlateColor;
+import com.jeeklee.loft.studio.application.service.StudioDoorService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -23,7 +22,24 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Tag(name = "studio")
 @SecurityRequirement(name = "session")
 public interface DoorApi {
-    record PlateRequest(@Nullable DoorPlateColor color) {}
+    /** Preserve integer-token coercion without accepting new quoted enum spellings. */
+    final class EnumStringDeserializer extends com.fasterxml.jackson.databind.JsonDeserializer<String> {
+        @Override
+        public String deserialize(
+                com.fasterxml.jackson.core.JsonParser parser,
+                com.fasterxml.jackson.databind.DeserializationContext context)
+                throws java.io.IOException {
+            if (parser.hasToken(com.fasterxml.jackson.core.JsonToken.VALUE_NUMBER_INT))
+                return parser.getBigIntegerValue().toString();
+            return context.readValue(parser, String.class);
+        }
+    }
+
+    record PlateRequest(
+            @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = EnumStringDeserializer.class)
+            @Nullable
+            @Schema(allowableValues = {"VIOLET", "MINT", "AMBER", "PINK", "SKY", "ORANGE", "LEAF", "BONE"})
+            String color) {}
 
     record IntroRequest(String intro) {}
 
@@ -35,7 +51,8 @@ public interface DoorApi {
     @Operation(
             operationId = "putDoorPhoto",
             summary = "Upload the processed door PNG",
-            description = "Raw image/png body; at most 64 KB, exactly " + DoorPhoto.SIZE + "×" + DoorPhoto.SIZE
+            description = "Raw image/png body; at most 64 KB, exactly " + StudioDoorService.PHOTO_SIZE + "×"
+                    + StudioDoorService.PHOTO_SIZE
                     + " opaque RGB/RGBA pixels. Returns STU-016/017 (400) for invalid images. Six uploads per hour.")
     @RateLimited(key = "studio-door-photo-upload", permits = 6, windowSeconds = 3600)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(

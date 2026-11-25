@@ -2,12 +2,10 @@ package com.jeeklee.loft.identity.api.dev;
 
 import com.jeeklee.loft.identity.api.config.AdminBootstrapProperties;
 import com.jeeklee.loft.identity.api.security.LoftOidcUser;
+import com.jeeklee.loft.identity.application.dto.UserData;
 import com.jeeklee.loft.identity.application.service.AvatarService;
-import com.jeeklee.loft.identity.application.service.GoogleLoginService;
+import com.jeeklee.loft.identity.application.service.GoogleLoginPresentationService;
 import com.jeeklee.loft.identity.application.service.NicknameService;
-import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
-import com.jeeklee.loft.identity.domain.model.user.NicknameName;
-import com.jeeklee.loft.identity.domain.model.user.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -29,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Development/e2e login without Google: {@code POST /api/dev/login {email, name?}} logs in as the Google account
- * {@code dev:<email>} (email verified) through the same {@link GoogleLoginService} and principal type as a real
+ * {@code dev:<email>} (email verified) through the same {@link GoogleLoginPresentationService} and principal type as a real
  * Google login; {@code name} also sets the nickname and, unless {@code avatar=false}, the manifest's default avatar
  * when the account has none (both onboarding steps). CSRF applies as for any POST.
  *
@@ -45,7 +43,7 @@ public class DevLoginController {
     static final String REGISTRATION_ID = "dev";
     private static final Duration TOKEN_LIFETIME = Duration.ofDays(1);
 
-    private final GoogleLoginService googleLoginService;
+    private final GoogleLoginPresentationService googleLoginPresentationService;
     private final NicknameService nicknameService;
     private final AvatarService avatarService;
     private final AdminBootstrapProperties adminBootstrapProperties;
@@ -59,13 +57,14 @@ public class DevLoginController {
         String subject = SUBJECT_PREFIX + email;
         String name = body.name();
         if (name != null) {
-            NicknameName.of(name); // reject a bad name (IDN-001/002) before creating the account
+            NicknameService.validate(name); // reject a bad name (IDN-001/002) before creating the account
         }
-        User user = googleLoginService.login(new GoogleAccount(subject, email, true), adminBootstrapProperties.email());
+        UserData user =
+                googleLoginPresentationService.loginAccount(subject, email, true, adminBootstrapProperties.email());
         if (name != null) {
-            user = nicknameService.set(user.id(), name);
-            if (!Boolean.FALSE.equals(body.avatar()) && user.avatarIfSet().isEmpty()) {
-                user = avatarService.set(user.id(), avatarService.defaultAppearance());
+            user = nicknameService.setNickname(user.id(), name);
+            if (!Boolean.FALSE.equals(body.avatar()) && user.avatar() == null) {
+                user = avatarService.setAvatar(user.id(), avatarService.defaultAvatar());
             }
         }
 

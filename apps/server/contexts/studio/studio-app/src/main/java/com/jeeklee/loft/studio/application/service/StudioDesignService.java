@@ -1,5 +1,6 @@
 package com.jeeklee.loft.studio.application.service;
 
+import com.jeeklee.loft.studio.application.dto.*;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import com.jeeklee.loft.studio.domain.model.studio.StudioDesign;
 import com.jeeklee.loft.studio.domain.model.studio.StudioId;
@@ -10,6 +11,14 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class StudioDesignService {
+    public String changeDesign(String owner, @org.jspecify.annotations.Nullable String design) {
+        return change(StudioIds.member(owner), StudioDesign.of(design)).id();
+    }
+
+    public String changeDesignAsAdmin(String id, @org.jspecify.annotations.Nullable String design) {
+        return changeAsAdmin(StudioIds.studio(id), StudioDesign.of(design)).id();
+    }
+
     private final StudioDesignTransactions studioDesignTransactions;
 
     public synchronized StudioDesign change(MemberId owner, StudioDesign design) {

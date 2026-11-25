@@ -1,6 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    testImplementation(project(":identity:identity-domain"))
     // Existing adapter regressions construct callee aggregates; production uses raw app contracts.
     testImplementation(project(":track:track-domain"))
     testImplementation(project(":world:world-domain"))

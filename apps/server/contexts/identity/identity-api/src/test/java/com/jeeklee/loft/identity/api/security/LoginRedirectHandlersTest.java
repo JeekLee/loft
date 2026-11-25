@@ -57,7 +57,10 @@ class LoginRedirectHandlersTest {
         session.setMaxInactiveInterval(600);
         request.setSession(session);
 
-        new LoginSuccessHandler(users, SESSION_TIMEOUT)
+        new LoginSuccessHandler(
+                        new com.jeeklee.loft.identity.application.service.AccountPresentationService(
+                                new com.jeeklee.loft.identity.application.service.AccountService(users, event -> {})),
+                        SESSION_TIMEOUT)
                 .onAuthenticationSuccess(
                         request,
                         new MockHttpServletResponse(),
@@ -142,7 +145,10 @@ class LoginRedirectHandlersTest {
         request.setParameter("continue", "https://evil.example/");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        new LoginSuccessHandler(users, SESSION_TIMEOUT)
+        new LoginSuccessHandler(
+                        new com.jeeklee.loft.identity.application.service.AccountPresentationService(
+                                new com.jeeklee.loft.identity.application.service.AccountService(users, event -> {})),
+                        SESSION_TIMEOUT)
                 .onAuthenticationSuccess(
                         request,
                         response,
@@ -200,7 +206,10 @@ class LoginRedirectHandlersTest {
 
     private String successRedirect(String principalName) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
-        new LoginSuccessHandler(users, SESSION_TIMEOUT)
+        new LoginSuccessHandler(
+                        new com.jeeklee.loft.identity.application.service.AccountPresentationService(
+                                new com.jeeklee.loft.identity.application.service.AccountService(users, event -> {})),
+                        SESSION_TIMEOUT)
                 .onAuthenticationSuccess(
                         new MockHttpServletRequest("GET", "/login/oauth2/code/google"),
                         response,
