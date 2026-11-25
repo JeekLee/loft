@@ -29,7 +29,7 @@ class SocialServiceTest {
 
     record Notice(Set<UserId> users, FriendNotifier.Kind kind) {}
 
-    final SocialService social = new SocialService(
+    final SocialService social = new SocialService(new SocialTransactions(
             repo,
             repo,
             new SocialMembers() {
@@ -76,7 +76,7 @@ class SocialServiceTest {
             },
             (ids, kind) -> notices.add(new Notice(ids, kind)),
             clock,
-            events::add);
+            events::add));
 
     <T> T commit(Supplier<T> work) {
         TransactionSynchronizationManager.initSynchronization();
@@ -150,7 +150,7 @@ class SocialServiceTest {
     @Test
     void friendQueriesListIdsAndBlocksEitherWay() {
         repo.befriend(A, B, clock.instant());
-        var queries = new FriendQueries(repo, blocks);
+        var queries = new FriendQueries(new FriendQueriesTransactions(repo, blocks));
         assertThat(queries.friendsOf(A)).containsExactly(B);
         assertThat(queries.friendsOf(B)).containsExactly(A);
         assertThat(queries.blockedEitherWay(A, B)).isFalse();

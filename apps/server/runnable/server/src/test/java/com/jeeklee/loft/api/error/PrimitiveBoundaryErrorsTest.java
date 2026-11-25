@@ -1,6 +1,7 @@
 package com.jeeklee.loft.api.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
@@ -12,6 +13,7 @@ import com.jeeklee.loft.moderation.domain.model.report.ReportReason;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.social.application.service.BlockService;
 import com.jeeklee.loft.social.application.service.MessageSettingsService;
+import com.jeeklee.loft.social.application.service.MessageSettingsTransactions;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -53,12 +55,31 @@ class PrimitiveBoundaryErrorsTest {
     @Test
     void reportReasonKeepsJacksonWhitespaceAndOrdinalCoercion() throws Exception {
         var mapper = new ObjectMapper();
-        for (String json : new String[] {"\"SPAM\"", "\" SPAM \"", "0", "-0", "\"1\""}) {
+        for (String json : new String[] {"\"SPAM\"", "\" SPAM \"", "0", "1", "3", "-0", "\"1\""}) {
             var request = mapper.readValue(
                     "{\"reason\":" + json + "}", com.jeeklee.loft.moderation.api.request.ReportRequest.class);
             assertThat(ReportReason.of(request.reason()))
                     .as(json)
                     .isEqualTo(mapper.readValue(json, ReportReason.class));
+        }
+    }
+
+    @Test
+    void reportReasonRejectsSameOutOfRangeTokensAndQuotedOrdinalFormsAsJackson() {
+        var mapper = new ObjectMapper();
+        for (String json :
+                new String[] {"-1", "4", "2147483648", "\"4\"", "\"-0\"", "\"02\"", "1.0", "true", "[]", "{}"}) {
+            assertThat(catchThrowable(() -> mapper.readValue(json, ReportReason.class)))
+                    .as("base %s", json)
+                    .isInstanceOf(com.fasterxml.jackson.core.JsonProcessingException.class);
+            assertThat(catchThrowable(() -> {
+                        var request = mapper.readValue(
+                                "{\"reason\":" + json + "}",
+                                com.jeeklee.loft.moderation.api.request.ReportRequest.class);
+                        ReportReason.of(request.reason());
+                    }))
+                    .as("raw String boundary %s", json)
+                    .isNotNull();
         }
     }
 
@@ -84,7 +105,7 @@ class PrimitiveBoundaryErrorsTest {
 
     @Test
     void unknownReceivingPreferenceKeepsMsg010() {
-        var settings = mock(MessageSettingsService.class, CALLS_REAL_METHODS);
+        var settings = new MessageSettingsService(mock(MessageSettingsTransactions.class, CALLS_REAL_METHODS));
         error(() -> settings.putForCaller(CALLER, "UNKNOWN"), 400, "MSG-010", "쪽지 요청이 올바르지 않아요");
     }
 

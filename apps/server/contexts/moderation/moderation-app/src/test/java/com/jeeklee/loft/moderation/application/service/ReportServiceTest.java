@@ -34,13 +34,13 @@ class ReportServiceTest {
     private final ReportContextSource contexts = (reporter, target) ->
             ReportContext.snapshot(target.nicknameIfSet().map(n -> n.display()).orElse(null), clock.instant());
     private final Map<String, ReportableDoorPhotos.Photo> photos = new HashMap<>();
-    private final ReportService service = new ReportService(
+    private final ReportService service = new ReportService(new ReportTransactions(
             store,
             members,
             contexts,
             studioId -> Optional.ofNullable(photos.get(studioId)),
             new ReportIdGenerator(clock, new java.security.SecureRandom()),
-            clock);
+            clock));
 
     private final MemberId alice = members.add("앨리스", "0001");
     private final MemberId bob = members.add("밥", "0002");

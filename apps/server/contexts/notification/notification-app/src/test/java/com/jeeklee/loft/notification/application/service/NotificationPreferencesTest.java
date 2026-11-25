@@ -12,7 +12,7 @@ class NotificationPreferencesTest {
     final Map<UUID, Boolean> stored = new HashMap<>();
     final Map<UUID, Instant> updated = new HashMap<>();
     final Clock clock = Clock.fixed(Instant.parse("2026-11-16T10:00:00Z"), ZoneOffset.UTC);
-    final NotificationPreferences preferences = new NotificationPreferences(
+    final NotificationPreferences preferences = new NotificationPreferences(new NotificationPreferencesTransactions(
             new NotificationPreferenceRepository() {
                 @Override
                 public boolean friendPerform(UUID user) {
@@ -30,7 +30,7 @@ class NotificationPreferencesTest {
                     stored.remove(user);
                 }
             },
-            clock);
+            clock));
     final UUID me = UUID.randomUUID();
 
     @Test

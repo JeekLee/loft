@@ -13,7 +13,7 @@ class FriendshipQueriesTest {
         UserId a = new UserId(UUID.randomUUID()), b = new UserId(UUID.randomUUID()), c = new UserId(UUID.randomUUID());
         repo.friends.put(a, new HashSet<>(Set.of(b)));
         repo.friends.put(b, new HashSet<>(Set.of(a)));
-        var queries = new FriendshipQueries(repo);
+        var queries = new FriendshipQueries(new FriendshipQueriesTransactions(repo));
         assertThat(queries.areFriends(a, b)).isTrue();
         assertThat(queries.areFriends(b, a)).isTrue();
         assertThat(queries.areFriends(a, c)).isFalse();

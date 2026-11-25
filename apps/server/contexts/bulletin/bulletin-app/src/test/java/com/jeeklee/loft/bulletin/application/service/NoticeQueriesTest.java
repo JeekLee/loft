@@ -42,7 +42,7 @@ class NoticeQueriesTest {
             return rows.stream().anyMatch(n -> at == null || n.createdAt().isAfter(at));
         }
     };
-    private final NoticeQueries queries = new NoticeQueries(dao);
+    private final NoticeQueries queries = new NoticeQueries(new NoticeQueriesTransactions(dao));
     private final Instant now = Instant.parse("2026-11-06T00:00:00Z");
 
     private Notice notice(Instant at) {

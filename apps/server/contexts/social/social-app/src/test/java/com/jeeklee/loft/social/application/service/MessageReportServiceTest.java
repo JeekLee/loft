@@ -28,7 +28,8 @@ class MessageReportServiceTest {
         filed.add(new Filed(reporter, message, reason, detail));
         return "report-" + filed.size();
     };
-    final MessageReportService service = new MessageReportService(f.store, f.views, reports);
+    final MessageReportService service =
+            new MessageReportService(new MessageReportTransactions(f.store, f.views, reports));
     final UserId luna = f.user("루나");
     final UserId sol = f.user("솔라");
 

@@ -37,16 +37,16 @@ class ReportAdminServiceTest {
     private final FakeMembers members = new FakeMembers();
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z"));
     private final Map<String, ReportableDoorPhotos.Photo> photos = new HashMap<>();
-    private final ReportService filing = new ReportService(
+    private final ReportService filing = new ReportService(new ReportTransactions(
             store,
             members,
             (reporter, target) -> ReportContext.snapshot(
                     target.nicknameIfSet().map(n -> n.display()).orElse(null), clock.instant()),
             studio -> Optional.ofNullable(photos.get(studio)),
             new ReportIdGenerator(clock, new java.security.SecureRandom()),
-            clock);
-    private final ReportAdminService service =
-            new ReportAdminService(store, members, studio -> Optional.ofNullable(photos.get(studio)));
+            clock));
+    private final ReportAdminService service = new ReportAdminService(
+            new ReportAdminTransactions(store, members, studio -> Optional.ofNullable(photos.get(studio))));
 
     private final MemberId admin = members.addAdmin("관리인", "0000");
     private final MemberId alice = members.add("앨리스", "0001");
