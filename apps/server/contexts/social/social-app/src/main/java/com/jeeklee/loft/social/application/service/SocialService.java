@@ -28,20 +28,20 @@ import org.springframework.transaction.support.*;
 @RequiredArgsConstructor
 public class SocialService implements FriendVisits {
     private static final System.Logger LOG = System.getLogger(SocialService.class.getName());
-    private final SocialRepository repo;
-    private final com.jeeklee.loft.social.application.dao.SocialDao reads;
-    private final SocialMembers members;
-    private final BlockDao blocks;
-    private final FriendStudios studios;
-    private final FriendPresence presence;
-    private final FriendNotifier notifier;
+    private final SocialRepository socialRepository;
+    private final com.jeeklee.loft.social.application.dao.SocialDao socialDao;
+    private final SocialMembers socialMembers;
+    private final BlockDao blockDao;
+    private final FriendStudios friendStudios;
+    private final FriendPresence friendPresence;
+    private final FriendNotifier friendNotifier;
     private final Clock clock;
-    private final ApplicationEventPublisher events;
-    private final Map<UserId, Deque<Instant>> windows = new ConcurrentHashMap<>();
-    private final Map<UserId, Cached> locations = new ConcurrentHashMap<>();
+    private final ApplicationEventPublisher applicationEventPublisher;
+    private final Map<UserId, Deque<Instant>> windowsMap = new ConcurrentHashMap<>();
+    private final Map<UserId, Cached> locationsMap = new ConcurrentHashMap<>();
 
     /** Bumped by every perform change; a lookup that overlaps one answers its caller but is not kept. */
-    private final AtomicLong presenceChanges = new AtomicLong();
+    private final AtomicLong atomicLong = new AtomicLong();
 
     private record Cached(Instant at, Set<UserId> asked, Map<UserId, FriendPresence.Presence> values) {}
 
@@ -54,9 +54,9 @@ public class SocialService implements FriendVisits {
         requireActive(me);
         UserId other = visibleTarget(me, id, handle);
         if (me.equals(other)) throw ExceptionCreator.create(SELF);
-        Set<UserId> friends = repo.friends(me);
+        Set<UserId> friends = socialRepository.friends(me);
         if (friends.contains(other)) throw ExceptionCreator.create(ALREADY_FRIENDS);
-        List<FriendRequest> requests = repo.requests(me);
+        List<FriendRequest> requests = socialRepository.requests(me);
         boolean repeated = requests.stream()
                 .anyMatch(r -> r.requester().equals(me) && r.addressee().equals(other));
         boolean mutual = requests.stream()
@@ -64,9 +64,9 @@ public class SocialService implements FriendVisits {
         var result = FriendRules.request(
                 repeated,
                 mutual,
-                repo.accepts(other),
+                socialRepository.accepts(other),
                 friends.size(),
-                repo.friends(other).size(),
+                socialRepository.friends(other).size(),
                 (int) requests.stream().filter(r -> r.requester().equals(me)).count());
         if (repeated) return new Sent(result, false);
         if (mutual) {
@@ -74,20 +74,21 @@ public class SocialService implements FriendVisits {
             return new Sent(result, true);
         }
         Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-        windows.values()
+        windowsMap
+                .values()
                 .forEach(times -> times.removeIf(at -> !at.plusSeconds(3600).isAfter(now)));
-        windows.entrySet().removeIf(e -> e.getValue().isEmpty());
-        Deque<Instant> times = windows.computeIfAbsent(me, key -> new ArrayDeque<>());
+        windowsMap.entrySet().removeIf(e -> e.getValue().isEmpty());
+        Deque<Instant> times = windowsMap.computeIfAbsent(me, key -> new ArrayDeque<>());
         if (times.size() >= 30) throw ExceptionCreator.create(RATE_LIMIT);
         times.addLast(now);
-        repo.request(new FriendRequest(me, other, FriendRequest.Status.PENDING, now));
-        events.publishEvent(new FriendRequestSent(me, other, now));
+        socialRepository.request(new FriendRequest(me, other, FriendRequest.Status.PENDING, now));
+        applicationEventPublisher.publishEvent(new FriendRequestSent(me, other, now));
         notifyAfter(Set.of(me, other), FriendNotifier.Kind.REQUESTED);
         return new Sent(result, true);
     }
 
     private void requireActive(UserId me) {
-        if (members.find(me).isEmpty()) throw ExceptionCreator.create(USER_NOT_FOUND);
+        if (socialMembers.find(me).isEmpty()) throw ExceptionCreator.create(USER_NOT_FOUND);
     }
 
     // The nil UUID cannot be an account ID (identity uses UUID v7). Unknown targets still take the same block query.
@@ -96,12 +97,12 @@ public class SocialService implements FriendVisits {
     private UserId visibleTarget(UserId me, @Nullable UserId id, @Nullable String handle) {
         Optional<UserId> resolved;
         try {
-            resolved = members.resolve(id, handle);
+            resolved = socialMembers.resolve(id, handle);
         } catch (SocialMembers.InvalidHandle e) {
             throw ExceptionCreator.create(INVALID_HANDLE);
         }
         UserId target = resolved.orElse(MISSING_TARGET);
-        boolean blocked = blocks.existsEitherWay(me, target);
+        boolean blocked = blockDao.existsEitherWay(me, target);
         if (resolved.isEmpty() || blocked) throw ExceptionCreator.create(USER_NOT_FOUND);
         return target;
     }
@@ -112,7 +113,7 @@ public class SocialService implements FriendVisits {
 
     private FriendRequest requestFrom(UserId me, UserId from, boolean received) {
         requireVisible(me, from);
-        return repo.requests(me).stream()
+        return socialRepository.requests(me).stream()
                 .filter(r -> received
                         ? r.requester().equals(from)
                                 && r.addressee().equals(me)
@@ -127,24 +128,24 @@ public class SocialService implements FriendVisits {
     public void accept(UserId me, UserId from) {
         requireActive(me);
         requestFrom(me, from, true);
-        if (repo.friends(me).size() >= 200 || repo.friends(from).size() >= 200)
-            throw ExceptionCreator.create(FRIEND_LIMIT);
+        if (socialRepository.friends(me).size() >= 200
+                || socialRepository.friends(from).size() >= 200) throw ExceptionCreator.create(FRIEND_LIMIT);
         friend(me, from);
     }
 
     private void friend(UserId a, UserId b) {
         Instant at = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-        var ending = repo.requests(a).stream()
+        var ending = socialRepository.requests(a).stream()
                 .filter(r -> (r.requester().equals(a) && r.addressee().equals(b))
                         || (r.requester().equals(b) && r.addressee().equals(a)))
                 .toList();
-        repo.befriend(a, b, at);
+        socialRepository.befriend(a, b, at);
         ending.forEach(r -> {
             close(r, FriendRequestClosed.Outcome.ACCEPTED);
-            events.publishEvent(new FriendRequestAccepted(r.requester(), r.addressee(), at));
+            applicationEventPublisher.publishEvent(new FriendRequestAccepted(r.requester(), r.addressee(), at));
         });
-        repo.removeRequest(a, b);
-        repo.removeRequest(b, a);
+        socialRepository.removeRequest(a, b);
+        socialRepository.removeRequest(b, a);
         notifyAfter(Set.of(a, b), FriendNotifier.Kind.ACCEPTED);
     }
 
@@ -153,7 +154,7 @@ public class SocialService implements FriendVisits {
     public void decline(UserId me, UserId from) {
         requireActive(me);
         var request = requestFrom(me, from, true);
-        repo.request(request.decline());
+        socialRepository.request(request.decline());
         close(request, FriendRequestClosed.Outcome.DECLINED);
         notifyAfter(Set.of(me), FriendNotifier.Kind.DECLINED);
     }
@@ -163,7 +164,7 @@ public class SocialService implements FriendVisits {
     public void cancel(UserId me, UserId to) {
         requireActive(me);
         close(requestFrom(me, to, false), FriendRequestClosed.Outcome.CANCELLED);
-        repo.removeRequest(me, to);
+        socialRepository.removeRequest(me, to);
         notifyAfter(Set.of(me, to), FriendNotifier.Kind.CANCELLED);
     }
 
@@ -172,68 +173,71 @@ public class SocialService implements FriendVisits {
     public void unfriend(UserId me, UserId other) {
         requireActive(me);
         requireVisible(me, other);
-        if (!repo.unfriend(me, other)) throw ExceptionCreator.create(RELATION_NOT_FOUND);
-        events.publishEvent(new FriendshipEnded(me, other));
+        if (!socialRepository.unfriend(me, other)) throw ExceptionCreator.create(RELATION_NOT_FOUND);
+        applicationEventPublisher.publishEvent(new FriendshipEnded(me, other));
         notifyAfter(Set.of(me, other), FriendNotifier.Kind.UNFRIENDED);
     }
     /** Joins the block transaction after the block lock: rollback also restores friendships and requests. */
     @Transactional(propagation = Propagation.MANDATORY)
     @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public void blocked(UserId a, UserId b) {
-        if (repo.unfriend(a, b)) events.publishEvent(new FriendshipEnded(a, b));
-        repo.requests(a).stream()
+        if (socialRepository.unfriend(a, b)) applicationEventPublisher.publishEvent(new FriendshipEnded(a, b));
+        socialRepository.requests(a).stream()
                 .filter(r -> r.requester().equals(b) || r.addressee().equals(b))
                 .forEach(r -> close(r, FriendRequestClosed.Outcome.CANCELLED));
-        repo.removeRequest(a, b);
-        repo.removeRequest(b, a);
+        socialRepository.removeRequest(a, b);
+        socialRepository.removeRequest(b, a);
         notifyAfter(Set.of(a, b), FriendNotifier.Kind.BLOCKED);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public void forget(UserId me) {
-        Set<UserId> affected = new HashSet<>(repo.friends(me));
-        repo.requests(me).forEach(r -> affected.add(r.requester().equals(me) ? r.addressee() : r.requester()));
-        repo.requests(me).forEach(r -> close(r, FriendRequestClosed.Outcome.CANCELLED));
-        repo.forget(me);
-        locations.remove(me);
-        windows.remove(me);
+        Set<UserId> affected = new HashSet<>(socialRepository.friends(me));
+        socialRepository
+                .requests(me)
+                .forEach(r -> affected.add(r.requester().equals(me) ? r.addressee() : r.requester()));
+        socialRepository.requests(me).forEach(r -> close(r, FriendRequestClosed.Outcome.CANCELLED));
+        socialRepository.forget(me);
+        locationsMap.remove(me);
+        windowsMap.remove(me);
         if (!affected.isEmpty()) notifyAfter(Set.copyOf(affected), FriendNotifier.Kind.DELETED);
     }
 
     @Transactional(readOnly = true)
     public boolean settings(UserId me) {
-        return reads.accepts(me);
+        return socialDao.accepts(me);
     }
 
     @Transactional
     @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public void settings(UserId me, boolean accepts) {
         requireActive(me);
-        repo.settings(me, accepts);
+        socialRepository.settings(me, accepts);
         notifyAfter(Set.of(me), FriendNotifier.Kind.SETTINGS);
     }
 
     @Transactional(readOnly = true)
     public SocialView list(UserId me) {
-        Set<UserId> ids = reads.friends(me);
+        Set<UserId> ids = socialDao.friends(me);
         // Privacy: even if a legacy row survives, never query presence for a blocked/nonexistent friend.
         Set<UserId> visible = new LinkedHashSet<>();
         ids.forEach(id -> {
-            if (members.find(id).isPresent() && !blocks.existsEitherWay(me, id)) visible.add(id);
+            if (socialMembers.find(id).isPresent() && !blockDao.existsEitherWay(me, id)) visible.add(id);
         });
         Instant now = clock.instant();
-        locations.entrySet().removeIf(e -> !e.getValue().at().plusSeconds(5).isAfter(now));
-        Cached cached = locations.get(me);
+        locationsMap.entrySet().removeIf(e -> !e.getValue().at().plusSeconds(5).isAfter(now));
+        Cached cached = locationsMap.get(me);
         if (cached == null || !cached.at().plusSeconds(5).isAfter(now)) cached = lookUp(me, visible, now);
         List<SocialView.Friend> friends = new ArrayList<>();
         for (UserId id : visible) {
-            var user = members.find(id);
+            var user = socialMembers.find(id);
             if (user.isEmpty()) continue;
             var p = cached.values().getOrDefault(id, FriendPresence.Presence.offline());
             SocialView.Room room = null;
             if (p.status() != FriendPresence.Status.OFFLINE && p.roomStudioId() != null)
-                room = studios.find(p.roomStudioId())
+                room = friendStudios
+                        .find(p.roomStudioId())
                         .map(s -> new SocialView.Room(s.id(), s.name(), s.locked()))
                         .orElse(null);
             boolean offline = p.status() == FriendPresence.Status.OFFLINE;
@@ -241,20 +245,20 @@ public class SocialService implements FriendVisits {
                     user.get(),
                     new SocialView.Location(
                             p.status(), offline ? null : p.floor(), room, offline ? null : p.performing()),
-                    studios.allocated(id).orElse(null)));
+                    friendStudios.allocated(id).orElse(null)));
         }
         List<SocialView.Request> received = new ArrayList<>(), sent = new ArrayList<>();
-        for (var r : reads.requests(me)) {
+        for (var r : socialDao.requests(me)) {
             boolean outgoing = r.requester().equals(me);
             UserId other = outgoing ? r.addressee() : r.requester();
-            if (blocks.existsEitherWay(me, other)) continue;
-            members.find(other).ifPresent(user -> {
+            if (blockDao.existsEitherWay(me, other)) continue;
+            socialMembers.find(other).ifPresent(user -> {
                 var row = new SocialView.Request(user, r.createdAt());
                 if (outgoing) sent.add(row);
                 else if (r.status() == FriendRequest.Status.PENDING) received.add(row);
             });
         }
-        return new SocialView(List.copyOf(friends), List.copyOf(received), List.copyOf(sent), reads.accepts(me));
+        return new SocialView(List.copyOf(friends), List.copyOf(received), List.copyOf(sent), socialDao.accepts(me));
     }
 
     /**
@@ -264,18 +268,18 @@ public class SocialService implements FriendVisits {
      */
     private Cached lookUp(UserId me, Set<UserId> visible, Instant now) {
         Set<UserId> asked = Set.copyOf(visible);
-        long changes = presenceChanges.get();
+        long changes = atomicLong.get();
         Map<UserId, FriendPresence.Presence> found;
         try {
-            found = Map.copyOf(presence.locate(asked));
+            found = Map.copyOf(friendPresence.locate(asked));
         } catch (RuntimeException e) {
             found = Map.of();
         }
         Cached fresh = new Cached(now, asked, found);
         // The actor may have answered before a perform change it had not yet applied: use it once, never keep it.
-        if (presenceChanges.get() != changes) return fresh;
-        locations.put(me, fresh);
-        if (presenceChanges.get() != changes) locations.remove(me, fresh);
+        if (atomicLong.get() != changes) return fresh;
+        locationsMap.put(me, fresh);
+        if (atomicLong.get() != changes) locationsMap.remove(me, fresh);
         return fresh;
     }
 
@@ -285,8 +289,8 @@ public class SocialService implements FriendVisits {
      * up to 5 s later. In-memory only; called on the perform-stage-events thread, never under a lock it could wait on.
      */
     public void performStarted(UserId performer) {
-        presenceChanges.incrementAndGet();
-        locations.entrySet().removeIf(e -> e.getValue().asked().contains(performer));
+        atomicLong.incrementAndGet();
+        locationsMap.entrySet().removeIf(e -> e.getValue().asked().contains(performer));
     }
 
     /**
@@ -295,8 +299,8 @@ public class SocialService implements FriendVisits {
      * someone performing in that room.
      */
     public void performEnded(String studioId) {
-        presenceChanges.incrementAndGet();
-        locations
+        atomicLong.incrementAndGet();
+        locationsMap
                 .entrySet()
                 .removeIf(e -> e.getValue().values().values().stream()
                         .anyMatch(p -> p.performing() != null && studioId.equals(p.roomStudioId())));
@@ -305,17 +309,19 @@ public class SocialService implements FriendVisits {
     @Override
     @Transactional(readOnly = true)
     public FriendVisits.Result studioToVisit(UserId me, UserId friendId) {
-        if (!reads.friends(me).contains(friendId)
-                || blocks.existsEitherWay(me, friendId)
-                || members.find(friendId).isEmpty()) return new FriendVisits.Refused(FriendVisits.Refusal.NOT_FRIEND);
-        return studios.allocated(friendId)
+        if (!socialDao.friends(me).contains(friendId)
+                || blockDao.existsEitherWay(me, friendId)
+                || socialMembers.find(friendId).isEmpty())
+            return new FriendVisits.Refused(FriendVisits.Refusal.NOT_FRIEND);
+        return friendStudios
+                .allocated(friendId)
                 .<FriendVisits.Result>map(s -> new FriendVisits.Studio(s.id()))
                 .orElse(new FriendVisits.Refused(FriendVisits.Refusal.NO_STUDIO));
     }
 
     private void close(FriendRequest request, FriendRequestClosed.Outcome outcome) {
         if (request.status() == FriendRequest.Status.PENDING)
-            events.publishEvent(
+            applicationEventPublisher.publishEvent(
                     new FriendRequestClosed(request.requester(), request.addressee(), request.createdAt(), outcome));
     }
 
@@ -324,7 +330,7 @@ public class SocialService implements FriendVisits {
             @Override
             public void afterCommit() {
                 try {
-                    notifier.changed(users, kind);
+                    friendNotifier.changed(users, kind);
                 } catch (RuntimeException e) {
                     LOG.log(System.Logger.Level.ERROR, "Friend notification failed after commit", e);
                 }

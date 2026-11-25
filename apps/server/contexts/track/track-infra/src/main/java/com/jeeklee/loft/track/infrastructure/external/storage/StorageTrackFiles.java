@@ -11,12 +11,12 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class StorageTrackFiles implements com.jeeklee.loft.track.application.port.TrackFiles {
-    private final ObjectStore objects;
+    private final ObjectStore objectStore;
 
     @Override
     public void put(String key, Path file, String contentType) {
         try {
-            objects.put(key, file, contentType);
+            objectStore.put(key, file, contentType);
         } catch (com.jeeklee.loft.shared.setting.storage.ObjectStoreException e) {
             throw new TrackFileException("Object storage unavailable", e);
         }
@@ -25,7 +25,7 @@ class StorageTrackFiles implements com.jeeklee.loft.track.application.port.Track
     @Override
     public byte[] read(String key) {
         try {
-            return objects.read(key);
+            return objectStore.read(key);
         } catch (com.jeeklee.loft.shared.setting.storage.ObjectStoreException e) {
             throw new TrackFileException("Object storage unavailable", e);
         }
@@ -34,7 +34,7 @@ class StorageTrackFiles implements com.jeeklee.loft.track.application.port.Track
     @Override
     public void delete(String key) {
         try {
-            objects.delete(key);
+            objectStore.delete(key);
         } catch (com.jeeklee.loft.shared.setting.storage.ObjectStoreException e) {
             throw new TrackFileException("Object storage unavailable", e);
         }
@@ -43,7 +43,7 @@ class StorageTrackFiles implements com.jeeklee.loft.track.application.port.Track
     @Override
     public TrackReadUrl readUrl(String key, Duration ttl) {
         try {
-            var url = objects.readUrl(key, ttl);
+            var url = objectStore.readUrl(key, ttl);
             return new TrackReadUrl(url.uri(), url.expiresAt());
         } catch (com.jeeklee.loft.shared.setting.storage.ObjectStoreException e) {
             throw new TrackFileException("Object storage unavailable", e);

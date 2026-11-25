@@ -20,15 +20,16 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class StudioAdminQueries {
 
-    private final StudioQueries queries;
-    private final StudioMembers members;
-    private final com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository announcements;
+    private final StudioQueries studioQueries;
+    private final StudioMembers studioMembers;
+    private final com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository
+            studioAnnouncementRepository;
     private final java.time.Clock clock;
 
     /** Pending applications, oldest first. */
     public List<PendingApplication> pendingApplications() {
-        List<StudioApplication> pending = queries.pendingApplications();
-        Map<MemberId, MemberName> names = members.namesOf(
+        List<StudioApplication> pending = studioQueries.pendingApplications();
+        Map<MemberId, MemberName> names = studioMembers.namesOf(
                 pending.stream().map(StudioApplication::applicant).toList());
         return pending.stream()
                 .map(application -> new PendingApplication(application, names.get(application.applicant())))
@@ -38,16 +39,16 @@ public class StudioAdminQueries {
     /** Every active studio, the public ones included, by floor then slot. */
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public List<ActiveStudio> studios() {
-        List<StudioView> studios = queries.directory();
+        List<StudioView> studios = studioQueries.directory();
         var now = clock.instant();
-        Map<MemberId, MemberName> names = members.namesOf(studios.stream()
+        Map<MemberId, MemberName> names = studioMembers.namesOf(studios.stream()
                 .map(StudioView::ownerId)
                 .filter(Objects::nonNull)
                 .toList());
         return studios.stream()
                 .map(studio -> {
                     MemberId owner = studio.ownerId();
-                    long count = announcements.findByStudio(studio.studioId()).stream()
+                    long count = studioAnnouncementRepository.findByStudio(studio.studioId()).stream()
                             .filter(a -> a.state(now)
                                     != com.jeeklee.loft.studio.domain.model.announcement.StudioAnnouncement.State.ENDED)
                             .count();

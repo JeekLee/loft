@@ -38,26 +38,26 @@ public class OciObjectStore implements ObjectStore {
     static final String PAR_NAME_PREFIX = "loft-media-";
     static final Duration REUSE_MIN_LEFT = Duration.ofMinutes(15);
 
-    private final OciStorageClient client;
-    private final URI endpoint;
+    private final OciStorageClient ociStorageClient;
+    private final URI URI;
     private final Clock clock;
-    private final Map<String, Cached> cache = new ConcurrentHashMap<>();
+    private final Map<String, Cached> map = new ConcurrentHashMap<>();
 
     private record Cached(String parId, ReadUrl url) {}
 
     public URI endpoint() {
-        return endpoint;
+        return URI;
     }
 
     int cachedUrls() {
-        return cache.size();
+        return map.size();
     }
 
     @Override
     public void put(String key, Path file, String contentType) {
         requireUploadKey(key);
         try {
-            client.putObject(key, file, contentType);
+            ociStorageClient.putObject(key, file, contentType);
         } catch (RuntimeException e) {
             throw new ObjectStoreException("Could not store " + key, e);
         }
@@ -67,7 +67,7 @@ public class OciObjectStore implements ObjectStore {
     public byte[] read(String key) {
         requireUploadKey(key);
         try {
-            return client.readObject(key);
+            return ociStorageClient.readObject(key);
         } catch (RuntimeException e) {
             throw new ObjectStoreException("Could not read image", e);
         }
@@ -77,14 +77,14 @@ public class OciObjectStore implements ObjectStore {
     public void delete(String key) {
         requireUploadKey(key);
         try {
-            client.deleteObject(key);
+            ociStorageClient.deleteObject(key);
         } catch (RuntimeException e) {
             throw new ObjectStoreException("Could not delete " + key, e);
         }
-        Cached gone = cache.remove(key);
+        Cached gone = map.remove(key);
         if (gone != null) {
             try {
-                client.deletePar(gone.parId());
+                ociStorageClient.deletePar(gone.parId());
             } catch (RuntimeException e) {
                 // The object is gone, so the PAR reads nothing; the daily cleanup removes it once it expires.
                 log.warn("Could not delete the read PAR of deleted object {}: {}", key, e.toString());
@@ -96,7 +96,7 @@ public class OciObjectStore implements ObjectStore {
     public ReadUrl readUrl(String key, Duration ttl) {
         requireUploadKey(key);
         Instant now = clock.instant();
-        Cached cached = cache.get(key);
+        Cached cached = map.get(key);
         if (cached != null && !cached.url().expiresAt().isBefore(now.plus(REUSE_MIN_LEFT))) {
             return cached.url();
         }
@@ -104,26 +104,26 @@ public class OciObjectStore implements ObjectStore {
         Instant expiresAt = now.plus(ttl);
         OciStorageClient.CreatedPar par;
         try {
-            par = client.createObjectReadPar(parName(now), key, expiresAt);
+            par = ociStorageClient.createObjectReadPar(parName(now), key, expiresAt);
         } catch (RuntimeException e) {
             throw new ObjectStoreException("Could not create a read URL for " + key, e);
         }
-        ReadUrl url = new ReadUrl(URI.create(endpoint + par.accessUri()), expiresAt);
-        cache.put(key, new Cached(par.id(), url));
+        ReadUrl url = new ReadUrl(URI.create(URI + par.accessUri()), expiresAt);
+        map.put(key, new Cached(par.id(), url));
         return url;
     }
 
     /** Deletes expired {@code loft-media-} PARs (and forgets expired cache entries); returns how many were deleted. */
     public int deleteExpiredPars() {
         Instant now = clock.instant();
-        cache.values().removeIf(c -> !c.url().expiresAt().isAfter(now));
+        map.values().removeIf(c -> !c.url().expiresAt().isAfter(now));
         int deleted = 0;
-        for (OciStorageClient.ParSummary par : client.listPars(PAR_NAME_PREFIX)) {
+        for (OciStorageClient.ParSummary par : ociStorageClient.listPars(PAR_NAME_PREFIX)) {
             if (!par.name().startsWith(PAR_NAME_PREFIX) || par.expiresAt().isAfter(now)) {
                 continue;
             }
             try {
-                client.deletePar(par.id());
+                ociStorageClient.deletePar(par.id());
                 deleted++;
             } catch (RuntimeException e) {
                 log.warn("Could not delete expired PAR {}: {}", par.name(), e.toString());

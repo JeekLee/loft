@@ -22,12 +22,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class StudioFloorRepositoryImpl implements StudioFloorRepository {
 
-    private final JpaStudioFloorRepository jpa;
+    private final JpaStudioFloorRepository jpaStudioFloorRepository;
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public List<FloorNumber> lockForAllocation() {
-        if (jpa.lockByNumber(FloorNumber.FIRST_ALLOCATABLE).isEmpty()) {
+        if (jpaStudioFloorRepository.lockByNumber(FloorNumber.FIRST_ALLOCATABLE).isEmpty()) {
             throw new IllegalStateException("studio_floor row 2 (the allocation lock) is missing");
         }
         return findAll();
@@ -35,7 +35,7 @@ class StudioFloorRepositoryImpl implements StudioFloorRepository {
 
     @Override
     public List<FloorNumber> findAll() {
-        return jpa.findAllByOrderByNumberAsc().stream()
+        return jpaStudioFloorRepository.findAllByOrderByNumberAsc().stream()
                 .map(floor -> new FloorNumber(floor.number()))
                 .toList();
     }
@@ -45,6 +45,6 @@ class StudioFloorRepositoryImpl implements StudioFloorRepository {
         if (!floor.allocatable()) {
             throw new IllegalArgumentException("Floor " + floor + " is not an allocation floor");
         }
-        jpa.saveAndFlush(new StudioFloorJpaEntity(floor.value(), now));
+        jpaStudioFloorRepository.saveAndFlush(new StudioFloorJpaEntity(floor.value(), now));
     }
 }

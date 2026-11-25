@@ -9,10 +9,10 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class MessageCleanup {
-    private final MessageRetention retention;
+    private final MessageRetention messageRetention;
 
     @Scheduled(cron = "0 30 4 * * *", zone = "Asia/Seoul")
     public void purge() {
-        retention.purge();
+        messageRetention.purge();
     }
 }

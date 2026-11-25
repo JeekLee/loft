@@ -11,17 +11,17 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class LibraryEnqueue {
-    private final LibraryService library;
-    private final TrackPlayback playback;
+    private final LibraryService libraryService;
+    private final TrackPlayback trackPlayback;
 
     public TrackPlayback.Queued enqueue(UUID owner, boolean admin, String studio, UUID id, boolean perform) {
-        LibraryEntry item = library.forEnqueue(owner, id);
+        LibraryEntry item = libraryService.forEnqueue(owner, id);
         try {
-            return playback.enqueue(owner, admin, studio, item, perform);
+            return trackPlayback.enqueue(owner, admin, studio, item, perform);
         } catch (AbstractException e) {
             if (item.source() == LibraryEntry.Source.SOUNDCLOUD
                     && e.errorCode().getCode().equals("PLY-014"))
-                library.markUnplayable(owner, id, item.refreshRevision());
+                libraryService.markUnplayable(owner, id, item.refreshRevision());
             throw e;
         }
     }

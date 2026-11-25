@@ -16,20 +16,21 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 class NotificationRepositoryImpl implements NotificationRepository {
-    private final JpaNotificationRepository jpa;
-    private final EntityManager em;
-    private final NotificationEntityMapper mapper;
+    private final JpaNotificationRepository jpaNotificationRepository;
+    private final EntityManager entityManager;
+    private final NotificationEntityMapper notificationEntityMapper;
 
     @Override
     public boolean insertIfAbsent(Notification n) {
-        return em.createNativeQuery(
+        return entityManager
+                        .createNativeQuery(
                                 "insert into loft.notification(id,recipient_id,kind,actor_id,payload,dedupe_key,created_at,read_at) values (:id,:recipient,:kind,:actor,cast(:payload as jsonb),:dedupe,:created,:read) on conflict (dedupe_key) do nothing")
                         .setParameter("id", n.id().value())
                         .setParameter("recipient", n.recipient().value())
                         .setParameter("kind", n.kind().name())
                         .setParameter(
                                 "actor", n.actor() == null ? null : n.actor().value())
-                        .setParameter("payload", mapper.payload(n.payload()))
+                        .setParameter("payload", notificationEntityMapper.payload(n.payload()))
                         .setParameter("dedupe", n.dedupeKey())
                         .setParameter("created", n.createdAt())
                         .setParameter("read", n.readAt())
@@ -39,7 +40,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     @Override
     public Optional<String> closeFriendRequest(UUID recipient, String dedupeKey, FriendRequestState state) {
-        List<?> rows = em.createNativeQuery(
+        List<?> rows = entityManager
+                .createNativeQuery(
                         "update loft.notification set payload=jsonb_build_object('state',:state) where recipient_id=:recipient and dedupe_key=:dedupe and kind='FRIEND_REQUEST_RECEIVED' and payload->>'state'='PENDING' returning id")
                 .setParameter("state", state.name())
                 .setParameter("recipient", recipient)
@@ -50,27 +52,29 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     @Override
     public List<String> markRead(UUID recipient, Collection<String> ids, Instant now) {
-        em.flush();
+        entityManager.flush();
         @SuppressWarnings("unchecked")
-        List<String> changed = em.createNativeQuery(
+        List<String> changed = entityManager
+                .createNativeQuery(
                         "update loft.notification set read_at=:now where recipient_id=:recipient and id in (:ids) and read_at is null returning id",
                         String.class)
                 .setParameter("now", now)
                 .setParameter("recipient", recipient)
                 .setParameter("ids", ids)
                 .getResultList();
-        em.clear();
+        entityManager.clear();
         return List.copyOf(changed);
     }
 
     @Override
     public void deleteInbox(UUID recipient) {
-        jpa.deleteInbox(recipient);
+        jpaNotificationRepository.deleteInbox(recipient);
     }
 
     @Override
     public int purgeBefore(Instant cutoff, int limit) {
-        return em.createNativeQuery(
+        return entityManager
+                .createNativeQuery(
                         "delete from loft.notification where id in (select id from loft.notification where created_at<=:cutoff order by created_at,id limit :limit for update skip locked)")
                 .setParameter("cutoff", cutoff)
                 .setParameter("limit", limit)
@@ -84,24 +88,26 @@ class NotificationRepositoryImpl implements NotificationRepository {
     @Override
     public Optional<Notification> latestPerform(UUID recipient, UUID actor) {
         @SuppressWarnings("unchecked")
-        List<NotificationJpaEntity> rows = em.createNativeQuery(
+        List<NotificationJpaEntity> rows = entityManager
+                .createNativeQuery(
                         "select * from loft.notification where recipient_id=:recipient and actor_id=:actor and kind='FRIEND_PERFORM_STARTED' order by created_at desc,id desc limit 1",
                         NotificationJpaEntity.class)
                 .setParameter("recipient", recipient)
                 .setParameter("actor", actor)
                 .getResultList();
-        return rows.stream().findFirst().map(mapper::domain);
+        return rows.stream().findFirst().map(notificationEntityMapper::domain);
     }
 
     @Override
     public boolean repointPerform(String id, NotificationPayload.Perform payload) {
-        em.flush();
-        int changed = em.createNativeQuery(
+        entityManager.flush();
+        int changed = entityManager
+                .createNativeQuery(
                         "update loft.notification set payload=cast(:payload as jsonb) where id=:id and kind='FRIEND_PERFORM_STARTED'")
-                .setParameter("payload", mapper.payload(payload))
+                .setParameter("payload", notificationEntityMapper.payload(payload))
                 .setParameter("id", id)
                 .executeUpdate();
-        em.clear();
+        entityManager.clear();
         return changed == 1;
     }
 
@@ -123,13 +129,14 @@ class NotificationRepositoryImpl implements NotificationRepository {
     }
 
     private List<PerformChange> end(String filter, java.util.function.Consumer<jakarta.persistence.Query> params) {
-        em.flush();
-        var query = em.createNativeQuery("update loft.notification set payload=jsonb_set(payload,'{live}','false')"
-                + " where " + LIVE_PERFORM + filter + " returning recipient_id,id");
+        entityManager.flush();
+        var query = entityManager.createNativeQuery(
+                "update loft.notification set payload=jsonb_set(payload,'{live}','false')" + " where " + LIVE_PERFORM
+                        + filter + " returning recipient_id,id");
         params.accept(query);
         @SuppressWarnings("unchecked")
         List<Object[]> rows = query.getResultList();
-        em.clear();
+        entityManager.clear();
         return rows.stream()
                 .map(r -> new PerformChange((UUID) r[0], (String) r[1]))
                 .toList();
@@ -142,16 +149,17 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     @Override
     public Optional<Notification> lockUnreadMessage(UUID recipient, UUID actor) {
-        em.flush();
+        entityManager.flush();
         @SuppressWarnings("unchecked")
-        List<NotificationJpaEntity> rows = em.createNativeQuery(
+        List<NotificationJpaEntity> rows = entityManager
+                .createNativeQuery(
                         "select * from loft.notification where " + UNREAD_MESSAGE + " for update",
                         NotificationJpaEntity.class)
                 .setParameter("recipient", recipient)
                 .setParameter("actor", actor)
                 .getResultList();
-        var found = rows.stream().findFirst().map(mapper::domain);
-        em.clear();
+        var found = rows.stream().findFirst().map(notificationEntityMapper::domain);
+        entityManager.clear();
         return found;
     }
 
@@ -159,12 +167,13 @@ class NotificationRepositoryImpl implements NotificationRepository {
     public boolean insertUnreadMessage(Notification n) {
         // A concurrent insert of the same (recipient, actor) makes this wait for that transaction; if it commits, this
         // inserts nothing and the caller locks and collapses into that row instead.
-        return em.createNativeQuery(
+        return entityManager
+                        .createNativeQuery(
                                 "insert into loft.notification(id,recipient_id,kind,actor_id,payload,dedupe_key,created_at,read_at) values (:id,:recipient,'MESSAGE_RECEIVED',:actor,cast(:payload as jsonb),:dedupe,:created,null) on conflict (recipient_id,actor_id) where kind='MESSAGE_RECEIVED' and read_at is null do nothing")
                         .setParameter("id", n.id().value())
                         .setParameter("recipient", n.recipient().value())
                         .setParameter("actor", Objects.requireNonNull(n.actor()).value())
-                        .setParameter("payload", mapper.payload(n.payload()))
+                        .setParameter("payload", notificationEntityMapper.payload(n.payload()))
                         .setParameter("dedupe", n.dedupeKey())
                         .setParameter("created", n.createdAt())
                         .executeUpdate()
@@ -173,9 +182,10 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     @Override
     public void updateMessage(Notification n) {
-        int changed = em.createNativeQuery(
+        int changed = entityManager
+                .createNativeQuery(
                         "update loft.notification set payload=cast(:payload as jsonb),created_at=:created where id=:id and kind='MESSAGE_RECEIVED' and read_at is null")
-                .setParameter("payload", mapper.payload(n.payload()))
+                .setParameter("payload", notificationEntityMapper.payload(n.payload()))
                 .setParameter("created", n.createdAt())
                 .setParameter("id", n.id().value())
                 .executeUpdate();
@@ -184,25 +194,27 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     @Override
     public List<String> markUnreadMessagesRead(UUID recipient, UUID actor, Instant now) {
-        em.flush();
+        entityManager.flush();
         @SuppressWarnings("unchecked")
-        List<String> changed = em.createNativeQuery(
+        List<String> changed = entityManager
+                .createNativeQuery(
                         "update loft.notification set read_at=:now where " + UNREAD_MESSAGE + " returning id",
                         String.class)
                 .setParameter("now", now)
                 .setParameter("recipient", recipient)
                 .setParameter("actor", actor)
                 .getResultList();
-        em.clear();
+        entityManager.clear();
         return List.copyOf(changed);
     }
 
     @Override
     public List<MessageChange> redactMessagePreviews(
             Collection<String> messageIds, Collection<UUID> recipients, String preview) {
-        em.flush();
+        entityManager.flush();
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery(
+        List<Object[]> rows = entityManager
+                .createNativeQuery(
                         "update loft.notification set payload=jsonb_set(payload,'{preview}',to_jsonb(cast(:preview as text))) "
                                 + "where recipient_id in (:recipients) and kind='MESSAGE_RECEIVED' and payload->>'lastMessageId' in (:messages) "
                                 + "and payload->>'preview'<>:preview returning recipient_id,id")
@@ -210,7 +222,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
                 .setParameter("recipients", recipients)
                 .setParameter("messages", messageIds)
                 .getResultList();
-        em.clear();
+        entityManager.clear();
         return rows.stream()
                 .map(r -> new MessageChange((UUID) r[0], (String) r[1]))
                 .toList();
@@ -218,13 +230,14 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     @Override
     public List<MessageChange> forgetMessagePreviews(UUID actor) {
-        em.flush();
+        entityManager.flush();
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery(
+        List<Object[]> rows = entityManager
+                .createNativeQuery(
                         "update loft.notification set payload=jsonb_set(payload,'{preview}','\"\"') where actor_id=:actor and kind='MESSAGE_RECEIVED' and payload->>'preview'<>'' returning recipient_id,id")
                 .setParameter("actor", actor)
                 .getResultList();
-        em.clear();
+        entityManager.clear();
         return rows.stream()
                 .map(r -> new MessageChange((UUID) r[0], (String) r[1]))
                 .toList();

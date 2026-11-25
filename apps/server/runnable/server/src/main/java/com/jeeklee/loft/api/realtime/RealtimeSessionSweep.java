@@ -25,19 +25,19 @@ import org.springframework.web.socket.WebSocketSession;
 @RequiredArgsConstructor
 public class RealtimeSessionSweep implements SmartLifecycle {
 
-    private final RealtimeConnections connections;
-    private final RealtimeLoginCheck loginCheck;
-    private final RealtimeProperties properties;
+    private final RealtimeConnections realtimeConnections;
+    private final RealtimeLoginCheck realtimeLoginCheck;
+    private final RealtimeProperties realtimeProperties;
     private @Nullable ScheduledExecutorService scheduler;
 
     /** Checks every open socket once and closes those whose login is gone. Returns how many it closed. */
     public int sweep() {
         int closed = 0;
-        for (WebSocketSession socket : connections.open()) {
+        for (WebSocketSession socket : realtimeConnections.open()) {
             try {
-                if (!loginCheck.isStillValid(socket)) {
+                if (!realtimeLoginCheck.isStillValid(socket)) {
                     log.info("Closing realtime session {}: its login expired or is gone", socket.getId());
-                    connections.close(socket);
+                    realtimeConnections.close(socket);
                     closed++;
                 }
             } catch (RuntimeException e) {
@@ -57,7 +57,7 @@ public class RealtimeSessionSweep implements SmartLifecycle {
             thread.setDaemon(true);
             return thread;
         });
-        long millis = properties.sessionCheckInterval().toMillis();
+        long millis = realtimeProperties.sessionCheckInterval().toMillis();
         // Never completes normally; sweepQuietly keeps a throw from cancelling it. stop() shuts the executor down.
         ScheduledFuture<?> unused =
                 started.scheduleWithFixedDelay(this::sweepQuietly, millis, millis, TimeUnit.MILLISECONDS);

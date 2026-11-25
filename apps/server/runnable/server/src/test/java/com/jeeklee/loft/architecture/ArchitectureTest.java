@@ -36,6 +36,11 @@ class ArchitectureTest {
     private static final Path CONTEXT_MAP = locateContextMap();
 
     @Test
+    void injectedFieldsNameTheirTypes() {
+        ArchitectureRules.INJECTED_FIELDS_NAME_THEIR_TYPES.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
     void recordsDeclareNullabilityAndDoNotStoreOptional() {
         ArchitectureRules.RECORD_NULLABILITY_IS_EXPLICIT.check(PRODUCTION_CLASSES);
         ArchitectureRules.NO_OPTIONAL_FIELDS.check(PRODUCTION_CLASSES);

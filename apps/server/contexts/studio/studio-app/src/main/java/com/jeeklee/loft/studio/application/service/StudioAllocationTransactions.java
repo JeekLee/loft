@@ -15,14 +15,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class StudioAllocationTransactions {
-    private final StudioRepository studios;
-    private final ApplicationEventPublisher events;
+    private final StudioRepository studioRepository;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Transactional
     public void lock(MemberId owner, String hash) {
-        Studio current = studios.findActiveByOwner(owner)
+        Studio current = studioRepository
+                .findActiveByOwner(owner)
                 .orElseThrow(() -> ExceptionCreator.create(StudioErrorCode.NOT_STUDIO_OWNER));
-        Studio locked = studios.save(current.lock(hash));
-        events.publishEvent(new StudioLockChanged(locked.id(), true, locked.lockVersion()));
+        Studio locked = studioRepository.save(current.lock(hash));
+        applicationEventPublisher.publishEvent(new StudioLockChanged(locked.id(), true, locked.lockVersion()));
     }
 }

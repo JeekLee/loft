@@ -15,17 +15,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class StudioRegularsController implements StudioRegularsApi {
-    private final StudioRegularsService service;
+    private final StudioRegularsService studioRegularsService;
 
     @Override
     public StudioRegularsResponse getRegulars(Principal principal) {
-        return StudioRegularsResponse.of(service.mine(StudioIds.member(principal)));
+        return StudioRegularsResponse.of(studioRegularsService.mine(StudioIds.member(principal)));
     }
 
     @Override
     public StudioRegularsResponse addRegular(Principal principal, StudioRegularRequest request) {
         return StudioRegularsResponse.of(
-                service.add(StudioIds.member(principal), request.nickname(), request.userId()));
+                studioRegularsService.add(StudioIds.member(principal), request.nickname(), request.userId()));
     }
 
     @Override
@@ -36,7 +36,7 @@ public class StudioRegularsController implements StudioRegularsApi {
         } catch (IllegalArgumentException e) {
             throw ExceptionCreator.create(StudioErrorCode.INVALID_REGULAR);
         }
-        service.remove(StudioIds.member(principal), member);
+        studioRegularsService.remove(StudioIds.member(principal), member);
         return ResponseEntity.noContent().build();
     }
 }

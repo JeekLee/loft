@@ -16,11 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class StudioEventInvitations {
-    private final ConversationRepository conversations;
-    private final MessageDao dao;
-    private final MessageChanges changes;
-    private final ApplicationEventPublisher events;
-    private final StudioEventInvitationTransactions transactions;
+    private final ConversationRepository conversationRepository;
+    private final MessageDao messageDao;
+    private final MessageChanges messageChanges;
+    private final ApplicationEventPublisher applicationEventPublisher;
+    private final StudioEventInvitationTransactions studioEventInvitationTransactions;
 
     /**
      * One short transaction per distinct recipient: never accumulate user locks across pairs, and release them
@@ -34,7 +34,7 @@ public class StudioEventInvitations {
         var body = MessageBody.stored(title);
         int delivered = 0;
         for (UUID recipientId : new LinkedHashSet<>(recipientIds)) {
-            boolean sent = transactions.deliver(owner, recipientId, gatheringId, body);
+            boolean sent = studioEventInvitationTransactions.deliver(owner, recipientId, gatheringId, body);
             if (sent) delivered++;
         }
         return delivered;
@@ -43,16 +43,17 @@ public class StudioEventInvitations {
     /** Joins the takedown transaction; keep the kind/id so a redacted invitation remains a neutral card. */
     @Transactional
     public void redact(String gatheringId) {
-        var redacted = conversations.redactInvitations(gatheringId);
+        var redacted = conversationRepository.redactInvitations(gatheringId);
         if (redacted.isEmpty()) return;
         var recipients = new LinkedHashSet<UUID>();
         for (var message : redacted) {
-            changes.redacted(message.conversationId(), message.id());
-            dao.conversation(message.conversationId())
+            messageChanges.redacted(message.conversationId(), message.id());
+            messageDao
+                    .conversation(message.conversationId())
                     .ifPresent(c -> recipients.add(
                             c.pair().counterpartOf(message.senderId()).value()));
         }
-        events.publishEvent(new MessagesRedacted(
+        applicationEventPublisher.publishEvent(new MessagesRedacted(
                 redacted.stream().map(m -> m.id().value()).toList(),
                 List.copyOf(recipients),
                 Message.INVITATION_PREVIEW));

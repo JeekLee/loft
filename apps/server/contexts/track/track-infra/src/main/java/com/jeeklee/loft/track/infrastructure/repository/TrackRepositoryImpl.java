@@ -24,20 +24,20 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 class TrackRepositoryImpl implements TrackRepository {
 
-    private final JpaTrackRepository jpa;
+    private final JpaTrackRepository jpaTrackRepository;
     private final EntityManager entityManager;
-    private final ObjectRemovalQueue removals;
-    private final JpaLibraryOwnerRepository owners;
-    private final TrackAccounts accounts;
+    private final ObjectRemovalQueue objectRemovalQueue;
+    private final JpaLibraryOwnerRepository jpaLibraryOwnerRepository;
+    private final TrackAccounts trackAccounts;
 
     @Override
     public long usedBytes(MemberId owner) {
-        return jpa.sumStoredBytes(owner.uuid());
+        return jpaTrackRepository.sumStoredBytes(owner.uuid());
     }
 
     @Override
     public void add(UploadTrack upload) {
-        accounts.requireExisting(upload.owner().uuid());
+        trackAccounts.requireExisting(upload.owner().uuid());
         entityManager.persist(TrackEntityMapper.toEntity(upload));
         entityManager.flush();
         lockLibraryOwner(upload.owner().uuid());
@@ -49,20 +49,21 @@ class TrackRepositoryImpl implements TrackRepository {
 
     @Override
     public Optional<UploadTrack> find(TrackId id) {
-        return jpa.findById(id.uuid()).map(TrackEntityMapper::toDomain);
+        return jpaTrackRepository.findById(id.uuid()).map(TrackEntityMapper::toDomain);
     }
 
     @Override
     public List<UploadTrack> byOwner(MemberId owner) {
-        return jpa.findByOwnerNewestFirst(owner.uuid()).stream()
+        return jpaTrackRepository.findByOwnerNewestFirst(owner.uuid()).stream()
                 .map(TrackEntityMapper::toDomain)
                 .toList();
     }
 
     @Override
     public void update(UploadTrack upload) {
-        accounts.requireExisting(upload.owner().uuid());
-        UploadTrackJpaEntity row = jpa.findById(upload.id().uuid())
+        trackAccounts.requireExisting(upload.owner().uuid());
+        UploadTrackJpaEntity row = jpaTrackRepository
+                .findById(upload.id().uuid())
                 .orElseThrow(() -> new IllegalStateException("upload " + upload.id() + " is not stored"));
         row.apply(TrackEntityMapper.toEntity(upload));
         entityManager.flush();
@@ -70,30 +71,30 @@ class TrackRepositoryImpl implements TrackRepository {
 
     @Override
     public void remove(TrackId id) {
-        jpa.findById(id.uuid()).ifPresent(row -> {
+        jpaTrackRepository.findById(id.uuid()).ifPresent(row -> {
             lockLibraryOwner(row.ownerId());
-            jpa.delete(row);
+            jpaTrackRepository.delete(row);
         });
         entityManager.flush();
     }
 
     /** Upload mutations share the collection lock, so its collection snapshot cannot straddle a commit. */
     private void lockLibraryOwner(UUID owner) {
-        owners.lockOwner(owner);
+        jpaLibraryOwnerRepository.lockOwner(owner);
     }
 
     @Override
     public void queueObjectRemoval(Collection<String> keys) {
-        removals.queue(keys);
+        objectRemovalQueue.queue(keys);
     }
 
     @Override
     public List<String> queuedObjectRemovals(int limit) {
-        return removals.queued(limit);
+        return objectRemovalQueue.queued(limit);
     }
 
     @Override
     public void dequeueObjectRemoval(String key) {
-        removals.dequeue(key);
+        objectRemovalQueue.dequeue(key);
     }
 }

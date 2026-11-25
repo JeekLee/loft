@@ -19,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class WorldVoiceDirectory implements VoiceDirectory {
 
-    private final ParticipantProfiles profiles;
+    private final ParticipantProfiles participantProfiles;
     private final String worldId;
 
     @Override
@@ -35,6 +35,6 @@ public class WorldVoiceDirectory implements VoiceDirectory {
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
-        return profiles.find(participant).map(Profile::displayName);
+        return participantProfiles.find(participant).map(Profile::displayName);
     }
 }

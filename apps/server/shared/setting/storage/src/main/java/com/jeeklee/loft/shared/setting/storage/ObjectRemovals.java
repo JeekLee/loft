@@ -11,15 +11,16 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class ObjectRemovals {
     private static final int REMOVAL_BATCH = 100;
-    private final ObjectRemovalQueue removals;
-    private final ObjectStore objects;
-    private final List<StoredObjectReferences> references;
-    private final StorageBeanDependencies.StorageTransactions transactions;
+    private final ObjectRemovalQueue objectRemovalQueue;
+    private final ObjectStore objectStore;
+    private final List<StoredObjectReferences> storedObjectReferencesList;
+    private final StorageBeanDependencies.StorageTransactions storageTransactions;
 
     public int removeQueuedObjects() {
         int removed = 0;
         while (true) {
-            List<String> keys = transactions.independent().execute(status -> removals.queued(REMOVAL_BATCH));
+            List<String> keys =
+                    storageTransactions.independent().execute(status -> objectRemovalQueue.queued(REMOVAL_BATCH));
             if (keys == null || keys.isEmpty()) {
                 return removed;
             }
@@ -38,7 +39,7 @@ public class ObjectRemovals {
         for (String key : keys) {
             if (!inUse(key)) {
                 try {
-                    objects.delete(key);
+                    objectStore.delete(key);
                     removed++;
                 } catch (ObjectStoreException e) {
                     failed++;
@@ -46,7 +47,7 @@ public class ObjectRemovals {
                 }
             }
             try {
-                transactions.independent().executeWithoutResult(status -> removals.dequeue(key));
+                storageTransactions.independent().executeWithoutResult(status -> objectRemovalQueue.dequeue(key));
             } catch (RuntimeException e) {
                 failed++; // still queued: the next run removes it again (deleting a missing key succeeds)
             }
@@ -55,7 +56,7 @@ public class ObjectRemovals {
     }
 
     private boolean inUse(String key) {
-        return references.stream().anyMatch(reference -> reference.inUse(key));
+        return storedObjectReferencesList.stream().anyMatch(reference -> reference.inUse(key));
     }
 
     public record Removal(int removed, int failed) {}

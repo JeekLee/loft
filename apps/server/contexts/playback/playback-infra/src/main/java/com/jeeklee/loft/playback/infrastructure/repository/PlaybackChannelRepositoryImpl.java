@@ -34,13 +34,13 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
 
-    private final JpaPlaybackChannelRepository channels;
-    private final JpaPlaybackItemRepository items;
+    private final JpaPlaybackChannelRepository jpaPlaybackChannelRepository;
+    private final JpaPlaybackItemRepository jpaPlaybackItemRepository;
     private final EntityManager entityManager;
 
     @Override
     public PlaybackChannel lock(ChannelId channel) {
-        channels.createIfAbsent(channel.value());
+        jpaPlaybackChannelRepository.createIfAbsent(channel.value());
         PlaybackChannelJpaEntity row =
                 entityManager.find(PlaybackChannelJpaEntity.class, channel.value(), LockModeType.PESSIMISTIC_WRITE);
         if (row == null) {
@@ -49,7 +49,7 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
             // bring back a closed studio's channel. (A later createIfAbsent of the other engine still can, TD-042.)
             throw ExceptionCreator.create(PlaybackErrorCode.CHANNEL_NOT_FOUND);
         }
-        List<QueueItem> stored = items.findChannel(channel.value()).stream()
+        List<QueueItem> stored = jpaPlaybackItemRepository.findChannel(channel.value()).stream()
                 .map(PlaybackItemEntityMapper::toDomain)
                 .toList();
         return new PlaybackChannel(
@@ -62,7 +62,7 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
         if (row == null) {
             return PlaybackChannel.empty(channel);
         }
-        List<QueueItem> stored = items.findChannel(channel.value()).stream()
+        List<QueueItem> stored = jpaPlaybackItemRepository.findChannel(channel.value()).stream()
                 .map(PlaybackItemEntityMapper::toDomain)
                 .toList();
         return new PlaybackChannel(
@@ -74,7 +74,7 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
         PlaybackChannelJpaEntity row =
                 entityManager.find(PlaybackChannelJpaEntity.class, channel.id().value());
         if (row == null) {
-            channels.createIfAbsent(channel.id().value());
+            jpaPlaybackChannelRepository.createIfAbsent(channel.id().value());
             row = Objects.requireNonNull(entityManager.find(
                     PlaybackChannelJpaEntity.class, channel.id().value()));
         }
@@ -82,7 +82,8 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
         row.changeQueuePolicy(channel.queuePolicy());
         row.changePlaylistCursor(channel.playlistCursor());
         Map<UUID, PlaybackItemJpaEntity> existing = new HashMap<>();
-        for (PlaybackItemJpaEntity item : items.findChannel(channel.id().value())) {
+        for (PlaybackItemJpaEntity item :
+                jpaPlaybackItemRepository.findChannel(channel.id().value())) {
             existing.put(item.id(), item);
         }
         for (QueueItem item : channel.items()) {
@@ -103,8 +104,8 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
         // One lock order for every writer (KI-055): the channel row before its items, as lock() and save() take them.
         // Deleting the items first deadlocked against a change of the same channel that already held the row.
         entityManager.find(PlaybackChannelJpaEntity.class, channel.value(), LockModeType.PESSIMISTIC_WRITE);
-        items.deleteChannel(channel.value());
-        channels.deleteChannel(channel.value());
+        jpaPlaybackItemRepository.deleteChannel(channel.value());
+        jpaPlaybackChannelRepository.deleteChannel(channel.value());
     }
 
     @Override
@@ -121,20 +122,20 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
 
     @Override
     public List<ChannelId> channelsWithUpload(UploadId uploadId) {
-        return items.findChannelsWith(ItemSource.UPLOAD, uploadId.value()).stream()
+        return jpaPlaybackItemRepository.findChannelsWith(ItemSource.UPLOAD, uploadId.value()).stream()
                 .map(ChannelId::new)
                 .toList();
     }
 
     @Override
     public List<UploadId> referencedUploads() {
-        return items.findSourceRefs(ItemSource.UPLOAD).stream()
+        return jpaPlaybackItemRepository.findSourceRefs(ItemSource.UPLOAD).stream()
                 .map(UploadId::new)
                 .toList();
     }
 
     @Override
     public Optional<QueueItem> findItem(ItemId item) {
-        return items.findById(item.uuid()).map(PlaybackItemEntityMapper::toDomain);
+        return jpaPlaybackItemRepository.findById(item.uuid()).map(PlaybackItemEntityMapper::toDomain);
     }
 }

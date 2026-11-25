@@ -10,9 +10,9 @@ import org.springframework.transaction.annotation.*;
 @Service
 @RequiredArgsConstructor
 public class NotificationAccountDeletion {
-    private final NotificationRepository repository;
-    private final NotificationPreferenceRepository preferences;
-    private final MessageNotifications messages;
+    private final NotificationRepository notificationRepository;
+    private final NotificationPreferenceRepository notificationPreferenceRepository;
+    private final MessageNotifications messageNotifications;
 
     /**
      * The deleted user's own inbox and preferences go. Items about them in other inboxes stay and render neutral
@@ -22,8 +22,8 @@ public class NotificationAccountDeletion {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void delete(UUID user) {
-        repository.deleteInbox(user);
-        preferences.delete(user);
-        messages.forgetPreviews(user);
+        notificationRepository.deleteInbox(user);
+        notificationPreferenceRepository.delete(user);
+        messageNotifications.forgetPreviews(user);
     }
 }

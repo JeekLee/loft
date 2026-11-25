@@ -22,10 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class StudioApplicationService {
 
-    private final StudioApplicationRepository applications;
-    private final StudioRepository studios;
-    private final StudioIdGenerator ids;
-    private final ApplicationEventPublisher events;
+    private final StudioApplicationRepository studioApplicationRepository;
+    private final StudioRepository studioRepository;
+    private final StudioIdGenerator studioIdGenerator;
+    private final ApplicationEventPublisher applicationEventPublisher;
     private final Clock clock;
 
     /**
@@ -38,14 +38,14 @@ public class StudioApplicationService {
     public ApplicationId submit(MemberId applicant, String rawName, String rawIntro) {
         StudioName name = StudioName.of(rawName);
         StudioIntro intro = StudioIntro.of(rawIntro);
-        if (studios.findActiveByOwner(applicant).isPresent()
-                || applications.findPendingByApplicant(applicant).isPresent()) {
+        if (studioRepository.findActiveByOwner(applicant).isPresent()
+                || studioApplicationRepository.findPendingByApplicant(applicant).isPresent()) {
             throw ExceptionCreator.create(StudioErrorCode.ALREADY_HAS_STUDIO_OR_APPLICATION);
         }
         // A concurrent second submit passes the check above; the partial unique index turns it into STU-008.
-        StudioApplication saved = applications.save(
-                StudioApplication.submit(ids.nextApplicationId(), applicant, name, intro, clock.instant()));
-        events.publishEvent(new StudioApplicationSubmitted(saved.id(), applicant, name));
+        StudioApplication saved = studioApplicationRepository.save(StudioApplication.submit(
+                studioIdGenerator.nextApplicationId(), applicant, name, intro, clock.instant()));
+        applicationEventPublisher.publishEvent(new StudioApplicationSubmitted(saved.id(), applicant, name));
         return saved.id();
     }
 
@@ -58,6 +58,6 @@ public class StudioApplicationService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int deletePendingOf(MemberId applicant) {
-        return applications.deletePendingByApplicant(applicant);
+        return studioApplicationRepository.deletePendingByApplicant(applicant);
     }
 }

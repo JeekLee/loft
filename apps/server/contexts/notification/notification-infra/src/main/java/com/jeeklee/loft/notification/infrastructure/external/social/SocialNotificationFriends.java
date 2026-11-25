@@ -13,15 +13,17 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class SocialNotificationFriends implements NotificationFriends {
-    private final FriendQueries friends;
+    private final FriendQueries friendQueries;
 
     @Override
     public Set<UUID> friendsOf(UUID user) {
-        return friends.friendsOf(new UserId(user)).stream().map(UserId::value).collect(Collectors.toSet());
+        return friendQueries.friendsOf(new UserId(user)).stream()
+                .map(UserId::value)
+                .collect(Collectors.toSet());
     }
 
     @Override
     public boolean blockedEitherWay(UUID a, UUID b) {
-        return friends.blockedEitherWay(new UserId(a), new UserId(b));
+        return friendQueries.blockedEitherWay(new UserId(a), new UserId(b));
     }
 }

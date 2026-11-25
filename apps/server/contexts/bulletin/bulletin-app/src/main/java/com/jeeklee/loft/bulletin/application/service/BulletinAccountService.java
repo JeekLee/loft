@@ -11,12 +11,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class BulletinAccountService {
-    private final NoticeRepository notices;
-    private final NoticeReaderService readers;
+    private final NoticeRepository noticeRepository;
+    private final NoticeReaderService noticeReaderService;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void deleteUser(AuthorId user) {
-        readers.deleteUser(user);
-        notices.anonymize(user);
+        noticeReaderService.deleteUser(user);
+        noticeRepository.anonymize(user);
     }
 }

@@ -19,10 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class StudioEventQueries {
-    private final StudioEventDao dao;
-    private final StudioQueries venues;
-    private final StudioEventFriends friends;
-    private final StudioEventService service;
+    private final StudioEventDao studioEventDao;
+    private final StudioQueries studioQueries;
+    private final StudioEventFriends studioEventFriends;
+    private final StudioEventService studioEventService;
 
     @org.springframework.beans.factory.annotation.Qualifier("studioEventClock")
     private final Clock clock;
@@ -40,7 +40,7 @@ public class StudioEventQueries {
 
     public Page publicList(UUID user, @Nullable String studio) {
         var now = clock.instant();
-        var visible = studio == null ? dao.visible(now) : dao.visibleForVenue(studio, now);
+        var visible = studio == null ? studioEventDao.visible(now) : studioEventDao.visibleForVenue(studio, now);
         var items = visible.stream()
                 .sorted(Comparator.comparingInt((StudioEvent g) -> g.state(now) == StudioEventState.LIVE ? 0 : 1)
                         .thenComparing(g -> g.schedule().startsAt())
@@ -50,25 +50,25 @@ public class StudioEventQueries {
     }
 
     public Page owner(UUID user, boolean past) {
-        String key = service.ownedVenue(user);
+        String key = studioEventService.ownedVenue(user);
         return managed(user, key, past, false, false);
     }
 
     public Page admin(UUID user, String key, boolean past) {
-        service.requireAdmin(user);
-        if (!service.publicVenueKeys().contains(key))
+        studioEventService.requireAdmin(user);
+        if (!studioEventService.publicVenueKeys().contains(key))
             throw ExceptionCreator.create(StudioEventErrorCode.VENUE_NOT_MANAGEABLE);
         return managed(user, key, past, true, false);
     }
 
     public Page moderation(UUID user, String key) {
-        service.requireAdmin(user);
+        studioEventService.requireAdmin(user);
         return managed(user, key, false, true, true);
     }
 
     private Page managed(UUID user, String key, boolean past, boolean admin, boolean all) {
         var now = clock.instant();
-        var retained = dao.venue(key).stream()
+        var retained = studioEventDao.venue(key).stream()
                 .filter(g -> active(g, now) || !g.finishedAt().isBefore(now.minus(Duration.ofDays(90))))
                 .toList();
         var selected = retained.stream()
@@ -86,7 +86,7 @@ public class StudioEventQueries {
                 !admin,
                 now,
                 pastCount,
-                admin ? null : friends.friendsOf(user).size());
+                admin ? null : studioEventFriends.friendsOf(user).size());
     }
 
     private boolean active(StudioEvent g, Instant now) {
@@ -122,13 +122,15 @@ public class StudioEventQueries {
 
     public StudioEvent get(String id) {
         var now = clock.instant();
-        return dao.find(id)
+        return studioEventDao
+                .find(id)
                 .filter(g -> active(g, now) || !g.finishedAt().isBefore(now.minus(Duration.ofDays(90))))
                 .orElseThrow(() -> ExceptionCreator.create(StudioEventErrorCode.NOT_FOUND));
     }
 
     public StudioEventItem item(UUID user, StudioEvent g, boolean privateView, boolean owner, Instant now) {
-        var s = venues.recorded(new com.jeeklee.loft.studio.domain.model.studio.StudioId(
+        var s = studioQueries
+                .recorded(new com.jeeklee.loft.studio.domain.model.studio.StudioId(
                         g.venue().key()))
                 .orElseThrow(() -> ExceptionCreator.create(StudioEventErrorCode.NOT_FOUND));
         var venue = new StudioEventItem.VenueItem(
@@ -142,7 +144,8 @@ public class StudioEventQueries {
                 g.id().value(),
                 venue,
                 g.ownerId() != null
-                        && friends.areFriends(user, UUID.fromString(g.ownerId().value())),
+                        && studioEventFriends.areFriends(
+                                user, UUID.fromString(g.ownerId().value())),
                 g.kind(),
                 g.title().value(),
                 g.description().value(),
@@ -166,12 +169,12 @@ public class StudioEventQueries {
             @Nullable Instant nextChangeAt) {}
 
     public Venues venues(UUID user) {
-        service.requireAdmin(user);
+        studioEventService.requireAdmin(user);
         var now = clock.instant();
         List<StudioEvent> all = new ArrayList<>();
-        var items = service.publicVenueKeys().stream()
+        var items = studioEventService.publicVenueKeys().stream()
                 .map(key -> {
-                    var gs = dao.venue(key);
+                    var gs = studioEventDao.venue(key);
                     all.addAll(gs);
                     return new VenueCount(
                             key,
@@ -193,9 +196,10 @@ public class StudioEventQueries {
     }
 
     public Map<String, Long> counts(UUID user) {
-        service.requireAdmin(user);
+        studioEventService.requireAdmin(user);
         Map<String, Long> counts = new TreeMap<>();
-        for (var g : dao.visible(clock.instant())) counts.merge(g.venue().key(), 1L, Long::sum);
+        for (var g : studioEventDao.visible(clock.instant()))
+            counts.merge(g.venue().key(), 1L, Long::sum);
         return counts;
     }
 

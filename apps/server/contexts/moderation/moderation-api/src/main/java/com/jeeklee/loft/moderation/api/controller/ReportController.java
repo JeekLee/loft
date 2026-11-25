@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class ReportController implements ReportApi {
 
-    private final ReportService reports;
+    private final ReportService reportService;
 
     @Override
     public ResponseEntity<ReportFiledResponse> reportUser(Principal principal, ReportRequest request) {
@@ -30,9 +30,9 @@ public class ReportController implements ReportApi {
         if ((target != null && subject != null) || (subject != null && !"DOOR_PHOTO".equals(subject.kind())))
             throw ExceptionCreator.create(ModerationErrorCode.INVALID_REPORT_SUBJECT);
         ReportId id = subject != null
-                ? reports.fileDoorPhoto(
+                ? reportService.fileDoorPhoto(
                         MemberIds.viewer(principal), subject.studioId(), request.reason(), request.detail())
-                : reports.file(
+                : reportService.file(
                         MemberIds.viewer(principal),
                         MemberIds.parse(Objects.requireNonNull(target)),
                         request.reason(),

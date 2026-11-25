@@ -27,8 +27,8 @@ class ExecutorPlaybackScheduler implements PlaybackScheduler, DisposableBean {
     private static final System.Logger LOG = System.getLogger(ExecutorPlaybackScheduler.class.getName());
 
     private final Clock clock;
-    private final ScheduledThreadPoolExecutor timer = newTimer();
-    private final ExecutorService workers = Executors.newThreadPerTaskExecutor(
+    private final ScheduledThreadPoolExecutor scheduledThreadPoolExecutor = newTimer();
+    private final ExecutorService executorService = Executors.newThreadPerTaskExecutor(
             Thread.ofVirtual().name("playback-due-", 0).factory());
 
     @Override
@@ -46,22 +46,23 @@ class ExecutorPlaybackScheduler implements PlaybackScheduler, DisposableBean {
                 }
             }
         };
-        ScheduledFuture<?> future = timer.scheduleAtFixedRate(
-                () -> workers.execute(once), period.toMillis(), period.toMillis(), TimeUnit.MILLISECONDS);
+        ScheduledFuture<?> future = scheduledThreadPoolExecutor.scheduleAtFixedRate(
+                () -> executorService.execute(once), period.toMillis(), period.toMillis(), TimeUnit.MILLISECONDS);
         return () -> future.cancel(false);
     }
 
     @Override
     public Scheduled schedule(Instant at, Runnable task) {
         long delayMs = Math.max(0, at.toEpochMilli() - clock.millis());
-        ScheduledFuture<?> future = timer.schedule(() -> workers.execute(task), delayMs, TimeUnit.MILLISECONDS);
+        ScheduledFuture<?> future = scheduledThreadPoolExecutor.schedule(
+                () -> executorService.execute(task), delayMs, TimeUnit.MILLISECONDS);
         return () -> future.cancel(false);
     }
 
     @Override
     public void destroy() {
-        timer.shutdownNow();
-        workers.shutdownNow();
+        scheduledThreadPoolExecutor.shutdownNow();
+        executorService.shutdownNow();
     }
 
     private static ScheduledThreadPoolExecutor newTimer() {

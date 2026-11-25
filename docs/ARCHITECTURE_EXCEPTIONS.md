@@ -56,3 +56,31 @@ library adapters that have since been replaced/renamed; this register lists curr
 Suggested resolution order: preserve deliberate boundaries and PostgreSQL semantics; extract
 small upsert fragments first, then portable DAO/retention reads, then event/notification
 adapters, and finally the conversation concurrency paths. The world actor package remains a deliberate design boundary.
+
+## Injected field naming (ADR-0046)
+
+`INJECTED_FIELDS_NAME_THEIR_TYPES` detects value types and same-type multiplicity structurally; none of these names is an allow-list entry. Multiplicity compares raw type and canonical name, so distinct provider element types do not create an exception. These are the current named cases, including initialized final state.
+
+| Class | Fields retained or disambiguated | Structural reason |
+| --- | --- | --- |
+| `com.jeeklee.loft.playback.application.service.PlaybackEngine` | `slotsConcurrentHashMap`, `uploadLocksConcurrentHashMap` | Same raw type and canonical name; qualifier bean name or descriptive prefix + type |
+| `com.jeeklee.loft.playback.infrastructure.scheduler.StudioChannelSweeper` | `interval` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.social.application.service.MessageRateLimits` | `sendsMap`, `lookupsMap`, `requestsMap` | Same raw type and canonical name; qualifier bean name or descriptive prefix + type |
+| `com.jeeklee.loft.social.application.service.SocialService` | `windowsMap`, `locationsMap` | Same raw type and canonical name; qualifier bean name or descriptive prefix + type |
+| `com.jeeklee.loft.track.application.service.TrackService` | `staging` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.voice.infrastructure.external.livekit.LiveKitRoomAdmin` | `removedCounter`, `absentCounter`, `failedCounter` | Same raw type and canonical name; qualifier bean name or descriptive prefix + type |
+| `com.jeeklee.loft.voice.infrastructure.external.world.WorldVoiceDirectory` | `worldId` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.api.realtime.InboundBudget` | `ratePerSecond`, `burst`, `closeAfter` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.api.realtime.PlaybackMessages` | `worldId`, `hallFloor` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.api.realtime.RealtimeWebSocketConfig` | `allowedOrigins` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.api.realtime.SocketCommandThrottle` | `limit` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.api.realtime.WorldFriendPresence` | `wait` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.api.realtime.WorldGateway` | `worldQueries`, `worldJoins` | Same raw type and canonical name; qualifier bean name or descriptive prefix + type |
+| `com.jeeklee.loft.api.realtime.WorldReportContextSource` | `wait` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.api.realtime.WorldRuntime` | `mailboxExecutorService`, `ioExecutorService`, `occupancyExecutorService` | Same raw type and canonical name; qualifier bean name or descriptive prefix + type |
+| `com.jeeklee.loft.shared.setting.storage.local.LocalObjectStore` | `root` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.shared.setting.storage.oci.SdkOciStorageClient` | `namespace`, `bucket` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.shared.setting.storage.scheduler.ObjectRemovalSweeper` | `interval` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.shared.setting.storage.scheduler.OciParCleanup` | `firstDelay`, `interval` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+
+Single clocks, infrastructure dependencies, collections, providers, and acronym-leading types have no named exemptions. `JPAQueryFactory`, `BCryptPasswordEncoder`, and `URI` retain their leading capitals by `Introspector.decapitalize`; this is the canonical rule, not an exception.

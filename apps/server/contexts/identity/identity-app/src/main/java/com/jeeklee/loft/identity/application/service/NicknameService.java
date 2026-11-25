@@ -33,10 +33,10 @@ public class NicknameService {
 
     static final int ATTEMPTS = 2;
 
-    private final UserRepository users;
-    private final RandomPort random;
-    private final ApplicationEventPublisher events;
-    private final NicknameTagAllocator allocator = new NicknameTagAllocator();
+    private final UserRepository userRepository;
+    private final RandomPort randomPort;
+    private final ApplicationEventPublisher applicationEventPublisher;
+    private final NicknameTagAllocator nicknameTagAllocator = new NicknameTagAllocator();
 
     /**
      * Normalizes and validates {@code rawName}, assigns a tag and saves. When the nickname others see changed,
@@ -49,15 +49,16 @@ public class NicknameService {
     public User set(UserId userId, String rawName) {
         NicknameName name = NicknameName.of(rawName);
         for (int attempt = 1; ; attempt++) {
-            User user =
-                    users.findById(userId).orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
+            User user = userRepository
+                    .findById(userId)
+                    .orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
             Optional<Nickname> before = user.nicknameIfSet();
             Nickname after = new Nickname(name, chooseTag(user, name));
             try {
-                User saved = users.save(user.changeNickname(after));
+                User saved = userRepository.save(user.changeNickname(after));
                 if (!before.equals(Optional.of(after))) {
                     // The save above committed its own transaction (no surrounding one), so this is after commit.
-                    events.publishEvent(new NicknameChangedEvent(
+                    applicationEventPublisher.publishEvent(new NicknameChangedEvent(
                             userId, after.name().value(), after.tag().value()));
                 }
                 return saved;
@@ -70,12 +71,12 @@ public class NicknameService {
     }
 
     private NicknameTag chooseTag(User user, NicknameName name) {
-        Set<NicknameTag> taken = new HashSet<>(users.findTakenTags(name.key()));
+        Set<NicknameTag> taken = new HashSet<>(userRepository.findTakenTags(name.key()));
         Optional<Nickname> current = user.nicknameIfSet();
         // The user's own row is among the taken tags when the key does not change; it is not a clash.
         current.filter(n -> n.name().key().equals(name.key())).ifPresent(n -> taken.remove(n.tag()));
         return current.map(Nickname::tag)
                 .filter(tag -> !taken.contains(tag))
-                .orElseGet(() -> allocator.allocate(taken, random::nextInt));
+                .orElseGet(() -> nicknameTagAllocator.allocate(taken, randomPort::nextInt));
     }
 }

@@ -45,10 +45,10 @@ final class StudioEntryRequests {
     static final int CHECKERS = 2;
     static final int WAITING = 32;
 
-    private final StudioPasswords passwords;
-    private final Executor checks;
-    private final @Nullable ExecutorService ownPool;
-    private final Set<ConnectionId> checking = ConcurrentHashMap.newKeySet();
+    private final StudioPasswords studioPasswords;
+    private final Executor executor;
+    private final @Nullable ExecutorService executorService;
+    private final Set<ConnectionId> connectionIds = ConcurrentHashMap.newKeySet();
 
     /**
      * Sends {@code EnterStudio} for {@code request} through {@code send} (now, or after the password check), or calls
@@ -80,7 +80,7 @@ final class StudioEntryRequests {
                             user,
                             connection,
                             request.getStudioId(),
-                            passwords.check(request.getStudioId(), user, request.getPassword()));
+                            studioPasswords.check(request.getStudioId(), user, request.getPassword()));
                 },
                 send,
                 busy);
@@ -113,7 +113,7 @@ final class StudioEntryRequests {
                     }
                     String studio = ((FriendVisits.Studio) result).studioId();
                     return new WorldCommand.VisitStudio(
-                            user, connection, studio, passwords.check(studio, user, request.getPassword()));
+                            user, connection, studio, studioPasswords.check(studio, user, request.getPassword()));
                 },
                 send,
                 busy);
@@ -137,7 +137,7 @@ final class StudioEntryRequests {
                         return null;
                     }
                     String id = studio.orElseThrow();
-                    return new WorldCommand.VisitStudio(user, connection, id, passwords.check(id, user, ""));
+                    return new WorldCommand.VisitStudio(user, connection, id, studioPasswords.check(id, user, ""));
                 },
                 send,
                 busy);
@@ -162,7 +162,8 @@ final class StudioEntryRequests {
                         return null;
                     }
                     String studio = target.orElseThrow();
-                    return new WorldCommand.VisitStudio(user, connection, studio, passwords.check(studio, user, ""));
+                    return new WorldCommand.VisitStudio(
+                            user, connection, studio, studioPasswords.check(studio, user, ""));
                 },
                 send,
                 busy);
@@ -176,15 +177,15 @@ final class StudioEntryRequests {
 
     private void submit(
             ConnectionId connection, Runnable prepare, Check check, Consumer<WorldCommand> send, Runnable busy) {
-        synchronized (checking) {
-            if (!checking.add(connection)) {
+        synchronized (connectionIds) {
+            if (!connectionIds.add(connection)) {
                 busy.run();
                 return;
             }
         }
         try {
             prepare.run();
-            checks.execute(() -> {
+            executor.execute(() -> {
                 boolean handed = false;
                 try {
                     WorldCommand command;
@@ -197,11 +198,11 @@ final class StudioEntryRequests {
                         return;
                     }
                     if (command == null) return;
-                    synchronized (checking) {
+                    synchronized (connectionIds) {
                         try {
                             send.accept(command);
                         } finally {
-                            checking.remove(connection);
+                            connectionIds.remove(connection);
                             handed = true;
                         }
                     }
@@ -209,26 +210,26 @@ final class StudioEntryRequests {
                     // Enqueue and release atomically with respect to the next socket attempt. An eager actor can
                     // reply immediately; that reply's next attempt must neither overtake nor see a stale busy flag.
                     if (!handed)
-                        synchronized (checking) {
-                            checking.remove(connection);
+                        synchronized (connectionIds) {
+                            connectionIds.remove(connection);
                         }
                 }
             });
         } catch (RejectedExecutionException e) {
-            checking.remove(connection);
+            connectionIds.remove(connection);
             busy.run();
         }
     }
 
     /** The socket closed. */
     void forget(ConnectionId connection) {
-        checking.remove(connection);
+        connectionIds.remove(connection);
     }
 
     /** Stops the own pool (checks in flight are interrupted; their sockets are closing anyway). Later entries: busy. */
     void close() {
-        if (ownPool != null) {
-            ownPool.shutdownNow();
+        if (executorService != null) {
+            executorService.shutdownNow();
         }
     }
 

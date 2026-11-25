@@ -22,12 +22,12 @@ final class SocketCommandThrottle {
 
     private final int limit;
     private final Clock clock;
-    private final Map<String, Deque<Instant>> windows = new ConcurrentHashMap<>();
+    private final Map<String, Deque<Instant>> map = new ConcurrentHashMap<>();
 
     /** True when the socket may send one more {@code kind} now (and counts it); rejected attempts do not count. */
     boolean tryAcquire(String socketId, Enum<?> kind) {
         Instant now = clock.instant();
-        Deque<Instant> window = windows.computeIfAbsent(socketId + "/" + kind.name(), k -> new ArrayDeque<>());
+        Deque<Instant> window = map.computeIfAbsent(socketId + "/" + kind.name(), k -> new ArrayDeque<>());
         synchronized (window) {
             Instant start = now.minus(WINDOW);
             while (!window.isEmpty() && !window.peekFirst().isAfter(start)) {
@@ -42,6 +42,6 @@ final class SocketCommandThrottle {
     }
 
     void forget(String socketId) {
-        windows.keySet().removeIf(key -> key.startsWith(socketId + "/"));
+        map.keySet().removeIf(key -> key.startsWith(socketId + "/"));
     }
 }

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class PerformMarginService {
-    private final PlaybackEngine engine;
+    private final PlaybackEngine playbackEngine;
 
     public void report(
             ChannelId channel,
@@ -19,6 +19,6 @@ public class PerformMarginService {
             long lateChunks,
             int minMarginMs,
             int p01MarginMs) {
-        engine.reportMargin(channel, reporter, item, chunks, lateChunks, minMarginMs, p01MarginMs);
+        playbackEngine.reportMargin(channel, reporter, item, chunks, lateChunks, minMarginMs, p01MarginMs);
     }
 }

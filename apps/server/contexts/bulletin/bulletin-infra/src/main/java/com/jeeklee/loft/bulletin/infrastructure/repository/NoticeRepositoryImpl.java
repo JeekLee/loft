@@ -16,17 +16,17 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 class NoticeRepositoryImpl implements NoticeRepository {
-    private final JpaNoticeRepository jpa;
+    private final JpaNoticeRepository jpaNoticeRepository;
 
     @Override
     public Optional<Notice> findById(NoticeId id) {
-        return jpa.findById(id.value()).map(NoticeEntityMapper::toDomain);
+        return jpaNoticeRepository.findById(id.value()).map(NoticeEntityMapper::toDomain);
     }
 
     @Override
     public Notice save(Notice notice) {
         try {
-            return NoticeEntityMapper.toDomain(jpa.saveAndFlush(NoticeEntityMapper.toEntity(notice)));
+            return NoticeEntityMapper.toDomain(jpaNoticeRepository.saveAndFlush(NoticeEntityMapper.toEntity(notice)));
         } catch (OptimisticLockingFailureException e) {
             throw ExceptionCreator.create(CommonErrorCode.CONFLICT, e);
         }
@@ -35,8 +35,8 @@ class NoticeRepositoryImpl implements NoticeRepository {
     @Override
     public void delete(Notice notice) {
         try {
-            jpa.delete(NoticeEntityMapper.toEntity(notice));
-            jpa.flush();
+            jpaNoticeRepository.delete(NoticeEntityMapper.toEntity(notice));
+            jpaNoticeRepository.flush();
         } catch (OptimisticLockingFailureException e) {
             throw ExceptionCreator.create(CommonErrorCode.CONFLICT, e);
         }
@@ -44,6 +44,6 @@ class NoticeRepositoryImpl implements NoticeRepository {
 
     @Override
     public void anonymize(AuthorId author) {
-        jpa.anonymize(author.value());
+        jpaNoticeRepository.anonymize(author.value());
     }
 }

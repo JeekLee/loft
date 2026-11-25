@@ -20,15 +20,15 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @RequiredArgsConstructor
 class TrackAccountDeletionCleanup {
 
-    private final TrackService uploads;
+    private final TrackService trackService;
 
-    private final TrackAccountDeletion library;
+    private final TrackAccountDeletion trackAccountDeletion;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {
         try {
-            int removed = uploads.deleteAllOf(new MemberId(event.userId().value()));
-            library.delete(java.util.UUID.fromString(event.userId().value()));
+            int removed = trackService.deleteAllOf(new MemberId(event.userId().value()));
+            trackAccountDeletion.delete(java.util.UUID.fromString(event.userId().value()));
             if (removed > 0) {
                 log.info("Account deleted, {} upload(s) removed", removed);
             }

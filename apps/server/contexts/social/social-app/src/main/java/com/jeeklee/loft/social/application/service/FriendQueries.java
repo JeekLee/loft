@@ -12,17 +12,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class FriendQueries {
-    private final SocialDao reads;
-    private final BlockDao blocks;
+    private final SocialDao socialDao;
+    private final BlockDao blockDao;
 
     /** The current friends of {@code user}, ids only. */
     @Transactional(readOnly = true)
     public Set<UserId> friendsOf(UserId user) {
-        return Set.copyOf(reads.friends(user));
+        return Set.copyOf(socialDao.friends(user));
     }
 
     /** Whether either of them blocked the other. */
     public boolean blockedEitherWay(UserId a, UserId b) {
-        return blocks.existsEitherWay(a, b);
+        return blockDao.existsEitherWay(a, b);
     }
 }

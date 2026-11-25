@@ -17,16 +17,16 @@ import org.springframework.stereotype.Component;
 @Profile("e2e")
 @RequiredArgsConstructor
 public final class E2eStudioEventClock extends Clock {
-    private final AtomicLong offset = new AtomicLong();
-    private final ObjectProvider<Clock> clocks;
+    private final AtomicLong atomicLong = new AtomicLong();
+    private final ObjectProvider<Clock> clockProvider;
 
     public void advance(long millis) {
         if (millis < 0) throw new IllegalArgumentException("forward-only advance required");
-        offset.updateAndGet(value -> Math.addExact(value, millis));
+        atomicLong.updateAndGet(value -> Math.addExact(value, millis));
     }
 
     public void reset() {
-        offset.set(0);
+        atomicLong.set(0);
     }
 
     @Override
@@ -36,11 +36,11 @@ public final class E2eStudioEventClock extends Clock {
 
     @Override
     public Clock withZone(ZoneId zone) {
-        return Clock.offset(clocks.getObject().withZone(zone), java.time.Duration.ofMillis(offset.get()));
+        return Clock.offset(clockProvider.getObject().withZone(zone), java.time.Duration.ofMillis(atomicLong.get()));
     }
 
     @Override
     public Instant instant() {
-        return clocks.getObject().instant().plusMillis(offset.get());
+        return clockProvider.getObject().instant().plusMillis(atomicLong.get());
     }
 }

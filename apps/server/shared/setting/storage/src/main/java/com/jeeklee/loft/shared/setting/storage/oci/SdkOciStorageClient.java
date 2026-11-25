@@ -61,7 +61,7 @@ public class SdkOciStorageClient implements OciStorageClient, DisposableBean {
     private final String namespace;
     private final String bucket;
     private final Clock clock;
-    private final ClientFactory factory;
+    private final ClientFactory clientFactory;
     private @Nullable Clients clients;
     private @Nullable RuntimeException lastFailure;
     private @Nullable Instant lastFailureAt;
@@ -107,7 +107,7 @@ public class SdkOciStorageClient implements OciStorageClient, DisposableBean {
             throw new IllegalStateException("OCI client unavailable (failed at " + failedAt + ")", failure);
         }
         try {
-            c = factory.build();
+            c = clientFactory.build();
         } catch (RuntimeException e) {
             lastFailure = e;
             lastFailureAt = now;

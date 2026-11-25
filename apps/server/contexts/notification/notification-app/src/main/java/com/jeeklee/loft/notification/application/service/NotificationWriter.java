@@ -18,15 +18,15 @@ import org.springframework.transaction.annotation.*;
 @Service
 @RequiredArgsConstructor
 public class NotificationWriter {
-    private final NotificationRepository repository;
-    private final NotificationChanges changes;
+    private final NotificationRepository notificationRepository;
+    private final NotificationChanges notificationChanges;
     private final Clock clock;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void closeFriendRequest(UUID recipient, String dedupeKey, FriendRequestState state) {
-        repository
+        notificationRepository
                 .closeFriendRequest(recipient, dedupeKey, state)
-                .ifPresent(id -> changes.changed(recipient, List.of(id)));
+                .ifPresent(id -> notificationChanges.changed(recipient, List.of(id)));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -46,7 +46,7 @@ public class NotificationWriter {
                 dedupeKey,
                 clock.instant(),
                 null);
-        if (repository.insertIfAbsent(item)) changes.changed(recipient, List.of(id));
+        if (notificationRepository.insertIfAbsent(item)) notificationChanges.changed(recipient, List.of(id));
     }
 
     /** A UUIDv7 string from {@code clock}: ids compare in creation order. */

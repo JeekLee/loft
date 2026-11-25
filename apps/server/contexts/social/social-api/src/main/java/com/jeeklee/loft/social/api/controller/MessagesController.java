@@ -14,60 +14,60 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class MessagesController implements MessagesApi {
-    private final MessageService messages;
-    private final MessageQueries queries;
-    private final MessageSettingsService settings;
-    private final MessageReportService reports;
-    private final HttpServletRequest request;
+    private final MessageService messageService;
+    private final MessageQueries messageQueries;
+    private final MessageSettingsService messageSettingsService;
+    private final MessageReportService messageReportService;
+    private final HttpServletRequest httpServletRequest;
 
     private UserId me() {
-        var p = request.getUserPrincipal();
+        var p = httpServletRequest.getUserPrincipal();
         if (p == null) throw ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED);
         return new UserId(UUID.fromString(p.getName()));
     }
 
     @Override
     public MessageResponses.Page conversations(@Nullable String before, @Nullable String limit) {
-        return MessageResponses.Page.of(queries.conversations(me(), before, limit));
+        return MessageResponses.Page.of(messageQueries.conversations(me(), before, limit));
     }
 
     @Override
     public MessageResponses.ThreadView thread(String id, @Nullable String before, @Nullable String limit) {
-        return MessageResponses.ThreadView.of(queries.thread(me(), id, before, limit));
+        return MessageResponses.ThreadView.of(messageQueries.thread(me(), id, before, limit));
     }
 
     @Override
     public MessageResponses.WithUser withUser(String userId) {
-        return MessageResponses.WithUser.of(queries.withUser(me(), userId));
+        return MessageResponses.WithUser.of(messageQueries.withUser(me(), userId));
     }
 
     @Override
     public MessageResponses.Sent send(SendRequest body) {
-        return MessageResponses.Sent.of(messages.send(me(), body.recipientId(), body.body(), body.clientId()));
+        return MessageResponses.Sent.of(messageService.send(me(), body.recipientId(), body.body(), body.clientId()));
     }
 
     @Override
     public MessageResponses.ReadResult read(String id, ReadRequest body) {
-        return MessageResponses.ReadResult.of(messages.read(me(), id, body.upTo()));
+        return MessageResponses.ReadResult.of(messageService.read(me(), id, body.upTo()));
     }
 
     @Override
     public MessageResponses.RecipientResponse recipient(@Nullable String handle) {
-        return MessageResponses.RecipientResponse.of(queries.recipient(me(), handle));
+        return MessageResponses.RecipientResponse.of(messageQueries.recipient(me(), handle));
     }
 
     @Override
     public Settings settings() {
-        return new Settings(settings.get(me()).name());
+        return new Settings(messageSettingsService.get(me()).name());
     }
 
     @Override
     public Settings settings(Settings body) {
-        return new Settings(settings.put(me(), body.receive()).name());
+        return new Settings(messageSettingsService.put(me(), body.receive()).name());
     }
 
     @Override
     public ReportFiled report(String id, ReportRequest body) {
-        return new ReportFiled(reports.report(me(), id, body.reason(), body.detail()));
+        return new ReportFiled(messageReportService.report(me(), id, body.reason(), body.detail()));
     }
 }

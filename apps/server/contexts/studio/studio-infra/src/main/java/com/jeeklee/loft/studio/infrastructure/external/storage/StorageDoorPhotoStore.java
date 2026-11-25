@@ -8,25 +8,25 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class StorageDoorPhotoStore implements DoorPhotoStore {
-    private final ImageObjects images;
+    private final ImageObjects imageObjects;
 
     public void put(String key, byte[] png) {
-        images.put(key, png, "image/png");
+        imageObjects.put(key, png, "image/png");
     }
 
     public byte[] read(String key) {
-        return images.read(key);
+        return imageObjects.read(key);
     }
 
     public void confirm(String key) {
-        images.confirm(key);
+        imageObjects.confirm(key);
     }
 
     public void discard(String key) {
-        images.discard(key);
+        imageObjects.discard(key);
     }
 
     public void delete(String key) {
-        images.delete(key);
+        imageObjects.delete(key);
     }
 }

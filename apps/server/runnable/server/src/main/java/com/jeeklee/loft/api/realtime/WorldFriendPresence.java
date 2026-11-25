@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class WorldFriendPresence implements FriendPresence {
-    private final WorldRuntime world;
+    private final WorldRuntime worldRuntime;
 
     @org.springframework.beans.factory.annotation.Qualifier("worldLookupWait")
     private final Duration wait;
@@ -33,7 +33,7 @@ public class WorldFriendPresence implements FriendPresence {
         if (friends.isEmpty()) return Map.of();
         var answer = new CompletableFuture<Map<ParticipantId, Whereabouts>>();
         try {
-            world.tell(new WorldCommand.Locate(
+            worldRuntime.tell(new WorldCommand.Locate(
                     friends.stream()
                             .map(id -> new ParticipantId(id.value().toString()))
                             .collect(Collectors.toSet()),

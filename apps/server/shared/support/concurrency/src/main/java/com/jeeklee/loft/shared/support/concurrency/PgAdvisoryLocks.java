@@ -13,7 +13,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 @RequiredArgsConstructor
 public class PgAdvisoryLocks {
-    private final EntityManager em;
+    private final EntityManager entityManager;
 
     public void lock(LockNamespace namespace, String key) {
         lockAll(namespace, List.of(key));
@@ -29,14 +29,16 @@ public class PgAdvisoryLocks {
                 .toArray(String[]::new);
         // PostgreSQL hashtextextended provides the one key scheme for annotations and programmatic callers.
         @SuppressWarnings("unchecked")
-        List<Long> hashes = em.createNativeQuery(
+        List<Long> hashes = entityManager
+                .createNativeQuery(
                         "select distinct hashtextextended(k, 0) as h from unnest(cast(:keys as text[])) as k order by h",
                         Long.class)
                 .setParameter("keys", names)
                 .getResultList();
         for (Long hash : hashes) {
             // Transaction-scoped PostgreSQL advisory lock; no explicit unlock, lease or new transaction.
-            em.createNativeQuery("select 1 from pg_advisory_xact_lock(:key)")
+            entityManager
+                    .createNativeQuery("select 1 from pg_advisory_xact_lock(:key)")
                     .setParameter("key", hash)
                     .getSingleResult();
         }

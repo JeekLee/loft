@@ -46,12 +46,12 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class QueueService {
 
-    private final PlaybackEngine engine;
-    private final StudioDirectoryView studios;
-    private final ChannelAudience audience;
-    private final UploadLookup uploads;
-    private final SoundCloudMetadata soundcloud;
-    private final ItemIdGenerator ids;
+    private final PlaybackEngine playbackEngine;
+    private final StudioDirectoryView studioDirectoryView;
+    private final ChannelAudience channelAudience;
+    private final UploadLookup uploadLookup;
+    private final SoundCloudMetadata soundCloudMetadata;
+    private final ItemIdGenerator itemIdGenerator;
     private final Clock clock;
 
     /**
@@ -62,33 +62,36 @@ public class QueueService {
         StudioRef studio = studio(channel);
         boolean adminOfPublic = actor.admin() && studio.kind() == StudioKindView.PUBLIC;
         boolean owner = studio.kind() == StudioKindView.ALLOCATED && actor.id().equals(studio.owner());
-        if (!adminOfPublic && !owner && !audience.isInside(actor.id(), channel)) {
+        if (!adminOfPublic && !owner && !channelAudience.isInside(actor.id(), channel)) {
             throw ExceptionCreator.create(PlaybackErrorCode.NOT_INSIDE);
         }
-        return engine.stateOf(channel);
+        return playbackEngine.stateOf(channel);
     }
 
     public ItemView addSoundCloud(Actor actor, ChannelId channel, String url, @Nullable Integer durationMs) {
         checkCanAdd(actor, channel);
-        return add(channel, soundCloudItem(actor, channel, url, durationMs, soundcloud, ids, clock));
+        return add(
+                channel, soundCloudItem(actor, channel, url, durationMs, soundCloudMetadata, itemIdGenerator, clock));
     }
 
     /** Batch variant; duplicate detection and the add share one channel change. */
     public StudioPlaylistService.AddOutcome addSoundCloudUnlessPresent(
             Actor actor, ChannelId channel, String url, @Nullable Integer durationMs) {
         checkCanAdd(actor, channel);
-        return addUnlessPresent(channel, soundCloudItem(actor, channel, url, durationMs, soundcloud, ids, clock));
+        return addUnlessPresent(
+                channel, soundCloudItem(actor, channel, url, durationMs, soundCloudMetadata, itemIdGenerator, clock));
     }
 
     public StudioPlaylistService.AddOutcome addUploadUnlessPresent(Actor actor, ChannelId channel, UploadId uploadId) {
         checkCanAdd(actor, channel);
-        return engine.uploadLocked(
+        return playbackEngine.uploadLocked(
                 uploadId,
-                () -> addUnlessPresent(channel, uploadItem(actor, channel, uploadId, false, ids, clock, uploads)));
+                () -> addUnlessPresent(
+                        channel, uploadItem(actor, channel, uploadId, false, itemIdGenerator, clock, uploadLookup)));
     }
 
     private StudioPlaylistService.AddOutcome addUnlessPresent(ChannelId channel, QueueItem item) {
-        return Objects.requireNonNull(engine.change(channel, (stored, timeline, now) -> {
+        return Objects.requireNonNull(playbackEngine.change(channel, (stored, timeline, now) -> {
             boolean duplicate = stored.items().stream()
                     .anyMatch(i -> i.lane() == Lane.QUEUE
                             && i.source() == item.source()
@@ -103,14 +106,14 @@ public class QueueService {
                     next,
                     timeline.onItemAdded(now, next.items(), next.delay()),
                     new StudioPlaylistService.AddOutcome(
-                            StudioPlaylistService.AddStatus.ADDED, engine.itemView(next.item(item.id()))));
+                            StudioPlaylistService.AddStatus.ADDED, playbackEngine.itemView(next.item(item.id()))));
         }));
     }
 
     /** Shared authorization for adding and resolving a preview, before external I/O. */
     public void checkCanAdd(Actor actor, ChannelId channel) {
         studio(channel);
-        PlaybackPermissions.checkAdd(audience.isInside(actor.id(), channel));
+        PlaybackPermissions.checkAdd(channelAudience.isInside(actor.id(), channel));
     }
 
     static QueueItem soundCloudItem(
@@ -156,8 +159,8 @@ public class QueueService {
      */
     public ItemView addUpload(Actor actor, ChannelId channel, UploadId uploadId, boolean perform) {
         checkCanAdd(actor, channel);
-        return engine.uploadLocked(uploadId, () -> {
-            QueueItem item = uploadItem(actor, channel, uploadId, perform, ids, clock, uploads);
+        return playbackEngine.uploadLocked(uploadId, () -> {
+            QueueItem item = uploadItem(actor, channel, uploadId, perform, itemIdGenerator, clock, uploadLookup);
             return add(channel, item);
         });
     }
@@ -165,8 +168,8 @@ public class QueueService {
     /** Removes an item; removing the playing item moves on (a skip). */
     public void remove(Actor actor, ChannelId channel, ItemId itemId) {
         StudioRef studio = studio(channel);
-        boolean inside = audience.isInside(actor.id(), channel);
-        engine.change(channel, (stored, timeline, now) -> {
+        boolean inside = channelAudience.isInside(actor.id(), channel);
+        playbackEngine.change(channel, (stored, timeline, now) -> {
             check(Action.REMOVE, studio, actor, stored, stored.item(itemId), inside);
             PlaybackChannel next = stored.remove(itemId);
             return Change.of(next, timeline.onItemRemoved(itemId, now, next.items(), next.delay()));
@@ -176,8 +179,8 @@ public class QueueService {
     /** Moves a waiting item to {@code newIndex} of the waiting list (clamped); the playing item cannot move. */
     public void move(Actor actor, ChannelId channel, ItemId itemId, int newIndex) {
         StudioRef studio = studio(channel);
-        boolean inside = audience.isInside(actor.id(), channel);
-        engine.change(channel, (stored, timeline, now) -> {
+        boolean inside = channelAudience.isInside(actor.id(), channel);
+        playbackEngine.change(channel, (stored, timeline, now) -> {
             check(Action.MOVE, studio, actor, stored, stored.item(itemId), inside);
             return Change.of(stored.move(itemId, newIndex, timeline.playingId()), timeline.unchanged());
         });
@@ -189,8 +192,8 @@ public class QueueService {
      */
     public void skip(Actor actor, ChannelId channel, ItemId currentItemId) {
         StudioRef studio = studio(channel);
-        boolean inside = audience.isInside(actor.id(), channel);
-        engine.change(channel, (stored, timeline, now) -> {
+        boolean inside = channelAudience.isInside(actor.id(), channel);
+        playbackEngine.change(channel, (stored, timeline, now) -> {
             check(Action.SKIP, studio, actor, stored, stored.item(currentItemId), inside);
             return Change.of(stored, timeline.onSkip(currentItemId, now, stored.items(), stored.delay()));
         });
@@ -204,39 +207,40 @@ public class QueueService {
         StudioRef studio = studio(channel);
         PlaybackPermissions.checkDelay(studio.kind(), actor.id(), studio.owner(), actor.admin());
         ListenerDelay delay = new ListenerDelay(delayMs);
-        engine.change(channel, (stored, timeline, now) -> Change.of(stored.withDelay(delay), timeline.unchanged()));
+        playbackEngine.change(
+                channel, (stored, timeline, now) -> Change.of(stored.withDelay(delay), timeline.unchanged()));
     }
 
     /** Changes only the allocated studio policy, committing and broadcasting through the channel engine. */
     public void setQueuePolicy(Actor actor, ChannelId channel, QueuePolicy policy) {
         StudioRef studio = studio(channel);
         PlaybackPermissions.checkQueuePolicy(studio.kind(), actor.id(), studio.owner());
-        engine.change(
+        playbackEngine.change(
                 channel, (stored, timeline, now) -> Change.of(stored.withQueuePolicy(policy), timeline.unchanged()));
     }
 
     /** The studio was revoked or returned: its queue and setting are gone and its audience sees it stop. */
     public void clear(ChannelId channel) {
-        engine.close(channel);
+        playbackEngine.close(channel);
     }
 
     /** An upload was deleted: its items leave every channel (the hall too); where it plays, the next item starts. */
     public void removeUpload(UploadId uploadId) {
-        engine.removeUpload(uploadId);
+        playbackEngine.removeUpload(uploadId);
     }
 
     private ItemView add(ChannelId channel, QueueItem item) {
-        QueueItem stored = engine.change(channel, (current, timeline, now) -> {
+        QueueItem stored = playbackEngine.change(channel, (current, timeline, now) -> {
             PlaybackChannel next = current.add(item, timeline.playingId());
             QueueItem added = next.item(item.id());
             return new Change<>(next, timeline.onItemAdded(now, next.items(), next.delay()), added);
         });
-        return engine.itemView(Objects.requireNonNull(stored));
+        return playbackEngine.itemView(Objects.requireNonNull(stored));
     }
 
     private StudioRef studio(ChannelId channel) {
         return channel.studioId()
-                .flatMap(studios::studio)
+                .flatMap(studioDirectoryView::studio)
                 .orElseThrow(() -> ExceptionCreator.create(PlaybackErrorCode.CHANNEL_NOT_FOUND));
     }
 
@@ -255,7 +259,7 @@ public class QueueService {
                 && (action == Action.MOVE || !item.addedBy(actor.id()));
         boolean privileged = needsPrivilege
                 && (actor.id().equals(studio.owner())
-                        || studios.isRegular(stored.id().studioId().orElseThrow(), actor.id()));
+                        || studioDirectoryView.isRegular(stored.id().studioId().orElseThrow(), actor.id()));
         PlaybackPermissions.checkModify(
                 action, studio.kind(), actor.id(), item, inside, actor.admin(), stored.queuePolicy(), privileged);
     }

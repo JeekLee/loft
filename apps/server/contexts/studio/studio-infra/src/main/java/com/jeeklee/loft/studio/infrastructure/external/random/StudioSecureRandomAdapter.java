@@ -10,10 +10,10 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class StudioSecureRandomAdapter implements StudioRandomPort {
 
-    private final SecureRandom random = new SecureRandom();
+    private final SecureRandom secureRandom = new SecureRandom();
 
     @Override
     public long nextLong() {
-        return random.nextLong();
+        return secureRandom.nextLong();
     }
 }

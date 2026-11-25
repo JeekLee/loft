@@ -20,12 +20,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ErrorResponseAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
-    private final ErrorResponseWriter writer;
+    private final ErrorResponseWriter errorResponseWriter;
 
     @Override
     public void commence(
             HttpServletRequest request, HttpServletResponse response, AuthenticationException authException)
             throws IOException {
-        writer.write(response, CommonErrorCode.UNAUTHENTICATED, authException);
+        errorResponseWriter.write(response, CommonErrorCode.UNAUTHENTICATED, authException);
     }
 }

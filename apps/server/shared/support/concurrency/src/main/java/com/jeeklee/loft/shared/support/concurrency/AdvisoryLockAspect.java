@@ -17,17 +17,18 @@ import org.springframework.stereotype.Component;
 @Order(AdvisoryLockConfiguration.LOCK_ORDER)
 @RequiredArgsConstructor
 public class AdvisoryLockAspect {
-    private final PgAdvisoryLocks locks;
-    private final SpelExpressionParser parser = new SpelExpressionParser();
-    private final DefaultParameterNameDiscoverer names = new DefaultParameterNameDiscoverer();
+    private final PgAdvisoryLocks pgAdvisoryLocks;
+    private final SpelExpressionParser spelExpressionParser = new SpelExpressionParser();
+    private final DefaultParameterNameDiscoverer defaultParameterNameDiscoverer = new DefaultParameterNameDiscoverer();
 
     @Around("@annotation(annotation)")
     public Object lock(ProceedingJoinPoint point, AdvisoryLock annotation) throws Throwable {
         PgAdvisoryLocks.requireTransaction();
         var method = ((MethodSignature) point.getSignature()).getMethod();
-        var context = new MethodBasedEvaluationContext(point.getTarget(), method, point.getArgs(), names);
-        Object key = parser.parseExpression(annotation.key()).getValue(context);
-        locks.lock(
+        var context = new MethodBasedEvaluationContext(
+                point.getTarget(), method, point.getArgs(), defaultParameterNameDiscoverer);
+        Object key = spelExpressionParser.parseExpression(annotation.key()).getValue(context);
+        pgAdvisoryLocks.lock(
                 annotation.namespace(),
                 Objects.requireNonNull(key, "Advisory lock key must not be null")
                         .toString());

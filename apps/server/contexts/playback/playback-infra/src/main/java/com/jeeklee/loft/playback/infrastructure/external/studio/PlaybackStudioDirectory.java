@@ -18,12 +18,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class PlaybackStudioDirectory implements StudioDirectoryView {
 
-    private final StudioQueries queries;
-    private final StudioRegularsService regulars;
+    private final StudioQueries studioQueries;
+    private final StudioRegularsService studioRegularsService;
 
     @Override
     public List<PublicStudio> publicStudios() {
-        return queries.directory().stream()
+        return studioQueries.directory().stream()
                 .filter(s -> s.kind() == StudioKind.PUBLIC)
                 .map(s -> new PublicStudio(s.studioId().value(), s.name().value()))
                 .sorted(Comparator.comparing(PublicStudio::name))
@@ -32,7 +32,7 @@ class PlaybackStudioDirectory implements StudioDirectoryView {
 
     @Override
     public boolean isRegular(String studioId, MemberId member) {
-        return regulars.isRegular(
+        return studioRegularsService.isRegular(
                 new StudioId(studioId), new com.jeeklee.loft.studio.domain.model.common.MemberId(member.value()));
     }
 
@@ -54,7 +54,8 @@ class PlaybackStudioDirectory implements StudioDirectoryView {
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
-        return queries.active(id)
+        return studioQueries
+                .active(id)
                 .map(view -> new StudioRef(
                         view.kind() == StudioKind.PUBLIC ? StudioKindView.PUBLIC : StudioKindView.ALLOCATED,
                         view.ownerId() == null

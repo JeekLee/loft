@@ -9,13 +9,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class StudioInfoController implements StudioInfoApi {
-    private final StudioInfoQueries queries;
-    private final com.jeeklee.loft.studio.application.service.StudioRegularsService regulars;
+    private final StudioInfoQueries studioInfoQueries;
+    private final com.jeeklee.loft.studio.application.service.StudioRegularsService studioRegularsService;
 
     @Override
     public StudioInfoResponse getStudioInfo(String id, java.security.Principal principal) {
         return StudioInfoResponse.of(
-                queries.get(StudioIds.studio(id)),
-                regulars.isRegular(StudioIds.studio(id), StudioIds.member(principal)));
+                studioInfoQueries.get(StudioIds.studio(id)),
+                studioRegularsService.isRegular(StudioIds.studio(id), StudioIds.member(principal)));
     }
 }

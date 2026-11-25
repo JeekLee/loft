@@ -8,10 +8,10 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class StudioAnnouncementCleanup {
-    private final StudioAnnouncementRetention retention;
+    private final StudioAnnouncementRetention studioAnnouncementRetention;
 
     @Scheduled(cron = "0 0 4 * * *", zone = "Asia/Seoul")
     public void purge() {
-        retention.purge();
+        studioAnnouncementRetention.purge();
     }
 }

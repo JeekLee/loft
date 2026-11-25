@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TiledFloorMaps implements FloorMaps {
     @org.springframework.beans.factory.annotation.Qualifier("worldMapResources")
-    private final ClassLoader resources;
+    private final ClassLoader classLoader;
 
     /** R2: floor "1" is the LP bar hall. */
     static final FloorInfo HALL = new FloorInfo(new FloorId("1"), 1, "hall-1f");
@@ -44,7 +44,7 @@ public class TiledFloorMaps implements FloorMaps {
 
     private FloorMap load(FloorInfo floor) {
         String resource = "maps/" + floor.mapId() + ".tmj";
-        try (InputStream in = resources.getResourceAsStream(resource)) {
+        try (InputStream in = classLoader.getResourceAsStream(resource)) {
             if (in == null) {
                 throw new IllegalStateException("Map " + resource + " is not on the classpath");
             }

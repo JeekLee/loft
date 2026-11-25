@@ -34,14 +34,14 @@ public class LocalStorageController {
 
     static final String PREFIX = "/api/storage/local/";
 
-    private final SignedLocalObjects objects;
+    private final SignedLocalObjects signedLocalObjects;
 
     @GetMapping(PREFIX + "**")
     public ResponseEntity<Resource> read(
             HttpServletRequest request, @RequestParam("exp") long expires, @RequestParam("sig") String signature) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         String key = path.substring(PREFIX.length());
-        Optional<LocalObject> object = objects.open(key, expires, signature);
+        Optional<LocalObject> object = signedLocalObjects.open(key, expires, signature);
         if (object.isEmpty()) {
             throw ExceptionCreator.create(CommonErrorCode.NOT_FOUND);
         }

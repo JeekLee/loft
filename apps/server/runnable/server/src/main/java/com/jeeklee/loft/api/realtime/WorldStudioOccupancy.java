@@ -14,11 +14,12 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class WorldStudioOccupancy implements StudioOccupancy {
-    private final WorldRuntime world;
+    private final WorldRuntime worldRuntime;
 
     @Override
     public boolean inside(UUID user, String studioId) {
-        return world.roomMembership()
+        return worldRuntime
+                .roomMembership()
                 .roomOf(new ParticipantId(user.toString()))
                 .map(RoomId::studioId)
                 .filter(studioId::equals)

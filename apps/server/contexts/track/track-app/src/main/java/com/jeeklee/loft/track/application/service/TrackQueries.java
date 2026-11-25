@@ -27,20 +27,20 @@ public class TrackQueries {
     /** How long a media read URL lives (ruling R8: 1 hour). */
     public static final Duration MEDIA_URL_TTL = Duration.ofHours(1);
 
-    private final TrackRepository uploads;
-    private final TrackFiles objects;
+    private final TrackRepository trackRepository;
+    private final TrackFiles trackFiles;
 
     /** {@code owner}'s uploads, newest first, and their storage use. */
     public MyTracks mine(MemberId owner) {
         return new MyTracks(
-                uploads.byOwner(owner).stream().map(TrackView::of).toList(),
-                uploads.usedBytes(owner),
+                trackRepository.byOwner(owner).stream().map(TrackView::of).toList(),
+                trackRepository.usedBytes(owner),
                 TrackLimits.QUOTA_BYTES);
     }
 
     /** Any upload by id (no owner check: callers decide who may see it). */
     public Optional<TrackView> find(TrackId id) {
-        return uploads.find(id).map(TrackView::of);
+        return trackRepository.find(id).map(TrackView::of);
     }
 
     /**
@@ -61,7 +61,7 @@ public class TrackQueries {
      * @throws com.jeeklee.loft.shared.exception.AbstractException {@code UPL-008} the store cannot sign a URL
      */
     public Optional<TrackMedia> media(TrackId id) {
-        return uploads.find(id).map(upload -> {
+        return trackRepository.find(id).map(upload -> {
             TrackReadUrl audio = read(upload.audioKey());
             Optional<TrackReadUrl> cover = upload.coverKey().map(this::read);
             Instant expiresAt = cover.map(TrackReadUrl::expiresAt)
@@ -78,7 +78,7 @@ public class TrackQueries {
 
     private TrackReadUrl read(String key) {
         try {
-            return objects.readUrl(key, MEDIA_URL_TTL);
+            return trackFiles.readUrl(key, MEDIA_URL_TTL);
         } catch (TrackFileException e) {
             throw ExceptionCreator.create(TrackErrorCode.STORAGE_UNAVAILABLE, e);
         }

@@ -16,8 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AccountService {
 
-    private final UserRepository users;
-    private final ApplicationEventPublisher events;
+    private final UserRepository userRepository;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     /**
      * The account of a logged-in caller.
@@ -26,7 +26,9 @@ public class AccountService {
      */
     @Transactional(readOnly = true)
     public User get(UserId userId) {
-        return users.findById(userId).orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
+        return userRepository
+                .findById(userId)
+                .orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
     }
 
     /**
@@ -36,10 +38,10 @@ public class AccountService {
      */
     @Transactional
     public void delete(UserId userId) {
-        if (users.findById(userId).isEmpty()) {
+        if (userRepository.findById(userId).isEmpty()) {
             throw ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND);
         }
-        users.delete(userId);
-        events.publishEvent(new UserDeletedEvent(userId));
+        userRepository.delete(userId);
+        applicationEventPublisher.publishEvent(new UserDeletedEvent(userId));
     }
 }

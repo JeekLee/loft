@@ -51,12 +51,12 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
 
     private static final int QUEUE_CAPACITY = 4096;
 
-    private final WorldRuntime world;
-    private final PlaybackEngine engine;
-    private final PerformMarginService margins;
-    private final PlaybackMetrics metrics;
-    private final PlaybackMessages messages;
-    private final ThreadPoolExecutor pushes = new ThreadPoolExecutor(
+    private final WorldRuntime worldRuntime;
+    private final PlaybackEngine playbackEngine;
+    private final PerformMarginService performMarginService;
+    private final PlaybackMetrics playbackMetrics;
+    private final PlaybackMessages playbackMessages;
+    private final ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(
             1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY), daemon("playback-push"));
 
     /** A client's {@code RequestPlayback}: the state of its current channel, or the EMPTY state. */
@@ -64,17 +64,17 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
         ConnectionId connection = new ConnectionId(socket.getId());
         UserId userId = RealtimeSessionAttributes.userId(socket);
         if (userId == null) {
-            world.outbound().direct(connection, ServerMessages.emptyPlayback());
+            worldRuntime.outbound().direct(connection, ServerMessages.emptyPlayback());
             return;
         }
         ParticipantId user = new ParticipantId(userId.value());
         submit(connection, () -> {
-            Optional<ChannelId> channel = world.audience().spaceOf(user).map(PlaybackPushes::channelOf);
+            Optional<ChannelId> channel = worldRuntime.audience().spaceOf(user).map(PlaybackPushes::channelOf);
             ServerMessage state = channel.map(c -> stateOrEmpty(c, connection)).orElse(null);
             if (state == null) {
                 log.debug("RequestPlayback from {} where no music plays; replying with the empty state", connection);
             }
-            world.outbound().direct(connection, state != null ? state : ServerMessages.emptyPlayback());
+            worldRuntime.outbound().direct(connection, state != null ? state : ServerMessages.emptyPlayback());
         });
     }
 
@@ -88,12 +88,12 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
         ConnectionId connection = new ConnectionId(socket.getId());
         submit(
                 connection,
-                () -> world.audience().spaceOf(user).ifPresent(space -> {
-                    if (!world.audience().connections(space).contains(connection)) {
+                () -> worldRuntime.audience().spaceOf(user).ifPresent(space -> {
+                    if (!worldRuntime.audience().connections(space).contains(connection)) {
                         return;
                     }
                     ChannelId channel = PlaybackPushes.channelOf(space);
-                    margins.report(
+                    performMarginService.report(
                             channel,
                             new MemberId(userId.value()),
                             report.getItemId(),
@@ -106,13 +106,14 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
 
     /** On the actor thread: resolve the channel now (cheap), fetch and queue its state on {@code playback-push}. */
     private void afterBaseline(ParticipantId user, ConnectionId connection) {
-        world.audience()
+        worldRuntime
+                .audience()
                 .spaceOf(user)
                 .map(PlaybackPushes::channelOf)
                 .ifPresent(channel -> submit(connection, () -> {
                     ServerMessage state = stateOrEmpty(channel, connection);
                     if (state != null) {
-                        world.outbound().direct(connection, state);
+                        worldRuntime.outbound().direct(connection, state);
                     }
                 }));
     }
@@ -120,7 +121,7 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
     /** The channel's state, null for a channel closed in this run (a revoked or returned studio, PLY-010). */
     private @Nullable ServerMessage stateOf(ChannelId channel) {
         try {
-            return messages.state(engine.stateOf(channel));
+            return playbackMessages.state(playbackEngine.stateOf(channel));
         } catch (AbstractException e) {
             if (e.errorCode() == PlaybackErrorCode.CHANNEL_NOT_FOUND) {
                 return null;
@@ -144,7 +145,7 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
 
     private void submit(ConnectionId connection, Runnable task) {
         try {
-            pushes.execute(() -> {
+            threadPoolExecutor.execute(() -> {
                 try {
                     task.run();
                 } catch (RuntimeException e) {
@@ -153,14 +154,14 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
             });
         } catch (RejectedExecutionException e) {
             // Full (or shutting down): the client asks again (RequestPlayback) when a song ends without news.
-            metrics.pushDropped();
+            playbackMetrics.pushDropped();
             log.warn("Playback push queue full; dropped the state for {}", connection);
         }
     }
 
     @Override
     public void destroy() {
-        pushes.shutdownNow();
+        threadPoolExecutor.shutdownNow();
     }
 
     private static java.util.concurrent.ThreadFactory daemon(String name) {
@@ -174,7 +175,7 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
 
     @Override
     public void afterPropertiesSet() {
-        metrics.pushQueue(() -> pushes.getQueue().size());
-        world.onBaseline(this::afterBaseline);
+        playbackMetrics.pushQueue(() -> threadPoolExecutor.getQueue().size());
+        worldRuntime.onBaseline(this::afterBaseline);
     }
 }

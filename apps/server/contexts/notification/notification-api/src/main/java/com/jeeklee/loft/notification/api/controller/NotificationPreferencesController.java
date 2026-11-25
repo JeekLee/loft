@@ -12,23 +12,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class NotificationPreferencesController implements NotificationPreferencesApi {
-    private final NotificationPreferences preferences;
-    private final HttpServletRequest request;
+    private final NotificationPreferences notificationPreferences;
+    private final HttpServletRequest httpServletRequest;
 
     private UUID me() {
-        var p = request.getUserPrincipal();
+        var p = httpServletRequest.getUserPrincipal();
         if (p == null) throw ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED);
         return UUID.fromString(p.getName());
     }
 
     @Override
     public NotificationResponses.Preferences get() {
-        return new NotificationResponses.Preferences(preferences.get(me()).friendPerform());
+        return new NotificationResponses.Preferences(
+                notificationPreferences.get(me()).friendPerform());
     }
 
     @Override
     public NotificationResponses.Preferences update(UpdateRequest body) {
         return new NotificationResponses.Preferences(
-                preferences.update(me(), body.friendPerform()).friendPerform());
+                notificationPreferences.update(me(), body.friendPerform()).friendPerform());
     }
 }

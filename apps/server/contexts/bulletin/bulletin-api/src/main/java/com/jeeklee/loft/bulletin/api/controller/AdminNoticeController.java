@@ -14,29 +14,30 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class AdminNoticeController implements AdminNoticeApi {
-    private final NoticeAdminService service;
-    private final NoticeAdminQueries queries;
+    private final NoticeAdminService noticeAdminService;
+    private final NoticeAdminQueries noticeAdminQueries;
 
     @Override
     public List<AdminNoticeResponse> listAdminNotices(Principal principal) {
-        return queries.list(NoticeIds.viewer(principal)).stream()
+        return noticeAdminQueries.list(NoticeIds.viewer(principal)).stream()
                 .map(AdminNoticeResponse::of)
                 .toList();
     }
 
     @Override
     public NoticeResponse createNotice(Principal principal, NoticeRequest r) {
-        return NoticeResponse.of(service.create(NoticeIds.viewer(principal), r.title(), r.body(), r.pinned()));
+        return NoticeResponse.of(
+                noticeAdminService.create(NoticeIds.viewer(principal), r.title(), r.body(), r.pinned()));
     }
 
     @Override
     public NoticeResponse editNotice(Principal principal, String id, NoticeRequest r) {
-        return NoticeResponse.of(
-                service.edit(NoticeIds.viewer(principal), NoticeIds.parse(id), r.title(), r.body(), r.pinned()));
+        return NoticeResponse.of(noticeAdminService.edit(
+                NoticeIds.viewer(principal), NoticeIds.parse(id), r.title(), r.body(), r.pinned()));
     }
 
     @Override
     public void deleteNotice(Principal principal, String id) {
-        service.delete(NoticeIds.viewer(principal), NoticeIds.parse(id));
+        noticeAdminService.delete(NoticeIds.viewer(principal), NoticeIds.parse(id));
     }
 }

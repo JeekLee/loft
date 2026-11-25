@@ -13,7 +13,7 @@ public class StudioAnnouncementRetention {
     private static final System.Logger LOG = System.getLogger(StudioAnnouncementRetention.class.getName());
     static final int BATCH_SIZE = 500;
     static final int MAX_BATCHES = 200;
-    private final StudioAnnouncementRetentionTransactions transactions;
+    private final StudioAnnouncementRetentionTransactions studioAnnouncementRetentionTransactions;
     private final Clock clock;
 
     public record Result(int deleted, int batches) {}
@@ -25,7 +25,7 @@ public class StudioAnnouncementRetention {
         int batches = 0;
         try {
             while (batches < MAX_BATCHES) {
-                int removed = transactions.purgeBatch(cutoff, BATCH_SIZE);
+                int removed = studioAnnouncementRetentionTransactions.purgeBatch(cutoff, BATCH_SIZE);
                 deleted += removed;
                 batches++;
                 if (removed < BATCH_SIZE) break;

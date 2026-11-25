@@ -22,30 +22,32 @@ import org.springframework.transaction.annotation.*;
 @Transactional
 @RequiredArgsConstructor
 public class StudioEventService {
-    private final StudioEventRepository gatherings;
-    private final StudioQueries venues;
-    private final StudioMembers members;
-    private final StudioEventChanges changes;
-    private final StudioEventInvitationRedactor redactor;
-    private final StudioEventIds ids;
+    private final StudioEventRepository studioEventRepository;
+    private final StudioQueries studioQueries;
+    private final StudioMembers studioMembers;
+    private final StudioEventChanges studioEventChanges;
+    private final StudioEventInvitationRedactor studioEventInvitationRedactor;
+    private final StudioEventIds studioEventIds;
 
     @org.springframework.beans.factory.annotation.Qualifier("studioEventClock")
     private final Clock clock;
 
     @Transactional(readOnly = true)
     public String ownedVenue(UUID actor) {
-        return venues.ownedActive(new MemberId(actor.toString()))
+        return studioQueries
+                .ownedActive(new MemberId(actor.toString()))
                 .map(s -> s.studioId().value())
                 .orElseThrow(() -> ExceptionCreator.create(StudioEventErrorCode.VENUE_NOT_MANAGEABLE));
     }
 
     @Transactional(readOnly = true)
     public void requireAdmin(UUID actor) {
-        if (!members.isAdmin(new MemberId(actor.toString()))) throw ExceptionCreator.create(CommonErrorCode.FORBIDDEN);
+        if (!studioMembers.isAdmin(new MemberId(actor.toString())))
+            throw ExceptionCreator.create(CommonErrorCode.FORBIDDEN);
     }
 
     public List<String> publicVenueKeys() {
-        return venues.directory().stream()
+        return studioQueries.directory().stream()
                 .filter(s -> s.kind() == com.jeeklee.loft.studio.domain.model.studio.StudioKind.PUBLIC)
                 .map(s -> s.studioId().value())
                 .toList();
@@ -60,10 +62,11 @@ public class StudioEventService {
             requireAdmin(actor);
             if (!publicVenueKeys().contains(key))
                 throw ExceptionCreator.create(StudioEventErrorCode.VENUE_NOT_MANAGEABLE);
-            if (venues.active(new com.jeeklee.loft.studio.domain.model.studio.StudioId(key))
+            if (studioQueries
+                    .active(new com.jeeklee.loft.studio.domain.model.studio.StudioId(key))
                     .filter(s -> s.kind() == com.jeeklee.loft.studio.domain.model.studio.StudioKind.PUBLIC)
                     .isEmpty()) throw ExceptionCreator.create(StudioEventErrorCode.VENUE_NOT_MANAGEABLE);
-        } else if (!members.onboarded(new MemberId(actor.toString()))
+        } else if (!studioMembers.onboarded(new MemberId(actor.toString()))
                 || !ownedVenue(actor).equals(key)) throw ExceptionCreator.create(StudioEventErrorCode.NOT_ALLOWED);
     }
 
@@ -75,11 +78,11 @@ public class StudioEventService {
 
     public Created createResult(UUID actor, String key, boolean admin, StudioEventCommand command) {
         // The client lock also serialises a reused clientId across two venues.
-        gatherings.lock("client:" + actor + ":" + command.clientId());
-        if (!admin) gatherings.lock("owner:" + actor);
-        gatherings.lock(key);
+        studioEventRepository.lock("client:" + actor + ":" + command.clientId());
+        if (!admin) studioEventRepository.lock("owner:" + actor);
+        studioEventRepository.lock(key);
         authorize(actor, key, admin);
-        var previous = gatherings.byClient(actor, command.clientId());
+        var previous = studioEventRepository.byClient(actor, command.clientId());
         if (previous.isPresent()) {
             var old = previous.orElseThrow();
             if (!old.venue().key().equals(key)) throw ExceptionCreator.create(StudioEventErrorCode.INVALID_REQUEST);
@@ -87,7 +90,7 @@ public class StudioEventService {
         }
         var now = clock.instant();
         var gathering = StudioEvent.create(
-                ids.gathering(ids.next()),
+                studioEventIds.gathering(studioEventIds.next()),
                 venue(key),
                 admin ? null : actor,
                 actor,
@@ -99,16 +102,20 @@ public class StudioEventService {
                 command.clientId(),
                 now);
         checkSchedule(gathering, now);
-        var saved = gatherings.save(gathering);
-        changes.changed();
+        var saved = studioEventRepository.save(gathering);
+        studioEventChanges.changed();
         return new Created(saved, true);
     }
 
     private StudioEvent locked(UUID actor, String id, boolean admin) {
-        if (!admin) gatherings.lock("owner:" + actor);
-        var before = gatherings.find(id).orElseThrow(() -> ExceptionCreator.create(StudioEventErrorCode.NOT_FOUND));
-        gatherings.lock(before.venue().key());
-        var g = gatherings.find(id).orElseThrow(() -> ExceptionCreator.create(StudioEventErrorCode.NOT_FOUND));
+        if (!admin) studioEventRepository.lock("owner:" + actor);
+        var before = studioEventRepository
+                .find(id)
+                .orElseThrow(() -> ExceptionCreator.create(StudioEventErrorCode.NOT_FOUND));
+        studioEventRepository.lock(before.venue().key());
+        var g = studioEventRepository
+                .find(id)
+                .orElseThrow(() -> ExceptionCreator.create(StudioEventErrorCode.NOT_FOUND));
         authorize(actor, g.venue().key(), admin);
         return g;
     }
@@ -124,8 +131,8 @@ public class StudioEventService {
                 version,
                 now);
         checkSchedule(next, now);
-        var saved = gatherings.save(next);
-        changes.changed();
+        var saved = studioEventRepository.save(next);
+        studioEventChanges.changed();
         return saved;
     }
 
@@ -140,23 +147,25 @@ public class StudioEventService {
 
     public StudioEvent takeDown(UUID actor, String id, int version) {
         requireAdmin(actor);
-        var g = gatherings.find(id).orElseThrow(() -> ExceptionCreator.create(StudioEventErrorCode.NOT_FOUND));
-        gatherings.lock(g.venue().key());
+        var g = studioEventRepository
+                .find(id)
+                .orElseThrow(() -> ExceptionCreator.create(StudioEventErrorCode.NOT_FOUND));
+        studioEventRepository.lock(g.venue().key());
         requireAdmin(actor);
-        g = gatherings.find(id).orElseThrow(() -> ExceptionCreator.create(StudioEventErrorCode.NOT_FOUND));
+        g = studioEventRepository.find(id).orElseThrow(() -> ExceptionCreator.create(StudioEventErrorCode.NOT_FOUND));
         var saved = save(g.cancel(CancelReason.TAKEDOWN, version, clock.instant()));
-        redactor.redact(id);
+        studioEventInvitationRedactor.redact(id);
         return saved;
     }
 
     private StudioEvent save(StudioEvent g) {
-        var saved = gatherings.save(g);
-        changes.changed();
+        var saved = studioEventRepository.save(g);
+        studioEventChanges.changed();
         return saved;
     }
 
     private void checkSchedule(StudioEvent candidate, Instant now) {
-        var others = gatherings.venue(candidate.venue().key()).stream()
+        var others = studioEventRepository.venue(candidate.venue().key()).stream()
                 .filter(g -> !g.id().equals(candidate.id()))
                 .toList();
         if (candidate.state(now) == StudioEventState.SCHEDULED
@@ -176,15 +185,16 @@ public class StudioEventService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void deleteOwner(UUID owner) {
-        gatherings.lock("owner:" + owner);
-        for (String key : gatherings.ownerVenues(owner).stream().sorted().toList())
+        studioEventRepository.lock("owner:" + owner);
+        for (String key :
+                studioEventRepository.ownerVenues(owner).stream().sorted().toList())
             cancelVenue(key, owner, CancelReason.OWNER_DELETED);
     }
 
     private void cancelVenue(String key, @Nullable UUID owner, CancelReason reason) {
-        gatherings.lock(key);
+        studioEventRepository.lock(key);
         var now = clock.instant();
-        for (var g : gatherings.venue(key)) {
+        for (var g : studioEventRepository.venue(key)) {
             var state = g.state(now);
             if ((owner == null || new MemberId(owner.toString()).equals(g.ownerId()))
                     && (state == StudioEventState.SCHEDULED || state == StudioEventState.LIVE))
@@ -194,7 +204,7 @@ public class StudioEventService {
 
     @Transactional(readOnly = true)
     public Optional<String> studioToVisit(String id) {
-        return gatherings
+        return studioEventRepository
                 .find(id)
                 .filter(g -> g.state(clock.instant()) == StudioEventState.LIVE)
                 .map(g -> g.venue().key());

@@ -9,10 +9,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NotificationRetentionTransactions {
-    private final NotificationRepository notifications;
+    private final NotificationRepository notificationRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int purgeBatch(java.time.Instant cutoff, int limit) {
-        return notifications.purgeBefore(cutoff, limit);
+        return notificationRepository.purgeBefore(cutoff, limit);
     }
 }

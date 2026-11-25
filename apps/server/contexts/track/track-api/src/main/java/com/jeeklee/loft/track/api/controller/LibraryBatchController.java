@@ -13,12 +13,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class LibraryBatchController implements LibraryBatchApi {
-    private final LibraryBatchEnqueue batch;
-    private final HttpServletRequest request;
+    private final LibraryBatchEnqueue libraryBatchEnqueue;
+    private final HttpServletRequest httpServletRequest;
 
     @Override
     public BatchResult enqueueBatch(EnqueueBatch body) {
-        var principal = request.getUserPrincipal();
+        var principal = httpServletRequest.getUserPrincipal();
         if (principal == null) throw ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED);
         UUID owner;
         try {
@@ -26,7 +26,7 @@ public class LibraryBatchController implements LibraryBatchApi {
         } catch (IllegalArgumentException e) {
             throw ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED);
         }
-        return BatchResult.of(
-                batch.enqueue(owner, request.isUserInRole("ADMIN"), body.studioId(), body.target(), body.itemIds()));
+        return BatchResult.of(libraryBatchEnqueue.enqueue(
+                owner, httpServletRequest.isUserInRole("ADMIN"), body.studioId(), body.target(), body.itemIds()));
     }
 }

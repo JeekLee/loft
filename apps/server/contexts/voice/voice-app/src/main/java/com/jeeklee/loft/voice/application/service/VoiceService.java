@@ -19,27 +19,27 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class VoiceService {
 
-    private final VoiceDirectory directory;
-    private final VoiceTokenIssuer tokens;
-    private final VoiceRoomAdmin rooms;
+    private final VoiceDirectory voiceDirectory;
+    private final VoiceTokenIssuer voiceTokenIssuer;
+    private final VoiceRoomAdmin voiceRoomAdmin;
 
     /**
      * A join token for the building's room. The caller is logged in and onboarded (security chain); an account
      * without a profile (deleted meanwhile) gets 401 {@code COM-401}.
      */
     public VoiceToken issueToken(String userId) {
-        String name = directory
+        String name = voiceDirectory
                 .displayName(userId)
                 .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED));
-        return tokens.issue(room(), new VoiceParticipant(userId, name));
+        return voiceTokenIssuer.issue(room(), new VoiceParticipant(userId, name));
     }
 
     /** Disconnects a deleted account from the room (fire and forget; see {@link VoiceRoomAdmin}). */
     public void removeDeletedUser(String userId) {
-        rooms.removeParticipantAsync(room(), userId);
+        voiceRoomAdmin.removeParticipantAsync(room(), userId);
     }
 
     private VoiceRoom room() {
-        return VoiceRoom.ofWorld(directory.worldId());
+        return VoiceRoom.ofWorld(voiceDirectory.worldId());
     }
 }

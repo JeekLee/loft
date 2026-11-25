@@ -120,14 +120,15 @@ class StorageConfig implements org.springframework.beans.factory.InitializingBea
         return oci;
     }
 
-    private final StorageProperties properties;
+    private final StorageProperties storageProperties;
 
     @Override
     public void afterPropertiesSet() {
 
-        if (!properties.kind().equals("local") && !properties.kind().equals("oci")) {
+        if (!storageProperties.kind().equals("local")
+                && !storageProperties.kind().equals("oci")) {
             throw new IllegalStateException(
-                    KIND + " must be 'local' or 'oci' (LOFT_STORAGE_KIND), not '" + properties.kind() + "'");
+                    KIND + " must be 'local' or 'oci' (LOFT_STORAGE_KIND), not '" + storageProperties.kind() + "'");
         }
     }
 }

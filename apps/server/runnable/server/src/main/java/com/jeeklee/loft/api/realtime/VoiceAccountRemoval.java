@@ -17,10 +17,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @RequiredArgsConstructor
 public class VoiceAccountRemoval {
 
-    private final VoiceService voice;
+    private final VoiceService voiceService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onUserDeleted(UserDeletedEvent event) {
-        voice.removeDeletedUser(event.userId().value());
+        voiceService.removeDeletedUser(event.userId().value());
     }
 }

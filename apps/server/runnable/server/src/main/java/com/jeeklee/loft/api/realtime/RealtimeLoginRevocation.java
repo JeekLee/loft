@@ -28,15 +28,15 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @RequiredArgsConstructor
 public class RealtimeLoginRevocation implements SessionLogoutListener {
 
-    private final RealtimeConnections connections;
+    private final RealtimeConnections realtimeConnections;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onUserDeleted(UserDeletedEvent event) {
-        connections.closeUser(event.userId());
+        realtimeConnections.closeUser(event.userId());
     }
 
     @Override
     public void onLogout(String httpSessionId) {
-        connections.closeHttpSession(httpSessionId);
+        realtimeConnections.closeHttpSession(httpSessionId);
     }
 }

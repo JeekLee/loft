@@ -13,23 +13,23 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class NotificationsController implements NotificationsApi {
-    private final NotificationService notifications;
-    private final HttpServletRequest request;
+    private final NotificationService notificationService;
+    private final HttpServletRequest httpServletRequest;
 
     private UUID me() {
-        var p = request.getUserPrincipal();
+        var p = httpServletRequest.getUserPrincipal();
         if (p == null) throw ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED);
         return UUID.fromString(p.getName());
     }
 
     @Override
     public NotificationResponses.Page list(@Nullable String before, @Nullable String limit, @Nullable String filter) {
-        return NotificationResponses.Page.of(notifications.list(me(), filter, before, limit));
+        return NotificationResponses.Page.of(notificationService.list(me(), filter, before, limit));
     }
 
     @Override
     public NotificationResponses.ReadResult read(ReadRequest body) {
         return new NotificationResponses.ReadResult(
-                notifications.markRead(me(), body.ids()).unreadCount());
+                notificationService.markRead(me(), body.ids()).unreadCount());
     }
 }

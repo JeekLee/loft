@@ -12,16 +12,16 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class SoundCloudResolveService {
-    private final QueueService queue;
-    private final SoundCloudMetadata metadata;
+    private final QueueService queueService;
+    private final SoundCloudMetadata soundCloudMetadata;
 
     public ResolvedTrack resolve(Actor actor, ChannelId channel, String input) {
         if (channel.equals(ChannelId.HALL)) {
             HallPlaylistService.requireAdmin(actor);
         } else {
-            queue.checkCanAdd(actor, channel);
+            queueService.checkCanAdd(actor, channel);
         }
-        var track = metadata.lookup(SoundCloudUrl.fromShareText(input));
+        var track = soundCloudMetadata.lookup(SoundCloudUrl.fromShareText(input));
         return new ResolvedTrack(track.permalink(), track.title(), track.thumbnailUrl());
     }
 

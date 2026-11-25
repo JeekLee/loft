@@ -31,21 +31,24 @@ import org.springframework.security.web.csrf.CsrfLogoutHandler;
 @RequiredArgsConstructor
 public final class SessionLogout implements LogoutHandler {
 
-    private final CsrfLogoutHandler csrf;
-    private final ObjectProvider<LogoutHandler> extraHandlers;
-    private final ObjectProvider<SessionLogoutListener> listeners;
-    private final SecurityContextLogoutHandler context = new SecurityContextLogoutHandler();
-    private final CookieClearingLogoutHandler sessionCookie;
+    private final CsrfLogoutHandler csrfLogoutHandler;
+    private final ObjectProvider<LogoutHandler> logoutHandlerProvider;
+    private final ObjectProvider<SessionLogoutListener> sessionLogoutListenerProvider;
+    private final SecurityContextLogoutHandler securityContextLogoutHandler = new SecurityContextLogoutHandler();
+    private final CookieClearingLogoutHandler cookieClearingLogoutHandler;
 
     @Override
     public void logout(
             HttpServletRequest request, HttpServletResponse response, @Nullable Authentication authentication) {
         List<LogoutHandler> handlers = new ArrayList<>();
-        handlers.add(csrf);
+        handlers.add(csrfLogoutHandler);
         // Resolved per call: the extra handlers may depend on beans that depend on this one.
-        extraHandlers.orderedStream().filter(h -> !(h instanceof SessionLogout)).forEach(handlers::add);
-        handlers.add(context);
-        handlers.add(sessionCookie);
+        logoutHandlerProvider
+                .orderedStream()
+                .filter(h -> !(h instanceof SessionLogout))
+                .forEach(handlers::add);
+        handlers.add(securityContextLogoutHandler);
+        handlers.add(cookieClearingLogoutHandler);
         HttpSession session = request.getSession(false);
         String sessionId = session == null ? null : session.getId();
         handlers.forEach(handler -> handler.logout(request, response, authentication));
@@ -55,7 +58,7 @@ public final class SessionLogout implements LogoutHandler {
     }
 
     private void notifyListeners(String sessionId) {
-        listeners.orderedStream().forEach(listener -> {
+        sessionLogoutListenerProvider.orderedStream().forEach(listener -> {
             try {
                 listener.onLogout(sessionId);
             } catch (RuntimeException e) {

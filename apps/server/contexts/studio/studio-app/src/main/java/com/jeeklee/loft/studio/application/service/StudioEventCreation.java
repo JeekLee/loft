@@ -12,16 +12,16 @@ import org.springframework.transaction.annotation.*;
 @RequiredArgsConstructor
 public class StudioEventCreation {
     private static final System.Logger LOG = System.getLogger(StudioEventCreation.class.getName());
-    private final StudioEventService service;
-    private final StudioEventFanout fanout;
+    private final StudioEventService studioEventService;
+    private final StudioEventFanout studioEventFanout;
 
     @Transactional(propagation = Propagation.NEVER)
     public StudioEvent create(UUID actor, String key, boolean admin, StudioEventCommand command) {
-        var result = service.createResult(actor, key, admin, command);
+        var result = studioEventService.createResult(actor, key, admin, command);
         var gathering = result.gathering();
         if (!result.fresh() || admin || !gathering.notifyFriends()) return gathering;
         try {
-            return fanout.deliver(gathering);
+            return studioEventFanout.deliver(gathering);
         } catch (RuntimeException e) {
             LOG.log(
                     System.Logger.Level.WARNING,

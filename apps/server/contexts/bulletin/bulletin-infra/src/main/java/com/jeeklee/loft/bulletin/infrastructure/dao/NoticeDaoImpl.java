@@ -20,12 +20,12 @@ import org.springframework.stereotype.Repository;
 class NoticeDaoImpl implements NoticeDao {
     private static final Sort ORDER =
             Sort.by(Sort.Order.desc("pinned"), Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
-    private final JpaNoticeRepository notices;
-    private final JpaNoticeReaderRepository readers;
+    private final JpaNoticeRepository jpaNoticeRepository;
+    private final JpaNoticeReaderRepository jpaNoticeReaderRepository;
 
     @Override
     public List<NoticeView> latest(int limit) {
-        return notices.findAll(PageRequest.of(0, limit, ORDER)).stream()
+        return jpaNoticeRepository.findAll(PageRequest.of(0, limit, ORDER)).stream()
                 .map(NoticeEntityMapper::toDomain)
                 .map(NoticeView::of)
                 .toList();
@@ -33,7 +33,7 @@ class NoticeDaoImpl implements NoticeDao {
 
     @Override
     public List<NoticeView> all() {
-        return notices.findAll(ORDER).stream()
+        return jpaNoticeRepository.findAll(ORDER).stream()
                 .map(NoticeEntityMapper::toDomain)
                 .map(NoticeView::of)
                 .toList();
@@ -41,13 +41,14 @@ class NoticeDaoImpl implements NoticeDao {
 
     @Override
     public NoticeReader reader(AuthorId user) {
-        return readers.findById(user.value())
+        return jpaNoticeReaderRepository
+                .findById(user.value())
                 .map(e -> new NoticeReader(user, e.lastSeenAt()))
                 .orElseGet(() -> new NoticeReader(user, null));
     }
 
     @Override
     public boolean anyCreatedAfter(@Nullable Instant seen) {
-        return seen == null ? notices.count() > 0 : notices.existsByCreatedAtAfter(seen);
+        return seen == null ? jpaNoticeRepository.count() > 0 : jpaNoticeRepository.existsByCreatedAtAfter(seen);
     }
 }

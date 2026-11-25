@@ -19,13 +19,13 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @RequiredArgsConstructor
 class StudioApplicationDeletionCleanup {
 
-    private final StudioApplicationService applications;
+    private final StudioApplicationService studioApplicationService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {
         try {
-            int removed =
-                    applications.deletePendingOf(new MemberId(event.userId().value()));
+            int removed = studioApplicationService.deletePendingOf(
+                    new MemberId(event.userId().value()));
             if (removed > 0) {
                 log.info("Account deleted, its pending studio application removed");
             }

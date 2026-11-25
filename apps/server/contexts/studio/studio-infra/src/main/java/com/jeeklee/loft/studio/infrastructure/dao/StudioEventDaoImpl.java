@@ -12,30 +12,30 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 class StudioEventDaoImpl implements StudioEventDao {
-    private final JpaStudioEventRepository jpa;
+    private final JpaStudioEventRepository jpaStudioEventRepository;
 
     @Override
     public Optional<StudioEvent> find(String id) {
-        return jpa.findById(id).map(StudioEventEntityMapper::toDomain);
+        return jpaStudioEventRepository.findById(id).map(StudioEventEntityMapper::toDomain);
     }
 
     @Override
     public List<StudioEvent> venue(String key) {
-        return jpa.findByStudioId(key).stream()
+        return jpaStudioEventRepository.findByStudioId(key).stream()
                 .map(StudioEventEntityMapper::toDomain)
                 .toList();
     }
 
     @Override
     public List<StudioEvent> visible(Instant now) {
-        return jpa.visible(now, now.plus(Duration.ofDays(30))).stream()
+        return jpaStudioEventRepository.visible(now, now.plus(Duration.ofDays(30))).stream()
                 .map(StudioEventEntityMapper::toDomain)
                 .toList();
     }
 
     @Override
     public List<StudioEvent> visibleForVenue(String key, Instant now) {
-        return jpa.visibleForVenue(key, now, now.plus(Duration.ofDays(30))).stream()
+        return jpaStudioEventRepository.visibleForVenue(key, now, now.plus(Duration.ofDays(30))).stream()
                 .map(StudioEventEntityMapper::toDomain)
                 .toList();
     }

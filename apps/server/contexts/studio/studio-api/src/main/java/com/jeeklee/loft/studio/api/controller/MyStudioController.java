@@ -29,14 +29,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class MyStudioController implements MyStudioApi {
 
-    private final StudioQueries queries;
-    private final StudioApplicationService applications;
-    private final StudioAllocationService allocation;
+    private final StudioQueries studioQueries;
+    private final StudioApplicationService studioApplicationService;
+    private final StudioAllocationService studioAllocationService;
 
     @Override
     public MyStudioStateResponse getMyStudio(Principal principal) {
         MemberId viewer = member(principal);
-        MyStudio mine = queries.mine(viewer);
+        MyStudio mine = studioQueries.mine(viewer);
         StudioView studio = mine.studio();
         StudioApplication application = mine.pendingApplication();
         return new MyStudioStateResponse(
@@ -47,7 +47,7 @@ public class MyStudioController implements MyStudioApi {
     @Override
     public ResponseEntity<ApplicationCreatedResponse> applyForStudio(
             Principal principal, StudioApplicationRequest request) {
-        String id = applications
+        String id = studioApplicationService
                 .submit(member(principal), request.name(), request.intro())
                 .value();
         return ResponseEntity.status(HttpStatus.CREATED).body(new ApplicationCreatedResponse(id));
@@ -55,25 +55,25 @@ public class MyStudioController implements MyStudioApi {
 
     @Override
     public MyStudioResponse renameMyStudio(Principal principal, StudioNameRequest request) {
-        return response(allocation.rename(member(principal), request.name()));
+        return response(studioAllocationService.rename(member(principal), request.name()));
     }
 
     @Override
     public ResponseEntity<Void> lockMyStudio(Principal principal, StudioLockRequest request) {
         // @Valid has refused a null password already.
-        allocation.lock(member(principal), Objects.requireNonNull(request.password()));
+        studioAllocationService.lock(member(principal), Objects.requireNonNull(request.password()));
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<Void> unlockMyStudio(Principal principal) {
-        allocation.unlock(member(principal));
+        studioAllocationService.unlock(member(principal));
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<Void> returnMyStudio(Principal principal) {
-        allocation.returnStudio(member(principal));
+        studioAllocationService.returnStudio(member(principal));
         return ResponseEntity.noContent().build();
     }
 

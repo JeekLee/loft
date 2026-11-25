@@ -68,13 +68,13 @@ public class TrackService {
     static final String MP3_CONTENT_TYPE = "audio/mpeg";
     private static final int BUFFER = 64 * 1024;
 
-    private final TrackRepository uploads;
-    private final TrackObjectRemovals removals;
-    private final TrackFiles objects;
-    private final Mp3Probe probe;
-    private final TrackIdGenerator ids;
+    private final TrackRepository trackRepository;
+    private final TrackObjectRemovals trackObjectRemovals;
+    private final TrackFiles trackFiles;
+    private final Mp3Probe mp3Probe;
+    private final TrackIdGenerator trackIdGenerator;
     private final Clock clock;
-    private final UploadTrackTransactions transactions;
+    private final UploadTrackTransactions uploadTrackTransactions;
 
     @org.springframework.beans.factory.annotation.Qualifier("trackStaging")
     private final Path staging;
@@ -99,19 +99,19 @@ public class TrackService {
                 throw ExceptionCreator.create(TrackErrorCode.NOT_MP3);
             }
             StagedCover sentCover = cover == null ? null : stageCover(cover.data(), staged);
-            ProbedMp3 probed = probe.probe(audioFile);
+            ProbedMp3 probed = mp3Probe.probe(audioFile);
             StagedCover finalCover = sentCover != null ? sentCover : tagCover(probed, staged);
             TrackTitle title = sentTitle != null ? sentTitle : derivedTitle(probed, filename);
 
             UploadTrack upload = UploadTrack.create(
-                    ids.next(),
+                    trackIdGenerator.next(),
                     owner,
                     title,
                     probed.audio(),
                     size,
                     finalCover == null ? null : finalCover.cover(),
                     clock.instant());
-            StorageQuota.requireRoom(uploads.usedBytes(owner), upload.storedBytes());
+            StorageQuota.requireRoom(trackRepository.usedBytes(owner), upload.storedBytes());
 
             List<String> journaled = upload.objectKeys();
             List<String> stored = new ArrayList<>(2);
@@ -125,7 +125,7 @@ public class TrackService {
                             finalCover.format().contentType(),
                             stored);
                 }
-                transactions.upload(owner, upload, journaled);
+                uploadTrackTransactions.upload(owner, upload, journaled);
             } catch (RuntimeException e) {
                 discard(stored, journaled);
                 throw e;
@@ -141,7 +141,7 @@ public class TrackService {
     /** Changes the title of the owner's upload; a missing title stays as it is. */
     public TrackView update(MemberId owner, TrackId id, TrackMeta meta) {
         TrackTitle title = meta.title() == null ? null : TrackTitle.of(meta.title());
-        UploadTrack saved = transactions.update(owner, id, title);
+        UploadTrack saved = uploadTrackTransactions.update(owner, id, title);
         return TrackView.of(saved);
     }
 
@@ -156,7 +156,7 @@ public class TrackService {
         try {
             StagedCover next = stageCover(cover.data(), staged);
             UploadTrack preview = current.replaceCover(next.cover());
-            StorageQuota.requireRoom(uploads.usedBytes(owner), preview.storedBytes() - current.storedBytes());
+            StorageQuota.requireRoom(trackRepository.usedBytes(owner), preview.storedBytes() - current.storedBytes());
             // A fresh key (Cover.token): the live cover is never overwritten, and no queued removal names this key.
             String newKey = preview.coverKey().orElseThrow();
             List<String> journaled = List.of(newKey);
@@ -166,7 +166,7 @@ public class TrackService {
             journal(journaled);
             try {
                 put(newKey, next.file(), next.format().contentType(), stored);
-                saved = transactions.replaceCover(owner, id, next.cover(), released, journaled);
+                saved = uploadTrackTransactions.replaceCover(owner, id, next.cover(), released, journaled);
             } catch (RuntimeException e) {
                 discard(stored, journaled);
                 throw e;
@@ -188,14 +188,14 @@ public class TrackService {
      */
     public void delete(MemberId owner, TrackId id) {
         List<String> released = new ArrayList<>(2);
-        transactions.delete(owner, id, released);
+        uploadTrackTransactions.delete(owner, id, released);
         removeObjects(released);
     }
 
     /** Deletes every upload of {@code owner} (their account is gone); one {@link UploadTrackDeleted} each. */
     public int deleteAllOf(MemberId owner) {
         List<String> released = new ArrayList<>();
-        int removed = transactions.deleteAllOf(owner, released);
+        int removed = uploadTrackTransactions.deleteAllOf(owner, released);
         removeObjects(released);
         return removed;
     }
@@ -207,22 +207,23 @@ public class TrackService {
      * @return how many objects were removed from the store
      */
     public int removeQueuedObjects() {
-        return removals.removeQueuedObjects();
+        return trackObjectRemovals.removeQueuedObjects();
     }
 
     private void removeObjects(List<String> keys) {
-        removals.removeObjects(keys);
+        trackObjectRemovals.removeObjects(keys);
     }
 
     private UploadTrack owned(MemberId owner, TrackId id) {
-        return uploads.find(id)
+        return trackRepository
+                .find(id)
                 .filter(upload -> upload.ownedBy(owner))
                 .orElseThrow(() -> ExceptionCreator.create(TrackErrorCode.UPLOAD_NOT_FOUND));
     }
 
     private void put(String key, Path file, String contentType, List<String> stored) {
         try {
-            objects.put(key, file, contentType);
+            trackFiles.put(key, file, contentType);
         } catch (TrackFileException e) {
             throw ExceptionCreator.create(TrackErrorCode.STORAGE_UNAVAILABLE, e);
         }
@@ -231,7 +232,7 @@ public class TrackService {
 
     /** Commits the write intents of {@code keys} before any of them is written (its own transaction). */
     private void journal(List<String> keys) {
-        transactions.record(keys);
+        uploadTrackTransactions.record(keys);
     }
 
     /**
@@ -243,13 +244,13 @@ public class TrackService {
         List<String> left = new ArrayList<>();
         for (String key : stored) {
             try {
-                objects.delete(key);
+                trackFiles.delete(key);
             } catch (TrackFileException e) {
                 left.add(key);
             }
         }
         try {
-            transactions.discard(left, journaled);
+            uploadTrackTransactions.discard(left, journaled);
         } catch (RuntimeException e) {
             // Nothing else to do now: the original failure is what the caller must see.
         }
@@ -267,7 +268,7 @@ public class TrackService {
         Path file = Files.createTempFile(staging, "loft-cover-", ".img");
         staged.add(file);
         Files.write(file, picture);
-        return new StagedCover(file, new Cover(format.get(), picture.length, ids.nextCoverToken()));
+        return new StagedCover(file, new Cover(format.get(), picture.length, trackIdGenerator.nextCoverToken()));
     }
 
     private StagedCover stageCover(InputStream data, List<Path> staged) throws IOException {
@@ -278,7 +279,7 @@ public class TrackService {
         }
         CoverFormat format =
                 CoverFormat.sniff(head).orElseThrow(() -> ExceptionCreator.create(TrackErrorCode.INVALID_COVER));
-        return new StagedCover(file, new Cover(format, Files.size(file), ids.nextCoverToken()));
+        return new StagedCover(file, new Cover(format, Files.size(file), trackIdGenerator.nextCoverToken()));
     }
 
     /** Copies {@code in} to a new staging file, reading at most {@code limit + 1} bytes. */

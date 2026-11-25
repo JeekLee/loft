@@ -10,10 +10,10 @@ import org.springframework.transaction.event.*;
 @Component
 @RequiredArgsConstructor
 class MessageRedactionSource {
-    private final MessageNotifications notifications;
+    private final MessageNotifications messageNotifications;
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void redacted(MessagesRedacted e) {
-        notifications.redactPreviews(e.messageIds(), e.recipientIds(), e.preview());
+        messageNotifications.redactPreviews(e.messageIds(), e.recipientIds(), e.preview());
     }
 }

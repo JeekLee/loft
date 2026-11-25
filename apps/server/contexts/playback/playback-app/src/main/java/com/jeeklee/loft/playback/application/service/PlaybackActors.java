@@ -19,11 +19,12 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class PlaybackActors {
 
-    private final PlaybackMembers members;
+    private final PlaybackMembers playbackMembers;
 
     /** {@code COM-401} when the account is gone (deleted while the session lived). */
     public Actor actor(MemberId id, boolean sessionAdmin) {
-        Member member = members.find(id).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED));
+        Member member =
+                playbackMembers.find(id).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED));
         return new Actor(id, member.displayName(), sessionAdmin && member.admin());
     }
 }

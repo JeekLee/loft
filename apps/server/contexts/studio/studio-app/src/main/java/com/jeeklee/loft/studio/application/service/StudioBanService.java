@@ -15,12 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class StudioBanService {
-    private final StudioBanRepository bans;
+    private final StudioBanRepository studioBanRepository;
     private final Clock clock;
 
     @Transactional(readOnly = true)
     public Optional<Instant> activeUntil(StudioId studio, MemberId member) {
-        return bans.until(studio, member).filter(until -> until.isAfter(clock.instant()));
+        return studioBanRepository.until(studio, member).filter(until -> until.isAfter(clock.instant()));
     }
 
     @Transactional
@@ -28,17 +28,17 @@ public class StudioBanService {
         if (minutes != 10 && minutes != 30 && minutes != 60)
             throw ExceptionCreator.create(StudioErrorCode.INVALID_BAN_MINUTES);
         Instant until = clock.instant().plusSeconds(minutes * 60L);
-        bans.upsert(studio, member, until);
+        studioBanRepository.upsert(studio, member, until);
         return until;
     }
 
     @Transactional
     public void deleteStudio(StudioId studio) {
-        bans.deleteStudio(studio);
+        studioBanRepository.deleteStudio(studio);
     }
 
     @Transactional
     public void deleteMember(MemberId member) {
-        bans.deleteMember(member);
+        studioBanRepository.deleteMember(member);
     }
 }

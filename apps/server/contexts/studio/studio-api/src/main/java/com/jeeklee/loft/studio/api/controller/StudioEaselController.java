@@ -10,12 +10,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class StudioEaselController implements StudioEaselApi {
-    private final StudioEaselQueries queries;
+    private final StudioEaselQueries studioEaselQueries;
     private final Clock clock;
 
     @Override
     public StudioEasel studioEasel(String studioId) {
-        var result = queries.get(StudioIds.studio(studioId));
+        var result = studioEaselQueries.get(StudioIds.studio(studioId));
         var studio = result.active().studio();
         var owner = Objects.requireNonNull(result.active().owner());
         var content = result.announcements();

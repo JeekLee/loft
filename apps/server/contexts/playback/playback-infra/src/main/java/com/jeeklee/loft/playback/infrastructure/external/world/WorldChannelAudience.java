@@ -19,11 +19,11 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class WorldChannelAudience implements ChannelAudience {
 
-    private final AudienceDirectory directory;
+    private final AudienceDirectory audienceDirectory;
 
     @Override
     public boolean isInside(MemberId member, ChannelId channel) {
-        return directory
+        return audienceDirectory
                 .spaceOf(new ParticipantId(member.value()))
                 .map(space -> space.equals(spaceOf(channel)))
                 .orElse(false);
@@ -31,7 +31,7 @@ public class WorldChannelAudience implements ChannelAudience {
 
     @Override
     public boolean isOccupied(ChannelId channel) {
-        return !directory.members(spaceOf(channel)).isEmpty();
+        return !audienceDirectory.members(spaceOf(channel)).isEmpty();
     }
 
     /** The world space of {@code channel}. */

@@ -19,14 +19,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 class SocialRepositoryImpl implements SocialRepository {
-    private final JPAQueryFactory query;
+    private final JPAQueryFactory JPAQueryFactory;
     private final EntityManager entityManager;
-    private final JpaSocialFriendshipRepository jpa;
-    private final PgAdvisoryLocks locks;
+    private final JpaSocialFriendshipRepository jpaSocialFriendshipRepository;
+    private final PgAdvisoryLocks pgAdvisoryLocks;
 
     @Override
     public void lock() {
-        locks.lock(LockNamespace.SOCIAL, "global");
+        pgAdvisoryLocks.lock(LockNamespace.SOCIAL, "global");
     }
 
     @Override
@@ -36,8 +36,7 @@ class SocialRepositoryImpl implements SocialRepository {
                 .when(f.id.userLow.eq(me.value()))
                 .then(f.id.userHigh)
                 .otherwise(f.id.userLow);
-        return new LinkedHashSet<>(query
-                .select(other)
+        return new LinkedHashSet<>(JPAQueryFactory.select(other)
                 .from(f)
                 .where(f.id.userLow.eq(me.value()).or(f.id.userHigh.eq(me.value())))
                 .orderBy(f.createdAt.asc(), other.asc())
@@ -59,7 +58,7 @@ class SocialRepositoryImpl implements SocialRepository {
     @Override
     public boolean areFriends(UserId a, UserId b) {
         var f = QSocialFriendshipJpaEntity.socialFriendshipJpaEntity;
-        return query.selectOne()
+        return JPAQueryFactory.selectOne()
                         .from(f)
                         .where(f.id.userLow.eq(low(a, b)), f.id.userHigh.eq(high(a, b)))
                         .fetchFirst()
@@ -70,8 +69,7 @@ class SocialRepositoryImpl implements SocialRepository {
     public List<FriendRequest> requests(UserId me) {
         var r = QSocialFriendRequestJpaEntity.socialFriendRequestJpaEntity;
         // Project fresh rows: native upserts must be visible even inside the same persistence context.
-        return query
-                .select(r.id.requesterId, r.id.addresseeId, r.status, r.createdAt)
+        return JPAQueryFactory.select(r.id.requesterId, r.id.addresseeId, r.status, r.createdAt)
                 .from(r)
                 .where(r.id.requesterId.eq(me.value()).or(r.id.addresseeId.eq(me.value())))
                 .orderBy(r.createdAt.asc(), r.id.requesterId.asc(), r.id.addresseeId.asc())
@@ -89,7 +87,7 @@ class SocialRepositoryImpl implements SocialRepository {
     @Override
     public boolean accepts(UserId me) {
         var s = QSocialSettingsJpaEntity.socialSettingsJpaEntity;
-        return Optional.ofNullable(query.select(s.acceptsRequests)
+        return Optional.ofNullable(JPAQueryFactory.select(s.acceptsRequests)
                         .from(s)
                         .where(s.userId.eq(me.value()))
                         .fetchFirst())
@@ -98,23 +96,23 @@ class SocialRepositoryImpl implements SocialRepository {
 
     @Override
     public void settings(UserId me, boolean accepts) {
-        jpa.settings(me, accepts);
+        jpaSocialFriendshipRepository.settings(me, accepts);
     }
 
     @Override
     public void request(FriendRequest r) {
-        jpa.request(r);
+        jpaSocialFriendshipRepository.request(r);
     }
 
     @Override
     public void befriend(UserId a, UserId b, Instant at) {
-        jpa.befriend(a, b, at);
+        jpaSocialFriendshipRepository.befriend(a, b, at);
     }
 
     @Override
     public void removeRequest(UserId from, UserId to) {
         var r = QSocialFriendRequestJpaEntity.socialFriendRequestJpaEntity;
-        query.delete(r)
+        JPAQueryFactory.delete(r)
                 .where(r.id.requesterId.eq(from.value()), r.id.addresseeId.eq(to.value()))
                 .execute();
     }
@@ -122,7 +120,7 @@ class SocialRepositoryImpl implements SocialRepository {
     @Override
     public boolean unfriend(UserId a, UserId b) {
         var f = QSocialFriendshipJpaEntity.socialFriendshipJpaEntity;
-        return query.delete(f)
+        return JPAQueryFactory.delete(f)
                         .where(f.id.userLow.eq(low(a, b)), f.id.userHigh.eq(high(a, b)))
                         .execute()
                 > 0;
@@ -133,12 +131,12 @@ class SocialRepositoryImpl implements SocialRepository {
         var r = QSocialFriendRequestJpaEntity.socialFriendRequestJpaEntity;
         var f = QSocialFriendshipJpaEntity.socialFriendshipJpaEntity;
         var s = QSocialSettingsJpaEntity.socialSettingsJpaEntity;
-        query.delete(r)
+        JPAQueryFactory.delete(r)
                 .where(r.id.requesterId.eq(me.value()).or(r.id.addresseeId.eq(me.value())))
                 .execute();
-        query.delete(f)
+        JPAQueryFactory.delete(f)
                 .where(f.id.userLow.eq(me.value()).or(f.id.userHigh.eq(me.value())))
                 .execute();
-        query.delete(s).where(s.userId.eq(me.value())).execute();
+        JPAQueryFactory.delete(s).where(s.userId.eq(me.value())).execute();
     }
 }

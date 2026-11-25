@@ -11,16 +11,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class NoticeController implements NoticeApi {
-    private final NoticeQueries queries;
-    private final NoticeReaderService readers;
+    private final NoticeQueries noticeQueries;
+    private final NoticeReaderService noticeReaderService;
 
     @Override
     public NoticeListResponse listNotices(Principal principal) {
-        return NoticeListResponse.of(queries.list(NoticeIds.viewer(principal)));
+        return NoticeListResponse.of(noticeQueries.list(NoticeIds.viewer(principal)));
     }
 
     @Override
     public void markNoticesSeen(Principal principal) {
-        readers.seen(NoticeIds.viewer(principal));
+        noticeReaderService.seen(NoticeIds.viewer(principal));
     }
 }

@@ -15,11 +15,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TrackMediaUrls implements MediaUrls {
 
-    private final TrackQueries queries;
+    private final TrackQueries trackQueries;
 
     @Override
     public Optional<ItemMedia> forUpload(UploadId uploadId) {
-        return queries.media(new com.jeeklee.loft.track.domain.model.track.TrackId(uploadId.value()))
+        return trackQueries
+                .media(new com.jeeklee.loft.track.domain.model.track.TrackId(uploadId.value()))
                 .map(media -> new ItemMedia(
                         media.audioUrl().toString(),
                         media.coverUrl() == null ? null : media.coverUrl().toString(),

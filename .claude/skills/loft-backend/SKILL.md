@@ -59,6 +59,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 - BC 간 호출은 **호출하는 쪽 BC 가 자기 용어로 정의한 포트**를 통한다. `[pfplay-platform ADR-005]`
 - 애그리거트 간 참조는 **ID 값 객체로만**. BC 를 넘는 FK 없음. ID 는 BC 별 값 객체(`StudioId`, `UserId`…)이고, JSON 에서는 **문자열**로 직렬화한다(JS 정밀도 손실 방지). `[pfplay-platform ADR-003, KNOWN_ISSUES C-4]`
 - 이름 규칙은 `docs/NAMING.md` 를 따른다.
+  - ADR-0046: Spring stereotype/configuration beans와 Lombok 생성자를 쓰는 `@Bean` 제품의 final instance field 이름은 `Introspector.decapitalize(simpleTypeName)`이다(`AccountService accountService`, `MeterRegistry meterRegistry`, `Executor executor`; `URLParser`처럼 앞 두 글자가 대문자이면 그대로). 초기화된 final 상태도 같은 규칙을 따른다. `List/Set/Collection<X>`는 `x` + `s`(이미 s로 끝나면 `List`), `ObjectProvider<X>`는 `xProvider`, 나머지 generic은 raw type 이름이다. 같은 raw type·canonical name이 여러 개이면 qualifier/bean 이름 또는 설명 prefix + type을 쓴다. `@Value`, primitive/boxed, String, Duration, Path 값만 의미 있는 이름을 유지한다; 단일 Clock은 `clock`이다. Optional 필드는 금지(ADR-0044). 로컬/일반 파라미터는 바꾸지 않는다. 주입 파라미터 이름이 바뀌면 후보 bean을 확인하고 name fallback에 의존한 선택은 `@Qualifier`로 고정한다(Lombok 복사 설정 유지). `INJECTED_FIELDS_NAME_THEIR_TYPES`가 구조적으로 강제하며 예외는 `docs/ARCHITECTURE_EXCEPTIONS.md`에 기록한다.
 
 ## 도메인과 영속성
 

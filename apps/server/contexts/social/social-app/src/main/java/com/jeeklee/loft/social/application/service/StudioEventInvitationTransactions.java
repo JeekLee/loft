@@ -23,46 +23,46 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class StudioEventInvitationTransactions {
-    private final ConversationRepository conversations;
-    private final MessageDao dao;
-    private final SocialMembers members;
-    private final FriendshipQueries friendships;
-    private final BlockDao blocks;
-    private final MessageChanges changes;
-    private final MessageIds ids;
-    private final ApplicationEventPublisher events;
+    private final ConversationRepository conversationRepository;
+    private final MessageDao messageDao;
+    private final SocialMembers socialMembers;
+    private final FriendshipQueries friendshipQueries;
+    private final BlockDao blockDao;
+    private final MessageChanges messageChanges;
+    private final MessageIds messageIds;
+    private final ApplicationEventPublisher applicationEventPublisher;
     private final Clock clock;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean deliver(UserId owner, UUID recipientId, String gatheringId, MessageBody body) {
         var recipient = new UserId(recipientId);
-        conversations.lockUsers(List.of(owner, recipient));
-        if (members.onboardedNickname(owner).isEmpty()) return false;
-        boolean exists = members.onboardedNickname(recipient).isPresent();
+        conversationRepository.lockUsers(List.of(owner, recipient));
+        if (socialMembers.onboardedNickname(owner).isEmpty()) return false;
+        boolean exists = socialMembers.onboardedNickname(recipient).isPresent();
         boolean self = owner.equals(recipient);
         // Reuse the ordered policy with quota and rate explicitly disabled for invitations.
         var facts = new MessagePolicy.Facts(
                 true,
                 exists,
                 self,
-                exists && !self && blocks.exists(owner, recipient),
-                exists && !self && blocks.exists(recipient, owner),
-                exists && !self ? dao.setting(recipient) : ReceiveSetting.EVERYONE,
-                exists && !self && friendships.areFriends(owner, recipient),
+                exists && !self && blockDao.exists(owner, recipient),
+                exists && !self && blockDao.exists(recipient, owner),
+                exists && !self ? messageDao.setting(recipient) : ReceiveSetting.EVERYONE,
+                exists && !self && friendshipQueries.areFriends(owner, recipient),
                 new MessagePolicy.Quota(false, false, 0),
                 false);
         if (MessagePolicy.refusal(facts).isPresent()) return false;
         var pair = ConversationPair.of(owner, recipient);
-        var existing = dao.conversationBetween(pair);
+        var existing = messageDao.conversationBetween(pair);
         if (existing.isPresent()) {
             var id = existing.get().id();
-            if (dao.invitedSince(owner, id, clock.instant().minus(Duration.ofHours(24)))) return false;
-            if (dao.invitationExists(gatheringId, id)) return false;
+            if (messageDao.invitedSince(owner, id, clock.instant().minus(Duration.ofHours(24)))) return false;
+            if (messageDao.invitationExists(gatheringId, id)) return false;
         }
-        var stamp = ids.next();
-        var conversation = conversations.getOrCreate(pair, owner, ids.conversation(), stamp.at());
+        var stamp = messageIds.next();
+        var conversation = conversationRepository.getOrCreate(pair, owner, messageIds.conversation(), stamp.at());
         var message = new Message(
-                ids.message(stamp),
+                messageIds.message(stamp),
                 conversation.id(),
                 owner,
                 body,
@@ -71,15 +71,15 @@ public class StudioEventInvitationTransactions {
                 stamp.at(),
                 MessageKind.GATHERING_INVITE,
                 gatheringId);
-        conversations.append(message, recipient, clock.instant().minus(Duration.ofDays(90)));
-        events.publishEvent(new MessageSent(
+        conversationRepository.append(message, recipient, clock.instant().minus(Duration.ofDays(90)));
+        applicationEventPublisher.publishEvent(new MessageSent(
                 message.id().value(),
                 conversation.id().value(),
                 owner.value(),
                 recipient.value(),
                 message.preview(),
                 message.createdAt()));
-        changes.sent(conversation.id(), message.id());
+        messageChanges.sent(conversation.id(), message.id());
         return true;
     }
 }

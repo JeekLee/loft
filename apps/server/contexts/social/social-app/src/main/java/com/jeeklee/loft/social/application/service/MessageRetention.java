@@ -14,7 +14,7 @@ public class MessageRetention {
     private static final System.Logger LOG = System.getLogger(MessageRetention.class.getName());
     static final int BATCH_SIZE = 500;
     static final int MAX_BATCHES = 200;
-    private final MessageRetentionTransactions transactions;
+    private final MessageRetentionTransactions messageRetentionTransactions;
     private final Clock clock;
 
     public record Result(int messages, int conversations, int batches) {}
@@ -25,13 +25,13 @@ public class MessageRetention {
         int messages = 0, emptied = 0, batches = 0;
         try {
             while (batches < MAX_BATCHES) {
-                int removed = transactions.purgeMessages(cutoff, BATCH_SIZE);
+                int removed = messageRetentionTransactions.purgeMessages(cutoff, BATCH_SIZE);
                 messages += removed;
                 batches++;
                 if (removed < BATCH_SIZE) break;
             }
             while (batches < MAX_BATCHES) {
-                int removed = transactions.purgeConversations(cutoff, BATCH_SIZE);
+                int removed = messageRetentionTransactions.purgeConversations(cutoff, BATCH_SIZE);
                 emptied += removed;
                 batches++;
                 if (removed < BATCH_SIZE) break;

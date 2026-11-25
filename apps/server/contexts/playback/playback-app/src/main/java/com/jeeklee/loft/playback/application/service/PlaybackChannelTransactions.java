@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class PlaybackChannelTransactions {
-    private final PlaybackChannelRepository channels;
+    private final PlaybackChannelRepository playbackChannelRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public <T> T apply(Supplier<T> operation) {
@@ -30,6 +30,6 @@ public class PlaybackChannelTransactions {
 
     @Transactional(readOnly = true)
     public List<String> studioChannelsAfter(String after, int limit) {
-        return channels.studioChannelsAfter(after, limit);
+        return playbackChannelRepository.studioChannelsAfter(after, limit);
     }
 }

@@ -29,21 +29,23 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords, OwnStudios {
 
-    private final StudioQueries queries;
-    private final StudioAccessService access;
+    private final StudioQueries studioQueries;
+    private final StudioAccessService studioAccessService;
 
     @Override
     public Loaded load() {
         return new Loaded(
-                queries.directory().stream().map(StudioDirectoryAdapter::entry).toList(),
-                queries.floors().stream()
+                studioQueries.directory().stream()
+                        .map(StudioDirectoryAdapter::entry)
+                        .toList(),
+                studioQueries.floors().stream()
                         .map(floor -> new FloorId(String.valueOf(floor.value())))
                         .toList());
     }
 
     @Override
     public Optional<StudioEntry> find(String studioId) {
-        return queries.directory().stream()
+        return studioQueries.directory().stream()
                 .filter(view -> view.studioId().value().equals(studioId))
                 .findFirst()
                 .map(StudioDirectoryAdapter::entry);
@@ -51,7 +53,8 @@ public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords,
 
     @Override
     public Optional<String> allocatedTo(ParticipantId owner) {
-        return queries.ownedActive(new MemberId(owner.value()))
+        return studioQueries
+                .ownedActive(new MemberId(owner.value()))
                 .filter(view -> view.kind() == com.jeeklee.loft.studio.domain.model.studio.StudioKind.ALLOCATED)
                 .map(view -> view.studioId().value());
     }
@@ -64,7 +67,7 @@ public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords,
         } catch (IllegalArgumentException e) {
             return EntryGrant.NONE; // no such studio: the actor answers STU-005
         }
-        return grant(access.admit(id, new MemberId(participant.value()), password));
+        return grant(studioAccessService.admit(id, new MemberId(participant.value()), password));
     }
 
     /** A studio as the world shows it; a public studio's door is on the hall (floor 1). */

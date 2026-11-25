@@ -62,6 +62,30 @@ import org.junit.jupiter.api.Test;
 class ArchitectureRulesSelfTest {
 
     @Test
+    void injectedFieldNamesRejectRolesIncludingGenericInfraAndMetaStereotypes() {
+        var fixtures = com.jeeklee.archfixture.fieldnames.FieldNameFixtures.class;
+        var result = ArchitectureRules.injectedFieldsNameTheirTypes("com.jeeklee.archfixture.fieldnames")
+                .evaluate(new ClassFileImporter().importClasses(fixtures.getDeclaredClasses()));
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(result.getFailureReport().toString())
+                .contains(
+                        "Wrong.accounts",
+                        "Wrong.parser",
+                        "Wrong.io",
+                        "Wrong.time",
+                        "Wrong.services",
+                        "Wrong.statuses",
+                        "Wrong.parsers",
+                        "Wrong.provider",
+                        "Wrong.optional",
+                        "WrongConfig.service",
+                        "WrongMultiplicity.first",
+                        "WrongMultiplicity.second",
+                        "Product.accounts")
+                .doesNotContain("Correct.", "ValuesAndMultiplicity.", "StaticAndMutable.", "NonBean.");
+    }
+
+    @Test
     void applicationServicesRecognizeStereotypesAndBeanFactoriesAndRejectBeansOutsideService() {
         var fixtures = new ClassFileImporter().importPackages("com.jeeklee.archfixture.applayout");
         var result = ArchitectureRules.applicationRole("service", "com.jeeklee.archfixture.applayout")

@@ -25,9 +25,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @RequiredArgsConstructor
 public class StudioDoorTransactions {
     private static final System.Logger LOG = System.getLogger(StudioDoorTransactions.class.getName());
-    private final StudioRepository studios;
-    private final DoorPhotoStore photos;
-    private final ApplicationEventPublisher events;
+    private final StudioRepository studioRepository;
+    private final DoorPhotoStore doorPhotoStore;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Transactional
     public StudioView plate(MemberId owner, @Nullable DoorPlateColor color) {
@@ -42,7 +42,7 @@ public class StudioDoorTransactions {
     @Transactional
     public long put(MemberId owner, byte[] png) {
         Studio current = owned(owner);
-        long version = studios.nextDoorPhotoVersion(current.doorPhotoVersion());
+        long version = studioRepository.nextDoorPhotoVersion(current.doorPhotoVersion());
         String key = "door-photos/" + current.id().value() + "/" + version + ".png";
         // Register before put: a failed/partial put is removed too. The sequence prevents key reuse after rollback.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -50,7 +50,7 @@ public class StudioDoorTransactions {
             public void afterCompletion(int completion) {
                 if (completion != STATUS_COMMITTED) {
                     try {
-                        photos.discard(key);
+                        doorPhotoStore.discard(key);
                     } catch (RuntimeException e) {
                         LOG.log(
                                 System.Logger.Level.WARNING,
@@ -60,10 +60,10 @@ public class StudioDoorTransactions {
                 }
             }
         });
-        photos.put(key, png);
+        doorPhotoStore.put(key, png);
         enqueueRemoval(current.doorPhoto());
         changed(current.replaceDoorPhoto(key, version));
-        photos.confirm(key);
+        doorPhotoStore.confirm(key);
         return version;
     }
 
@@ -78,9 +78,9 @@ public class StudioDoorTransactions {
     }
 
     private StudioView changed(Studio studio) {
-        Studio saved = studios.save(studio);
+        Studio saved = studioRepository.save(studio);
         StudioView view = StudioView.of(saved);
-        events.publishEvent(new StudioDoorChanged(saved.id(), view));
+        applicationEventPublisher.publishEvent(new StudioDoorChanged(saved.id(), view));
         return view;
     }
 
@@ -90,11 +90,12 @@ public class StudioDoorTransactions {
     }
 
     private void enqueueRemoval(@Nullable DoorPhoto photo) {
-        if (photo != null) photos.delete(photo.key());
+        if (photo != null) doorPhotoStore.delete(photo.key());
     }
 
     private Studio owned(MemberId owner) {
-        Studio studio = studios.findActiveByOwner(owner)
+        Studio studio = studioRepository
+                .findActiveByOwner(owner)
                 .orElseThrow(() -> ExceptionCreator.create(StudioErrorCode.NOT_STUDIO_OWNER));
         Studio current = locked(studio.id());
         if (!current.active()) throw ExceptionCreator.create(StudioErrorCode.INVALID_STATE);
@@ -102,6 +103,6 @@ public class StudioDoorTransactions {
     }
 
     private Studio locked(StudioId id) {
-        return studios.lockById(id).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
+        return studioRepository.lockById(id).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
     }
 }

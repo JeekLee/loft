@@ -10,13 +10,13 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class IdentityNotificationMembers implements NotificationMembers {
-    private final UserRepository users;
+    private final UserRepository userRepository;
 
     @Override
     public Map<UUID, Member> findAll(Set<UUID> ids) {
         Map<UUID, Member> result = new HashMap<>();
         if (ids.isEmpty()) return result;
-        for (var u : users.findAllById(
+        for (var u : userRepository.findAllById(
                 ids.stream().map(id -> new UserId(id.toString())).toList()))
             u.nicknameIfSet()
                     .ifPresent(n -> result.put(

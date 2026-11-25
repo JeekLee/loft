@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class DoorController implements DoorApi {
-    private final StudioDoorService doors;
+    private final StudioDoorService studioDoorService;
 
     public PhotoVersion putDoorPhoto(Principal principal, HttpServletRequest request) throws IOException {
         if (request.getContentLengthLong() > DoorPhoto.MAX_BYTES) throw tooLarge();
@@ -32,7 +32,7 @@ public class DoorController implements DoorApi {
             count += read;
         }
         if (count > DoorPhoto.MAX_BYTES) throw tooLarge();
-        return new PhotoVersion(doors.put(StudioIds.member(principal), Arrays.copyOf(buffer, count)));
+        return new PhotoVersion(studioDoorService.put(StudioIds.member(principal), Arrays.copyOf(buffer, count)));
     }
 
     private static RuntimeException tooLarge() {
@@ -40,27 +40,27 @@ public class DoorController implements DoorApi {
     }
 
     public ResponseEntity<Void> deleteDoorPhoto(Principal principal) {
-        doors.remove(StudioIds.member(principal));
+        studioDoorService.remove(StudioIds.member(principal));
         return ResponseEntity.noContent().build();
     }
 
     public MyStudioResponse putDoorPlate(Principal principal, PlateRequest request) {
-        return response(doors.plate(StudioIds.member(principal), request.color()));
+        return response(studioDoorService.plate(StudioIds.member(principal), request.color()));
     }
 
     public MyStudioResponse putDoorIntro(Principal principal, IntroRequest request) {
-        return response(doors.intro(StudioIds.member(principal), request.intro()));
+        return response(studioDoorService.intro(StudioIds.member(principal), request.intro()));
     }
 
     public ResponseEntity<byte[]> getDoorPhoto(String id, long version) {
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)
                 .header("Cache-Control", "private, max-age=31536000, immutable")
-                .body(doors.read(StudioIds.studio(id), version));
+                .body(studioDoorService.read(StudioIds.studio(id), version));
     }
 
     public ResponseEntity<Void> adminDeleteDoorPhoto(String id) {
-        doors.removeAsAdmin(StudioIds.studio(id));
+        studioDoorService.removeAsAdmin(StudioIds.studio(id));
         return ResponseEntity.noContent().build();
     }
 

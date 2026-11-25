@@ -39,11 +39,11 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
     static final String THREAD_NAME = "perform-stage-events";
     private static final System.Logger LOG = System.getLogger(PerformStageEvents.class.getName());
 
-    private final ApplicationEventPublisher events;
-    private final WorldRuntime world;
+    private final ApplicationEventPublisher applicationEventPublisher;
+    private final WorldRuntime worldRuntime;
     private final Clock clock;
     private volatile boolean running;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor(task -> {
+    private final ExecutorService executorService = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, THREAD_NAME);
         thread.setDaemon(true);
         return thread;
@@ -52,9 +52,9 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
     /** A stage began or ended in the world. Actor thread: enqueue only. */
     void changed(StageChange change) {
         try {
-            executor.execute(() -> {
+            executorService.execute(() -> {
                 try {
-                    events.publishEvent(event(change));
+                    applicationEventPublisher.publishEvent(event(change));
                 } catch (RuntimeException e) {
                     LOG.log(System.Logger.Level.WARNING, "A perform event listener failed", e);
                 }
@@ -76,20 +76,20 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
 
     /** Waits until everything enqueued so far has been published (tests). */
     void drain() throws InterruptedException, ExecutionException {
-        executor.submit(() -> {}).get();
+        executorService.submit(() -> {}).get();
     }
 
     boolean awaitTermination(long timeout, TimeUnit unit) throws InterruptedException {
-        return executor.awaitTermination(timeout, unit);
+        return executorService.awaitTermination(timeout, unit);
     }
 
     /** Publishes what is already queued (bounded), then drops later calls. */
     void close() {
-        executor.shutdown();
+        executorService.shutdown();
         try {
-            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) executor.shutdownNow();
+            if (!executorService.awaitTermination(5, TimeUnit.SECONDS)) executorService.shutdownNow();
         } catch (InterruptedException e) {
-            executor.shutdownNow();
+            executorService.shutdownNow();
             Thread.currentThread().interrupt();
         }
     }
@@ -123,6 +123,6 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
 
     @Override
     public void afterPropertiesSet() {
-        world.onStageChange(this::changed);
+        worldRuntime.onStageChange(this::changed);
     }
 }

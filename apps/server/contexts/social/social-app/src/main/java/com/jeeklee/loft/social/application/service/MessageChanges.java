@@ -17,12 +17,12 @@ import org.springframework.transaction.support.*;
 @RequiredArgsConstructor
 public class MessageChanges {
     private static final System.Logger LOG = System.getLogger(MessageChanges.class.getName());
-    private final Object key = new Object();
+    private final Object object = new Object();
     // Bounded stripes per conversation: an older snapshot never follows a newer delivery. ReentrantLock does not pin
     // virtual threads.
-    private final List<ReentrantLock> deliveryLocks =
+    private final List<ReentrantLock> reentrantLocks =
             IntStream.range(0, 256).mapToObj(ignored -> new ReentrantLock()).toList();
-    private final MessageChangesTransactions transactions;
+    private final MessageChangesTransactions messageChangesTransactions;
 
     /** A new message: both participants, with the message. */
     public void sent(ConversationId conversation, MessageId message) {
@@ -53,19 +53,19 @@ public class MessageChanges {
     private Map<ConversationId, Pending> pending() {
         if (!TransactionSynchronizationManager.isActualTransactionActive())
             throw new IllegalStateException("message changes require a transaction");
-        var existing = (Map<ConversationId, Pending>) TransactionSynchronizationManager.getResource(key);
+        var existing = (Map<ConversationId, Pending>) TransactionSynchronizationManager.getResource(object);
         if (existing != null) return existing;
         Map<ConversationId, Pending> pending = new LinkedHashMap<>();
-        TransactionSynchronizationManager.bindResource(key, pending);
+        TransactionSynchronizationManager.bindResource(object, pending);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void suspend() {
-                TransactionSynchronizationManager.unbindResource(key);
+                TransactionSynchronizationManager.unbindResource(object);
             }
 
             @Override
             public void resume() {
-                TransactionSynchronizationManager.bindResource(key, pending);
+                TransactionSynchronizationManager.bindResource(object, pending);
             }
 
             @Override
@@ -75,17 +75,17 @@ public class MessageChanges {
 
             @Override
             public void afterCompletion(int status) {
-                TransactionSynchronizationManager.unbindResourceIfPossible(key);
+                TransactionSynchronizationManager.unbindResourceIfPossible(object);
             }
         });
         return pending;
     }
 
     private void deliver(ConversationId id, Pending pending) {
-        var lock = deliveryLocks.get(Math.floorMod(id.hashCode(), deliveryLocks.size()));
+        var lock = reentrantLocks.get(Math.floorMod(id.hashCode(), reentrantLocks.size()));
         lock.lock();
         try {
-            transactions.deliver(id, pending.added, pending.redacted);
+            messageChangesTransactions.deliver(id, pending.added, pending.redacted);
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Message push failed; the next REST fetch restores it", e);
         } finally {

@@ -19,14 +19,14 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class PlaybackTrack implements TrackPlayback {
-    private final SoundCloudMetadata metadata;
-    private final QueueService queue;
-    private final PlaybackActors actors;
-    private final StudioPlaylistService playlist;
+    private final SoundCloudMetadata soundCloudMetadata;
+    private final QueueService queueService;
+    private final PlaybackActors playbackActors;
+    private final StudioPlaylistService studioPlaylistService;
 
     @Override
     public Resolved resolve(String input) {
-        var info = metadata.lookup(SoundCloudUrl.fromShareText(input));
+        var info = soundCloudMetadata.lookup(SoundCloudUrl.fromShareText(input));
         String artist = info.author().strip(), title = info.title().strip();
         String suffix = " by " + artist;
         int start = title.length() - suffix.length();
@@ -38,30 +38,30 @@ class PlaybackTrack implements TrackPlayback {
 
     @Override
     public void checkBatch(UUID owner, boolean admin, String studio, Target target) {
-        Actor actor = actors.actor(new MemberId(owner.toString()), admin);
+        Actor actor = playbackActors.actor(new MemberId(owner.toString()), admin);
         ChannelId channel = ChannelId.studio(studio);
-        if (target == Target.QUEUE) queue.checkCanAdd(actor, channel);
-        else playlist.checkCanWrite(actor, channel);
+        if (target == Target.QUEUE) queueService.checkCanAdd(actor, channel);
+        else studioPlaylistService.checkCanWrite(actor, channel);
     }
 
     @Override
     public @Nullable Queued enqueueUnlessPresent(
             UUID owner, boolean admin, String studio, LibraryEntry item, Target target) {
-        Actor actor = actors.actor(new MemberId(owner.toString()), admin);
+        Actor actor = playbackActors.actor(new MemberId(owner.toString()), admin);
         ChannelId channel = ChannelId.studio(studio);
         var outcome = target == Target.QUEUE
                 ? (item.source() == LibraryEntry.Source.SOUNDCLOUD
-                        ? queue.addSoundCloudUnlessPresent(
+                        ? queueService.addSoundCloudUnlessPresent(
                                 actor, channel, Objects.requireNonNull(item.url()), item.durationMs())
-                        : queue.addUploadUnlessPresent(
+                        : queueService.addUploadUnlessPresent(
                                 actor,
                                 channel,
                                 new UploadId(
                                         Objects.requireNonNull(item.uploadId()).toString())))
                 : (item.source() == LibraryEntry.Source.SOUNDCLOUD
-                        ? playlist.addSoundCloud(
+                        ? studioPlaylistService.addSoundCloud(
                                 actor, channel, Objects.requireNonNull(item.url()), item.durationMs(), false, true)
-                        : playlist.addUpload(
+                        : studioPlaylistService.addUpload(
                                 actor,
                                 channel,
                                 new UploadId(
@@ -75,11 +75,11 @@ class PlaybackTrack implements TrackPlayback {
 
     @Override
     public Queued enqueue(UUID owner, boolean sessionAdmin, String studio, LibraryEntry item, boolean perform) {
-        Actor actor = actors.actor(new MemberId(owner.toString()), sessionAdmin);
+        Actor actor = playbackActors.actor(new MemberId(owner.toString()), sessionAdmin);
         ChannelId channel = ChannelId.studio(studio);
         ItemView view = item.source() == LibraryEntry.Source.SOUNDCLOUD
-                ? queue.addSoundCloud(actor, channel, Objects.requireNonNull(item.url()), item.durationMs())
-                : queue.addUpload(
+                ? queueService.addSoundCloud(actor, channel, Objects.requireNonNull(item.url()), item.durationMs())
+                : queueService.addUpload(
                         actor,
                         channel,
                         new UploadId(Objects.requireNonNull(item.uploadId()).toString()),

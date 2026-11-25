@@ -29,43 +29,45 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class HallPlaylistService {
 
-    private final PlaybackEngine engine;
-    private final UploadLookup uploads;
-    private final SoundCloudMetadata soundcloud;
-    private final ItemIdGenerator ids;
+    private final PlaybackEngine playbackEngine;
+    private final UploadLookup uploadLookup;
+    private final SoundCloudMetadata soundCloudMetadata;
+    private final ItemIdGenerator itemIdGenerator;
     private final Clock clock;
 
     public PlaybackStateView state(Actor admin) {
         requireAdmin(admin);
-        return engine.stateOf(ChannelId.HALL);
+        return playbackEngine.stateOf(ChannelId.HALL);
     }
 
     public ItemView addSoundCloud(Actor admin, String url, @Nullable Integer durationMs) {
         requireAdmin(admin);
-        QueueItem item = QueueService.soundCloudItem(admin, ChannelId.HALL, url, durationMs, soundcloud, ids, clock);
-        QueueItem stored = engine.change(ChannelId.HALL, (current, timeline, now) -> {
+        QueueItem item = QueueService.soundCloudItem(
+                admin, ChannelId.HALL, url, durationMs, soundCloudMetadata, itemIdGenerator, clock);
+        QueueItem stored = playbackEngine.change(ChannelId.HALL, (current, timeline, now) -> {
             PlaybackChannel next = current.add(item, timeline.playingId());
             return new Change<>(next, timeline.onItemAdded(now, next.items(), next.delay()), next.item(item.id()));
         });
-        return engine.itemView(Objects.requireNonNull(stored));
+        return playbackEngine.itemView(Objects.requireNonNull(stored));
     }
 
     public ItemView add(Actor admin, UploadId uploadId) {
         requireAdmin(admin);
-        return engine.uploadLocked(uploadId, () -> {
-            QueueItem item = QueueService.uploadItem(admin, ChannelId.HALL, uploadId, false, ids, clock, uploads);
-            QueueItem stored = engine.change(ChannelId.HALL, (current, timeline, now) -> {
+        return playbackEngine.uploadLocked(uploadId, () -> {
+            QueueItem item = QueueService.uploadItem(
+                    admin, ChannelId.HALL, uploadId, false, itemIdGenerator, clock, uploadLookup);
+            QueueItem stored = playbackEngine.change(ChannelId.HALL, (current, timeline, now) -> {
                 PlaybackChannel next = current.add(item, timeline.playingId());
                 return new Change<>(next, timeline.onItemAdded(now, next.items(), next.delay()), next.item(item.id()));
             });
-            return engine.itemView(Objects.requireNonNull(stored));
+            return playbackEngine.itemView(Objects.requireNonNull(stored));
         });
     }
 
     /** Removes an item; removing the playing one plays the item after it. */
     public void remove(Actor admin, ItemId itemId) {
         requireAdmin(admin);
-        engine.change(ChannelId.HALL, (stored, timeline, now) -> {
+        playbackEngine.change(ChannelId.HALL, (stored, timeline, now) -> {
             PlaybackChannel next = stored.remove(itemId);
             return Change.of(next, timeline.onItemRemoved(itemId, now, next.items(), next.delay()));
         });
@@ -74,7 +76,7 @@ public class HallPlaylistService {
     /** Moves an item to {@code newIndex} of the whole playlist (clamped). */
     public void move(Actor admin, ItemId itemId, int newIndex) {
         requireAdmin(admin);
-        engine.change(
+        playbackEngine.change(
                 ChannelId.HALL,
                 (stored, timeline, now) ->
                         Change.of(stored.move(itemId, newIndex, timeline.playingId()), timeline.unchanged()));
@@ -83,7 +85,7 @@ public class HallPlaylistService {
     public void setDelay(Actor admin, int delayMs) {
         requireAdmin(admin);
         ListenerDelay delay = new ListenerDelay(delayMs);
-        engine.change(
+        playbackEngine.change(
                 ChannelId.HALL, (stored, timeline, now) -> Change.of(stored.withDelay(delay), timeline.unchanged()));
     }
 

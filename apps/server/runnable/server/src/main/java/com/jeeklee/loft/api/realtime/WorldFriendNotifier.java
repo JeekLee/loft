@@ -20,13 +20,13 @@ public class WorldFriendNotifier implements FriendNotifier {
     private static final ServerMessage CHANGED = ServerMessage.newBuilder()
             .setFriendsChanged(FriendsChanged.getDefaultInstance())
             .build();
-    private final WorldRuntime world;
+    private final WorldRuntime worldRuntime;
 
     @Override
     public void changed(Set<UserId> users, Kind kind) {
         for (UserId user : users) {
             try {
-                world.outbound().toUser(new ParticipantId(user.value().toString()), CHANGED);
+                worldRuntime.outbound().toUser(new ParticipantId(user.value().toString()), CHANGED);
             } catch (RuntimeException e) {
                 log.warn("Friends change hint could not be queued ({})", kind);
             }

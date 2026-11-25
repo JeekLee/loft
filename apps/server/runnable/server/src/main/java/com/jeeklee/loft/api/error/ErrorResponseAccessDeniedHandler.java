@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ErrorResponseAccessDeniedHandler implements AccessDeniedHandler {
 
-    private final ErrorResponseWriter writer;
+    private final ErrorResponseWriter errorResponseWriter;
 
     @Override
     public void handle(
@@ -32,6 +32,6 @@ public class ErrorResponseAccessDeniedHandler implements AccessDeniedHandler {
         ErrorCode errorCode = accessDeniedException.getCause() instanceof AbstractException cause
                 ? cause.errorCode()
                 : CommonErrorCode.FORBIDDEN;
-        writer.write(response, errorCode, accessDeniedException);
+        errorResponseWriter.write(response, errorCode, accessDeniedException);
     }
 }

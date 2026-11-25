@@ -106,10 +106,10 @@ public class RealtimeConnections implements DisposableBean {
 
     private static final long CLOSE_RETRY_NANOS = 100_000;
 
-    private final Map<String, Socket> sockets = new ConcurrentHashMap<>();
-    private final SendLimits limits;
+    private final Map<String, Socket> map = new ConcurrentHashMap<>();
+    private final SendLimits sendLimits;
     private final CloseThreads closeThreads;
-    private final RealtimeSendOverflow overflow;
+    private final RealtimeSendOverflow realtimeSendOverflow;
 
     /**
      * Platform threads, not virtual: a close blocked on a stalled client may hold a monitor in the container's
@@ -139,10 +139,10 @@ public class RealtimeConnections implements DisposableBean {
                 tracked,
                 new ConcurrentWebSocketSessionDecorator(
                         tracked,
-                        limits.timeMillis(),
-                        limits.bufferBytes(),
+                        sendLimits.timeMillis(),
+                        sendLimits.bufferBytes(),
                         ConcurrentWebSocketSessionDecorator.OverflowStrategy.TERMINATE));
-        sockets.put(session.getId(), socket);
+        map.put(session.getId(), socket);
         return socket.decorated;
     }
 
@@ -154,31 +154,29 @@ public class RealtimeConnections implements DisposableBean {
         if (session instanceof NativeWebSocketSession nativeSession) {
             jakarta.websocket.Session container = nativeSession.getNativeSession(jakarta.websocket.Session.class);
             if (container != null) {
-                container.getUserProperties().put(TOMCAT_BLOCKING_SEND_TIMEOUT, (long) limits.timeMillis());
+                container.getUserProperties().put(TOMCAT_BLOCKING_SEND_TIMEOUT, (long) sendLimits.timeMillis());
             }
         }
     }
 
     /** Login revocation is intentional even when the peer fails the close handshake. */
     public boolean leavingRequested(WebSocketSession session) {
-        Socket socket = sockets.get(session.getId());
+        Socket socket = map.get(session.getId());
         return socket != null && socket.leaving;
     }
 
     public void remove(WebSocketSession session) {
-        sockets.remove(session.getId());
+        map.remove(session.getId());
     }
 
     /** The open sockets (decorated), for periodic checks. */
     public List<WebSocketSession> open() {
-        return sockets.values().stream()
-                .map(s -> (WebSocketSession) s.decorated)
-                .toList();
+        return map.values().stream().map(s -> (WebSocketSession) s.decorated).toList();
     }
 
     /** Number of open sockets of {@code userId}. */
     public long count(UserId userId) {
-        return sockets.values().stream()
+        return map.values().stream()
                 .filter(s -> userId.equals(RealtimeSessionAttributes.userId(s.raw)))
                 .count();
     }
@@ -192,7 +190,7 @@ public class RealtimeConnections implements DisposableBean {
      * over its limits goes to {@link RealtimeSendOverflow} once, and is dropped from then on (overflow is terminal).
      */
     public void send(WebSocketSession session, ServerMessage message) {
-        Socket socket = sockets.get(session.getId());
+        Socket socket = map.get(session.getId());
         if (socket == null) {
             log.debug("Dropped a message to realtime session {}: not open", session.getId());
             return;
@@ -201,7 +199,7 @@ public class RealtimeConnections implements DisposableBean {
             socket.decorated.sendMessage(new BinaryMessage(message.toByteArray()));
         } catch (SessionLimitExceededException e) {
             log.warn("Realtime session {} is too slow: {}", session.getId(), e.getMessage());
-            overflow.onSendOverflow(socket.decorated, this);
+            realtimeSendOverflow.onSendOverflow(socket.decorated, this);
         } catch (IOException | IllegalStateException e) {
             // The connection is broken or closing; its afterConnectionClosed removes it.
             log.debug("Could not send to realtime session {}", session.getId(), e);
@@ -209,13 +207,13 @@ public class RealtimeConnections implements DisposableBean {
     }
 
     public void closeUser(UserId userId) {
-        close(sockets.values().stream()
+        close(map.values().stream()
                 .filter(s -> userId.equals(RealtimeSessionAttributes.userId(s.raw)))
                 .toList());
     }
 
     public void closeHttpSession(String httpSessionId) {
-        close(sockets.values().stream()
+        close(map.values().stream()
                 .filter(s -> Objects.equals(httpSessionId, RealtimeSessionAttributes.httpSessionId(s.raw)))
                 .toList());
     }
@@ -231,7 +229,7 @@ public class RealtimeConnections implements DisposableBean {
      * revocation can try again.
      */
     public void close(WebSocketSession session, CloseStatus status) {
-        Socket socket = sockets.get(session.getId());
+        Socket socket = map.get(session.getId());
         if (socket != null) {
             close(socket, status);
         }

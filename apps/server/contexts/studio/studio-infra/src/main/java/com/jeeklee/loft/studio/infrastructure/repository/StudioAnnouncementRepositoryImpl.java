@@ -13,27 +13,28 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 class StudioAnnouncementRepositoryImpl implements StudioAnnouncementRepository {
-    private final JpaStudioAnnouncementRepository jpa;
+    private final JpaStudioAnnouncementRepository jpaStudioAnnouncementRepository;
 
     @Override
     public List<StudioAnnouncement> findByStudio(StudioId id) {
-        return jpa.findByStudioId(id.value()).stream()
+        return jpaStudioAnnouncementRepository.findByStudioId(id.value()).stream()
                 .map(StudioAnnouncementEntityMapper::toDomain)
                 .toList();
     }
 
     @Override
     public StudioAnnouncement save(StudioAnnouncement item) {
-        return StudioAnnouncementEntityMapper.toDomain(jpa.saveAndFlush(StudioAnnouncementEntityMapper.toEntity(item)));
+        return StudioAnnouncementEntityMapper.toDomain(
+                jpaStudioAnnouncementRepository.saveAndFlush(StudioAnnouncementEntityMapper.toEntity(item)));
     }
 
     @Override
     public int deleteByStudio(StudioId id) {
-        return jpa.deleteForStudio(id.value());
+        return jpaStudioAnnouncementRepository.deleteForStudio(id.value());
     }
 
     @Override
     public int purgeEndedBefore(Instant cutoff, int batchSize) {
-        return jpa.purgeEndedBefore(cutoff, batchSize);
+        return jpaStudioAnnouncementRepository.purgeEndedBefore(cutoff, batchSize);
     }
 }

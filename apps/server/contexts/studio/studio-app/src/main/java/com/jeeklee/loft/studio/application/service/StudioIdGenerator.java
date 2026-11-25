@@ -19,7 +19,7 @@ public class StudioIdGenerator {
     private static final long RAND_B_MASK = 0x3FFF_FFFF_FFFF_FFFFL;
 
     private final Clock clock;
-    private final StudioRandomPort random;
+    private final StudioRandomPort studioRandomPort;
 
     public StudioId nextStudioId() {
         return new StudioId(next());
@@ -31,8 +31,8 @@ public class StudioIdGenerator {
 
     private String next() {
         long millis = clock.millis();
-        long msb = (millis << 16) | VERSION_7 | (random.nextLong() & RAND_A_MASK);
-        long lsb = VARIANT_RFC | (random.nextLong() & RAND_B_MASK);
+        long msb = (millis << 16) | VERSION_7 | (studioRandomPort.nextLong() & RAND_A_MASK);
+        long lsb = VARIANT_RFC | (studioRandomPort.nextLong() & RAND_B_MASK);
         return new UUID(msb, lsb).toString();
     }
 }

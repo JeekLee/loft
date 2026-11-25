@@ -23,18 +23,18 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class IdentityMembers implements Members {
 
-    private final UserRepository users;
+    private final UserRepository userRepository;
 
     @Override
     public Optional<Member> find(MemberId id) {
-        return users.findById(new UserId(id.value())).map(IdentityMembers::member);
+        return userRepository.findById(new UserId(id.value())).map(IdentityMembers::member);
     }
 
     @Override
     public Map<MemberId, Member> findAll(Collection<MemberId> ids) {
         Map<MemberId, Member> found = new HashMap<>();
-        for (User user :
-                users.findAllById(ids.stream().map(id -> new UserId(id.value())).toList())) {
+        for (User user : userRepository.findAllById(
+                ids.stream().map(id -> new UserId(id.value())).toList())) {
             Member member = member(user);
             found.put(member.id(), member);
         }

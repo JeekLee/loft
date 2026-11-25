@@ -86,24 +86,24 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
 
     private static final System.Logger LOG = System.getLogger(PlaybackEngine.class.getName());
 
-    private final PlaybackChannelRepository channels;
-    private final ChannelAudience audience;
-    private final UploadLookup uploads;
-    private final PlaybackPublisher publisher;
-    private final PlaybackScheduler scheduler;
+    private final PlaybackChannelRepository playbackChannelRepository;
+    private final ChannelAudience channelAudience;
+    private final UploadLookup uploadLookup;
+    private final PlaybackPublisher playbackPublisher;
+    private final PlaybackScheduler playbackScheduler;
     private final Clock clock;
-    private final PlaybackChannelTransactions transactions;
-    private final PerformStages stages;
-    private final PlaybackMetrics metrics;
-    private final StudioSignFeed signs;
-    private final AtomicLong versions = new AtomicLong();
-    private final ConcurrentHashMap<ChannelId, Slot> slots = new ConcurrentHashMap<>();
-    private final Set<ChannelId> closed = ConcurrentHashMap.newKeySet();
-    private final ConcurrentHashMap<UploadId, UploadLock> uploadLocks = new ConcurrentHashMap<>();
+    private final PlaybackChannelTransactions playbackChannelTransactions;
+    private final PerformStages performStages;
+    private final PlaybackMetrics playbackMetrics;
+    private final StudioSignFeed studioSignFeed;
+    private final AtomicLong atomicLong = new AtomicLong();
+    private final ConcurrentHashMap<ChannelId, Slot> slotsConcurrentHashMap = new ConcurrentHashMap<>();
+    private final Set<ChannelId> channelIds = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<UploadId, UploadLock> uploadLocksConcurrentHashMap = new ConcurrentHashMap<>();
 
     /** R40: always acquire upload before channel; retain a lock until its last waiter leaves. */
     <T> T uploadLocked(UploadId upload, Supplier<T> operation) {
-        UploadLock lock = uploadLocks.compute(upload, (id, current) -> {
+        UploadLock lock = uploadLocksConcurrentHashMap.compute(upload, (id, current) -> {
             UploadLock next = current == null ? new UploadLock() : current;
             next.users++;
             return next;
@@ -113,7 +113,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
             return operation.get();
         } finally {
             lock.lock.unlock();
-            uploadLocks.compute(upload, (id, current) -> --lock.users == 0 ? null : lock);
+            uploadLocksConcurrentHashMap.compute(upload, (id, current) -> --lock.users == 0 ? null : lock);
         }
     }
 
@@ -148,7 +148,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
                                     : timeline.unchanged());
                 });
             } catch (RuntimeException e) {
-                if (!closed.contains(channel)) {
+                if (!channelIds.contains(channel)) {
                     if (failure == null) {
                         failure = e;
                     } else {
@@ -165,11 +165,12 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
     /** Query persisted references too: a missed event may predate this process and all its slots. */
     private void reconcileUploads() {
         try {
-            List<UploadId> referenced = Objects.requireNonNull(transactions.read(() -> channels.referencedUploads()));
+            List<UploadId> referenced = Objects.requireNonNull(
+                    playbackChannelTransactions.read(() -> playbackChannelRepository.referencedUploads()));
             for (UploadId upload : referenced) {
                 try {
                     uploadLocked(upload, () -> {
-                        if (uploads.find(upload).isEmpty()) {
+                        if (uploadLookup.find(upload).isEmpty()) {
                             removeUploadLocked(upload);
                         }
                         return true;
@@ -256,7 +257,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
      * closed channel.
      */
     public void occupancyChanged(ChannelId channel, boolean occupied) {
-        if (closed.contains(channel)) {
+        if (channelIds.contains(channel)) {
             return;
         }
         try {
@@ -274,22 +275,22 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
      * audience gets one last, empty state, and later changes are {@code PLY-010}.
      */
     public void close(ChannelId channel) {
-        closed.add(channel);
-        Slot slot = slots.computeIfAbsent(channel, id -> new Slot());
+        channelIds.add(channel);
+        Slot slot = slotsConcurrentHashMap.computeIfAbsent(channel, id -> new Slot());
         lock(slot);
         try {
             if (slot.closed) {
                 return;
             }
-            transactions.apply(() -> {
-                channels.delete(channel);
+            playbackChannelTransactions.apply(() -> {
+                playbackChannelRepository.delete(channel);
                 return true;
             });
             endStage(channel, slot);
-            metrics.forget(channel);
+            playbackMetrics.forget(channel);
             slot.closed = true;
             slot.cancelTimer();
-            slots.remove(channel, slot);
+            slotsConcurrentHashMap.remove(channel, slot);
             Timeline idle = Timeline.idle(channel.kind(), false);
             publish(channel, view(channel, PlaybackChannel.empty(channel), idle));
         } finally {
@@ -304,24 +305,24 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
     public void sweep() {
         reconcileUploads();
         long now = clock.millis();
-        for (Map.Entry<ChannelId, Slot> entry : slots.entrySet()) {
+        for (Map.Entry<ChannelId, Slot> entry : slotsConcurrentHashMap.entrySet()) {
             ChannelId channel = entry.getKey();
             Slot slot = entry.getValue();
             NowPlaying playing = slot.playing;
             if (playing != null && playing.endsAtMs() <= now && slot.retryAtMs <= now) {
                 due(channel);
                 if (!Objects.equals(slot.playing, playing)) {
-                    metrics.sweepFixed("end");
+                    playbackMetrics.sweepFixed("end");
                 }
                 continue;
             }
             Boolean occupied = slot.occupied;
             if (!slot.closed
                     && slot.occupancyRetryAtMs <= now
-                    && (occupied == null || occupied != audience.isOccupied(channel))) {
+                    && (occupied == null || occupied != channelAudience.isOccupied(channel))) {
                 reconcileOccupancy(channel);
                 if (!Objects.equals(slot.occupied, occupied)) {
-                    metrics.sweepFixed("occupancy");
+                    playbackMetrics.sweepFixed("occupancy");
                 }
             }
         }
@@ -329,14 +330,14 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
 
     /** Applies the audience's current answer to {@code channel}'s occupied flag (sweep, Ruling R37). */
     private void reconcileOccupancy(ChannelId channel) {
-        if (closed.contains(channel)) {
+        if (channelIds.contains(channel)) {
             return;
         }
         try {
             change(
                     channel,
                     (c, timeline, now) -> Change.of(
-                            c, timeline.onOccupancy(audience.isOccupied(channel), now, c.items(), c.delay())));
+                            c, timeline.onOccupancy(channelAudience.isOccupied(channel), now, c.items(), c.delay())));
         } catch (RuntimeException e) {
             occupancyFailed(channel, e);
         }
@@ -344,7 +345,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
 
     /** Backs a failed occupancy change off like a failed end: 1, 2, 4 … 30 s, logged on every doubling. */
     private void occupancyFailed(ChannelId channel, RuntimeException e) {
-        Slot slot = slots.get(channel);
+        Slot slot = slotsConcurrentHashMap.get(channel);
         if (slot == null) {
             LOG.log(System.Logger.Level.WARNING, "Playback channel " + channel + " could not follow its audience", e);
             return;
@@ -372,24 +373,26 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
 
     /** Every persisted channel referencing {@code upload}; called only while holding that upload lock. */
     List<ChannelId> channelsWithUpload(UploadId upload) {
-        return Objects.requireNonNull(transactions.read(() -> channels.channelsWithUpload(upload)));
+        return Objects.requireNonNull(
+                playbackChannelTransactions.read(() -> playbackChannelRepository.channelsWithUpload(upload)));
     }
 
     private Slot openSlot(ChannelId channel) {
-        if (closed.contains(channel)) {
+        if (channelIds.contains(channel)) {
             throw ExceptionCreator.create(PlaybackErrorCode.CHANNEL_NOT_FOUND);
         }
-        return slots.computeIfAbsent(channel, id -> new Slot());
+        return slotsConcurrentHashMap.computeIfAbsent(channel, id -> new Slot());
     }
 
     private <T> @Nullable T applyLocked(ChannelId channel, Slot slot, ChannelChange<T> change, boolean readOnly) {
         Supplier<Applied<T>> operation = () -> {
             long now = clock.millis();
-            PlaybackChannel stored = readOnly ? channels.peek(channel) : channels.lock(channel);
+            PlaybackChannel stored =
+                    readOnly ? playbackChannelRepository.peek(channel) : playbackChannelRepository.lock(channel);
             Timeline timeline = slot.timeline;
             if (timeline == null) {
                 timeline = Timeline.idle(channel.kind(), false, stored.playlistCursor())
-                        .onOccupancy(audience.isOccupied(channel), now, stored.items(), stored.delay())
+                        .onOccupancy(channelAudience.isOccupied(channel), now, stored.items(), stored.delay())
                         .timeline();
             }
             Change<T> outcome = change.apply(stored, timeline, now);
@@ -408,7 +411,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
                 if (readOnly) {
                     throw new IllegalStateException("a read-only look changed channel " + channel);
                 }
-                channels.save(next);
+                playbackChannelRepository.save(next);
             }
             int boost = slot.boostMs;
             if (!Objects.equals(slot.playing, nextTimeline.nowPlaying())) {
@@ -420,8 +423,8 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
             }
             return new Applied<>(next, nextTimeline, boost, outcome.result());
         };
-        Applied<T> applied =
-                Objects.requireNonNull(readOnly ? transactions.read(operation) : transactions.apply(operation));
+        Applied<T> applied = Objects.requireNonNull(
+                readOnly ? playbackChannelTransactions.read(operation) : playbackChannelTransactions.apply(operation));
         // Committed. Nothing below may throw: the view leaves out what it cannot look up.
         boolean changed = slot.timeline == null
                 || !applied.timeline().equals(slot.timeline)
@@ -429,15 +432,15 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
         if (!Objects.equals(slot.playing, applied.timeline().nowPlaying())) {
             NowPlaying stopped = slot.playing;
             if (stopped != null && clock.millis() >= stopped.endsAtMs()) {
-                metrics.advanceLateness(clock.millis() - stopped.endsAtMs());
+                playbackMetrics.advanceLateness(clock.millis() - stopped.endsAtMs());
             }
             endStage(channel, slot);
             slot.margins = new PerformMargins(slot.lastReports);
             NowPlaying started = applied.timeline().nowPlaying();
             if (!channel.isHall() && started != null) {
                 QueueItem item = applied.channel().item(started.itemId());
-                if (item.perform() && audience.isInside(item.addedBy(), channel)) {
-                    stages.begin(channel, item.id(), item.addedBy());
+                if (item.perform() && channelAudience.isInside(item.addedBy(), channel)) {
+                    performStages.begin(channel, item.id(), item.addedBy());
                     slot.stageItem = item.id();
                 }
             }
@@ -445,7 +448,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
         PlaybackStateView view =
                 changed || slot.view == null ? view(channel, applied.channel(), applied.timeline()) : null;
         slot.boostMs = applied.boost();
-        metrics.boost(channel, slot.boostMs);
+        playbackMetrics.boost(channel, slot.boostMs);
         slot.timeline = applied.timeline();
         slot.playing = applied.timeline().nowPlaying();
         slot.channel = applied.channel();
@@ -463,14 +466,14 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
     }
 
     private void lock(Slot slot) {
-        Runnable observed = metrics.lockWait();
+        Runnable observed = playbackMetrics.lockWait();
         slot.lock.lock();
         observed.run();
     }
 
     private void endStage(ChannelId channel, Slot slot) {
         if (slot.stageItem != null) {
-            stages.end(channel, slot.stageItem);
+            performStages.end(channel, slot.stageItem);
             slot.stageItem = null;
         }
     }
@@ -481,7 +484,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
         if (channel.isHall()) {
             return;
         }
-        Slot slot = slots.get(channel);
+        Slot slot = slotsConcurrentHashMap.get(channel);
         if (slot == null) {
             return;
         }
@@ -493,7 +496,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
                     || playing == null
                     || stored == null
                     || !playing.itemId().value().equals(itemId)
-                    || !audience.isInside(reporter, channel)) {
+                    || !channelAudience.isInside(reporter, channel)) {
                 LOG.log(System.Logger.Level.DEBUG, "Ignored stale or out-of-channel perform margin report");
                 return;
             }
@@ -516,7 +519,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
             slot.cancelTimer();
             NowPlaying now = slot.playing;
             if (now != null) {
-                slot.timer = scheduler.schedule(Instant.ofEpochMilli(now.endsAtMs()), () -> due(channel));
+                slot.timer = playbackScheduler.schedule(Instant.ofEpochMilli(now.endsAtMs()), () -> due(channel));
             }
         } catch (RuntimeException e) {
             // The change is committed. Install/publish it; the recovery sweep also checks due channels.
@@ -529,13 +532,13 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
      * it waits for the sweep after an exponential backoff.
      */
     private void due(ChannelId channel) {
-        if (closed.contains(channel)) {
+        if (channelIds.contains(channel)) {
             return;
         }
         try {
             change(channel, (c, timeline, now) -> {
                 // A stale occupied flag (a lost "emptied") must not move an empty channel on: the audience wins.
-                boolean actual = audience.isOccupied(channel);
+                boolean actual = channelAudience.isOccupied(channel);
                 return Change.of(
                         c,
                         actual != timeline.occupied()
@@ -543,7 +546,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
                                 : timeline.onDue(now, c.items(), c.delay()));
             });
         } catch (RuntimeException e) {
-            Slot slot = slots.get(channel);
+            Slot slot = slotsConcurrentHashMap.get(channel);
             if (slot == null) {
                 return;
             }
@@ -568,12 +571,12 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
 
     private void publish(ChannelId channel, PlaybackStateView view) {
         try {
-            signs.publish(view);
+            studioSignFeed.publish(view);
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Could not enqueue studio sign " + channel, e);
         }
         try {
-            publisher.publish(channel, view);
+            playbackPublisher.publish(channel, view);
         } catch (RuntimeException e) {
             // The state is committed and served by stateOf; clients that missed it ask again (RequestPlayback).
             LOG.log(System.Logger.Level.WARNING, "Publishing playback state of " + channel + " failed", e);
@@ -604,7 +607,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
         }
         return new PlaybackStateView(
                 channel,
-                versions.incrementAndGet(),
+                atomicLong.incrementAndGet(),
                 nowPlaying,
                 upcoming,
                 stored.delay().ms(),
@@ -641,7 +644,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
             return Map.of();
         }
         try {
-            return uploads.findAll(ids);
+            return uploadLookup.findAll(ids);
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Upload details unavailable, state sent without them", e);
             return Map.of();
@@ -697,7 +700,7 @@ public class PlaybackEngine implements org.springframework.beans.factory.Initial
 
     @Override
     public void afterPropertiesSet() {
-        versions.set(clock.millis() * 1_000);
-        scheduler.every(SWEEP_PERIOD, this::sweep);
+        atomicLong.set(clock.millis() * 1_000);
+        playbackScheduler.every(SWEEP_PERIOD, this::sweep);
     }
 }

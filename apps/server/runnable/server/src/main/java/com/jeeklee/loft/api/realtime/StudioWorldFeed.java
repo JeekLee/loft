@@ -21,28 +21,28 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class StudioWorldFeed implements StudioFeed, SmartLifecycle {
 
-    private final WorldRuntime world;
-    private final StudioDirectory directory;
+    private final WorldRuntime worldRuntime;
+    private final StudioDirectory studioDirectory;
     private volatile boolean running;
 
     @Override
     public void changed(StudioEntry studio) {
-        world.tell(new WorldCommand.StudioChanged(studio));
+        worldRuntime.tell(new WorldCommand.StudioChanged(studio));
     }
 
     @Override
     public void closed(String studioId) {
-        world.tell(new WorldCommand.StudioClosed(studioId));
+        worldRuntime.tell(new WorldCommand.StudioClosed(studioId));
     }
 
     @Override
     public void floorAdded(FloorId floor) {
-        world.tell(new WorldCommand.FloorAdded(floor));
+        worldRuntime.tell(new WorldCommand.FloorAdded(floor));
     }
 
     @Override
     public void reload(StudioDirectory.Loaded loaded) {
-        world.tell(new WorldCommand.LoadDirectory(loaded.studios(), loaded.floors()));
+        worldRuntime.tell(new WorldCommand.LoadDirectory(loaded.studios(), loaded.floors()));
     }
 
     /**
@@ -59,7 +59,7 @@ public class StudioWorldFeed implements StudioFeed, SmartLifecycle {
         if (running) {
             return;
         }
-        StudioDirectory.Loaded loaded = directory.load();
+        StudioDirectory.Loaded loaded = studioDirectory.load();
         reload(loaded);
         log.info(
                 "Studio directory loaded: floors {}, {} studio(s)",

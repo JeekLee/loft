@@ -10,14 +10,14 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class StudioDesignService {
-    private final StudioDesignTransactions transactions;
+    private final StudioDesignTransactions studioDesignTransactions;
 
     public synchronized StudioDesign change(MemberId owner, StudioDesign design) {
-        return transactions.change(owner, design);
+        return studioDesignTransactions.change(owner, design);
     }
 
     /** Authorization uses the existing DB-backed /api/admin security chain. */
     public synchronized StudioDesign changeAsAdmin(StudioId id, StudioDesign design) {
-        return transactions.changeAsAdmin(id, design);
+        return studioDesignTransactions.changeAsAdmin(id, design);
     }
 }

@@ -20,14 +20,14 @@ import org.springframework.transaction.event.*;
 @RequiredArgsConstructor
 class MessageAccountDeletionCleanup {
     static final int ATTEMPTS = 3;
-    private final MessageAccountDeletion deletion;
+    private final MessageAccountDeletion messageAccountDeletion;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void deleted(UserDeletedEvent event) {
         UserId user = new UserId(UUID.fromString(event.userId().value()));
         for (int attempt = 1; ; attempt++) {
             try {
-                deletion.delete(user);
+                messageAccountDeletion.delete(user);
                 return;
             } catch (PessimisticLockingFailureException e) {
                 if (attempt >= ATTEMPTS) {

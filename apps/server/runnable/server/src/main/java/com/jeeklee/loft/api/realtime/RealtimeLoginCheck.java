@@ -22,8 +22,8 @@ import org.springframework.web.socket.WebSocketSession;
 @RequiredArgsConstructor
 public class RealtimeLoginCheck {
 
-    private final UserRepository users;
-    private final SessionRepository<? extends Session> httpSessions;
+    private final UserRepository userRepository;
+    private final SessionRepository<? extends Session> sessionRepository;
     private final Clock clock;
 
     public boolean isStillValid(WebSocketSession socket) {
@@ -32,8 +32,9 @@ public class RealtimeLoginCheck {
         if (userId == null || httpSessionId == null) {
             return false;
         }
-        boolean accountValid = users.findById(userId).map(User::onboarded).orElse(false);
-        return accountValid && isLive(httpSessions.findById(httpSessionId));
+        boolean accountValid =
+                userRepository.findById(userId).map(User::onboarded).orElse(false);
+        return accountValid && isLive(sessionRepository.findById(httpSessionId));
     }
 
     /**

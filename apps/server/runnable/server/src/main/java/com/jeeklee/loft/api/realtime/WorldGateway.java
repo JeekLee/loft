@@ -64,36 +64,36 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
     /** JoinWorld per socket per second (R34): a client joins once per socket, and again only after WLD-001. */
     static final int JOINS_PER_SECOND = 1;
 
-    private final WorldRuntime world;
-    private final ParticipantProfiles profiles;
-    private final WorldBlocks blocks;
-    private final RealtimeConnections connections;
+    private final WorldRuntime worldRuntime;
+    private final ParticipantProfiles participantProfiles;
+    private final WorldBlocks worldBlocks;
+    private final RealtimeConnections realtimeConnections;
 
     @org.springframework.beans.factory.annotation.Qualifier("worldQueries")
-    private final SocketCommandThrottle queries;
+    private final SocketCommandThrottle worldQueries;
 
     @org.springframework.beans.factory.annotation.Qualifier("worldJoins")
-    private final SocketCommandThrottle joins;
+    private final SocketCommandThrottle worldJoins;
 
-    private final InboundBudget inbound;
-    private final StudioEntryRequests studioEntries;
+    private final InboundBudget inboundBudget;
+    private final StudioEntryRequests studioEntryRequests;
     private final FriendVisits friendVisits;
     private final OwnStudios ownStudios;
-    private final StudioEventService gatherings;
+    private final StudioEventService studioEventService;
 
     /**
      * The connection each user joined with (or is joining with). A join the actor refuses for capacity is removed
      * again ({@link #joinRefused}), so a refused tab is never "the user's tab" for a later 4409.
      */
-    private final Map<ParticipantId, ConnectionId> current = new ConcurrentHashMap<>();
+    private final Map<ParticipantId, ConnectionId> map = new ConcurrentHashMap<>();
     /** Users whose profile changed after a join read it (see {@link #join}). */
-    private final Set<ParticipantId> profileChanged = ConcurrentHashMap.newKeySet();
+    private final Set<ParticipantId> participantIds = ConcurrentHashMap.newKeySet();
 
     /** A socket passed the login checks: it can receive world messages from now on. */
     public void opened(WebSocketSession socket) {
         ParticipantId user = participant(socket);
         if (user != null) {
-            world.outbound().open(socket, user);
+            worldRuntime.outbound().open(socket, user);
         }
     }
 
@@ -105,20 +105,20 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
     /** Intentional page exit uses leave grace; login revocation frees membership immediately. */
     public void closed(WebSocketSession socket, boolean leaving, boolean revoked) {
         ConnectionId connection = new ConnectionId(socket.getId());
-        world.outbound().closed(connection);
-        queries.forget(socket.getId());
-        joins.forget(socket.getId());
-        inbound.forget(socket.getId());
-        studioEntries.forget(connection);
+        worldRuntime.outbound().closed(connection);
+        worldQueries.forget(socket.getId());
+        worldJoins.forget(socket.getId());
+        inboundBudget.forget(socket.getId());
+        studioEntryRequests.forget(connection);
         ParticipantId user = participant(socket);
         if (user == null) {
             return;
         }
-        current.computeIfPresent(user, (id, joined) -> {
+        map.computeIfPresent(user, (id, joined) -> {
             if (!joined.equals(connection)) {
                 return joined; // replaced by another tab: not a disconnect
             }
-            world.tell(new WorldCommand.Disconnect(id, connection, leaving, revoked));
+            worldRuntime.tell(new WorldCommand.Disconnect(id, connection, leaving, revoked));
             return null;
         });
     }
@@ -128,7 +128,7 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
      * every frame before it is decoded, Ping and invalid frames included.
      */
     public boolean admit(WebSocketSession socket) {
-        switch (inbound.admit(socket.getId())) {
+        switch (inboundBudget.admit(socket.getId())) {
             case ACCEPT -> {
                 return true;
             }
@@ -136,15 +136,16 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
                 return false;
             }
             case DROP_AND_NOTIFY -> {
-                world.outbound()
+                worldRuntime
+                        .outbound()
                         .direct(
                                 new ConnectionId(socket.getId()),
-                                world.messages().error(WorldErrorCode.RATE_LIMITED));
+                                worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED));
                 return false;
             }
             case CLOSE -> {
                 log.warn("Realtime session {} kept flooding: closed", socket.getId());
-                connections.close(socket, RealtimeConnections.FLOODING);
+                realtimeConnections.close(socket, RealtimeConnections.FLOODING);
                 return false;
             }
         }
@@ -155,79 +156,89 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
     public void handle(WebSocketSession socket, ClientMessage message) {
         ParticipantId user = participant(socket);
         if (user == null) {
-            connections.close(socket); // every /ws socket is bound at the handshake; this one lost it
+            realtimeConnections.close(socket); // every /ws socket is bound at the handshake; this one lost it
             return;
         }
         ConnectionId connection = new ConnectionId(socket.getId());
         ClientMessage.BodyCase kind = message.getBodyCase();
         if (kind == ClientMessage.BodyCase.JOIN_WORLD) {
-            if (!joins.tryAcquire(socket.getId(), kind)) {
-                world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED));
+            if (!worldJoins.tryAcquire(socket.getId(), kind)) {
+                worldRuntime
+                        .outbound()
+                        .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED));
                 return;
             }
             join(socket, user, connection);
             return;
         }
         if ((kind == ClientMessage.BodyCase.TALKBACK_HOLD || kind == ClientMessage.BodyCase.SET_TALKBACK_ENABLED)
-                && !connection.equals(current.get(user))) return;
-        if (!connection.equals(current.get(user))) {
+                && !connection.equals(map.get(user))) return;
+        if (!connection.equals(map.get(user))) {
             // Not joined (never, refused for capacity, or replaced by another tab): the actor would only refuse it.
-            world.outbound().reply(connection, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
+            worldRuntime.outbound().reply(connection, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
             return;
         }
         if ((kind == ClientMessage.BodyCase.REQUEST_SNAPSHOT || kind == ClientMessage.BodyCase.LIST_FLOORS)
-                && !queries.tryAcquire(socket.getId(), kind)) {
-            world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED));
+                && !worldQueries.tryAcquire(socket.getId(), kind)) {
+            worldRuntime.outbound().direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED));
             return;
         }
         if (kind == ClientMessage.BodyCase.ENTER_STUDIO) {
             // M4 S5: a password is checked off the actor first.
-            studioEntries.enter(
+            studioEntryRequests.enter(
                     user,
                     connection,
                     message.getEnterStudio(),
                     command -> send(socket, command),
-                    () -> world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED)));
+                    () -> worldRuntime
+                            .outbound()
+                            .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         if (kind == ClientMessage.BodyCase.VISIT_GATHERING_STUDIO) {
-            var gatheringService = gatherings;
-            studioEntries.visitGathering(
+            var gatheringService = studioEventService;
+            studioEntryRequests.visitGathering(
                     user,
                     connection,
                     message.getVisitGatheringStudio().getGatheringId(),
                     gatheringService,
                     command -> send(socket, command),
-                    error -> world.outbound().direct(connection, ServerMessages.error(error)),
-                    () -> world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED)));
+                    error -> worldRuntime.outbound().direct(connection, ServerMessages.error(error)),
+                    () -> worldRuntime
+                            .outbound()
+                            .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         if (kind == ClientMessage.BodyCase.VISIT_OWN_STUDIO) {
-            studioEntries.visitOwn(
+            studioEntryRequests.visitOwn(
                     user,
                     connection,
                     ownStudios,
                     command -> send(socket, command),
-                    error -> world.outbound().direct(connection, ServerMessages.error(error)),
-                    () -> world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED)));
+                    error -> worldRuntime.outbound().direct(connection, ServerMessages.error(error)),
+                    () -> worldRuntime
+                            .outbound()
+                            .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         if (kind == ClientMessage.BodyCase.VISIT_FRIEND_STUDIO) {
-            studioEntries.visit(
+            studioEntryRequests.visit(
                     user,
                     connection,
                     message.getVisitFriendStudio(),
                     friendVisits,
                     command -> send(socket, command),
-                    error -> world.outbound().direct(connection, ServerMessages.error(error)),
-                    () -> world.outbound().direct(connection, world.messages().error(WorldErrorCode.RATE_LIMITED)));
+                    error -> worldRuntime.outbound().direct(connection, ServerMessages.error(error)),
+                    () -> worldRuntime
+                            .outbound()
+                            .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         WorldMessages.Decoded decoded = WorldMessages.decode(message, user, connection);
         if (decoded.command() != null) {
             send(socket, decoded.command());
         } else if (decoded.error() != null) {
-            world.outbound().direct(connection, world.messages().error(decoded.error()));
+            worldRuntime.outbound().direct(connection, worldRuntime.messages().error(decoded.error()));
         }
     }
 
@@ -241,64 +252,66 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
      * UpdateProfile}, which then arrives after the {@code Join}.
      */
     private void join(WebSocketSession socket, ParticipantId user, ConnectionId connection) {
-        profileChanged.remove(user);
-        Profile profile = profiles.find(user).orElse(null);
+        participantIds.remove(user);
+        Profile profile = participantProfiles.find(user).orElse(null);
         if (profile == null) {
             log.info("Realtime session {} joined without an onboarded account", socket.getId());
-            connections.close(socket);
+            realtimeConnections.close(socket);
             return;
         }
         WorldBlocks.Read blocked;
         try {
-            blocked = blocks.read(user);
+            blocked = worldBlocks.read(user);
         } catch (RuntimeException e) {
             log.warn("Realtime session {} could not read its blocks; closed instead of joining", socket.getId(), e);
-            connections.close(socket, CloseStatus.SERVER_ERROR);
+            realtimeConnections.close(socket, CloseStatus.SERVER_ERROR);
             return;
         }
-        current.compute(user, (id, previous) -> {
+        map.compute(user, (id, previous) -> {
             if (previous != null && !previous.equals(connection)) {
-                world.outbound().replace(previous, connection);
-                WebSocketSession old = world.outbound().socket(previous);
+                worldRuntime.outbound().replace(previous, connection);
+                WebSocketSession old = worldRuntime.outbound().socket(previous);
                 if (old != null) {
-                    connections.close(old, RealtimeConnections.REPLACED);
+                    realtimeConnections.close(old, RealtimeConnections.REPLACED);
                 }
             }
             // The blocks travel in the Join (one mailbox entry, review V5 I1): no bubble from someone they blocked
             // reaches them, and no grace expiry can come between (R8).
-            if (!world.offer(new WorldCommand.Join(id, profile, connection, blocked.blocked()))) {
+            if (!worldRuntime.offer(new WorldCommand.Join(id, profile, connection, blocked.blocked()))) {
                 overloaded(socket);
             }
             return connection;
         });
         try {
-            blocks.afterJoin(user, blocked);
+            worldBlocks.afterJoin(user, blocked);
         } catch (RuntimeException e) {
             // Joined with a read a block event overtook: without the re-read the stale set would stay. Fail closed.
             log.warn("Realtime session {} could not re-read its blocks; closed", socket.getId(), e);
-            connections.close(socket, CloseStatus.SERVER_ERROR);
+            realtimeConnections.close(socket, CloseStatus.SERVER_ERROR);
             return;
         }
-        if (profileChanged.remove(user)) {
-            profiles.find(user).ifPresent(fresh -> world.tell(new WorldCommand.UpdateProfile(user, fresh)));
+        if (participantIds.remove(user)) {
+            participantProfiles
+                    .find(user)
+                    .ifPresent(fresh -> worldRuntime.tell(new WorldCommand.UpdateProfile(user, fresh)));
         }
     }
 
     /** A client command to the actor; a full mailbox refuses it and closes the socket it came from (R34). */
     private void send(WebSocketSession socket, WorldCommand command) {
-        if (!world.offer(command)) {
+        if (!worldRuntime.offer(command)) {
             overloaded(socket);
         }
     }
 
     private void overloaded(WebSocketSession socket) {
         log.warn("World mailbox full: refused a command from realtime session {} and closed it", socket.getId());
-        connections.close(socket, RealtimeConnections.OVERLOADED);
+        realtimeConnections.close(socket, RealtimeConnections.OVERLOADED);
     }
 
     /** The actor refused {@code connection}'s join (full building): it is not the user's tab in the world (M6). */
     private void joinRefused(ParticipantId user, ConnectionId connection) {
-        current.remove(user, connection);
+        map.remove(user, connection);
     }
 
     /** R4/R5: a rename reaches everyone on the user's floor as PresenceUpdated. */
@@ -320,8 +333,10 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
      */
     private void updateProfile(UserId userId) {
         ParticipantId user = new ParticipantId(userId.value());
-        profileChanged.add(user);
-        profiles.find(user).ifPresent(profile -> world.tell(new WorldCommand.UpdateProfile(user, profile)));
+        participantIds.add(user);
+        participantProfiles
+                .find(user)
+                .ifPresent(profile -> worldRuntime.tell(new WorldCommand.UpdateProfile(user, profile)));
     }
 
     /** A deleted account leaves the world at once (its sockets are closed with 4401 by RealtimeLoginRevocation). */
@@ -329,9 +344,9 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onUserDeleted(UserDeletedEvent event) {
         ParticipantId user = new ParticipantId(event.userId().value());
-        profileChanged.remove(user);
-        current.compute(user, (id, joined) -> {
-            world.tell(new WorldCommand.Leave(id));
+        participantIds.remove(user);
+        map.compute(user, (id, joined) -> {
+            worldRuntime.tell(new WorldCommand.Leave(id));
             return null;
         });
     }
@@ -339,7 +354,7 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
     /** Shuts the studio password pool down with the context (S5 M2). */
     @Override
     public void destroy() {
-        studioEntries.close();
+        studioEntryRequests.close();
     }
 
     private static @Nullable ParticipantId participant(WebSocketSession socket) {
@@ -349,6 +364,6 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
 
     @Override
     public void afterPropertiesSet() {
-        world.onJoinRefused(this::joinRefused);
+        worldRuntime.onJoinRefused(this::joinRefused);
     }
 }

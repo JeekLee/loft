@@ -17,10 +17,11 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @RequiredArgsConstructor
 class StudioOwnerDeletionCleanup {
-    private final StudioAllocationService allocation;
+    private final StudioAllocationService studioAllocationService;
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void deleted(UserDeletedEvent event) {
-        allocation.returnStudioOfDeletedAccount(new MemberId(event.userId().value()));
+        studioAllocationService.returnStudioOfDeletedAccount(
+                new MemberId(event.userId().value()));
     }
 }

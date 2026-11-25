@@ -14,11 +14,12 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class ModerationMessageReports implements MessageReports {
-    private final ReportService reports;
+    private final ReportService reportService;
 
     @Override
     public String file(UserId reporter, Snapshot message, Reason reason, @Nullable String detail) {
-        return reports.fileMessage(
+        return reportService
+                .fileMessage(
                         new MemberId(reporter.toString()),
                         new MemberId(message.senderId().toString()),
                         new ReportedMessage(

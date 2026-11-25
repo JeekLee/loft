@@ -34,18 +34,18 @@ public class LiveKitRoomAdmin implements VoiceRoomAdmin {
         }
     }
 
-    private final RoomApi api;
+    private final RoomApi roomApi;
     private final Executor executor;
-    private final Counter removed;
-    private final Counter absent;
-    private final Counter failed;
+    private final Counter removedCounter;
+    private final Counter absentCounter;
+    private final Counter failedCounter;
 
     @Override
     public void removeParticipantAsync(VoiceRoom room, String identity) {
         try {
             executor.execute(() -> remove(room, identity));
         } catch (RejectedExecutionException e) {
-            failed.increment();
+            failedCounter.increment();
             log.warn(
                     "LiveKit removeParticipant not started (executor closed): room={} identity={}",
                     room.name(),
@@ -55,15 +55,15 @@ public class LiveKitRoomAdmin implements VoiceRoomAdmin {
 
     private void remove(VoiceRoom room, String identity) {
         try {
-            int status = api.removeParticipant(room.name(), identity);
+            int status = roomApi.removeParticipant(room.name(), identity);
             if (status >= 200 && status < 300) {
-                removed.increment();
+                removedCounter.increment();
                 log.info("LiveKit participant removed: room={} identity={}", room.name(), identity);
             } else if (status == 404) {
                 // Twirp not_found: not connected to the room (the usual case for a deleted account).
-                absent.increment();
+                absentCounter.increment();
             } else {
-                failed.increment();
+                failedCounter.increment();
                 log.warn(
                         "LiveKit removeParticipant failed: room={} identity={} status={}",
                         room.name(),
@@ -74,7 +74,7 @@ public class LiveKitRoomAdmin implements VoiceRoomAdmin {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            failed.increment();
+            failedCounter.increment();
             log.warn(
                     "LiveKit removeParticipant failed: room={} identity={} error={}",
                     room.name(),

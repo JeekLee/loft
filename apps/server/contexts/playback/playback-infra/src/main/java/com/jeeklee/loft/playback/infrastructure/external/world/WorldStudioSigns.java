@@ -21,14 +21,15 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public final class WorldStudioSigns implements StudioSignFeed, DisposableBean {
-    private final StudioSignBeans.SignThreads threads;
+    private final StudioSignBeans.SignThreads signThreads;
 
     private final StudioSignBeans.Debounce debounce;
 
     @Override
     public void publish(PlaybackStateView state) {
         if (!state.channelId().isHall()) {
-            threads.executor()
+            signThreads
+                    .executor()
                     .execute(() -> state.channelId()
                             .studioId()
                             .ifPresent(id -> debounce.value().observe(id, StudioSign.from(state))));
@@ -37,7 +38,7 @@ public final class WorldStudioSigns implements StudioSignFeed, DisposableBean {
 
     @Override
     public void destroy() {
-        threads.executor().shutdownNow();
+        signThreads.executor().shutdownNow();
     }
 
     public static StudioSignDebouncer debounce(StudioSigns world, Clock clock, ScheduledExecutorService executor) {

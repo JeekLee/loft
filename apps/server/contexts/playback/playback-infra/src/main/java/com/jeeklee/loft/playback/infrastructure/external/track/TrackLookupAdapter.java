@@ -14,11 +14,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TrackLookupAdapter implements UploadLookup {
 
-    private final TrackQueries queries;
+    private final TrackQueries trackQueries;
 
     @Override
     public Optional<UploadRef> find(UploadId uploadId) {
-        return queries.find(new com.jeeklee.loft.track.domain.model.track.TrackId(uploadId.value()))
+        return trackQueries
+                .find(new com.jeeklee.loft.track.domain.model.track.TrackId(uploadId.value()))
                 .map(TrackLookupAdapter::ref);
     }
 
