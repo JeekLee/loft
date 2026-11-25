@@ -53,8 +53,8 @@ export const adminStudioApi = {
   revoke: (id: string, reason: string) =>
     http.post(`/api/admin/studios/${encodeURIComponent(id)}/revoke`, { reason }),
   /**
-   * M3 `GET /api/admin/reports?cursor=&limit=`. `null` when the endpoint answers 404 (the server's
-   * `loft.true` is off), so the reports tab shows a placeholder only then.
+   * M3 `GET /api/admin/reports?cursor=&limit=`. `null` when the endpoint answers 404 (an older server
+   * without it), so the reports tab shows a placeholder only then.
    */
   reports: async ({ cursor, limit = 20, signal }: Signal & { cursor?: string | null; limit?: number } = {}) => {
     const query = new URLSearchParams({ limit: String(limit) });
