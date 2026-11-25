@@ -25,11 +25,16 @@ Its aspect checks authentication, the session snapshot, and `spi.AuthorityVerifi
 The identity implementation reads `UserRepository` every time, refusing deleted accounts, malformed ids,
 and demoted admins immediately (KI-005); a newly promoted user still needs a fresh login.
 All-admin controllers carry a class guard. Controllers that also serve ordinary users carry method
-guards only on admin methods. The chain retains `/api/admin/**.authenticated()` for anonymous 401s.
+guards only on admin methods. The chain retains a pre-MVC `/api/admin/**` authorization rule delegating to support
+AuthorityChecks and its identity AuthorityVerifier, alongside the controller aspect. Spring's security
+request matcher supplies the same normalized path matching as the original URL rule, including encoded
+segments such as `/api/%61dmin/notices`; no raw-URI comparison or custom URL decoding is used.
 The existing MVC exception handler turns aspect denial into the same COM-403 JSON body.
-The identity onboarding filter also invokes support AuthorityChecks before its account/onboarding
-checks on admin paths, preserving the previous COM-403 precedence for incomplete/deleted/demoted
-non-admin accounts. Controller guards independently apply the same policy; this is defense in depth.
+The authorization filter runs before onboarding and MVC argument binding, preserving COM-403 for
+non-admin, incomplete-member, demoted-session and deleted-account callers even when an encoded admin
+request has an invalid body or names an unknown endpoint. Anonymous denial remains COM-401 through
+the existing exception translation. OnboardingGuardFilter only handles identity existence/onboarding;
+controller guards independently enforce the same support authority policy as defense in depth.
 ArchUnit resolves Spring's combined class/method/interface mappings and rejects unguarded admin routes.
 
 ## Placement
