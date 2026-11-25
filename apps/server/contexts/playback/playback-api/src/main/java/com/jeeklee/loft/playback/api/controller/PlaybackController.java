@@ -30,19 +30,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PlaybackController implements PlaybackApi {
 
-    private final CurrentActor actor;
-    private final QueueService queue;
-    private final PlaybackMediaService media;
-    private final SoundCloudResolveService resolver;
+    private final CurrentActor currentActor;
+    private final QueueService queueService;
+    private final PlaybackMediaService playbackMediaService;
+    private final SoundCloudResolveService soundCloudResolveService;
 
     @Override
     public SoundCloudResolveResponse resolveStudioSoundCloud(String studioId, String input) {
-        return SoundCloudResolveResponse.of(resolver.resolve(actor.get(), PlaybackIds.studio(studioId), input));
+        return SoundCloudResolveResponse.of(
+                soundCloudResolveService.resolve(currentActor.get(), PlaybackIds.studio(studioId), input));
     }
 
     @Override
     public PlaybackResponse getStudioPlayback(String studioId) {
-        return PlaybackResponse.of(queue.state(actor.get(), PlaybackIds.studio(studioId)));
+        return PlaybackResponse.of(queueService.state(currentActor.get(), PlaybackIds.studio(studioId)));
     }
 
     @Override
@@ -54,12 +55,16 @@ public class PlaybackController implements PlaybackApi {
                 if (Boolean.TRUE.equals(request.perform())) {
                     throw ExceptionCreator.create(PlaybackErrorCode.PERFORM_NEEDS_UPLOAD);
                 }
-                yield queue.addSoundCloud(actor.get(), channel, required(request.url()), request.durationMs());
+                yield queueService.addSoundCloud(
+                        currentActor.get(), channel, required(request.url()), request.durationMs());
             }
             case UPLOAD -> {
                 String uploadId = required(request.uploadId());
-                yield queue.addUpload(
-                        actor.get(), channel, PlaybackIds.upload(uploadId), Boolean.TRUE.equals(request.perform()));
+                yield queueService.addUpload(
+                        currentActor.get(),
+                        channel,
+                        PlaybackIds.upload(uploadId),
+                        Boolean.TRUE.equals(request.perform()));
             }
         };
         return ResponseEntity.status(HttpStatus.CREATED).body(PlaybackItemResponse.of(item));
@@ -67,14 +72,14 @@ public class PlaybackController implements PlaybackApi {
 
     @Override
     public ResponseEntity<Void> removeFromQueue(String studioId, String itemId) {
-        queue.remove(actor.get(), PlaybackIds.studio(studioId), PlaybackIds.item(itemId));
+        queueService.remove(currentActor.get(), PlaybackIds.studio(studioId), PlaybackIds.item(itemId));
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<Void> moveInQueue(String studioId, String itemId, PositionRequest request) {
-        queue.move(
-                actor.get(),
+        queueService.move(
+                currentActor.get(),
                 PlaybackIds.studio(studioId),
                 PlaybackIds.item(itemId),
                 Objects.requireNonNull(request.index()));
@@ -83,26 +88,30 @@ public class PlaybackController implements PlaybackApi {
 
     @Override
     public ResponseEntity<Void> skipPlaying(String studioId, SkipRequest request) {
-        queue.skip(
-                actor.get(), PlaybackIds.studio(studioId), PlaybackIds.item(Objects.requireNonNull(request.itemId())));
+        queueService.skip(
+                currentActor.get(),
+                PlaybackIds.studio(studioId),
+                PlaybackIds.item(Objects.requireNonNull(request.itemId())));
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<Void> setStudioDelay(String studioId, DelayRequest request) {
-        queue.setDelay(actor.get(), PlaybackIds.studio(studioId), Objects.requireNonNull(request.delayMs()));
+        queueService.setDelay(
+                currentActor.get(), PlaybackIds.studio(studioId), Objects.requireNonNull(request.delayMs()));
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<Void> setStudioQueuePolicy(String studioId, QueuePolicyRequest request) {
-        queue.setQueuePolicy(actor.get(), PlaybackIds.studio(studioId), Objects.requireNonNull(request.policy()));
+        queueService.setQueuePolicy(
+                currentActor.get(), PlaybackIds.studio(studioId), Objects.requireNonNull(request.policy()));
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public PlaybackMediaResponse getItemMedia(String itemId) {
-        return PlaybackMediaResponse.of(media.media(actor.get(), PlaybackIds.item(itemId)));
+        return PlaybackMediaResponse.of(playbackMediaService.media(currentActor.get(), PlaybackIds.item(itemId)));
     }
 
     /** A field the chosen source needs: missing is a malformed body. */

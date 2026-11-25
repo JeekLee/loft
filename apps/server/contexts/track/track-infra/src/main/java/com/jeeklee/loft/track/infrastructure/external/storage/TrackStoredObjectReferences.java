@@ -9,12 +9,12 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class TrackStoredObjectReferences implements StoredObjectReferences {
-    private final TrackRepository uploads;
+    private final TrackRepository trackRepository;
 
     @Override
     public boolean inUse(String key) {
         return UploadTrack.trackOf(key)
-                .flatMap(uploads::find)
+                .flatMap(trackRepository::find)
                 .map(upload -> upload.objectKeys().contains(key))
                 .orElse(false);
     }

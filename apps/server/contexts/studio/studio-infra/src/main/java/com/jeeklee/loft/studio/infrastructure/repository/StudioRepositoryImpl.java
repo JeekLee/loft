@@ -29,47 +29,50 @@ class StudioRepositoryImpl implements StudioRepository {
     /** Partial unique index: one active studio per slot. */
     static final String LOCATION_ACTIVE_UNIQUE = "studio_location_active_uk";
 
-    private final JpaStudioRepository jpa;
-    private final jakarta.persistence.EntityManager entities;
+    private final JpaStudioRepository jpaStudioRepository;
+    private final jakarta.persistence.EntityManager entityManager;
 
     @Override
     public long announcementsRevision(StudioId id) {
-        return jpa.announcementsRevision(id.value());
+        return jpaStudioRepository.announcementsRevision(id.value());
     }
 
     @Override
     public void bumpAnnouncementsRevision(StudioId id) {
-        jpa.bumpAnnouncementsRevision(id.value());
+        jpaStudioRepository.bumpAnnouncementsRevision(id.value());
     }
 
     @Override
     public long nextDoorPhotoVersion(long previous) {
-        return Math.max(Math.incrementExact(previous), jpa.nextDoorPhotoVersion());
+        return Math.max(Math.incrementExact(previous), jpaStudioRepository.nextDoorPhotoVersion());
     }
 
     @Override
     public Optional<Studio> lockById(StudioId id) {
-        return jpa.lockId(id.value()).map(lockedId -> {
+        return jpaStudioRepository.lockId(id.value()).map(lockedId -> {
             // The SQL row lock is already held; refresh must precede any managed-entity version comparison.
-            StudioJpaEntity entity = java.util.Objects.requireNonNull(entities.find(StudioJpaEntity.class, lockedId));
-            entities.refresh(entity);
+            StudioJpaEntity entity =
+                    java.util.Objects.requireNonNull(entityManager.find(StudioJpaEntity.class, lockedId));
+            entityManager.refresh(entity);
             return StudioEntityMapper.toDomain(entity);
         });
     }
 
     @Override
     public Optional<Studio> findById(StudioId id) {
-        return jpa.findById(id.value()).map(StudioEntityMapper::toDomain);
+        return jpaStudioRepository.findById(id.value()).map(StudioEntityMapper::toDomain);
     }
 
     @Override
     public Optional<Studio> findActiveByOwner(MemberId owner) {
-        return jpa.findByOwnerIdAndStatus(owner.value(), StudioStatus.ALLOCATED).map(StudioEntityMapper::toDomain);
+        return jpaStudioRepository
+                .findByOwnerIdAndStatus(owner.value(), StudioStatus.ALLOCATED)
+                .map(StudioEntityMapper::toDomain);
     }
 
     @Override
     public List<Studio> findActive() {
-        return jpa.findByStatusOrderByFloorAscSlotAsc(StudioStatus.ALLOCATED).stream()
+        return jpaStudioRepository.findByStatusOrderByFloorAscSlotAsc(StudioStatus.ALLOCATED).stream()
                 .map(StudioEntityMapper::toDomain)
                 .toList();
     }
@@ -77,7 +80,7 @@ class StudioRepositoryImpl implements StudioRepository {
     @Override
     public Studio save(Studio studio) {
         try {
-            return StudioEntityMapper.toDomain(jpa.saveAndFlush(StudioEntityMapper.toEntity(studio)));
+            return StudioEntityMapper.toDomain(jpaStudioRepository.saveAndFlush(StudioEntityMapper.toEntity(studio)));
         } catch (DataIntegrityViolationException e) {
             if (Constraints.violates(e, OWNER_ACTIVE_UNIQUE)) {
                 throw ExceptionCreator.create(StudioErrorCode.ALREADY_HAS_STUDIO_OR_APPLICATION, e);

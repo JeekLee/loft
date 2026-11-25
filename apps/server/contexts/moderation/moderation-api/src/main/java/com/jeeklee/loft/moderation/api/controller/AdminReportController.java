@@ -13,10 +13,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AdminReportController implements AdminReportApi {
 
-    private final ReportAdminService reports;
+    private final ReportAdminService reportAdminService;
 
     @Override
     public ReportPageResponse listReports(Principal principal, @Nullable String cursor, @Nullable Integer limit) {
-        return ReportPageResponse.of(reports.page(MemberIds.viewer(principal), cursor, limit));
+        return ReportPageResponse.of(reportAdminService.page(MemberIds.viewer(principal), cursor, limit));
     }
 }

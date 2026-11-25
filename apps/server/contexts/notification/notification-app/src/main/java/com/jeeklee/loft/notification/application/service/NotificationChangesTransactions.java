@@ -12,14 +12,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NotificationChangesTransactions {
-    private final NotificationDao dao;
-    private final NotificationViews views;
-    private final NotificationPusher pusher;
+    private final NotificationDao notificationDao;
+    private final NotificationViews notificationViews;
+    private final NotificationPusher notificationPusher;
     private final Clock clock;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public void deliver(UUID user, Collection<String> changed) {
         var cutoff = clock.instant().minus(Duration.ofDays(30));
-        pusher.changed(user, views.items(dao.findAll(user, changed, cutoff)), dao.unreadCount(user, cutoff));
+        notificationPusher.changed(
+                user,
+                notificationViews.items(notificationDao.findAll(user, changed, cutoff)),
+                notificationDao.unreadCount(user, cutoff));
     }
 }

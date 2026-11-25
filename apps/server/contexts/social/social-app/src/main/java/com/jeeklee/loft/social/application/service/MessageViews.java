@@ -26,10 +26,10 @@ public class MessageViews {
     static final Duration RETENTION = Duration.ofDays(90);
     static final Duration QUOTA_WINDOW = Duration.ofHours(24);
 
-    private final MessageDao dao;
-    private final SocialMembers members;
-    private final FriendshipQueries friendships;
-    private final BlockDao blocks;
+    private final MessageDao messageDao;
+    private final SocialMembers socialMembers;
+    private final FriendshipQueries friendshipQueries;
+    private final BlockDao blockDao;
     private final Clock clock;
 
     Instant cutoff() {
@@ -41,31 +41,33 @@ public class MessageViews {
      * pair's existing conversation, if any (the quota needs whether the recipient ever sent in it).
      */
     MessagePolicy.Facts facts(UserId sender, UserId recipient, @Nullable Conversation conversation) {
-        boolean exists = members.onboardedNickname(recipient).isPresent();
+        boolean exists = socialMembers.onboardedNickname(recipient).isPresent();
         boolean self = sender.equals(recipient);
         var none = new MessagePolicy.Quota(false, false, 0);
         if (!exists || self)
             return new MessagePolicy.Facts(
                     true, exists, self, false, false, ReceiveSetting.EVERYONE, false, none, false);
-        boolean friends = friendships.areFriends(sender, recipient);
+        boolean friends = friendshipQueries.areFriends(sender, recipient);
         boolean recipientSent = conversation != null
-                && dao.participant(conversation.id(), recipient)
+                && messageDao
+                        .participant(conversation.id(), recipient)
                         .map(Participant::hasSent)
                         .orElse(false);
         boolean wouldCount = !friends && !recipientSent;
         MessagePolicy.Quota quota = none;
         if (wouldCount) {
             Instant since = clock.instant().minus(QUOTA_WINDOW);
-            boolean already = conversation != null && dao.counted(sender, conversation.id(), since);
-            quota = new MessagePolicy.Quota(true, already, already ? 0 : dao.countedConversations(sender, since));
+            boolean already = conversation != null && messageDao.counted(sender, conversation.id(), since);
+            quota = new MessagePolicy.Quota(
+                    true, already, already ? 0 : messageDao.countedConversations(sender, since));
         }
         return new MessagePolicy.Facts(
                 true,
                 true,
                 false,
-                blocks.exists(sender, recipient),
-                blocks.exists(recipient, sender),
-                dao.setting(recipient),
+                blockDao.exists(sender, recipient),
+                blockDao.exists(recipient, sender),
+                messageDao.setting(recipient),
                 friends,
                 quota,
                 false);
@@ -73,14 +75,19 @@ public class MessageViews {
 
     /** Whether {@code user} is an onboarded account right now. */
     boolean exists(UserId user) {
-        return members.onboardedNickname(user).isPresent();
+        return socialMembers.onboardedNickname(user).isPresent();
     }
 
     public Counterpart counterpart(UserId viewer, UserId other, boolean knownDeleted) {
-        Optional<SocialMembers.Nickname> member = knownDeleted ? Optional.empty() : members.onboardedNickname(other);
+        Optional<SocialMembers.Nickname> member =
+                knownDeleted ? Optional.empty() : socialMembers.onboardedNickname(other);
         if (member.isEmpty()) return new Counterpart(other.value(), null, null, false, true);
         return new Counterpart(
-                other.value(), member.get().name(), member.get().tag(), friendships.areFriends(viewer, other), false);
+                other.value(),
+                member.get().name(),
+                member.get().tag(),
+                friendshipQueries.areFriends(viewer, other),
+                false);
     }
 
     /**
@@ -99,7 +106,8 @@ public class MessageViews {
 
     /** {@code viewer}'s summary of {@code conversation}; {@code viewer} must be a participant. */
     public ConversationSummary summary(UserId viewer, Conversation conversation) {
-        Participant me = dao.participant(conversation.id(), viewer)
+        Participant me = messageDao
+                .participant(conversation.id(), viewer)
                 .orElseThrow(() -> new IllegalStateException("not a participant"));
         UserId other = conversation.pair().counterpartOf(viewer);
         Counterpart counterpart = counterpart(viewer, other, me.counterpartDeleted());
@@ -107,7 +115,8 @@ public class MessageViews {
         MessageId lastId = conversation.lastMessageId();
         if (lastId != null) {
             Instant cutoff = cutoff();
-            last = dao.message(lastId)
+            last = messageDao
+                    .message(lastId)
                     .filter(m -> m.createdAt().isAfter(cutoff))
                     .map(m -> new ConversationSummary.LastMessage(
                             m.id().value(), m.senderId().equals(viewer), m.preview(), m.createdAt(), m.kind()))

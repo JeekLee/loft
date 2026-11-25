@@ -22,7 +22,7 @@ class StudioQueueCleanup {
 
     private static final System.Logger LOG = System.getLogger(StudioQueueCleanup.class.getName());
 
-    private final QueueService queues;
+    private final QueueService queueService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(StudioRevoked event) {
@@ -36,7 +36,7 @@ class StudioQueueCleanup {
 
     private void clear(StudioId studio) {
         try {
-            queues.clear(ChannelId.studio(studio.value()));
+            queueService.clear(ChannelId.studio(studio.value()));
         } catch (RuntimeException e) {
             LOG.log(
                     System.Logger.Level.ERROR,

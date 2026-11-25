@@ -11,16 +11,18 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class SocialStudioEventFriends implements StudioEventFriends {
-    private final FriendQueries friends;
-    private final FriendshipQueries friendships;
+    private final FriendQueries friendQueries;
+    private final FriendshipQueries friendshipQueries;
 
     @Override
     public Set<UUID> friendsOf(UUID user) {
-        return friends.friendsOf(new UserId(user)).stream().map(UserId::value).collect(Collectors.toUnmodifiableSet());
+        return friendQueries.friendsOf(new UserId(user)).stream()
+                .map(UserId::value)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Override
     public boolean areFriends(UUID a, UUID b) {
-        return friendships.areFriends(new UserId(a), new UserId(b));
+        return friendshipQueries.areFriends(new UserId(a), new UserId(b));
     }
 }

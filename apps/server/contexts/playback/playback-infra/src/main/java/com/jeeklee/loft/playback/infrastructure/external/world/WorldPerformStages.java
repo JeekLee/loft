@@ -18,15 +18,16 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class WorldPerformStages implements PerformStages {
-    private final PerformStage stage;
+    private final PerformStage performStage;
 
     @Override
     public void begin(ChannelId channel, ItemId item, MemberId performer) {
-        channel.studioId().ifPresent(studio -> stage.begin(studio, item.value(), new ParticipantId(performer.value())));
+        channel.studioId()
+                .ifPresent(studio -> performStage.begin(studio, item.value(), new ParticipantId(performer.value())));
     }
 
     @Override
     public void end(ChannelId channel, ItemId item) {
-        channel.studioId().ifPresent(studio -> stage.end(studio, item.value()));
+        channel.studioId().ifPresent(studio -> performStage.end(studio, item.value()));
     }
 }

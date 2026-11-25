@@ -25,27 +25,27 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class ObjectRemovalSweeper implements InitializingBean, DisposableBean {
 
-    private final ObjectRemovals removals;
-    private final ImageObjects images;
+    private final ObjectRemovals objectRemovals;
+    private final ImageObjects imageObjects;
 
     @Value("${loft.upload.removal-sweep-interval:10m}")
     private final Duration interval;
 
-    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
+    private final ScheduledExecutorService scheduledExecutorService = Executors.newSingleThreadScheduledExecutor(
             Thread.ofVirtual().name("upload-removal-sweep").factory());
 
     private @Nullable ScheduledFuture<?> schedule;
 
     @Override
     public void afterPropertiesSet() {
-        schedule = executor.scheduleWithFixedDelay(
+        schedule = scheduledExecutorService.scheduleWithFixedDelay(
                 this::sweep, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     void sweep() {
         try {
-            images.reconcile();
-            int removed = removals.removeQueuedObjects();
+            imageObjects.reconcile();
+            int removed = objectRemovals.removeQueuedObjects();
             if (removed > 0) {
                 log.info("Removed {} queued upload object(s)", removed);
             }
@@ -59,6 +59,6 @@ class ObjectRemovalSweeper implements InitializingBean, DisposableBean {
         if (schedule != null) {
             schedule.cancel(false);
         }
-        executor.shutdownNow();
+        scheduledExecutorService.shutdownNow();
     }
 }

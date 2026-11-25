@@ -24,22 +24,22 @@ public class MessageRateLimits {
     static final Duration WINDOW = Duration.ofSeconds(60);
 
     private final Clock clock;
-    private final Map<UserId, Deque<Instant>> sends = new ConcurrentHashMap<>();
-    private final Map<UserId, Deque<Instant>> lookups = new ConcurrentHashMap<>();
-    private final Map<UserId, Deque<Instant>> requests = new ConcurrentHashMap<>();
+    private final Map<UserId, Deque<Instant>> sendsMap = new ConcurrentHashMap<>();
+    private final Map<UserId, Deque<Instant>> lookupsMap = new ConcurrentHashMap<>();
+    private final Map<UserId, Deque<Instant>> requestsMap = new ConcurrentHashMap<>();
 
     /** Takes one send permit; empty when allowed, else how long until the next one frees up. */
     public Optional<Duration> trySend(UserId sender) {
-        return take(sends, sender, SENDS);
+        return take(sendsMap, sender, SENDS);
     }
 
     /** Takes one send-request permit (60 per rolling minute), before anything else is checked. */
     public Optional<Duration> trySendRequest(UserId sender) {
-        return take(requests, sender, SEND_REQUESTS);
+        return take(requestsMap, sender, SEND_REQUESTS);
     }
 
     public Optional<Duration> tryLookup(UserId user) {
-        return take(lookups, user, LOOKUPS);
+        return take(lookupsMap, user, LOOKUPS);
     }
 
     private Optional<Duration> take(Map<UserId, Deque<Instant>> windows, UserId user, int limit) {

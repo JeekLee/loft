@@ -18,11 +18,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class IdentityPlaybackMembers implements PlaybackMembers {
 
-    private final UserRepository users;
+    private final UserRepository userRepository;
 
     @Override
     public Optional<Member> find(MemberId id) {
-        return users.findById(new UserId(id.value()))
+        return userRepository
+                .findById(new UserId(id.value()))
                 .flatMap(user -> user.nicknameIfSet()
                         .map(nickname -> new Member(nickname.name().value(), user.role() == Role.ADMIN)));
     }

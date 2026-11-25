@@ -18,10 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class NotificationService {
     private static final System.Logger LOG = System.getLogger(NotificationService.class.getName());
-    private final NotificationRepository repository;
-    private final NotificationDao dao;
-    private final NotificationViews views;
-    private final NotificationChanges changes;
+    private final NotificationRepository notificationRepository;
+    private final NotificationDao notificationDao;
+    private final NotificationViews notificationViews;
+    private final NotificationChanges notificationChanges;
     private final Clock clock;
 
     public record Page(
@@ -37,11 +37,11 @@ public class NotificationService {
             if (!filter.equals("unread-studio") || before != null || limit != null)
                 throw ExceptionCreator.create(NotificationErrorCode.INVALID_PAGING);
             Instant cutoff = cutoff();
-            var found = dao.unreadStudio(recipient, cutoff, 51);
+            var found = notificationDao.unreadStudio(recipient, cutoff, 51);
             if (found.size() > 50) LOG.log(System.Logger.Level.WARNING, "Unread studio notifications capped at 50");
             return new Page(
-                    views.items(found.subList(0, Math.min(50, found.size()))),
-                    dao.unreadCount(recipient, cutoff),
+                    notificationViews.items(found.subList(0, Math.min(50, found.size()))),
+                    notificationDao.unreadCount(recipient, cutoff),
                     null);
         }
         int size = 20;
@@ -65,16 +65,17 @@ public class NotificationService {
             } catch (IllegalArgumentException e) {
                 throw ExceptionCreator.create(NotificationErrorCode.INVALID_PAGING);
             }
-            cursor = dao.find(recipient, before)
+            cursor = notificationDao
+                    .find(recipient, before)
                     .orElseThrow(() -> ExceptionCreator.create(NotificationErrorCode.INVALID_PAGING));
         }
         Instant cutoff = cutoff();
-        List<Notification> found = dao.page(recipient, cutoff, cursor, limit + 1);
+        List<Notification> found = notificationDao.page(recipient, cutoff, cursor, limit + 1);
         boolean more = found.size() > limit;
         var visible = found.subList(0, Math.min(limit, found.size()));
         return new Page(
-                views.items(visible),
-                dao.unreadCount(recipient, cutoff),
+                notificationViews.items(visible),
+                notificationDao.unreadCount(recipient, cutoff),
                 more ? visible.getLast().id().value() : null);
     }
 
@@ -82,9 +83,9 @@ public class NotificationService {
     public ReadResult markRead(UUID recipient, @Nullable List<String> ids) {
         if (ids == null || ids.isEmpty() || ids.size() > 100 || ids.stream().anyMatch(Objects::isNull))
             throw ExceptionCreator.create(NotificationErrorCode.INVALID_IDS);
-        var changedIds = repository.markRead(recipient, ids, clock.instant());
-        changes.changed(recipient, changedIds);
-        return new ReadResult(dao.unreadCount(recipient, cutoff()));
+        var changedIds = notificationRepository.markRead(recipient, ids, clock.instant());
+        notificationChanges.changed(recipient, changedIds);
+        return new ReadResult(notificationDao.unreadCount(recipient, cutoff()));
     }
 
     private Instant cutoff() {

@@ -20,21 +20,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class StudioRegularsService {
-    private final StudioRegularsRepository regulars;
-    private final StudioQueries studios;
-    private final StudioMembers members;
+    private final StudioRegularsRepository studioRegularsRepository;
+    private final StudioQueries studioQueries;
+    private final StudioMembers studioMembers;
     private final Clock clock;
 
     @Transactional(readOnly = true)
     public boolean isRegular(StudioId studio, MemberId member) {
-        return regulars.find(studio).members().containsKey(member)
-                && members.namesOf(List.of(member)).containsKey(member);
+        return studioRegularsRepository.find(studio).members().containsKey(member)
+                && studioMembers.namesOf(List.of(member)).containsKey(member);
     }
 
     @Transactional(readOnly = true)
     public List<Regular> regularsOf(StudioId studio) {
-        var found = regulars.find(studio);
-        var names = members.namesOf(found.members().keySet());
+        var found = studioRegularsRepository.find(studio);
+        var names = studioMembers.namesOf(found.members().keySet());
         return found.members().entrySet().stream()
                 .filter(e -> names.containsKey(e.getKey()))
                 .map(e -> {
@@ -53,7 +53,7 @@ public class StudioRegularsService {
     @Transactional
     public List<Regular> add(MemberId owner, @Nullable String nickname, @Nullable String userId) {
         var id = owned(owner);
-        var current = purgeDeleted(regulars.lock(id));
+        var current = purgeDeleted(studioRegularsRepository.lock(id));
         if (!owned(owner).equals(id)) throw ExceptionCreator.create(StudioErrorCode.INVALID_STATE);
         if ((nickname == null) == (userId == null)) throw ExceptionCreator.create(StudioErrorCode.INVALID_REGULAR);
         MemberId target;
@@ -62,7 +62,8 @@ public class StudioRegularsService {
             int hash = normalized.lastIndexOf('#');
             if (hash <= 0 || !normalized.substring(hash + 1).matches("[0-9]{4}"))
                 throw ExceptionCreator.create(StudioErrorCode.INVALID_REGULAR);
-            target = members.findExactNickname(normalized.substring(0, hash), normalized.substring(hash + 1))
+            target = studioMembers
+                    .findExactNickname(normalized.substring(0, hash), normalized.substring(hash + 1))
                     .orElseThrow(() -> ExceptionCreator.create(StudioErrorCode.REGULAR_NOT_FOUND));
         } else {
             try {
@@ -70,11 +71,11 @@ public class StudioRegularsService {
             } catch (IllegalArgumentException ex) {
                 throw ExceptionCreator.create(StudioErrorCode.INVALID_REGULAR);
             }
-            if (!members.namesOf(List.of(target)).containsKey(target))
+            if (!studioMembers.namesOf(List.of(target)).containsKey(target))
                 throw ExceptionCreator.create(StudioErrorCode.REGULAR_NOT_FOUND);
         }
         var updated = current.add(owner, target, clock.instant());
-        regulars.insert(
+        studioRegularsRepository.insert(
                 id, target, java.util.Objects.requireNonNull(updated.members().get(target)));
         return regularsOf(id);
     }
@@ -82,28 +83,28 @@ public class StudioRegularsService {
     @Transactional
     public void remove(MemberId owner, MemberId member) {
         var id = owned(owner);
-        purgeDeleted(regulars.lock(id));
+        purgeDeleted(studioRegularsRepository.lock(id));
         if (!owned(owner).equals(id)) throw ExceptionCreator.create(StudioErrorCode.INVALID_STATE);
-        regulars.remove(id, member);
+        studioRegularsRepository.remove(id, member);
     }
 
     @Transactional
     public void deleteStudio(StudioId studio) {
-        regulars.deleteStudio(studio);
+        studioRegularsRepository.deleteStudio(studio);
     }
 
     @Transactional
     public void deleteMember(MemberId member) {
-        regulars.deleteMember(member);
+        studioRegularsRepository.deleteMember(member);
     }
 
     /** Account cleanup may race an insert, so inert rows never participate in the cap and are purged on writes. */
     private StudioRegulars purgeDeleted(StudioRegulars stored) {
-        var existing = members.namesOf(stored.members().keySet());
+        var existing = studioMembers.namesOf(stored.members().keySet());
         var live = stored;
         for (MemberId member : stored.members().keySet()) {
             if (!existing.containsKey(member)) {
-                regulars.remove(stored.studioId(), member);
+                studioRegularsRepository.remove(stored.studioId(), member);
                 live = live.remove(member);
             }
         }
@@ -111,7 +112,7 @@ public class StudioRegularsService {
     }
 
     private StudioId owned(MemberId owner) {
-        var studio = studios.ownedActive(owner).orElse(null);
+        var studio = studioQueries.ownedActive(owner).orElse(null);
         if (studio == null || studio.kind() != StudioKind.ALLOCATED)
             throw ExceptionCreator.create(StudioErrorCode.INVALID_STATE);
         return studio.studioId();

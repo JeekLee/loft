@@ -20,17 +20,17 @@ public class TrackIdGenerator {
     private final Clock clock;
 
     @org.springframework.beans.factory.annotation.Qualifier("trackIdGeneratorRandom")
-    private final RandomGenerator random;
+    private final RandomGenerator randomGenerator;
 
     /** A fresh cover token (16 lowercase hex digits) for a cover's never-reused object key. */
     public String nextCoverToken() {
-        return String.format("%016x", random.nextLong());
+        return String.format("%016x", randomGenerator.nextLong());
     }
 
     public TrackId next() {
         long millis = clock.millis();
-        long msb = (millis << 16) | VERSION_7 | (random.nextLong() & RAND_A_MASK);
-        long lsb = VARIANT_RFC | (random.nextLong() & RAND_B_MASK);
+        long msb = (millis << 16) | VERSION_7 | (randomGenerator.nextLong() & RAND_A_MASK);
+        long lsb = VARIANT_RFC | (randomGenerator.nextLong() & RAND_B_MASK);
         return TrackId.of(new UUID(msb, lsb));
     }
 }

@@ -14,24 +14,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class BlockController implements BlockApi {
 
-    private final BlockService blocks;
+    private final BlockService blockService;
 
     @Override
     public List<BlockedUserResponse> listBlocks(Principal principal) {
-        return blocks.blockedBy(BlockUserIds.viewer(principal)).stream()
+        return blockService.blockedBy(BlockUserIds.viewer(principal)).stream()
                 .map(BlockedUserResponse::of)
                 .toList();
     }
 
     @Override
     public ResponseEntity<Void> blockUser(Principal principal, String userId) {
-        blocks.block(BlockUserIds.viewer(principal), BlockUserIds.parse(userId));
+        blockService.block(BlockUserIds.viewer(principal), BlockUserIds.parse(userId));
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<Void> unblockUser(Principal principal, String userId) {
-        blocks.unblock(BlockUserIds.viewer(principal), BlockUserIds.parse(userId));
+        blockService.unblock(BlockUserIds.viewer(principal), BlockUserIds.parse(userId));
         return ResponseEntity.noContent().build();
     }
 }

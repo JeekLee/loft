@@ -15,10 +15,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class VoiceController implements VoiceApi {
 
-    private final VoiceService voice;
+    private final VoiceService voiceService;
 
     @Override
     public VoiceTokenResponse createVoiceToken(Principal principal) {
-        return VoiceTokenResponse.of(voice.issueToken(principal.getName()));
+        return VoiceTokenResponse.of(voiceService.issueToken(principal.getName()));
     }
 }

@@ -11,10 +11,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @RequiredArgsConstructor
 class BulletinAccountDeletionCleanup {
-    private final BulletinAccountService accounts;
+    private final BulletinAccountService bulletinAccountService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {
-        accounts.deleteUser(new AuthorId(event.userId().value()));
+        bulletinAccountService.deleteUser(new AuthorId(event.userId().value()));
     }
 }

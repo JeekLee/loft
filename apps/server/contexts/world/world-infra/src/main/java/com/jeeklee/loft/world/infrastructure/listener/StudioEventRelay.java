@@ -67,9 +67,9 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
         void schedule(Duration delay, Runnable task);
     }
 
-    private final StudioDirectory directory;
-    private final StudioFeed feed;
-    private final RelayThreads threads;
+    private final StudioDirectory studioDirectory;
+    private final StudioFeed studioFeed;
+    private final RelayThreads relayThreads;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onAllocated(StudioAllocated event) {
@@ -103,19 +103,20 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRevoked(StudioRevoked event) {
-        run("revoked", () -> feed.closed(event.studioId().value()));
+        run("revoked", () -> studioFeed.closed(event.studioId().value()));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onReturned(StudioReturned event) {
-        run("returned", () -> feed.closed(event.studioId().value()));
+        run("returned", () -> studioFeed.closed(event.studioId().value()));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onFloorAdded(FloorAdded event) {
         run(
                 "floor added",
-                () -> feed.floorAdded(new FloorId(String.valueOf(event.floor().value()))));
+                () -> studioFeed.floorAdded(
+                        new FloorId(String.valueOf(event.floor().value()))));
     }
 
     /** Queues a re-read of the whole directory behind the changes already queued (the periodic reconcile). */
@@ -125,7 +126,7 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
 
     private void reconcileNow() {
         try {
-            feed.reload(directory.load());
+            studioFeed.reload(studioDirectory.load());
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Studio reconcile failed; the next one retries", e);
         }
@@ -139,7 +140,7 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
     /** Re-reads the studio and tells it as it is now; a failed read is retried (M1), then left to the reconcile. */
     private void reread(String id, int attempt) {
         try {
-            directory.find(id).ifPresentOrElse(feed::changed, () -> feed.closed(id));
+            studioDirectory.find(id).ifPresentOrElse(studioFeed::changed, () -> studioFeed.closed(id));
         } catch (RuntimeException e) {
             if (attempt < RETRY_DELAYS.size()) {
                 Duration delay = RETRY_DELAYS.get(attempt);
@@ -170,7 +171,7 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
 
     private void sync(Runnable task) {
         try {
-            threads.sync().execute(task);
+            relayThreads.sync().execute(task);
         } catch (RejectedExecutionException e) {
             LOG.log(System.Logger.Level.DEBUG, "Studio sync stopped; dropped a task");
         }
@@ -178,7 +179,7 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
 
     private void schedule(Duration delay, Runnable task) {
         try {
-            threads.sync().schedule(delay, task);
+            relayThreads.sync().schedule(delay, task);
         } catch (RejectedExecutionException e) {
             LOG.log(System.Logger.Level.DEBUG, "Studio sync stopped; dropped a retry");
         }
@@ -186,8 +187,8 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
 
     @Override
     public void destroy() {
-        if (threads.owner() != null) {
-            threads.owner().shutdownNow();
+        if (relayThreads.owner() != null) {
+            relayThreads.owner().shutdownNow();
         }
     }
 
@@ -195,10 +196,11 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
 
     @Override
     public void afterPropertiesSet() {
-        if (threads.owner() != null) {
+        if (relayThreads.owner() != null) {
             long every = RECONCILE_EVERY.toMillis();
-            ScheduledFuture<?> unused =
-                    threads.owner().scheduleWithFixedDelay(this::reconcileNow, every, every, TimeUnit.MILLISECONDS);
+            ScheduledFuture<?> unused = relayThreads
+                    .owner()
+                    .scheduleWithFixedDelay(this::reconcileNow, every, every, TimeUnit.MILLISECONDS);
         }
     }
 }

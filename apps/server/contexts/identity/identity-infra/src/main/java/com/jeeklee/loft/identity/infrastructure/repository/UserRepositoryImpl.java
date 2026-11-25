@@ -33,21 +33,21 @@ class UserRepositoryImpl implements UserRepository {
     /** Unique google_subject constraint from V2: two concurrent first logins of one Google account (KI-007). */
     static final String GOOGLE_SUBJECT_UNIQUE_CONSTRAINT = "users_google_subject_uk";
 
-    private final JpaUserRepository jpa;
+    private final JpaUserRepository jpaUserRepository;
 
     @Override
     public Optional<User> findExactNickname(String name, String tag) {
-        return jpa.findByNicknameNameAndNicknameTag(name, tag).map(UserEntityMapper::toDomain);
+        return jpaUserRepository.findByNicknameNameAndNicknameTag(name, tag).map(UserEntityMapper::toDomain);
     }
 
     @Override
     public boolean exists(UserId id) {
-        return jpa.existsById(id.value());
+        return jpaUserRepository.existsById(id.value());
     }
 
     @Override
     public Optional<User> findById(UserId id) {
-        return jpa.findById(id.value()).map(UserEntityMapper::toDomain);
+        return jpaUserRepository.findById(id.value()).map(UserEntityMapper::toDomain);
     }
 
     /** One query for many users (moderation's block and report lists). */
@@ -56,24 +56,28 @@ class UserRepositoryImpl implements UserRepository {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return jpa.findAllById(ids.stream().map(UserId::value).distinct().toList()).stream()
+        return jpaUserRepository
+                .findAllById(ids.stream().map(UserId::value).distinct().toList())
+                .stream()
                 .map(UserEntityMapper::toDomain)
                 .toList();
     }
 
     @Override
     public Optional<User> findByEmail(String email) {
-        return jpa.findFirstByEmailIgnoreCaseOrderByCreatedAtAsc(email).map(UserEntityMapper::toDomain);
+        return jpaUserRepository
+                .findFirstByEmailIgnoreCaseOrderByCreatedAtAsc(email)
+                .map(UserEntityMapper::toDomain);
     }
 
     @Override
     public Optional<User> findByGoogleSubject(String googleSubject) {
-        return jpa.findByGoogleSubject(googleSubject).map(UserEntityMapper::toDomain);
+        return jpaUserRepository.findByGoogleSubject(googleSubject).map(UserEntityMapper::toDomain);
     }
 
     @Override
     public Set<NicknameTag> findTakenTags(String nameKey) {
-        return jpa.findNicknameTagsByNicknameKey(nameKey).stream()
+        return jpaUserRepository.findNicknameTagsByNicknameKey(nameKey).stream()
                 .map(NicknameTag::parse)
                 .collect(Collectors.toUnmodifiableSet());
     }
@@ -90,7 +94,7 @@ class UserRepositoryImpl implements UserRepository {
     @Override
     public User save(User user) {
         try {
-            return UserEntityMapper.toDomain(jpa.saveAndFlush(UserEntityMapper.toEntity(user)));
+            return UserEntityMapper.toDomain(jpaUserRepository.saveAndFlush(UserEntityMapper.toEntity(user)));
         } catch (DataIntegrityViolationException e) {
             if (violates(e, NICKNAME_UNIQUE_CONSTRAINT)) {
                 throw new NicknameAlreadyTakenException(e);
@@ -106,7 +110,7 @@ class UserRepositoryImpl implements UserRepository {
 
     @Override
     public void delete(UserId id) {
-        jpa.deleteById(id.value());
+        jpaUserRepository.deleteById(id.value());
     }
 
     private static boolean violates(DataIntegrityViolationException e, String constraint) {

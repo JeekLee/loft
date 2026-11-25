@@ -32,8 +32,8 @@ public class RealtimeWebSocketConfig implements WebSocketConfigurer {
     static final String PATH = "/ws";
     static final int MAX_MESSAGE_BYTES = 64 * 1024;
 
-    private final RealtimeWebSocketHandler handler;
-    private final RealtimeHandshakeInterceptor handshakeInterceptor;
+    private final RealtimeWebSocketHandler realtimeWebSocketHandler;
+    private final RealtimeHandshakeInterceptor realtimeHandshakeInterceptor;
 
     @Value("${loft.realtime.allowed-origins:}")
     private final String[] allowedOrigins;
@@ -43,8 +43,8 @@ public class RealtimeWebSocketConfig implements WebSocketConfigurer {
         // Origin first: a cross-origin handshake is refused (403) before any session or account lookup. Spring
         // appends its own origin interceptor (from setAllowedOrigins, same list) after the registered ones; it is
         // kept because without it Spring would add a same-origin-only one.
-        registry.addHandler(handler, PATH)
-                .addInterceptors(new OriginHandshakeInterceptor(List.of(allowedOrigins)), handshakeInterceptor)
+        registry.addHandler(realtimeWebSocketHandler, PATH)
+                .addInterceptors(new OriginHandshakeInterceptor(List.of(allowedOrigins)), realtimeHandshakeInterceptor)
                 .setAllowedOrigins(allowedOrigins);
     }
 
@@ -55,8 +55,9 @@ public class RealtimeWebSocketConfig implements WebSocketConfigurer {
      */
     @Bean
     FilterRegistrationBean<RealtimeOriginFilter> realtimeOriginFilter() {
-        FilterRegistrationBean<RealtimeOriginFilter> registration = new FilterRegistrationBean<>(
-                new RealtimeOriginFilter(new OriginHandshakeInterceptor(List.of(allowedOrigins)), handler));
+        FilterRegistrationBean<RealtimeOriginFilter> registration =
+                new FilterRegistrationBean<>(new RealtimeOriginFilter(
+                        new OriginHandshakeInterceptor(List.of(allowedOrigins)), realtimeWebSocketHandler));
         registration.addUrlPatterns(PATH);
         registration.setOrder(SecurityProperties.DEFAULT_FILTER_ORDER - 1);
         return registration;

@@ -17,13 +17,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class LibraryController implements LibraryApi {
-    private final LibraryService library;
-    private final TrackPlayback playback;
-    private final LibraryEnqueue enqueue;
-    private final HttpServletRequest request;
+    private final LibraryService libraryService;
+    private final TrackPlayback trackPlayback;
+    private final LibraryEnqueue libraryEnqueue;
+    private final HttpServletRequest httpServletRequest;
 
     private UUID owner() {
-        Principal principal = request.getUserPrincipal();
+        Principal principal = httpServletRequest.getUserPrincipal();
         if (principal == null) throw ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED);
         try {
             return UUID.fromString(principal.getName());
@@ -34,68 +34,69 @@ public class LibraryController implements LibraryApi {
 
     @Override
     public Bag get() {
-        return Bag.of(library.get(owner()));
+        return Bag.of(libraryService.get(owner()));
     }
 
     @Override
     public ResponseEntity<Folder> create(FolderCreate body) {
-        return ResponseEntity.status(201).body(Folder.of(library.createFolder(owner(), body.name(), body.parentId())));
+        return ResponseEntity.status(201)
+                .body(Folder.of(libraryService.createFolder(owner(), body.name(), body.parentId())));
     }
 
     @Override
     public Folder rename(UUID id, FolderRename body) {
-        return Folder.of(library.rename(owner(), id, body.name()));
+        return Folder.of(libraryService.rename(owner(), id, body.name()));
     }
 
     @Override
     public Folder move(UUID id, FolderMove body) {
-        return Folder.of(library.move(owner(), id, body.parentId()));
+        return Folder.of(libraryService.move(owner(), id, body.parentId()));
     }
 
     @Override
     public void deleteFolder(UUID id) {
-        library.deleteFolder(owner(), id);
+        libraryService.deleteFolder(owner(), id);
     }
 
     @Override
     public Resolved resolve(Resolve body) {
-        return Resolved.of(playback.resolve(body.input()));
+        return Resolved.of(trackPlayback.resolve(body.input()));
     }
 
     @Override
     public ResponseEntity<Item> soundcloud(SoundCloudSave body) {
         Library.duration(body.durationMs());
-        var track = playback.resolve(body.url());
-        var saved = library.saveSoundCloud(owner(), track, body.durationMs(), body.folderIds());
+        var track = trackPlayback.resolve(body.url());
+        var saved = libraryService.saveSoundCloud(owner(), track, body.durationMs(), body.folderIds());
         return ResponseEntity.status(saved.created() ? 201 : 200).body(Item.of(saved.item()));
     }
 
     @Override
     public Item upload(UploadSave body) {
-        return Item.of(library.saveUpload(owner(), body.uploadId(), body.folderIds()));
+        return Item.of(libraryService.saveUpload(owner(), body.uploadId(), body.folderIds()));
     }
 
     @Override
     public Item folders(UUID id, Folders body) {
-        return Item.of(library.folders(owner(), id, body.folderIds()));
+        return Item.of(libraryService.folders(owner(), id, body.folderIds()));
     }
 
     @Override
     public void removeMembership(UUID id, UUID folderId) {
-        library.removeMembership(owner(), id, folderId);
+        libraryService.removeMembership(owner(), id, folderId);
     }
 
     @Override
     public void deleteItem(UUID id) {
-        library.deleteItem(owner(), id);
+        libraryService.deleteItem(owner(), id);
     }
 
     @Override
     public ResponseEntity<Queued> enqueue(UUID id, Enqueue body) {
         return ResponseEntity.status(201)
-                .body(Queued.of(enqueue.enqueue(
+                .body(Queued.of(libraryEnqueue.enqueue(
                         owner(),
-                        request.isUserInRole("ADMIN"),
+                        httpServletRequest.isUserInRole("ADMIN"),
                         body.studioId(),
                         id,
                         Boolean.TRUE.equals(body.perform()))));

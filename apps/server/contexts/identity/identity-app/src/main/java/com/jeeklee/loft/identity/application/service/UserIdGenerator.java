@@ -18,12 +18,12 @@ public class UserIdGenerator {
     private static final long RAND_B_MASK = 0x3FFF_FFFF_FFFF_FFFFL;
 
     private final Clock clock;
-    private final RandomPort random;
+    private final RandomPort randomPort;
 
     public UserId next() {
         long millis = clock.millis();
-        long msb = (millis << 16) | VERSION_7 | (random.nextLong() & RAND_A_MASK);
-        long lsb = VARIANT_RFC | (random.nextLong() & RAND_B_MASK);
+        long msb = (millis << 16) | VERSION_7 | (randomPort.nextLong() & RAND_A_MASK);
+        long lsb = VARIANT_RFC | (randomPort.nextLong() & RAND_B_MASK);
         return new UserId(new UUID(msb, lsb).toString());
     }
 }

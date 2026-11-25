@@ -25,11 +25,11 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ReportService {
 
-    private final ReportRepository reports;
+    private final ReportRepository reportRepository;
     private final Members members;
-    private final ReportContextSource contexts;
-    private final ReportableDoorPhotos photos;
-    private final ReportIdGenerator ids;
+    private final ReportContextSource reportContextSource;
+    private final ReportableDoorPhotos reportableDoorPhotos;
+    private final ReportIdGenerator reportIdGenerator;
     private final Clock clock;
 
     /**
@@ -47,8 +47,14 @@ public class ReportService {
         Member found =
                 members.find(target).orElseThrow(() -> ExceptionCreator.create(ModerationErrorCode.USER_NOT_FOUND));
         Report report = Report.file(
-                ids.next(), reporter, target, reason, detail, contexts.capture(reporter, found), clock.instant());
-        reports.add(report);
+                reportIdGenerator.next(),
+                reporter,
+                target,
+                reason,
+                detail,
+                reportContextSource.capture(reporter, found),
+                clock.instant());
+        reportRepository.add(report);
         return report.id();
     }
     /** The owner and immutable version are derived here, never supplied by the client. */
@@ -56,21 +62,22 @@ public class ReportService {
     public ReportId fileDoorPhoto(MemberId reporter, String studioId, ReportReason reason, @Nullable String detail) {
         // Validate coordinates before crossing the studio boundary.
         ReportStudioId studio = new ReportStudioId(studioId);
-        var photo = photos.current(studio.value())
+        var photo = reportableDoorPhotos
+                .current(studio.value())
                 .orElseThrow(() -> ExceptionCreator.create(ModerationErrorCode.DOOR_PHOTO_NOT_FOUND));
         if (reporter.equals(photo.owner())) throw ExceptionCreator.create(ModerationErrorCode.CANNOT_REPORT_SELF);
         Member owner = members.find(photo.owner())
                 .orElseThrow(() -> ExceptionCreator.create(ModerationErrorCode.DOOR_PHOTO_NOT_FOUND));
         Report report = Report.file(
-                ids.next(),
+                reportIdGenerator.next(),
                 reporter,
                 photo.owner(),
                 reason,
                 detail,
-                contexts.capture(reporter, owner),
+                reportContextSource.capture(reporter, owner),
                 clock.instant(),
                 ReportSubject.doorPhoto(studioId, photo.photoVersion()));
-        reports.add(report);
+        reportRepository.add(report);
         return report.id();
     }
 
@@ -90,15 +97,15 @@ public class ReportService {
         Member found =
                 members.find(sender).orElseThrow(() -> ExceptionCreator.create(ModerationErrorCode.USER_NOT_FOUND));
         Report report = Report.file(
-                ids.next(),
+                reportIdGenerator.next(),
                 reporter,
                 sender,
                 reason,
                 detail,
-                contexts.capture(reporter, found),
+                reportContextSource.capture(reporter, found),
                 clock.instant(),
                 ReportSubject.message(message));
-        reports.add(report);
+        reportRepository.add(report);
         return report.id();
     }
 }

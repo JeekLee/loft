@@ -15,13 +15,13 @@ import org.springframework.stereotype.Component;
 // Meter handles are initialized before this bean is published (ARCHITECTURE_EXCEPTIONS: lifecycle-state).
 @RequiredArgsConstructor(onConstructor_ = @SuppressWarnings("NullAway.Init"))
 final class MicrometerPlaybackMetrics implements org.springframework.beans.factory.InitializingBean, PlaybackMetrics {
-    private final MeterRegistry registry;
+    private final MeterRegistry meterRegistry;
     private Timer lockWait;
     private Counter dropped;
     private Timer lateness;
     private Counter endFixes;
     private Counter occupancyFixes;
-    private final ConcurrentHashMap<ChannelId, Integer> boosts = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<ChannelId, Integer> concurrentHashMap = new ConcurrentHashMap<>();
 
     @Override
     public void advanceLateness(long millis) {
@@ -31,15 +31,15 @@ final class MicrometerPlaybackMetrics implements org.springframework.beans.facto
     @Override
     public void boost(ChannelId channel, int millis) {
         if (millis == 0) {
-            boosts.remove(channel);
+            concurrentHashMap.remove(channel);
         } else {
-            boosts.put(channel, millis);
+            concurrentHashMap.put(channel, millis);
         }
     }
 
     @Override
     public void forget(ChannelId channel) {
-        boosts.remove(channel);
+        concurrentHashMap.remove(channel);
     }
 
     @Override
@@ -49,7 +49,7 @@ final class MicrometerPlaybackMetrics implements org.springframework.beans.facto
 
     @Override
     public Runnable lockWait() {
-        Timer.Sample sample = Timer.start(registry);
+        Timer.Sample sample = Timer.start(meterRegistry);
         return () -> sample.stop(lockWait);
     }
 
@@ -58,7 +58,7 @@ final class MicrometerPlaybackMetrics implements org.springframework.beans.facto
         io.micrometer.core.instrument.Gauge.builder(
                         "loft.playback.push.queue", depth, java.util.function.IntSupplier::getAsInt)
                 .strongReference(true)
-                .register(registry);
+                .register(meterRegistry);
     }
 
     @Override
@@ -71,17 +71,17 @@ final class MicrometerPlaybackMetrics implements org.springframework.beans.facto
 
         lockWait = Timer.builder("loft.playback.channel.lock.wait")
                 .publishPercentiles(.5, .95, .99)
-                .register(registry);
-        dropped = registry.counter("loft.playback.push.dropped");
+                .register(meterRegistry);
+        dropped = meterRegistry.counter("loft.playback.push.dropped");
         lateness = Timer.builder("loft.playback.advance.lateness")
                 .publishPercentiles(.5, .95, .99)
                 .description("Scheduled item end to processing time")
-                .register(registry);
-        endFixes = registry.counter("loft.playback.sweep.fixed", "kind", "end");
-        occupancyFixes = registry.counter("loft.playback.sweep.fixed", "kind", "occupancy");
-        registry.gauge(
+                .register(meterRegistry);
+        endFixes = meterRegistry.counter("loft.playback.sweep.fixed", "kind", "end");
+        occupancyFixes = meterRegistry.counter("loft.playback.sweep.fixed", "kind", "occupancy");
+        meterRegistry.gauge(
                 "loft.playback.delay.boost",
-                boosts,
+                concurrentHashMap,
                 values -> values.values().stream()
                         .mapToInt(Integer::intValue)
                         .max()

@@ -10,17 +10,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class StudioDesignController implements StudioDesignApi {
-    private final StudioDesignService designs;
+    private final StudioDesignService studioDesignService;
 
     @Override
     public DesignResponse putStudioDesign(Principal principal, DesignRequest request) {
-        return new DesignResponse(designs.change(StudioIds.member(principal), StudioDesign.fromId(request.design()))
+        return new DesignResponse(studioDesignService
+                .change(StudioIds.member(principal), StudioDesign.fromId(request.design()))
                 .id());
     }
 
     @Override
     public DesignResponse adminPutStudioDesign(String id, DesignRequest request) {
-        return new DesignResponse(designs.changeAsAdmin(StudioIds.studio(id), StudioDesign.fromId(request.design()))
+        return new DesignResponse(studioDesignService
+                .changeAsAdmin(StudioIds.studio(id), StudioDesign.fromId(request.design()))
                 .id());
     }
 }

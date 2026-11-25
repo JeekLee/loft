@@ -13,11 +13,12 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class StudioPerformStudios implements PerformStudios {
-    private final StudioQueries studios;
+    private final StudioQueries studioQueries;
 
     @Override
     public Optional<Place> ownedAllocated(UUID owner, String studioId) {
-        return studios.ownedActive(new MemberId(owner.toString()))
+        return studioQueries
+                .ownedActive(new MemberId(owner.toString()))
                 .filter(s ->
                         s.kind() == StudioKind.ALLOCATED && s.studioId().value().equals(studioId))
                 .map(s -> new Place(

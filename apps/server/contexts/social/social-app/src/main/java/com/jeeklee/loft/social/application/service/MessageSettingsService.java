@@ -17,13 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class MessageSettingsService {
-    private final MessageSettingRepository settings;
-    private final MessageDao dao;
+    private final MessageSettingRepository messageSettingRepository;
+    private final MessageDao messageDao;
     private final Clock clock;
 
     @Transactional(readOnly = true)
     public ReceiveSetting get(UserId user) {
-        return dao.setting(user);
+        return messageDao.setting(user);
     }
 
     @Transactional
@@ -32,7 +32,7 @@ public class MessageSettingsService {
                 .filter(s -> s.name().equals(receive))
                 .findFirst()
                 .orElseThrow(() -> ExceptionCreator.create(MessageErrorCode.INVALID_REQUEST));
-        settings.save(user, value, clock.instant());
+        messageSettingRepository.save(user, value, clock.instant());
         return value;
     }
 }

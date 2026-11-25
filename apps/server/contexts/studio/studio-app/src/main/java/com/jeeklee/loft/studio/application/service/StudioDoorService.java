@@ -20,55 +20,55 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class StudioDoorService {
-    private final StudioRepository studios;
-    private final DoorPhotoStore photos;
-    private final DoorPhotoValidator validator;
-    private final StudioDoorTransactions transactions;
-    private final Map<String, byte[]> cache = new LinkedHashMap<>();
+    private final StudioRepository studioRepository;
+    private final DoorPhotoStore doorPhotoStore;
+    private final DoorPhotoValidator doorPhotoValidator;
+    private final StudioDoorTransactions studioDoorTransactions;
+    private final Map<String, byte[]> map = new LinkedHashMap<>();
 
     public StudioView plate(MemberId owner, @Nullable DoorPlateColor color) {
-        return transactions.plate(owner, color);
+        return studioDoorTransactions.plate(owner, color);
     }
 
     public StudioView intro(MemberId owner, String intro) {
         DoorIntro text = DoorIntro.of(intro);
-        return transactions.intro(owner, text);
+        return studioDoorTransactions.intro(owner, text);
     }
 
     public long put(MemberId owner, byte[] raw) {
-        byte[] png = validator.validate(raw);
-        return transactions.put(owner, png);
+        byte[] png = doorPhotoValidator.validate(raw);
+        return studioDoorTransactions.put(owner, png);
     }
 
     public void remove(MemberId owner) {
-        transactions.remove(owner);
+        studioDoorTransactions.remove(owner);
     }
     /** Authentication and DB-backed ADMIN authorization are enforced by the /api/admin security chain. */
     public void removeAsAdmin(StudioId id) {
-        transactions.removeAsAdmin(id);
+        studioDoorTransactions.removeAsAdmin(id);
     }
 
     public byte[] read(StudioId id, long version) {
-        Studio studio = studios.findById(id).filter(Studio::active).orElseThrow(StudioDoorService::missing);
+        Studio studio = studioRepository.findById(id).filter(Studio::active).orElseThrow(StudioDoorService::missing);
         DoorPhoto photo = studio.doorPhoto();
         if (photo == null || photo.version() != version) throw missing();
-        synchronized (cache) {
-            byte[] cached = cache.get(photo.key());
+        synchronized (map) {
+            byte[] cached = map.get(photo.key());
             if (cached != null) return cached.clone();
         }
-        byte[] loaded = photos.read(photo.key());
-        synchronized (cache) {
-            byte[] cached = cache.get(photo.key());
+        byte[] loaded = doorPhotoStore.read(photo.key());
+        synchronized (map) {
+            byte[] cached = map.get(photo.key());
             if (cached != null) return cached.clone();
-            if (cache.size() >= 512) cache.remove(cache.keySet().iterator().next());
-            cache.put(photo.key(), loaded);
+            if (map.size() >= 512) map.remove(map.keySet().iterator().next());
+            map.put(photo.key(), loaded);
             return loaded.clone();
         }
     }
 
     /** Before committing an end transition, enqueue its historical image in that same transaction. */
     public void cleanup(StudioId id) {
-        studios.findById(id).map(Studio::doorPhoto).ifPresent(photo -> photos.delete(photo.key()));
+        studioRepository.findById(id).map(Studio::doorPhoto).ifPresent(photo -> doorPhotoStore.delete(photo.key()));
     }
 
     private static RuntimeException missing() {

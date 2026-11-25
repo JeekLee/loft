@@ -25,36 +25,38 @@ class StudioApplicationRepositoryImpl implements StudioApplicationRepository {
     /** Partial unique index: one pending application per user. */
     static final String PENDING_UNIQUE = "studio_application_pending_uk";
 
-    private final JpaStudioApplicationRepository jpa;
+    private final JpaStudioApplicationRepository jpaStudioApplicationRepository;
 
     @Override
     public Optional<StudioApplication> findById(ApplicationId id) {
-        return jpa.findById(id.value()).map(StudioApplicationEntityMapper::toDomain);
+        return jpaStudioApplicationRepository.findById(id.value()).map(StudioApplicationEntityMapper::toDomain);
     }
 
     @Override
     public Optional<StudioApplication> findPendingByApplicant(MemberId applicant) {
-        return jpa.findByApplicantIdAndStatus(applicant.value(), ApplicationStatus.PENDING)
+        return jpaStudioApplicationRepository
+                .findByApplicantIdAndStatus(applicant.value(), ApplicationStatus.PENDING)
                 .map(StudioApplicationEntityMapper::toDomain);
     }
 
     @Override
     public List<StudioApplication> findPending() {
-        return jpa.findByStatusOrderBySubmittedAtAscIdAsc(ApplicationStatus.PENDING).stream()
+        return jpaStudioApplicationRepository.findByStatusOrderBySubmittedAtAscIdAsc(ApplicationStatus.PENDING).stream()
                 .map(StudioApplicationEntityMapper::toDomain)
                 .toList();
     }
 
     @Override
     public int deletePendingByApplicant(MemberId applicant) {
-        return jpa.deleteByApplicantIdAndStatus(applicant.value(), ApplicationStatus.PENDING);
+        return jpaStudioApplicationRepository.deleteByApplicantIdAndStatus(
+                applicant.value(), ApplicationStatus.PENDING);
     }
 
     @Override
     public StudioApplication save(StudioApplication application) {
         try {
             return StudioApplicationEntityMapper.toDomain(
-                    jpa.saveAndFlush(StudioApplicationEntityMapper.toEntity(application)));
+                    jpaStudioApplicationRepository.saveAndFlush(StudioApplicationEntityMapper.toEntity(application)));
         } catch (DataIntegrityViolationException e) {
             if (Constraints.violates(e, PENDING_UNIQUE)) {
                 throw ExceptionCreator.create(StudioErrorCode.ALREADY_HAS_STUDIO_OR_APPLICATION, e);

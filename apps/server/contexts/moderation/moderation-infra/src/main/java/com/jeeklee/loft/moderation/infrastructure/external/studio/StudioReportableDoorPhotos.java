@@ -14,15 +14,17 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class StudioReportableDoorPhotos implements ReportableDoorPhotos {
-    private final StudioQueries studios;
+    private final StudioQueries studioQueries;
 
     @Override
     public Optional<Photo> describe(String studioId) {
-        return studios.recorded(new StudioId(studioId))
+        return studioQueries
+                .recorded(new StudioId(studioId))
                 .filter(studio -> studio.ownerId() != null)
                 .map(studio -> new Photo(
                         new MemberId(Objects.requireNonNull(studio.ownerId()).value()),
-                        studios.active(new StudioId(studioId))
+                        studioQueries
+                                .active(new StudioId(studioId))
                                 .map(StudioView::doorPhotoVersion)
                                 .orElse(0L),
                         studio.name().value(),
@@ -42,7 +44,8 @@ public class StudioReportableDoorPhotos implements ReportableDoorPhotos {
 
     @Override
     public Optional<Photo> find(String studioId) {
-        return studios.active(new StudioId(studioId))
+        return studioQueries
+                .active(new StudioId(studioId))
                 .filter(studio -> studio.ownerId() != null)
                 .map(StudioReportableDoorPhotos::photoOf);
     }

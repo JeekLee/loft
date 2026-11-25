@@ -13,11 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class FriendshipQueries {
-    private final SocialDao reads;
+    private final SocialDao socialDao;
 
     /** Whether {@code a} and {@code b} are friends right now (symmetric; never for a person and themself). */
     @Transactional(readOnly = true)
     public boolean areFriends(UserId a, UserId b) {
-        return !a.equals(b) && reads.areFriends(a, b);
+        return !a.equals(b) && socialDao.areFriends(a, b);
     }
 }

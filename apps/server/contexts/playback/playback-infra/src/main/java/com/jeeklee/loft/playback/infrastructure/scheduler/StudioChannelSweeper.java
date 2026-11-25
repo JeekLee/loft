@@ -23,25 +23,25 @@ class StudioChannelSweeper implements InitializingBean, DisposableBean {
 
     private static final System.Logger LOG = System.getLogger(StudioChannelSweeper.class.getName());
 
-    private final StudioChannelReconciler reconciler;
+    private final StudioChannelReconciler studioChannelReconciler;
 
     @Value("${loft.playback.studio-reconcile-interval:10m}")
     private final Duration interval;
 
-    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
+    private final ScheduledExecutorService scheduledExecutorService = Executors.newSingleThreadScheduledExecutor(
             Thread.ofVirtual().name("playback-studio-reconcile").factory());
 
     private @Nullable ScheduledFuture<?> schedule;
 
     @Override
     public void afterPropertiesSet() {
-        schedule = executor.scheduleWithFixedDelay(
+        schedule = scheduledExecutorService.scheduleWithFixedDelay(
                 this::sweep, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     void sweep() {
         try {
-            reconciler.reconcile();
+            studioChannelReconciler.reconcile();
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.ERROR, "Could not reconcile studio queues", e);
         }
@@ -52,6 +52,6 @@ class StudioChannelSweeper implements InitializingBean, DisposableBean {
         if (schedule != null) {
             schedule.cancel(false);
         }
-        executor.shutdownNow();
+        scheduledExecutorService.shutdownNow();
     }
 }

@@ -26,7 +26,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 class MessageDaoImpl implements MessageDao {
-    private final EntityManager em;
+    private final EntityManager entityManager;
 
     @Override
     public Optional<Conversation> conversation(ConversationId id) {
@@ -45,7 +45,8 @@ class MessageDaoImpl implements MessageDao {
 
     @Override
     public Optional<Participant> participant(ConversationId id, UserId user) {
-        return first(em.createNativeQuery(
+        return first(entityManager
+                        .createNativeQuery(
                                 "select * from loft.conversation_participant where conversation_id=:id and user_id=:user",
                                 ParticipantJpaEntity.class)
                         .setParameter("id", id.value())
@@ -73,7 +74,8 @@ class MessageDaoImpl implements MessageDao {
 
     @Override
     public long unreadConversations(UserId user, Instant cutoff) {
-        return ((Number) em.createNativeQuery(
+        return ((Number) entityManager
+                        .createNativeQuery(
                                 "select count(*) from loft.conversation_participant p join loft.conversation c on c.id=p.conversation_id where p.user_id=:user and p.unread_count>0 and c.last_message_at>:cutoff")
                         .setParameter("user", user.value())
                         .setParameter("cutoff", cutoff)
@@ -84,7 +86,8 @@ class MessageDaoImpl implements MessageDao {
     @Override
     public List<Message> thread(ConversationId id, Instant cutoff, @Nullable Message before, int limit) {
         String after = before == null ? "" : " and (created_at<:at or (created_at=:at and id<:beforeId))";
-        Query q = em.createNativeQuery(
+        Query q = entityManager
+                .createNativeQuery(
                         "select * from loft.message where conversation_id=:id and created_at>:cutoff" + after
                                 + " order by created_at desc,id desc limit :limit",
                         MessageJpaEntity.class)
@@ -101,14 +104,16 @@ class MessageDaoImpl implements MessageDao {
 
     @Override
     public Optional<Message> message(MessageId id) {
-        return first(em.createNativeQuery("select * from loft.message where id=:id", MessageJpaEntity.class)
+        return first(entityManager
+                        .createNativeQuery("select * from loft.message where id=:id", MessageJpaEntity.class)
                         .setParameter("id", id.value()))
                 .map(r -> MessageEntityMapper.domain((MessageJpaEntity) r));
     }
 
     @Override
     public Optional<Message> sentWithClientId(UserId sender, UUID clientId) {
-        return first(em.createNativeQuery(
+        return first(entityManager
+                        .createNativeQuery(
                                 "select * from loft.message where sender_id=:sender and client_id=:client",
                                 MessageJpaEntity.class)
                         .setParameter("sender", sender.value())
@@ -118,7 +123,8 @@ class MessageDaoImpl implements MessageDao {
 
     @Override
     public ReceiveSetting setting(UserId user) {
-        return first(em.createNativeQuery(
+        return first(entityManager
+                        .createNativeQuery(
                                 "select * from loft.message_setting where user_id=:user", MessageSettingJpaEntity.class)
                         .setParameter("user", user.value()))
                 .map(r -> ((MessageSettingJpaEntity) r).receive())
@@ -127,7 +133,8 @@ class MessageDaoImpl implements MessageDao {
 
     @Override
     public int countedConversations(UserId sender, Instant since) {
-        return ((Number) em.createNativeQuery(
+        return ((Number) entityManager
+                        .createNativeQuery(
                                 "select count(distinct conversation_id) from loft.message where sender_id=:sender and counts_toward_quota and created_at>:since")
                         .setParameter("sender", sender.value())
                         .setParameter("since", since)
@@ -137,7 +144,8 @@ class MessageDaoImpl implements MessageDao {
 
     @Override
     public boolean counted(UserId sender, ConversationId conversation, Instant since) {
-        return Boolean.TRUE.equals(em.createNativeQuery(
+        return Boolean.TRUE.equals(entityManager
+                .createNativeQuery(
                         "select exists(select 1 from loft.message where sender_id=:sender and conversation_id=:conversation and counts_toward_quota and created_at>:since)")
                 .setParameter("sender", sender.value())
                 .setParameter("conversation", conversation.value())
@@ -147,7 +155,8 @@ class MessageDaoImpl implements MessageDao {
 
     @Override
     public boolean invitedSince(UserId sender, ConversationId conversation, Instant since) {
-        return Boolean.TRUE.equals(em.createNativeQuery("select exists(select 1 from loft.message where "
+        return Boolean.TRUE.equals(entityManager
+                .createNativeQuery("select exists(select 1 from loft.message where "
                         + "sender_id=:s and conversation_id=:c and kind='GATHERING_INVITE' and created_at>:since)")
                 .setParameter("s", sender.value())
                 .setParameter("c", conversation.value())
@@ -157,7 +166,8 @@ class MessageDaoImpl implements MessageDao {
 
     @Override
     public boolean invitationExists(String gatheringId, ConversationId conversation) {
-        return Boolean.TRUE.equals(em.createNativeQuery("select exists(select 1 from loft.message where "
+        return Boolean.TRUE.equals(entityManager
+                .createNativeQuery("select exists(select 1 from loft.message where "
                         + "gathering_id=:g and conversation_id=:c and kind='GATHERING_INVITE')")
                 .setParameter("g", gatheringId)
                 .setParameter("c", conversation.value())
@@ -165,7 +175,7 @@ class MessageDaoImpl implements MessageDao {
     }
 
     private Query conversations(String sql) {
-        return em.createNativeQuery(sql, ConversationJpaEntity.class);
+        return entityManager.createNativeQuery(sql, ConversationJpaEntity.class);
     }
 
     @SuppressWarnings("unchecked")

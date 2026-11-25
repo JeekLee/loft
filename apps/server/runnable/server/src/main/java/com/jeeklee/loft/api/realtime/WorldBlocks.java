@@ -42,13 +42,13 @@ public class WorldBlocks {
         Set<ParticipantId> blockedBy(ParticipantId blocker);
     }
 
-    private final WorldRuntime world;
+    private final WorldRuntime worldRuntime;
     private final Source source;
     /**
      * Per blocker, how many block events there were (only ever grows; one entry per person who ever blocked or unblocked
      * while the server ran, so bounded by the accounts).
      */
-    private final Map<ParticipantId, Long> generations = new ConcurrentHashMap<>();
+    private final Map<ParticipantId, Long> map = new ConcurrentHashMap<>();
 
     /** Whom {@code user} blocks, read for a join, with the generation seen before the read. May throw. */
     Read read(ParticipantId user) {
@@ -63,16 +63,16 @@ public class WorldBlocks {
     void afterJoin(ParticipantId user, Read read) {
         long now = generation(user);
         if (now != read.generation()) {
-            world.tell(new WorldCommand.SetBlocks(user, source.blockedBy(user)));
+            worldRuntime.tell(new WorldCommand.SetBlocks(user, source.blockedBy(user)));
         }
     }
 
     private long generation(ParticipantId user) {
-        return generations.getOrDefault(user, 0L);
+        return map.getOrDefault(user, 0L);
     }
 
     private void changed(ParticipantId blocker) {
-        generations.merge(blocker, 1L, Long::sum);
+        map.merge(blocker, 1L, Long::sum);
     }
 
     /** One join's read: whom the joiner blocked, and the joiner's generation before reading. */
@@ -86,7 +86,7 @@ public class WorldBlocks {
     public void onUserBlocked(UserBlocked event) {
         ParticipantId blocker = new ParticipantId(event.blocker().toString());
         changed(blocker);
-        world.tell(new WorldCommand.AddBlock(
+        worldRuntime.tell(new WorldCommand.AddBlock(
                 blocker, new ParticipantId(event.blocked().toString())));
     }
 
@@ -94,7 +94,7 @@ public class WorldBlocks {
     public void onUserUnblocked(UserUnblocked event) {
         ParticipantId blocker = new ParticipantId(event.blocker().toString());
         changed(blocker);
-        world.tell(new WorldCommand.RemoveBlock(
+        worldRuntime.tell(new WorldCommand.RemoveBlock(
                 blocker, new ParticipantId(event.blocked().toString())));
     }
 }

@@ -8,7 +8,7 @@ import org.springframework.transaction.support.*;
 @Service
 @RequiredArgsConstructor
 public class StudioEventChanges {
-    private final StudioEventPusher pusher;
+    private final StudioEventPusher studioEventPusher;
 
     public void changed() {
         if (!TransactionSynchronizationManager.isActualTransactionActive())
@@ -16,7 +16,7 @@ public class StudioEventChanges {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                pusher.changed();
+                studioEventPusher.changed();
             }
         });
     }

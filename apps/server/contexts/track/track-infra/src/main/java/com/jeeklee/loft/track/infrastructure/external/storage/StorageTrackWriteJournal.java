@@ -10,25 +10,25 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class StorageTrackWriteJournal implements com.jeeklee.loft.track.application.port.TrackWriteJournal {
-    private final ObjectWriteJournal journal;
+    private final ObjectWriteJournal objectWriteJournal;
 
     public void record(String key, Instant startedAt) {
-        journal.record(key, startedAt);
+        objectWriteJournal.record(key, startedAt);
     }
 
     public void lock(String key) {
-        journal.lock(key);
+        objectWriteJournal.lock(key);
     }
 
     public void remove(String key) {
-        journal.remove(key);
+        objectWriteJournal.remove(key);
     }
 
     public int claim(Collection<String> keys) {
-        return journal.claim(keys);
+        return objectWriteJournal.claim(keys);
     }
 
     public List<String> abandonedBefore(Instant cutoff, int limit) {
-        return journal.abandonedBefore(cutoff, limit);
+        return objectWriteJournal.abandonedBefore(cutoff, limit);
     }
 }

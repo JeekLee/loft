@@ -14,20 +14,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NotificationPreferences {
-    private final NotificationPreferenceRepository repository;
+    private final NotificationPreferenceRepository notificationPreferenceRepository;
     private final Clock clock;
 
     public record View(boolean friendPerform) {}
 
     @Transactional(readOnly = true)
     public View get(UUID user) {
-        return new View(repository.friendPerform(user));
+        return new View(notificationPreferenceRepository.friendPerform(user));
     }
 
     @Transactional
     public View update(UUID user, @Nullable Boolean friendPerform) {
         if (friendPerform == null) throw ExceptionCreator.create(NotificationErrorCode.INVALID_PREFERENCES);
-        repository.setFriendPerform(user, friendPerform, clock.instant());
+        notificationPreferenceRepository.setFriendPerform(user, friendPerform, clock.instant());
         return new View(friendPerform);
     }
 }

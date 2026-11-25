@@ -52,19 +52,19 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class StudioAllocationService {
 
-    private final StudioRepository studios;
-    private final StudioAnnouncementService announcements;
-    private final StudioDoorService doors;
-    private final StudioRegularsService regulars;
-    private final StudioBanService bans;
-    private final StudioApplicationRepository applications;
-    private final StudioFloorRepository floors;
-    private final PasswordHasher hasher;
-    private final StudioMembers members;
-    private final StudioIdGenerator ids;
-    private final ApplicationEventPublisher events;
+    private final StudioRepository studioRepository;
+    private final StudioAnnouncementService studioAnnouncementService;
+    private final StudioDoorService studioDoorService;
+    private final StudioRegularsService studioRegularsService;
+    private final StudioBanService studioBanService;
+    private final StudioApplicationRepository studioApplicationRepository;
+    private final StudioFloorRepository studioFloorRepository;
+    private final PasswordHasher passwordHasher;
+    private final StudioMembers studioMembers;
+    private final StudioIdGenerator studioIdGenerator;
+    private final ApplicationEventPublisher applicationEventPublisher;
     private final Clock clock;
-    private final StudioAllocationTransactions transactions;
+    private final StudioAllocationTransactions studioAllocationTransactions;
 
     /**
      * Approves a pending application: allocates the lowest free slot of the lowest floor (a new floor when every
@@ -84,18 +84,18 @@ public class StudioAllocationService {
     @Transactional
     public AllocatedStudio approve(ApplicationId applicationId, MemberId admin) {
         // Lock first: everything read below is then current, including another approval that just committed.
-        List<FloorNumber> allFloors = floors.lockForAllocation();
-        StudioApplication application = applications
+        List<FloorNumber> allFloors = studioFloorRepository.lockForAllocation();
+        StudioApplication application = studioApplicationRepository
                 .findById(applicationId)
                 .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
-        if (!members.exists(application.applicant())) {
+        if (!studioMembers.exists(application.applicant())) {
             throw ExceptionCreator.create(StudioErrorCode.APPLICANT_DELETED);
         }
         Instant now = clock.instant();
-        StudioId studioId = ids.nextStudioId();
+        StudioId studioId = studioIdGenerator.nextStudioId();
         StudioApplication approved = application.approve(admin, studioId, now);
 
-        Set<FloorSlot> taken = studios.findActive().stream()
+        Set<FloorSlot> taken = studioRepository.findActive().stream()
                 .map(Studio::location)
                 .filter(location -> location.floor().allocatable())
                 .collect(Collectors.toSet());
@@ -106,19 +106,20 @@ public class StudioAllocationService {
             location = free.get();
         } else {
             FloorNumber next = SlotAllocator.nextFloor(allFloors);
-            floors.add(next, now);
+            studioFloorRepository.add(next, now);
             added = Optional.of(next);
             location = SlotAllocator.lowestFree(List.of(next), Set.of()).orElseThrow();
         }
 
-        Studio studio = studios.save(Studio.allocate(
+        Studio studio = studioRepository.save(Studio.allocate(
                 studioId, location, application.name(), application.intro(), application.applicant(), now));
-        applications.save(approved);
+        studioApplicationRepository.save(approved);
 
-        events.publishEvent(new StudioApplicationApproved(
+        applicationEventPublisher.publishEvent(new StudioApplicationApproved(
                 applicationId, application.applicant(), studioId, location, studio.name()));
-        added.ifPresent(floor -> events.publishEvent(new FloorAdded(floor)));
-        events.publishEvent(new StudioAllocated(studioId, application.applicant(), location, studio.name()));
+        added.ifPresent(floor -> applicationEventPublisher.publishEvent(new FloorAdded(floor)));
+        applicationEventPublisher.publishEvent(
+                new StudioAllocated(studioId, application.applicant(), location, studio.name()));
         return new AllocatedStudio(studioId, location);
     }
 
@@ -132,12 +133,12 @@ public class StudioAllocationService {
     @Transactional
     public void reject(ApplicationId applicationId, MemberId admin, String rawReason) {
         Reason reason = Reason.of(rawReason);
-        StudioApplication application = applications
+        StudioApplication application = studioApplicationRepository
                 .findById(applicationId)
                 .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
         Instant now = clock.instant();
-        applications.save(application.reject(admin, reason, now));
-        events.publishEvent(
+        studioApplicationRepository.save(application.reject(admin, reason, now));
+        applicationEventPublisher.publishEvent(
                 new StudioApplicationRejected(applicationId, application.applicant(), application.name(), reason));
     }
 
@@ -151,14 +152,16 @@ public class StudioAllocationService {
     @Transactional
     public void revoke(StudioId studioId, MemberId admin, String rawReason) {
         Reason reason = Reason.of(rawReason);
-        Studio studio =
-                studios.lockById(studioId).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
+        Studio studio = studioRepository
+                .lockById(studioId)
+                .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
         Instant now = clock.instant();
         Studio ended = studio.revoke(now);
         clearEnded(studioId);
-        Studio revoked = studios.save(ended);
+        Studio revoked = studioRepository.save(ended);
         MemberId owner = Objects.requireNonNull(revoked.owner(), "allocated studio without owner");
-        events.publishEvent(new StudioRevoked(studioId, owner, revoked.location(), revoked.name(), reason));
+        applicationEventPublisher.publishEvent(
+                new StudioRevoked(studioId, owner, revoked.location(), revoked.name(), reason));
     }
 
     /**
@@ -184,9 +187,10 @@ public class StudioAllocationService {
      */
     @Transactional
     public void returnStudioOfDeletedAccount(MemberId owner) {
-        floors.lockForAllocation();
-        studios.findActiveByOwner(owner)
-                .flatMap(found -> studios.lockById(found.id()))
+        studioFloorRepository.lockForAllocation();
+        studioRepository
+                .findActiveByOwner(owner)
+                .flatMap(found -> studioRepository.lockById(found.id()))
                 // A revoke of the same studio may have committed while the row lock waited: it is already ended,
                 // nothing is left to return, and the account deletion goes on (final review F4).
                 .filter(Studio::active)
@@ -196,14 +200,17 @@ public class StudioAllocationService {
     private void returnOwned(MemberId owner, StudioId studioId) {
         returnLocked(
                 owner,
-                studios.lockById(studioId).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND)));
+                studioRepository
+                        .lockById(studioId)
+                        .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND)));
     }
 
     private void returnLocked(MemberId owner, Studio studio) {
         Studio ended = studio.returnStudio(clock.instant());
         clearEnded(studio.id());
-        Studio returned = studios.save(ended);
-        events.publishEvent(new StudioReturned(returned.id(), owner, returned.location(), returned.name()));
+        Studio returned = studioRepository.save(ended);
+        applicationEventPublisher.publishEvent(
+                new StudioReturned(returned.id(), owner, returned.location(), returned.name()));
     }
 
     /**
@@ -213,10 +220,10 @@ public class StudioAllocationService {
      * gets its own {@code beforeCommit} (Spring iterates a snapshot), so the regulars and bans stayed.
      */
     private void clearEnded(StudioId studioId) {
-        doors.cleanup(studioId);
-        announcements.clearForLifecycle(studioId);
-        regulars.deleteStudio(studioId);
-        bans.deleteStudio(studioId);
+        studioDoorService.cleanup(studioId);
+        studioAnnouncementService.clearForLifecycle(studioId);
+        studioRegularsService.deleteStudio(studioId);
+        studioBanService.deleteStudio(studioId);
     }
 
     /**
@@ -232,8 +239,9 @@ public class StudioAllocationService {
         if (studio.name().equals(name)) {
             return StudioView.of(studio);
         }
-        Studio renamed = studios.save(studio.rename(name));
-        events.publishEvent(new StudioRenamed(renamed.id(), renamed.location(), studio.name(), name));
+        Studio renamed = studioRepository.save(studio.rename(name));
+        applicationEventPublisher.publishEvent(
+                new StudioRenamed(renamed.id(), renamed.location(), studio.name(), name));
         return StudioView.of(renamed);
     }
 
@@ -250,8 +258,8 @@ public class StudioAllocationService {
         // Cheap ownership check first, then BCrypt (~80 ms) outside any transaction: no connection or row is held
         // while hashing. The transaction below loads the studio again, so a revoke in between still wins.
         owned(owner);
-        String hash = hasher.hash(password);
-        transactions.lock(owner, hash);
+        String hash = passwordHasher.hash(password);
+        studioAllocationTransactions.lock(owner, hash);
     }
 
     /**
@@ -266,12 +274,13 @@ public class StudioAllocationService {
         if (!studio.locked()) {
             return;
         }
-        Studio open = studios.save(studio.unlock());
-        events.publishEvent(new StudioLockChanged(open.id(), false, open.lockVersion()));
+        Studio open = studioRepository.save(studio.unlock());
+        applicationEventPublisher.publishEvent(new StudioLockChanged(open.id(), false, open.lockVersion()));
     }
 
     private Studio owned(MemberId owner) {
-        return studios.findActiveByOwner(owner)
+        return studioRepository
+                .findActiveByOwner(owner)
                 .orElseThrow(() -> ExceptionCreator.create(StudioErrorCode.NOT_STUDIO_OWNER));
     }
 }

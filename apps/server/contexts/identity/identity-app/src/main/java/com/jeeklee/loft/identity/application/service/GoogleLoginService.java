@@ -16,8 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class GoogleLoginService {
 
-    private final UserRepository users;
-    private final UserIdGenerator ids;
+    private final UserRepository userRepository;
+    private final UserIdGenerator userIdGenerator;
     private final Clock clock;
 
     /**
@@ -29,13 +29,14 @@ public class GoogleLoginService {
     @Transactional
     public User login(GoogleAccount account, @Nullable String adminBootstrapEmail) {
         Instant now = clock.instant();
-        User user = users.findByGoogleSubject(account.subject())
+        User user = userRepository
+                .findByGoogleSubject(account.subject())
                 .map(existing -> existing.recordLogin(account, now))
-                .orElseGet(() -> User.register(ids.next(), account, now));
+                .orElseGet(() -> User.register(userIdGenerator.next(), account, now));
         if (isBootstrapAdmin(account, adminBootstrapEmail)) {
             user = user.promoteToAdmin();
         }
-        return users.save(user);
+        return userRepository.save(user);
     }
 
     private static boolean isBootstrapAdmin(GoogleAccount account, @Nullable String bootstrapEmail) {

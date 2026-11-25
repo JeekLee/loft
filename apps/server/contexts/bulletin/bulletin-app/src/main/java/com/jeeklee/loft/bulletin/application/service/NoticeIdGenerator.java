@@ -20,12 +20,12 @@ public class NoticeIdGenerator {
     private final Clock clock;
 
     @org.springframework.beans.factory.annotation.Qualifier("noticeIdGeneratorRandom")
-    private final RandomGenerator random;
+    private final RandomGenerator randomGenerator;
 
     public NoticeId next() {
         long millis = clock.millis();
-        long msb = (millis << 16) | VERSION_7 | (random.nextLong() & RAND_A_MASK);
-        long lsb = VARIANT_RFC | (random.nextLong() & RAND_B_MASK);
+        long msb = (millis << 16) | VERSION_7 | (randomGenerator.nextLong() & RAND_A_MASK);
+        long lsb = VARIANT_RFC | (randomGenerator.nextLong() & RAND_B_MASK);
         return NoticeId.of(new UUID(msb, lsb));
     }
 }

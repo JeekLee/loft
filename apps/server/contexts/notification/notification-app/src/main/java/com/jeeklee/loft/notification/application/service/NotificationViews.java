@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class NotificationViews {
-    private final NotificationMembers members;
+    private final NotificationMembers notificationMembers;
 
     public List<NotificationItem> items(List<Notification> items) {
         Set<UUID> ids = items.stream()
@@ -22,7 +22,7 @@ public class NotificationViews {
                 .filter(Objects::nonNull)
                 .map(UserId::value)
                 .collect(Collectors.toSet());
-        var names = ids.isEmpty() ? Map.<UUID, NotificationMembers.Member>of() : members.findAll(ids);
+        var names = ids.isEmpty() ? Map.<UUID, NotificationMembers.Member>of() : notificationMembers.findAll(ids);
         return items.stream()
                 .map(n -> {
                     var actorId = n.actor();

@@ -11,20 +11,20 @@ import org.springframework.transaction.event.*;
 @Component
 @RequiredArgsConstructor
 class StudioEventLifecycle {
-    private final StudioEventService service;
+    private final StudioEventService studioEventService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void returned(StudioReturned event) {
-        service.closeStudio(event.studioId().value());
+        studioEventService.closeStudio(event.studioId().value());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void revoked(StudioRevoked event) {
-        service.closeStudio(event.studioId().value());
+        studioEventService.closeStudio(event.studioId().value());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void deleted(UserDeletedEvent event) {
-        service.deleteOwner(UUID.fromString(event.userId().value()));
+        studioEventService.deleteOwner(UUID.fromString(event.userId().value()));
     }
 }

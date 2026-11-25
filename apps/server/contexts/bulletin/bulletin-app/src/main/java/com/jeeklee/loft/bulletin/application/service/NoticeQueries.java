@@ -11,12 +11,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NoticeQueries {
-    private final NoticeDao notices;
+    private final NoticeDao noticeDao;
 
     @Transactional(readOnly = true)
     public NoticeList list(AuthorId user) {
         return new NoticeList(
-                notices.latest(50), notices.anyCreatedAfter(notices.reader(user).lastSeenAt()));
+                noticeDao.latest(50),
+                noticeDao.anyCreatedAfter(noticeDao.reader(user).lastSeenAt()));
     }
 
     public record NoticeList(List<NoticeView> notices, boolean unread) {}

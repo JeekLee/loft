@@ -13,11 +13,11 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class IdentityTrackAccounts implements TrackAccounts {
-    private final UserRepository accounts;
+    private final UserRepository userRepository;
 
     @Override
     public void requireExisting(UUID owner) {
-        if (!accounts.exists(new UserId(owner.toString()))) {
+        if (!userRepository.exists(new UserId(owner.toString()))) {
             throw ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND);
         }
     }

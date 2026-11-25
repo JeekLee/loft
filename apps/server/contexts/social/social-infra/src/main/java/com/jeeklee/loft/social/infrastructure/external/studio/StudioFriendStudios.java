@@ -15,16 +15,17 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class StudioFriendStudios implements FriendStudios {
-    private final StudioQueries studios;
+    private final StudioQueries studioQueries;
 
     public Optional<Studio> allocated(UserId owner) {
-        return studios.ownedActive(new MemberId(owner.toString()))
+        return studioQueries
+                .ownedActive(new MemberId(owner.toString()))
                 .filter(s -> s.kind() == StudioKind.ALLOCATED)
                 .map(StudioFriendStudios::view);
     }
 
     public Optional<Studio> find(String id) {
-        return studios.active(new StudioId(id)).map(StudioFriendStudios::view);
+        return studioQueries.active(new StudioId(id)).map(StudioFriendStudios::view);
     }
 
     private static Studio view(StudioView s) {

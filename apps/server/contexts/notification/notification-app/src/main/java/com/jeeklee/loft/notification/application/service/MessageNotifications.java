@@ -28,8 +28,8 @@ public class MessageNotifications {
     /** A lost insert race means the other send's item now exists; the second round always finds it. */
     static final int ATTEMPTS = 3;
 
-    private final NotificationRepository repository;
-    private final NotificationChanges changes;
+    private final NotificationRepository notificationRepository;
+    private final NotificationChanges notificationChanges;
     private final Clock clock;
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -39,16 +39,16 @@ public class MessageNotifications {
         Instant inboxStart = now.minus(Duration.ofDays(30));
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
             Notification unread =
-                    repository.lockUnreadMessage(recipient, sender).orElse(null);
+                    notificationRepository.lockUnreadMessage(recipient, sender).orElse(null);
             if (unread != null && !unread.createdAt().isAfter(inboxStart)) {
                 // Past the 30-day inbox the item is invisible (the daily purge has not reached it yet): retire it
                 // instead of hiding the new message in it.
-                repository.markRead(recipient, List.of(unread.id().value()), now);
+                notificationRepository.markRead(recipient, List.of(unread.id().value()), now);
                 unread = null;
             }
             if (unread != null) {
-                repository.updateMessage(unread.addMessage(messageId, conversationId, preview, sentAt));
-                changes.changed(recipient, List.of(unread.id().value()));
+                notificationRepository.updateMessage(unread.addMessage(messageId, conversationId, preview, sentAt));
+                notificationChanges.changed(recipient, List.of(unread.id().value()));
                 return;
             }
             var item = new Notification(
@@ -60,8 +60,8 @@ public class MessageNotifications {
                     "message:" + messageId,
                     sentAt,
                     null);
-            if (repository.insertUnreadMessage(item)) {
-                changes.changed(recipient, List.of(item.id().value()));
+            if (notificationRepository.insertUnreadMessage(item)) {
+                notificationChanges.changed(recipient, List.of(item.id().value()));
                 return;
             }
             // A concurrent send from the same sender committed its item first: lock that one and collapse into it.
@@ -72,8 +72,8 @@ public class MessageNotifications {
     /** {@code reader} read the conversation with {@code counterpart} up to its latest message. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void conversationRead(UUID reader, UUID counterpart) {
-        var changed = repository.markUnreadMessagesRead(reader, counterpart, clock.instant());
-        if (!changed.isEmpty()) changes.changed(reader, changed);
+        var changed = notificationRepository.markUnreadMessagesRead(reader, counterpart, clock.instant());
+        if (!changed.isEmpty()) notificationChanges.changed(reader, changed);
     }
 
     /**
@@ -82,16 +82,18 @@ public class MessageNotifications {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void forgetPreviews(UUID sender) {
-        repository.forgetMessagePreviews(sender).forEach(c -> changes.changed(c.recipient(), List.of(c.id())));
+        notificationRepository
+                .forgetMessagePreviews(sender)
+                .forEach(c -> notificationChanges.changed(c.recipient(), List.of(c.id())));
     }
 
     /** Keeps the item/count/read state; a newer collapsed message's preview must remain intact (M23 R28). */
     @Transactional(propagation = Propagation.MANDATORY)
     public void redactPreviews(List<String> messageIds, List<UUID> recipients, String preview) {
         if (messageIds.isEmpty() || recipients.isEmpty()) return;
-        repository
+        notificationRepository
                 .redactMessagePreviews(messageIds, recipients, preview)
-                .forEach(c -> changes.changed(c.recipient(), List.of(c.id())));
+                .forEach(c -> notificationChanges.changed(c.recipient(), List.of(c.id())));
     }
 
     /**
@@ -101,7 +103,7 @@ public class MessageNotifications {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void messagesForgotten(UUID user) {
-        repository.deleteInbox(user);
+        notificationRepository.deleteInbox(user);
         forgetPreviews(user);
     }
 }

@@ -9,10 +9,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class StudioEventRetentionTransactions {
-    private final StudioEventRepository gatherings;
+    private final StudioEventRepository studioEventRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int purgeBatch(java.time.Instant cutoff, int limit) {
-        return gatherings.purge(cutoff, limit);
+        return studioEventRepository.purge(cutoff, limit);
     }
 }

@@ -19,13 +19,15 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @RequiredArgsConstructor
 public class AccountSessionsRevoker {
 
-    private final FindByIndexNameSessionRepository<?> sessions;
+    private final FindByIndexNameSessionRepository<?> findByIndexNameSessionRepository;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void revoke(UserDeletedEvent event) {
         try {
-            var ids = sessions.findByPrincipalName(event.userId().value()).keySet();
-            ids.forEach(sessions::deleteById);
+            var ids = findByIndexNameSessionRepository
+                    .findByPrincipalName(event.userId().value())
+                    .keySet();
+            ids.forEach(findByIndexNameSessionRepository::deleteById);
             log.info("Account deleted, {} session(s) revoked", ids.size());
         } catch (RuntimeException e) {
             // The delete has committed and the client gets 204 either way. Leftover sessions are still refused

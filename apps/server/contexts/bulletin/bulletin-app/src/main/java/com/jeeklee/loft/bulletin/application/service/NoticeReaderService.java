@@ -12,16 +12,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NoticeReaderService {
-    private final NoticeReaderRepository readers;
+    private final NoticeReaderRepository noticeReaderRepository;
     private final Clock clock;
 
     @Transactional
     public void seen(AuthorId user) {
-        readers.save(new NoticeReader(user, clock.instant().truncatedTo(ChronoUnit.MICROS)));
+        noticeReaderRepository.save(new NoticeReader(user, clock.instant().truncatedTo(ChronoUnit.MICROS)));
     }
 
     @Transactional
     public void deleteUser(AuthorId user) {
-        readers.delete(user);
+        noticeReaderRepository.delete(user);
     }
 }

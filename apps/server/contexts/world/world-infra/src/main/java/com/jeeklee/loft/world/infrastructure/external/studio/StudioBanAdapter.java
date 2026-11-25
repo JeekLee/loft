@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class StudioBanAdapter implements StudioBans, AutoCloseable {
     private static final System.Logger LOG = System.getLogger(StudioBanAdapter.class.getName());
-    private final StudioBanService service;
-    private final ExecutorService executor = new ThreadPoolExecutor(
+    private final StudioBanService studioBanService;
+    private final ExecutorService executorService = new ThreadPoolExecutor(
             2,
             2,
             0,
@@ -31,7 +31,8 @@ public class StudioBanAdapter implements StudioBans, AutoCloseable {
     public CompletionStage<Instant> ban(String studioId, ParticipantId target, int minutes) {
         try {
             return CompletableFuture.supplyAsync(
-                            () -> service.ban(new StudioId(studioId), new MemberId(target.value()), minutes), executor)
+                            () -> studioBanService.ban(new StudioId(studioId), new MemberId(target.value()), minutes),
+                            executorService)
                     .whenComplete((until, failure) -> {
                         if (failure != null) logFailure(studioId, target, failure);
                     });
@@ -50,6 +51,6 @@ public class StudioBanAdapter implements StudioBans, AutoCloseable {
 
     @Override
     public void close() {
-        executor.shutdownNow();
+        executorService.shutdownNow();
     }
 }

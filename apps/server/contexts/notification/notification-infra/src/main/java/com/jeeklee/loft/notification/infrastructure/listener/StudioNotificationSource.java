@@ -13,11 +13,11 @@ import org.springframework.transaction.event.*;
 @Component
 @RequiredArgsConstructor
 class StudioNotificationSource {
-    private final NotificationWriter writer;
+    private final NotificationWriter notificationWriter;
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void approved(StudioApplicationApproved e) {
-        writer.create(
+        notificationWriter.create(
                 UUID.fromString(e.applicantId().value()),
                 NotificationKind.STUDIO_APPROVED,
                 null,
@@ -31,7 +31,7 @@ class StudioNotificationSource {
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void rejected(StudioApplicationRejected e) {
-        writer.create(
+        notificationWriter.create(
                 UUID.fromString(e.applicantId().value()),
                 NotificationKind.STUDIO_REJECTED,
                 null,
@@ -42,7 +42,7 @@ class StudioNotificationSource {
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void revoked(StudioRevoked e) {
-        writer.create(
+        notificationWriter.create(
                 UUID.fromString(e.ownerId().value()),
                 NotificationKind.STUDIO_REVOKED,
                 null,

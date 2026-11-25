@@ -10,10 +10,10 @@ import org.springframework.transaction.event.*;
 @Component
 @RequiredArgsConstructor
 class NotificationAccountDeletionCleanup {
-    private final NotificationAccountDeletion deletion;
+    private final NotificationAccountDeletion notificationAccountDeletion;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void deleted(UserDeletedEvent event) {
-        deletion.delete(UUID.fromString(event.userId().value()));
+        notificationAccountDeletion.delete(UUID.fromString(event.userId().value()));
     }
 }

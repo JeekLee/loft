@@ -31,15 +31,15 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class UploadController implements UploadApi {
 
-    private final TrackService uploads;
-    private final TrackQueries queries;
+    private final TrackService trackService;
+    private final TrackQueries trackQueries;
 
     @Override
     public ResponseEntity<UploadResponse> createUpload(
             Principal principal, MultipartFile file, @Nullable String title, @Nullable MultipartFile cover) {
         try (InputStream mp3 = file.getInputStream();
                 InputStream image = cover == null || cover.isEmpty() ? null : cover.getInputStream()) {
-            TrackView view = uploads.upload(
+            TrackView view = trackService.upload(
                     UploadIds.owner(principal),
                     mp3,
                     file.getOriginalFilename(),
@@ -53,7 +53,7 @@ public class UploadController implements UploadApi {
 
     @Override
     public MyUploadsResponse listMyUploads(Principal principal) {
-        MyTracks mine = queries.mine(UploadIds.owner(principal));
+        MyTracks mine = trackQueries.mine(UploadIds.owner(principal));
         return new MyUploadsResponse(
                 mine.items().stream().map(this::response).toList(), mine.usedBytes(), mine.limitBytes());
     }
@@ -61,14 +61,14 @@ public class UploadController implements UploadApi {
     @Override
     public UploadResponse updateUpload(Principal principal, String id, UploadPatchRequest request) {
         return response(
-                uploads.update(UploadIds.owner(principal), UploadIds.parse(id), new TrackMeta(request.title())));
+                trackService.update(UploadIds.owner(principal), UploadIds.parse(id), new TrackMeta(request.title())));
     }
 
     @Override
     public UploadResponse replaceUploadCover(Principal principal, String id, MultipartFile cover) {
         try (InputStream image = cover.getInputStream()) {
             return response(
-                    uploads.replaceCover(UploadIds.owner(principal), UploadIds.parse(id), new CoverInput(image)));
+                    trackService.replaceCover(UploadIds.owner(principal), UploadIds.parse(id), new CoverInput(image)));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -76,7 +76,7 @@ public class UploadController implements UploadApi {
 
     @Override
     public ResponseEntity<Void> deleteUpload(Principal principal, String id) {
-        uploads.delete(UploadIds.owner(principal), UploadIds.parse(id));
+        trackService.delete(UploadIds.owner(principal), UploadIds.parse(id));
         return ResponseEntity.noContent().build();
     }
 
@@ -89,7 +89,7 @@ public class UploadController implements UploadApi {
     private UploadResponse response(TrackView view) {
         URI coverUrl = null;
         try {
-            coverUrl = queries.coverUrl(view).orElse(null);
+            coverUrl = trackQueries.coverUrl(view).orElse(null);
         } catch (AbstractException e) {
             if (e.errorCode() != TrackErrorCode.STORAGE_UNAVAILABLE) {
                 throw e;

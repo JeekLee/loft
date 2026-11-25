@@ -22,14 +22,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class StudioDesignTransactions {
-    private final StudioRepository studios;
-    private final ApplicationEventPublisher events;
+    private final StudioRepository studioRepository;
+    private final ApplicationEventPublisher applicationEventPublisher;
     private final Clock clock;
-    private final Map<StudioId, Instant> changedAt = new HashMap<>();
+    private final Map<StudioId, Instant> map = new HashMap<>();
 
     @Transactional
     public StudioDesign change(MemberId owner, StudioDesign design) {
-        Studio found = studios.findActiveByOwner(owner)
+        Studio found = studioRepository
+                .findActiveByOwner(owner)
                 .orElseThrow(() -> ExceptionCreator.create(StudioErrorCode.NOT_STUDIO_OWNER));
         Studio current = locked(found.id());
         return save(current, current.changeDesign(owner, design));
@@ -43,28 +44,27 @@ public class StudioDesignTransactions {
     }
 
     private Studio locked(StudioId id) {
-        return studios.lockById(id).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
+        return studioRepository.lockById(id).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
     }
 
     private StudioDesign save(Studio current, Studio next) {
         if (current.design() == next.design()) return current.design();
         Instant now = clock.instant();
-        Instant last = changedAt.get(current.id());
+        Instant last = map.get(current.id());
         if (last != null && now.isBefore(last.plusSeconds(10)))
             throw ExceptionCreator.create(StudioErrorCode.DESIGN_RATE_LIMITED);
-        studios.save(next);
-        events.publishEvent(new StudioDesignChanged(current.id()));
+        studioRepository.save(next);
+        applicationEventPublisher.publishEvent(new StudioDesignChanged(current.id()));
         // Record only after a successful commit; rollback must not consume the cooldown.
         org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
                 new org.springframework.transaction.support.TransactionSynchronization() {
                     @Override
                     public void afterCommit() {
-                        changedAt
-                                .entrySet()
+                        map.entrySet()
                                 .removeIf(entry -> !entry.getValue()
                                         .plus(Duration.ofSeconds(10))
                                         .isAfter(now));
-                        changedAt.put(current.id(), now);
+                        map.put(current.id(), now);
                     }
                 });
         return next.design();

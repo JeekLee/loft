@@ -9,15 +9,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class MessageRetentionTransactions {
-    private final ConversationRepository conversations;
+    private final ConversationRepository conversationRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int purgeMessages(java.time.Instant cutoff, int limit) {
-        return conversations.purgeMessages(cutoff, limit);
+        return conversationRepository.purgeMessages(cutoff, limit);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int purgeConversations(java.time.Instant cutoff, int limit) {
-        return conversations.purgeConversations(cutoff, limit);
+        return conversationRepository.purgeConversations(cutoff, limit);
     }
 }

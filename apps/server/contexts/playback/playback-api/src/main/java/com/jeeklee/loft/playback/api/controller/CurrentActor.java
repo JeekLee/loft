@@ -24,7 +24,7 @@ public class CurrentActor {
 
     private static final String ADMIN_ROLE = "ADMIN";
 
-    private final PlaybackActors actors;
+    private final PlaybackActors playbackActors;
 
     /** {@code COM-401} without a signed-in user (the security chain normally answers first). */
     Actor get() {
@@ -40,7 +40,7 @@ public class CurrentActor {
         } catch (IllegalArgumentException e) {
             throw unauthenticated();
         }
-        return actors.actor(id, request.isUserInRole(ADMIN_ROLE));
+        return playbackActors.actor(id, request.isUserInRole(ADMIN_ROLE));
     }
 
     private static AbstractException unauthenticated() {

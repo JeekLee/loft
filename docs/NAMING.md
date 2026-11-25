@@ -3,6 +3,33 @@
 코드·문서·프로토콜에서 쓰는 이름. 용어는 설계 문서(`docs/superpowers/specs/2026-11-04-loft-design.md`) 표기를 그대로 따른다.
 설계 문서에 없는 코드 이름(작업실 종류 값, BC 에러 접두어 등)은 초안이다. 처음 코드에 쓰는 PR 에서 확정하고 이 문서를 고친다.
 
+## Injected dependency names
+
+Spring stereotype beans (including `@Configuration`) and repository-owned `@Bean` products
+with Lombok constructors name final instance fields after their declared type (ADR-0046):
+`AccountService accountService`, `UserRepository userRepository`, `MeterRegistry meterRegistry`,
+`Executor executor`. Use `java.beans.Introspector.decapitalize(simpleTypeName)`; two leading
+capitals stay intact (`URLParser URLParser`). The rule also covers initialized final instance
+state in these classes, so it is structural rather than dependent on constructor generation.
+
+- `List<X>`, `Set<X>`, `Collection<X>`: decapitalize `X` and append `s`, or `List` when that name
+  already ends in `s` (`List<StoredObjectReferences> storedObjectReferencesList`).
+- `ObjectProvider<X>`: decapitalize `X` and append `Provider` (`ObjectProvider<Clock> clockProvider`).
+- Other parameterized types use their raw type's simple name. `Optional` fields are forbidden (ADR-0044).
+- When several fields have the same raw type and canonical name, use the explicit qualifier/bean
+  name or a descriptive prefix followed by the type name (`Clock studioEventClock`,
+  `ExecutorService mailboxExecutorService`). Different provider element types have distinct names.
+- Non-bean values may retain meaningful names: `@Value` fields, primitives/boxed primitives,
+  `String`, `Duration`, and `Path`. A single `Clock` is a dependency and is named `clock`.
+
+Do not preserve role aliases merely because a dependency is a JDK or infrastructure type.
+Local variables and method parameters retain their names; hand-written constructor parameters
+that mirror renamed fields follow the fields. Before renaming, inspect candidate beans and retain
+selection with `@Qualifier` wherever Spring parameter-name fallback is involved; `lombok.config`
+copies it to constructor parameters. Keep the named structural exceptions in
+[ARCHITECTURE_EXCEPTIONS](ARCHITECTURE_EXCEPTIONS.md). `INJECTED_FIELDS_NAME_THEIR_TYPES`
+enforces the convention without a field-name allow-list.
+
 ## 도메인 용어
 
 | 한국어(설계 문서) | 코드 이름 | 뜻 |

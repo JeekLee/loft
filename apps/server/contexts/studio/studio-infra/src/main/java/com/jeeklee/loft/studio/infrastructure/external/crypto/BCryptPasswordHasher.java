@@ -19,16 +19,16 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class BCryptPasswordHasher implements PasswordHasher {
 
-    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+    private final BCryptPasswordEncoder BCryptPasswordEncoder = new BCryptPasswordEncoder();
 
     @Override
     public String hash(StudioPassword password) {
-        return encoder.encode(digest(password));
+        return BCryptPasswordEncoder.encode(digest(password));
     }
 
     @Override
     public boolean matches(StudioPassword password, String hash) {
-        return encoder.matches(digest(password), hash);
+        return BCryptPasswordEncoder.matches(digest(password), hash);
     }
 
     private static String digest(StudioPassword password) {

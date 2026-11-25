@@ -21,13 +21,13 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class PerformFriendPresence {
     private static final System.Logger LOG = System.getLogger(PerformFriendPresence.class.getName());
-    private final SocialService social;
+    private final SocialService socialService;
 
     @EventListener
     @Order(Ordered.HIGHEST_PRECEDENCE)
     public void started(PerformStarted e) {
         try {
-            social.performStarted(new UserId(e.performerId().uuid()));
+            socialService.performStarted(new UserId(e.performerId().uuid()));
         } catch (RuntimeException ex) {
             LOG.log(System.Logger.Level.WARNING, "Friend presence eviction failed for a perform start", ex);
         }
@@ -37,7 +37,7 @@ class PerformFriendPresence {
     @Order(Ordered.HIGHEST_PRECEDENCE)
     public void ended(PerformEnded e) {
         try {
-            social.performEnded(e.studioId());
+            socialService.performEnded(e.studioId());
         } catch (RuntimeException ex) {
             LOG.log(System.Logger.Level.WARNING, "Friend presence eviction failed for a perform end", ex);
         }

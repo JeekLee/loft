@@ -43,10 +43,10 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 @RequiredArgsConstructor
 public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
 
-    private final UserRepository users;
-    private final AuthenticationEntryPoint entryPoint;
+    private final UserRepository userRepository;
+    private final AuthenticationEntryPoint authenticationEntryPoint;
     private final AccessDeniedHandler accessDeniedHandler;
-    private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
+    private final AuthenticationTrustResolver authenticationTrustResolver = new AuthenticationTrustResolverImpl();
 
     @Override
     public boolean beforeHandshake(
@@ -64,7 +64,7 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
 
         Optional<User> user = findUser(request.getPrincipal());
         if (user.isEmpty()) {
-            entryPoint.commence(
+            authenticationEntryPoint.commence(
                     httpRequest, httpResponse, new InsufficientAuthenticationException("Realtime needs a login"));
             return false;
         }
@@ -94,7 +94,7 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
     private Optional<User> findUser(@Nullable Principal principal) {
         if (!(principal instanceof Authentication authentication)
                 || !authentication.isAuthenticated()
-                || trustResolver.isAnonymous(authentication)) {
+                || authenticationTrustResolver.isAnonymous(authentication)) {
             return Optional.empty();
         }
         UserId id;
@@ -103,6 +103,6 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
-        return users.findById(id);
+        return userRepository.findById(id);
     }
 }

@@ -25,9 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class MessageReportService {
-    private final MessageDao dao;
-    private final MessageViews views;
-    private final MessageReports reports;
+    private final MessageDao messageDao;
+    private final MessageViews messageViews;
+    private final MessageReports messageReports;
 
     /**
      * Files {@code reporter}'s report about message {@code messageId}.
@@ -45,12 +45,14 @@ public class MessageReportService {
                 .filter(r -> r.name().equals(reason))
                 .findFirst()
                 .orElseThrow(() -> ExceptionCreator.create(INVALID_REQUEST));
-        Message message = dao.message(id)
-                .filter(m -> m.createdAt().isAfter(views.cutoff()))
+        Message message = messageDao
+                .message(id)
+                .filter(m -> m.createdAt().isAfter(messageViews.cutoff()))
                 .filter(m -> !m.senderId().equals(reporter))
-                .filter(m -> dao.participant(m.conversationId(), reporter).isPresent())
+                .filter(m ->
+                        messageDao.participant(m.conversationId(), reporter).isPresent())
                 .orElseThrow(() -> ExceptionCreator.create(MESSAGE_NOT_FOUND));
-        return reports.file(
+        return messageReports.file(
                 reporter,
                 new MessageReports.Snapshot(
                         message.id(),

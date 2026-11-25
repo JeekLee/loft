@@ -19,16 +19,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NoticeAdminService {
-    private final NoticeRepository notices;
-    private final BulletinMembers members;
-    private final NoticeIdGenerator ids;
+    private final NoticeRepository noticeRepository;
+    private final BulletinMembers bulletinMembers;
+    private final NoticeIdGenerator noticeIdGenerator;
     private final Clock clock;
 
     @Transactional
     public NoticeView create(AuthorId actor, String title, String body, boolean pinned) {
         requireAdmin(actor);
-        return NoticeView.of(notices.save(Notice.create(
-                ids.next(),
+        return NoticeView.of(noticeRepository.save(Notice.create(
+                noticeIdGenerator.next(),
                 NoticeTitle.of(title),
                 NoticeBody.of(body),
                 pinned,
@@ -39,7 +39,7 @@ public class NoticeAdminService {
     @Transactional
     public NoticeView edit(AuthorId actor, NoticeId id, String title, String body, boolean pinned) {
         requireAdmin(actor);
-        return NoticeView.of(notices.save(find(id).edit(
+        return NoticeView.of(noticeRepository.save(find(id).edit(
                         NoticeTitle.of(title),
                         NoticeBody.of(body),
                         pinned,
@@ -49,14 +49,14 @@ public class NoticeAdminService {
     @Transactional
     public void delete(AuthorId actor, NoticeId id) {
         requireAdmin(actor);
-        notices.delete(find(id));
+        noticeRepository.delete(find(id));
     }
 
     private Notice find(NoticeId id) {
-        return notices.findById(id).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
+        return noticeRepository.findById(id).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
     }
 
     private void requireAdmin(AuthorId actor) {
-        if (!members.isAdmin(actor)) throw ExceptionCreator.create(CommonErrorCode.FORBIDDEN);
+        if (!bulletinMembers.isAdmin(actor)) throw ExceptionCreator.create(CommonErrorCode.FORBIDDEN);
     }
 }

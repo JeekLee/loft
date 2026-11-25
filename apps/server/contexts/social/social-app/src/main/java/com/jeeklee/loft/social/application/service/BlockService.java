@@ -32,12 +32,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class BlockService {
 
-    private final BlockRepository blocks;
-    private final BlockDao blockReads;
-    private final SocialMembers members;
-    private final ApplicationEventPublisher events;
+    private final BlockRepository blockRepository;
+    private final BlockDao blockDao;
+    private final SocialMembers socialMembers;
+    private final ApplicationEventPublisher applicationEventPublisher;
     private final Clock clock;
-    private final SocialService social;
+    private final SocialService socialService;
 
     /**
      * {@code blocker} blocks {@code blocked}. Blocking someone already blocked changes nothing (no event, no cap
@@ -53,15 +53,15 @@ public class BlockService {
         requireOther(blocker, blocked);
         // Not coordinated with account deletion: if the target is deleted (and its blocks forgotten) between this check
         // and the insert, the row names a dead id. Harmless (ids are never reused, DELETE still removes it); accepted.
-        if (members.account(blocked).isEmpty()) {
+        if (socialMembers.account(blocked).isEmpty()) {
             throw ExceptionCreator.create(BlockErrorCode.USER_NOT_FOUND);
         }
-        if (blocks.exists(blocker, blocked)) {
+        if (blockRepository.exists(blocker, blocked)) {
             return;
         }
-        blocks.add(Block.of(blocker, blocked, blocks.countByBlocker(blocker), clock.instant()));
-        social.blocked(blocker, blocked);
-        events.publishEvent(new UserBlocked(blocker, blocked));
+        blockRepository.add(Block.of(blocker, blocked, blockRepository.countByBlocker(blocker), clock.instant()));
+        socialService.blocked(blocker, blocked);
+        applicationEventPublisher.publishEvent(new UserBlocked(blocker, blocked));
     }
 
     /**
@@ -73,17 +73,17 @@ public class BlockService {
     @AdvisoryLock(namespace = LockNamespace.BLOCK, key = "#blocker.value()")
     public void unblock(UserId blocker, UserId blocked) {
         requireOther(blocker, blocked);
-        if (blocks.remove(blocker, blocked)) {
-            events.publishEvent(new UserUnblocked(blocker, blocked));
+        if (blockRepository.remove(blocker, blocked)) {
+            applicationEventPublisher.publishEvent(new UserUnblocked(blocker, blocked));
         }
     }
 
     /** The people {@code blocker} blocks, newest first, with their current nickname (null once deleted). */
     @Transactional(readOnly = true)
     public List<BlockedMember> blockedBy(UserId blocker) {
-        List<Block> list = blockReads.blocksBy(blocker);
+        List<Block> list = blockDao.blocksBy(blocker);
         Map<UserId, Nickname> found =
-                members.nicknames(list.stream().map(Block::blocked).toList());
+                socialMembers.nicknames(list.stream().map(Block::blocked).toList());
         return list.stream()
                 .map(block -> new BlockedMember(
                         block.blocked(),
@@ -100,7 +100,7 @@ public class BlockService {
     @Transactional(readOnly = true)
     public Set<UserId> blockedIdsOf(UserId blocker) {
         Set<UserId> ids = new LinkedHashSet<>();
-        for (Block block : blockReads.blocksBy(blocker)) {
+        for (Block block : blockDao.blocksBy(blocker)) {
             ids.add(block.blocked());
         }
         return Set.copyOf(ids);
@@ -112,7 +112,7 @@ public class BlockService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int forget(UserId member) {
-        return blocks.removeAllInvolving(member);
+        return blockRepository.removeAllInvolving(member);
     }
 
     private static void requireOther(UserId blocker, UserId blocked) {

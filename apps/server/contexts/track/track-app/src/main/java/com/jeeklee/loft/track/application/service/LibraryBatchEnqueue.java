@@ -14,8 +14,8 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class LibraryBatchEnqueue {
     private static final System.Logger LOG = System.getLogger(LibraryBatchEnqueue.class.getName());
-    private final LibraryService library;
-    private final TrackPlayback playback;
+    private final LibraryService libraryService;
+    private final TrackPlayback trackPlayback;
 
     public enum Reason {
         DUPLICATE,
@@ -35,19 +35,19 @@ public class LibraryBatchEnqueue {
     public Result enqueue(UUID owner, boolean admin, String studio, Target target, List<UUID> itemIds) {
         var ids = new LinkedHashSet<>(itemIds);
         if (ids.isEmpty() || ids.size() > 50) throw ExceptionCreator.create(LibraryErrorCode.INVALID_BATCH_SIZE);
-        playback.checkBatch(owner, admin, studio, target);
+        trackPlayback.checkBatch(owner, admin, studio, target);
         var added = new ArrayList<Added>();
         var skipped = new ArrayList<Skipped>();
         for (UUID id : ids) {
             try {
-                LibraryEntry item = library.forEnqueue(owner, id);
+                LibraryEntry item = libraryService.forEnqueue(owner, id);
                 TrackPlayback.Queued queued;
                 try {
-                    queued = playback.enqueueUnlessPresent(owner, admin, studio, item, target);
+                    queued = trackPlayback.enqueueUnlessPresent(owner, admin, studio, item, target);
                 } catch (AbstractException e) {
                     if (item.source() == LibraryEntry.Source.SOUNDCLOUD
                             && e.errorCode().getCode().equals("PLY-014"))
-                        library.markUnplayable(owner, id, item.refreshRevision());
+                        libraryService.markUnplayable(owner, id, item.refreshRevision());
                     throw e;
                 }
                 if (queued == null) skipped.add(new Skipped(id, Reason.DUPLICATE, "PLY-016"));

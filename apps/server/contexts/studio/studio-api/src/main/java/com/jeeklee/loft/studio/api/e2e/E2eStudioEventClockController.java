@@ -18,8 +18,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Profile("e2e")
 @RequiredArgsConstructor
 public final class E2eStudioEventClockController {
-    private final E2eStudioEventClock clock;
-    private final StudioEventPusher pusher;
+    private final E2eStudioEventClock e2eStudioEventClock;
+    private final StudioEventPusher studioEventPusher;
 
     public record Control(long advanceMs, boolean reset) {}
 
@@ -31,10 +31,10 @@ public final class E2eStudioEventClockController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         if (body.advanceMs() < 0 || (body.reset() && body.advanceMs() != 0))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        if (body.reset()) clock.reset();
-        else clock.advance(body.advanceMs());
+        if (body.reset()) e2eStudioEventClock.reset();
+        else e2eStudioEventClock.advance(body.advanceMs());
         // A time jump has the same query invalidation contract as a committed gathering mutation.
-        pusher.changed();
-        return new Time(clock.instant());
+        studioEventPusher.changed();
+        return new Time(e2eStudioEventClock.instant());
     }
 }

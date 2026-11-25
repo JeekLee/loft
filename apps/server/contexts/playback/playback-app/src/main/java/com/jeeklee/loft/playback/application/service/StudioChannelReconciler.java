@@ -34,9 +34,9 @@ public class StudioChannelReconciler {
 
     private static final System.Logger LOG = System.getLogger(StudioChannelReconciler.class.getName());
 
-    private final StudioDirectoryView studios;
-    private final QueueService queues;
-    private final PlaybackChannelTransactions transactions;
+    private final StudioDirectoryView studioDirectoryView;
+    private final QueueService queueService;
+    private final PlaybackChannelTransactions playbackChannelTransactions;
     private String resumeAfter = "";
 
     /**
@@ -48,7 +48,7 @@ public class StudioChannelReconciler {
         int cleared = 0;
         for (int page = 0; page < MAX_PAGES; page++) {
             String after = resumeAfter;
-            List<String> batch = transactions.studioChannelsAfter(after, PAGE);
+            List<String> batch = playbackChannelTransactions.studioChannelsAfter(after, PAGE);
             for (String stored : batch) {
                 Optional<ChannelId> channel = parse(stored);
                 if (channel.isPresent() && gone(channel.get()) && clear(channel.get())) {
@@ -78,14 +78,14 @@ public class StudioChannelReconciler {
         String studioId = channel.studioId().orElseThrow();
         Optional<StudioDirectoryView.StudioRef> studio;
         try {
-            if (!studios.wellFormed(studioId)) {
+            if (!studioDirectoryView.wellFormed(studioId)) {
                 // studio() is empty for an id the studio BC rejects too: that is not an ended studio (review M1).
                 LOG.log(
                         System.Logger.Level.WARNING,
                         "Studio channel " + channel + " has an id the studio BC rejects; its queue stays");
                 return false;
             }
-            studio = studios.studio(studioId);
+            studio = studioDirectoryView.studio(studioId);
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Could not look up studio " + studioId + "; its queue stays", e);
             return false;
@@ -95,7 +95,7 @@ public class StudioChannelReconciler {
 
     private boolean clear(ChannelId channel) {
         try {
-            queues.clear(channel);
+            queueService.clear(channel);
             LOG.log(System.Logger.Level.INFO, "Cleared the leftover queue of ended studio channel " + channel);
             return true;
         } catch (RuntimeException e) {

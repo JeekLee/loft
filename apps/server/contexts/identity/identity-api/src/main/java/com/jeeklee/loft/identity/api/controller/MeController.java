@@ -26,24 +26,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class MeController implements MeApi {
 
-    private final AccountService accounts;
-    private final NicknameService nicknames;
-    private final AvatarService avatars;
+    private final AccountService accountService;
+    private final NicknameService nicknameService;
+    private final AvatarService avatarService;
     private final SessionLogout sessionLogout;
 
     @Override
     public ViewerResponse getMe(Principal principal) {
-        return viewer(accounts.get(userId(principal)));
+        return viewer(accountService.get(userId(principal)));
     }
 
     @Override
     public ViewerResponse setNickname(Principal principal, NicknameRequest request) {
-        return viewer(nicknames.set(userId(principal), request.name()));
+        return viewer(nicknameService.set(userId(principal), request.name()));
     }
 
     @Override
     public ViewerResponse setAvatar(Principal principal, AvatarRequest request) {
-        return viewer(avatars.set(userId(principal), request.toAppearance()));
+        return viewer(avatarService.set(userId(principal), request.toAppearance()));
     }
 
     /**
@@ -54,7 +54,7 @@ public class MeController implements MeApi {
     @Override
     public ResponseEntity<Void> deleteMe(
             Principal principal, HttpServletRequest request, HttpServletResponse response) {
-        accounts.delete(userId(principal));
+        accountService.delete(userId(principal));
         sessionLogout.logout(
                 request, response, SecurityContextHolder.getContext().getAuthentication());
         return ResponseEntity.noContent().build();
@@ -62,7 +62,8 @@ public class MeController implements MeApi {
 
     /** The viewer with its look resolved against the current manifest (stale ids → default, ruling R11). */
     private ViewerResponse viewer(User user) {
-        return ViewerResponse.of(user, user.avatarIfSet().map(avatars::resolve).orElse(null));
+        return ViewerResponse.of(
+                user, user.avatarIfSet().map(avatarService::resolve).orElse(null));
     }
 
     private static UserId userId(Principal principal) {

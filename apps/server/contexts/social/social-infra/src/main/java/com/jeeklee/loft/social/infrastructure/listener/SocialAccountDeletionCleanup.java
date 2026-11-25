@@ -10,10 +10,10 @@ import org.springframework.transaction.event.*;
 @Component
 @RequiredArgsConstructor
 class SocialAccountDeletionCleanup {
-    private final SocialService social;
+    private final SocialService socialService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void deleted(UserDeletedEvent e) {
-        social.forget(UserId.of(e.userId().value()));
+        socialService.forget(UserId.of(e.userId().value()));
     }
 }

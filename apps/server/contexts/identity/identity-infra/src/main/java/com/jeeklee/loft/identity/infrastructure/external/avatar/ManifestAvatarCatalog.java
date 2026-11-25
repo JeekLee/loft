@@ -34,7 +34,7 @@ public class ManifestAvatarCatalog implements AvatarCatalog {
     /** The {@code varchar(32)} of the {@code app_user.avatar_*} columns (V5). */
     static final int MAX_ID_LENGTH = 32;
 
-    private final CatalogData data;
+    private final CatalogData catalogData;
 
     /** A catalog from manifest bytes (tests). */
     static ManifestAvatarCatalog parse(byte[] json) {
@@ -60,12 +60,12 @@ public class ManifestAvatarCatalog implements AvatarCatalog {
 
     @Override
     public boolean hasOption(AvatarAxis axis, String id) {
-        return data.options().getOrDefault(axis, Set.of()).contains(id);
+        return catalogData.options().getOrDefault(axis, Set.of()).contains(id);
     }
 
     @Override
     public AvatarAppearance defaultAppearance() {
-        return data.defaultAppearance();
+        return catalogData.defaultAppearance();
     }
 
     static ManifestAvatarCatalog load() {

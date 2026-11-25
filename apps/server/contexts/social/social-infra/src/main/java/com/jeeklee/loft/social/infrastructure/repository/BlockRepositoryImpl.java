@@ -19,23 +19,23 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 class BlockRepositoryImpl implements BlockRepository, BlockDao {
 
-    private final JpaBlockRepository jpa;
+    private final JpaBlockRepository jpaBlockRepository;
     private final EntityManager entityManager;
-    private final PgAdvisoryLocks locks;
+    private final PgAdvisoryLocks pgAdvisoryLocks;
 
     @Override
     public void lockBlocksOf(UserId blocker) {
-        locks.lock(LockNamespace.BLOCK, blocker.value().toString());
+        pgAdvisoryLocks.lock(LockNamespace.BLOCK, blocker.value().toString());
     }
 
     @Override
     public boolean exists(UserId blocker, UserId blocked) {
-        return jpa.existsById(new BlockJpaKey(blocker.value(), blocked.value()));
+        return jpaBlockRepository.existsById(new BlockJpaKey(blocker.value(), blocked.value()));
     }
 
     @Override
     public int countByBlocker(UserId blocker) {
-        return jpa.countByBlocker(blocker.value());
+        return jpaBlockRepository.countByBlocker(blocker.value());
     }
 
     @Override
@@ -47,22 +47,22 @@ class BlockRepositoryImpl implements BlockRepository, BlockDao {
 
     @Override
     public boolean remove(UserId blocker, UserId blocked) {
-        return jpa.deletePair(blocker.value(), blocked.value()) > 0;
+        return jpaBlockRepository.deletePair(blocker.value(), blocked.value()) > 0;
     }
 
     @Override
     public int removeAllInvolving(UserId member) {
-        return jpa.deleteInvolving(member.value());
+        return jpaBlockRepository.deleteInvolving(member.value());
     }
 
     @Override
     public boolean existsEitherWay(UserId a, UserId b) {
-        return jpa.existsEitherWay(a.value(), b.value());
+        return jpaBlockRepository.existsEitherWay(a.value(), b.value());
     }
 
     @Override
     public List<Block> blocksBy(UserId blocker) {
-        return jpa.findByBlockerNewestFirst(blocker.value()).stream()
+        return jpaBlockRepository.findByBlockerNewestFirst(blocker.value()).stream()
                 .map(BlockJpaEntity::toDomain)
                 .toList();
     }

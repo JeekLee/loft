@@ -15,11 +15,12 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class IdentityBulletinMembers implements BulletinMembers {
-    private final UserRepository users;
+    private final UserRepository userRepository;
 
     @Override
     public boolean isAdmin(AuthorId user) {
-        return users.findById(new UserId(user.value()))
+        return userRepository
+                .findById(new UserId(user.value()))
                 .map(u -> u.role() == Role.ADMIN)
                 .orElse(false);
     }
@@ -27,8 +28,8 @@ class IdentityBulletinMembers implements BulletinMembers {
     @Override
     public Map<AuthorId, Author> authors(Collection<AuthorId> ids) {
         Map<AuthorId, Author> result = new HashMap<>();
-        for (User user :
-                users.findAllById(ids.stream().map(id -> new UserId(id.value())).toList())) {
+        for (User user : userRepository.findAllById(
+                ids.stream().map(id -> new UserId(id.value())).toList())) {
             user.nicknameIfSet()
                     .ifPresent(n -> result.put(
                             new AuthorId(user.id().value()),

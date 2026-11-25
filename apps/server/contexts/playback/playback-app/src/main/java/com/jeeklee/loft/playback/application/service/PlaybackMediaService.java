@@ -22,9 +22,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class PlaybackMediaService {
 
-    private final PlaybackChannelRepository channels;
-    private final ChannelAudience audience;
-    private final MediaUrls media;
+    private final PlaybackChannelRepository playbackChannelRepository;
+    private final ChannelAudience channelAudience;
+    private final MediaUrls mediaUrls;
 
     /**
      * {@code PLY-007} for an unknown item, a SoundCloud item or an upload that is gone; {@code PLY-005} for someone
@@ -36,14 +36,14 @@ public class PlaybackMediaService {
      * audience check: an outsider would then learn which items are SoundCloud songs and which uploads still exist.
      */
     public ItemMedia media(Actor actor, ItemId itemId) {
-        QueueItem item = channels.findItem(itemId).orElseThrow(PlaybackMediaService::notFound);
-        if (!actor.admin() && !audience.isInside(actor.id(), item.channelId())) {
+        QueueItem item = playbackChannelRepository.findItem(itemId).orElseThrow(PlaybackMediaService::notFound);
+        if (!actor.admin() && !channelAudience.isInside(actor.id(), item.channelId())) {
             throw ExceptionCreator.create(PlaybackErrorCode.NOT_INSIDE);
         }
         if (item.source() != ItemSource.UPLOAD) {
             throw notFound();
         }
-        return media.forUpload(new UploadId(item.sourceRef())).orElseThrow(PlaybackMediaService::notFound);
+        return mediaUrls.forUpload(new UploadId(item.sourceRef())).orElseThrow(PlaybackMediaService::notFound);
     }
 
     private static RuntimeException notFound() {

@@ -8,13 +8,13 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class StorageTrackRemovals implements com.jeeklee.loft.track.application.port.TrackObjectRemovals {
-    private final ObjectRemovals removals;
+    private final ObjectRemovals objectRemovals;
 
     public void removeObjects(List<String> keys) {
-        removals.removeObjects(keys);
+        objectRemovals.removeObjects(keys);
     }
 
     public int removeQueuedObjects() {
-        return removals.removeQueuedObjects();
+        return objectRemovals.removeQueuedObjects();
     }
 }

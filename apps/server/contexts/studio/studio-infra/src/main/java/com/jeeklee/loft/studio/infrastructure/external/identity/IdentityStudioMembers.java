@@ -24,31 +24,34 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class IdentityStudioMembers implements StudioMembers {
 
-    private final UserRepository users;
+    private final UserRepository userRepository;
 
     @Override
     public java.util.Optional<MemberId> findExactNickname(String name, String tag) {
-        return users.findExactNickname(name, tag)
+        return userRepository
+                .findExactNickname(name, tag)
                 .map(user -> new MemberId(user.id().value()));
     }
 
     @Override
     public boolean isAdmin(MemberId member) {
-        return users.findById(new UserId(member.value()))
+        return userRepository
+                .findById(new UserId(member.value()))
                 .map(user -> user.role() == com.jeeklee.loft.identity.domain.model.user.Role.ADMIN)
                 .orElse(false);
     }
 
     @Override
     public boolean onboarded(MemberId member) {
-        return users.findById(new UserId(member.value()))
+        return userRepository
+                .findById(new UserId(member.value()))
                 .filter(User::onboarded)
                 .isPresent();
     }
 
     @Override
     public boolean exists(MemberId member) {
-        return users.findById(new UserId(member.value())).isPresent();
+        return userRepository.findById(new UserId(member.value())).isPresent();
     }
 
     @Override
@@ -59,7 +62,7 @@ public class IdentityStudioMembers implements StudioMembers {
         List<UserId> ids = new LinkedHashSet<>(members)
                 .stream().map(member -> new UserId(member.value())).toList();
         Map<MemberId, MemberName> names = new HashMap<>();
-        for (User user : users.findAllById(ids)) {
+        for (User user : userRepository.findAllById(ids)) {
             user.nicknameIfSet()
                     .ifPresent(nickname -> names.put(new MemberId(user.id().value()), name(nickname)));
         }

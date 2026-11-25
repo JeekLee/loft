@@ -44,23 +44,24 @@ public class StudioAccessService {
     /** ...at most this often, so a sweep is not paid on every attempt. */
     static final Duration SWEEP_INTERVAL = Duration.ofMinutes(1);
 
-    private final StudioRepository studios;
-    private final PasswordHasher hasher;
+    private final StudioRepository studioRepository;
+    private final PasswordHasher passwordHasher;
     private final Clock clock;
-    private final Map<Attempter, Deque<Reservation>> failures = new ConcurrentHashMap<>();
+    private final Map<Attempter, Deque<Reservation>> map = new ConcurrentHashMap<>();
     /** Epoch millis of the last sweep; 0 = never. */
-    private final AtomicLong lastSweepMillis = new AtomicLong();
+    private final AtomicLong atomicLong = new AtomicLong();
 
-    private final StudioBanService bans;
-    private final StudioRegularsService regulars;
-    private final com.jeeklee.loft.studio.application.port.StudioMembers members;
+    private final StudioBanService studioBanService;
+    private final StudioRegularsService studioRegularsService;
+    private final com.jeeklee.loft.studio.application.port.StudioMembers studioMembers;
 
     public PasswordCheck admit(StudioId studioId, MemberId member, String rawPassword) {
-        var found = studios.findById(studioId).filter(Studio::active);
+        var found = studioRepository.findById(studioId).filter(Studio::active);
         if (found.isEmpty()) return new PasswordCheck.NotFound();
-        var admissionBans = java.util.Objects.requireNonNull(bans, "Admission services not initialized");
-        var admissionMembers = java.util.Objects.requireNonNull(members, "Admission services not initialized");
-        var admissionRegulars = java.util.Objects.requireNonNull(regulars, "Admission services not initialized");
+        var admissionBans = java.util.Objects.requireNonNull(studioBanService, "Admission services not initialized");
+        var admissionMembers = java.util.Objects.requireNonNull(studioMembers, "Admission services not initialized");
+        var admissionRegulars =
+                java.util.Objects.requireNonNull(studioRegularsService, "Admission services not initialized");
         if (!admissionMembers.isAdmin(member)) {
             var until = admissionBans.activeUntil(studioId, member);
             if (until.isPresent())
@@ -77,7 +78,7 @@ public class StudioAccessService {
     }
 
     public PasswordCheck checkPassword(StudioId studioId, MemberId member, String rawPassword) {
-        Optional<Studio> found = studios.findById(studioId).filter(Studio::active);
+        Optional<Studio> found = studioRepository.findById(studioId).filter(Studio::active);
         if (found.isEmpty()) {
             return new PasswordCheck.NotFound();
         }
@@ -101,7 +102,7 @@ public class StudioAccessService {
 
     /** Number of (studio, user) pairs with a failure still counted; for tests. */
     int trackedPairs() {
-        return failures.size();
+        return map.size();
     }
 
     private boolean matches(String rawPassword, String lockHash) {
@@ -111,7 +112,7 @@ public class StudioAccessService {
         } catch (BadRequestException e) {
             return false; // outside 4-32 characters: no stored password can match
         }
-        return hasher.matches(password, lockHash);
+        return passwordHasher.matches(password, lockHash);
     }
 
     /** Counts an attempt as a failure unless the limit is reached; null when rate limited. */
@@ -119,7 +120,7 @@ public class StudioAccessService {
         sweepIfDue(now);
         Reservation reservation = new Reservation(now);
         AtomicBoolean allowed = new AtomicBoolean();
-        failures.compute(attempter, (Attempter key, @Nullable Deque<Reservation> times) -> {
+        map.compute(attempter, (Attempter key, @Nullable Deque<Reservation> times) -> {
             Deque<Reservation> recent = times == null ? new ArrayDeque<>() : times;
             dropExpired(recent, now);
             if (recent.size() < MAX_FAILURES) {
@@ -136,7 +137,7 @@ public class StudioAccessService {
      * after it (still running concurrently) keep their count, so a wrong guess racing a right one is not lost.
      */
     private void clearUpTo(Attempter attempter, Reservation reservation) {
-        failures.computeIfPresent(attempter, (Attempter key, Deque<Reservation> times) -> {
+        map.computeIfPresent(attempter, (Attempter key, Deque<Reservation> times) -> {
             if (times.contains(reservation)) {
                 while (times.removeFirst() != reservation) {
                     // drop earlier failures
@@ -151,16 +152,16 @@ public class StudioAccessService {
      * Each key is handled atomically ({@code computeIfPresent}), so a reservation made meanwhile is never dropped.
      */
     private void sweepIfDue(Instant now) {
-        if (failures.size() <= SWEEP_THRESHOLD) {
+        if (map.size() <= SWEEP_THRESHOLD) {
             return;
         }
-        long last = lastSweepMillis.get();
+        long last = atomicLong.get();
         long nowMillis = now.toEpochMilli();
-        if (nowMillis - last < SWEEP_INTERVAL.toMillis() || !lastSweepMillis.compareAndSet(last, nowMillis)) {
+        if (nowMillis - last < SWEEP_INTERVAL.toMillis() || !atomicLong.compareAndSet(last, nowMillis)) {
             return;
         }
-        for (Attempter key : failures.keySet()) {
-            failures.computeIfPresent(key, (Attempter k, Deque<Reservation> times) -> {
+        for (Attempter key : map.keySet()) {
+            map.computeIfPresent(key, (Attempter k, Deque<Reservation> times) -> {
                 dropExpired(times, now);
                 return times.isEmpty() ? null : times;
             });

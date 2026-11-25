@@ -13,8 +13,8 @@ import org.springframework.transaction.annotation.*;
 @Service
 @RequiredArgsConstructor
 public class StudioEventInvitationCounts {
-    private final StudioEventRepository gatherings;
-    private final StudioEventInvitationRedactor redactor;
+    private final StudioEventRepository studioEventRepository;
+    private final StudioEventInvitationRedactor studioEventInvitationRedactor;
 
     @org.springframework.beans.factory.annotation.Qualifier("studioEventClock")
     private final Clock clock;
@@ -22,11 +22,11 @@ public class StudioEventInvitationCounts {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public StudioEvent record(StudioEvent created, int count) {
         var owner = created.ownerId();
-        if (owner != null) gatherings.lock("owner:" + owner.value());
-        gatherings.lock(created.venue().key());
-        var current = gatherings.find(created.id().value()).orElseThrow();
+        if (owner != null) studioEventRepository.lock("owner:" + owner.value());
+        studioEventRepository.lock(created.venue().key());
+        var current = studioEventRepository.find(created.id().value()).orElseThrow();
         if (current.cancelReason() == CancelReason.TAKEDOWN)
-            redactor.redact(current.id().value());
-        return gatherings.save(current.withInvitedCount(count, clock.instant()));
+            studioEventInvitationRedactor.redact(current.id().value());
+        return studioEventRepository.save(current.withInvitedCount(count, clock.instant()));
     }
 }

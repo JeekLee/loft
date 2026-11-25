@@ -14,10 +14,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 class StudioRegularsRepositoryImpl implements StudioRegularsRepository {
-    private final EntityManager em;
+    private final EntityManager entityManager;
 
     public StudioRegulars lock(StudioId id) {
-        em.createNativeQuery("select id from loft.studio where id = :id for update")
+        entityManager
+                .createNativeQuery("select id from loft.studio where id = :id for update")
                 .setParameter("id", id.value())
                 .getResultList();
         return find(id);
@@ -25,8 +26,8 @@ class StudioRegularsRepositoryImpl implements StudioRegularsRepository {
 
     public StudioRegulars find(StudioId id) {
         var members = new HashMap<MemberId, Instant>();
-        for (Object raw : em.createNativeQuery(
-                        "select member_id, added_at from loft.studio_regular where studio_id = :id")
+        for (Object raw : entityManager
+                .createNativeQuery("select member_id, added_at from loft.studio_regular where studio_id = :id")
                 .setParameter("id", id.value())
                 .getResultList()) {
             Object[] row = (Object[]) raw;
@@ -37,7 +38,8 @@ class StudioRegularsRepositoryImpl implements StudioRegularsRepository {
 
     @Override
     public void insert(StudioId studio, MemberId member, Instant addedAt) {
-        em.createNativeQuery(
+        entityManager
+                .createNativeQuery(
                         "insert into loft.studio_regular(studio_id,member_id,added_at) values (:id,:member,:at) on conflict(studio_id,member_id) do nothing")
                 .setParameter("id", studio.value())
                 .setParameter("member", UUID.fromString(member.value()))
@@ -47,7 +49,8 @@ class StudioRegularsRepositoryImpl implements StudioRegularsRepository {
 
     @Override
     public void remove(StudioId studio, MemberId member) {
-        em.createNativeQuery("delete from loft.studio_regular where studio_id = :id and member_id = :member")
+        entityManager
+                .createNativeQuery("delete from loft.studio_regular where studio_id = :id and member_id = :member")
                 .setParameter("id", studio.value())
                 .setParameter("member", UUID.fromString(member.value()))
                 .executeUpdate();
@@ -55,13 +58,15 @@ class StudioRegularsRepositoryImpl implements StudioRegularsRepository {
 
     @Override
     public void deleteStudio(StudioId studio) {
-        em.createNativeQuery("delete from loft.studio_regular where studio_id = :id")
+        entityManager
+                .createNativeQuery("delete from loft.studio_regular where studio_id = :id")
                 .setParameter("id", studio.value())
                 .executeUpdate();
     }
 
     public void deleteMember(MemberId member) {
-        em.createNativeQuery("delete from loft.studio_regular where member_id = :member")
+        entityManager
+                .createNativeQuery("delete from loft.studio_regular where member_id = :member")
                 .setParameter("member", UUID.fromString(member.value()))
                 .executeUpdate();
     }

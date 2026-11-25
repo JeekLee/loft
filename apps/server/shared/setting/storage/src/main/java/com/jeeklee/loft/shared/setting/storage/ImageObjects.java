@@ -18,24 +18,26 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ImageObjects {
     public static final Duration ORPHAN_GRACE = Duration.ofHours(1);
-    private final ObjectStore objects;
-    private final ObjectRemovalQueue removals;
-    private final ObjectWriteJournal journal;
+    private final ObjectStore objectStore;
+    private final ObjectRemovalQueue objectRemovalQueue;
+    private final ObjectWriteJournal objectWriteJournal;
     private final Clock clock;
-    private final StorageBeanDependencies.StorageTransactions transactions;
+    private final StorageBeanDependencies.StorageTransactions storageTransactions;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void put(String key, byte[] bytes, String contentType) {
         if (bytes.length > ObjectStore.MAX_IMAGE_BYTES) throw new IllegalArgumentException("Small images only");
         // This commits before any external write. A process crash or failed rollback enqueue leaves a durable intent.
-        transactions.independent().executeWithoutResult(status -> journal.record(key, clock.instant()));
+        storageTransactions
+                .independent()
+                .executeWithoutResult(status -> objectWriteJournal.record(key, clock.instant()));
         // Hold this row through the caller's transaction so reconciliation skips even an unusually long put.
-        journal.lock(key);
+        objectWriteJournal.lock(key);
         try {
             Path file = Files.createTempFile("loft-image-", ".png");
             try {
                 Files.write(file, bytes);
-                objects.put(key, file, contentType);
+                objectStore.put(key, file, contentType);
             } finally {
                 Files.deleteIfExists(file);
             }
@@ -46,29 +48,30 @@ public class ImageObjects {
     /** Atomically forget recovery only when the caller commits its new object reference. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void confirm(String key) {
-        journal.remove(key);
+        objectWriteJournal.remove(key);
     }
 
     public byte[] read(String key) {
-        return objects.read(key);
+        return objectStore.read(key);
     }
     /** The old reference and its removal intent change in the very same caller transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void delete(String key) {
-        removals.queue(List.of(key));
+        objectRemovalQueue.queue(List.of(key));
     }
     /** Best effort immediate rollback cleanup; journal reconciliation remains durable if this enqueue fails. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void discard(String key) {
-        removals.queue(List.of(key));
-        journal.remove(key);
+        objectRemovalQueue.queue(List.of(key));
+        objectWriteJournal.remove(key);
     }
     /** Moves abandoned writes to the ordinary removal queue, without listing storage or crossing back into studio. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int reconcile() {
-        List<String> abandoned = journal.abandonedBefore(clock.instant().minus(ORPHAN_GRACE), 100);
-        removals.queue(abandoned);
-        abandoned.forEach(journal::remove);
+        List<String> abandoned =
+                objectWriteJournal.abandonedBefore(clock.instant().minus(ORPHAN_GRACE), 100);
+        objectRemovalQueue.queue(abandoned);
+        abandoned.forEach(objectWriteJournal::remove);
         return abandoned.size();
     }
 }

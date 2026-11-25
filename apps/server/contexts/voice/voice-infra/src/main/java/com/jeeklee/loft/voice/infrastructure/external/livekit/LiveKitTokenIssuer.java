@@ -30,16 +30,16 @@ public class LiveKitTokenIssuer implements VoiceTokenIssuer {
     /** LiveKit's name for {@code TrackSource.MICROPHONE} in a token. */
     static final String MICROPHONE = "microphone";
 
-    private final LiveKitProperties properties;
+    private final LiveKitProperties liveKitProperties;
     private final Clock clock;
 
     @Override
     public VoiceToken issue(VoiceRoom room, VoiceParticipant participant) {
-        AccessToken token = new AccessToken(properties.apiKey(), properties.apiSecret());
+        AccessToken token = new AccessToken(liveKitProperties.apiKey(), liveKitProperties.apiSecret());
         token.setIdentity(participant.identity());
         token.setName(participant.name());
         // Expiration from the injected clock (the SDK's own TTL would read the system clock).
-        token.setExpiration(Date.from(clock.instant().plus(properties.tokenTtl())));
+        token.setExpiration(Date.from(clock.instant().plus(liveKitProperties.tokenTtl())));
         token.addGrants(
                 new RoomJoin(true),
                 new RoomName(room.name()),
@@ -48,6 +48,6 @@ public class LiveKitTokenIssuer implements VoiceTokenIssuer {
                 new CanPublishSources(List.of(MICROPHONE)),
                 new CanPublishData(false),
                 new CanUpdateOwnMetadata(false));
-        return new VoiceToken(token.toJwt(), properties.url());
+        return new VoiceToken(token.toJwt(), liveKitProperties.url());
     }
 }

@@ -13,11 +13,11 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class NotificationEntityMapper {
-    private final ObjectMapper json;
+    private final ObjectMapper objectMapper;
 
     public String payload(NotificationPayload payload) {
         try {
-            return json.writeValueAsString(payload);
+            return objectMapper.writeValueAsString(payload);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Invalid notification payload", e);
         }
@@ -37,7 +37,7 @@ public class NotificationEntityMapper {
                     new UserId(row.recipient()),
                     row.kind(),
                     row.actor() == null ? null : new UserId(row.actor()),
-                    json.readValue(row.payload(), type),
+                    objectMapper.readValue(row.payload(), type),
                     row.dedupeKey(),
                     row.createdAt(),
                     row.readAt());

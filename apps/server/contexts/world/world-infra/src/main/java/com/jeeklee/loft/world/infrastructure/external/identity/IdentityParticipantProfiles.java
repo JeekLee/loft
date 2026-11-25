@@ -22,17 +22,17 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class IdentityParticipantProfiles implements ParticipantProfiles {
 
-    private final UserRepository users;
-    private final AvatarService avatars;
+    private final UserRepository userRepository;
+    private final AvatarService avatarService;
 
     @Override
     public Optional<Profile> find(ParticipantId participant) {
-        return users.findById(new UserId(participant.value())).flatMap(this::profile);
+        return userRepository.findById(new UserId(participant.value())).flatMap(this::profile);
     }
 
     /** The world's view of an avatar look (identity's type never crosses into the world model). */
     private Appearance appearance(AvatarAppearance look) {
-        AvatarAppearance resolved = avatars.resolve(look);
+        AvatarAppearance resolved = avatarService.resolve(look);
         return new Appearance(
                 resolved.skin(), resolved.hairStyle(), resolved.hairColor(), resolved.outfit(), resolved.accessory());
     }

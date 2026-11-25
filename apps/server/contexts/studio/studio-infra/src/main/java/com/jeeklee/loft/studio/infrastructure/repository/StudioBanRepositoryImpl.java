@@ -13,10 +13,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 class StudioBanRepositoryImpl implements StudioBanRepository {
-    private final EntityManager em;
+    private final EntityManager entityManager;
 
     public Optional<Instant> until(StudioId studio, MemberId member) {
-        var rows = em.createNativeQuery(
+        var rows = entityManager
+                .createNativeQuery(
                         "select until from loft.studio_ban where studio_id = :id and member_id = :member",
                         Instant.class)
                 .setParameter("id", studio.value())
@@ -27,12 +28,13 @@ class StudioBanRepositoryImpl implements StudioBanRepository {
 
     public void upsert(StudioId studio, MemberId member, Instant until) {
         // Share the end/regular-write lock: a dispatched kick may arrive after return/revoke committed.
-        var active = em.createNativeQuery(
-                        "select id from loft.studio where id = :id and status = 'ALLOCATED' for update")
+        var active = entityManager
+                .createNativeQuery("select id from loft.studio where id = :id and status = 'ALLOCATED' for update")
                 .setParameter("id", studio.value())
                 .getResultList();
         if (active.isEmpty()) return;
-        em.createNativeQuery(
+        entityManager
+                .createNativeQuery(
                         "insert into loft.studio_ban(studio_id,member_id,until) values (:id,:member,:until) on conflict(studio_id,member_id) do update set until=excluded.until")
                 .setParameter("id", studio.value())
                 .setParameter("member", UUID.fromString(member.value()))
@@ -42,13 +44,15 @@ class StudioBanRepositoryImpl implements StudioBanRepository {
 
     @Override
     public void deleteStudio(StudioId studio) {
-        em.createNativeQuery("delete from loft.studio_ban where studio_id = :id")
+        entityManager
+                .createNativeQuery("delete from loft.studio_ban where studio_id = :id")
                 .setParameter("id", studio.value())
                 .executeUpdate();
     }
 
     public void deleteMember(MemberId member) {
-        em.createNativeQuery("delete from loft.studio_ban where member_id = :member")
+        entityManager
+                .createNativeQuery("delete from loft.studio_ban where member_id = :member")
                 .setParameter("member", UUID.fromString(member.value()))
                 .executeUpdate();
     }

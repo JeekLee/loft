@@ -15,13 +15,15 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class StudioInfoQueries {
-    private final StudioQueries queries;
-    private final StudioMembers members;
+    private final StudioQueries studioQueries;
+    private final StudioMembers studioMembers;
 
     public ActiveStudio get(StudioId id) {
-        StudioView studio = queries.active(id).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
+        StudioView studio =
+                studioQueries.active(id).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
         MemberId owner = studio.ownerId();
         return new ActiveStudio(
-                studio, owner == null ? null : members.namesOf(List.of(owner)).get(owner));
+                studio,
+                owner == null ? null : studioMembers.namesOf(List.of(owner)).get(owner));
     }
 }

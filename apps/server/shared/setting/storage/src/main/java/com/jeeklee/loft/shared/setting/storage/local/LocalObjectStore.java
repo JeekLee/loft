@@ -43,7 +43,7 @@ public class LocalObjectStore implements ObjectStore, SignedLocalObjects {
     private static final String HMAC = "HmacSHA256";
 
     private final Path root;
-    private final SecretKeySpec secret;
+    private final SecretKeySpec secretKeySpec;
     private final Clock clock;
 
     @Override
@@ -124,7 +124,7 @@ public class LocalObjectStore implements ObjectStore, SignedLocalObjects {
     private String sign(String key, long expires) {
         try {
             Mac mac = Mac.getInstance(HMAC);
-            mac.init(secret);
+            mac.init(secretKeySpec);
             byte[] digest = mac.doFinal((key + "\n" + expires).getBytes(StandardCharsets.UTF_8));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
         } catch (GeneralSecurityException e) {

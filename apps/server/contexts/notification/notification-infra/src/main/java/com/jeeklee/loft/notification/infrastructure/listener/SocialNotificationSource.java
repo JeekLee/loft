@@ -15,18 +15,18 @@ import org.springframework.transaction.event.*;
 @Component
 @RequiredArgsConstructor
 class SocialNotificationSource {
-    private final NotificationWriter writer;
-    private final FriendPerformAlerts performs;
+    private final NotificationWriter notificationWriter;
+    private final FriendPerformAlerts friendPerformAlerts;
 
     /** M22 R19: unfriend or block mid-perform ends the live perform items between the two, both directions. */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void friendshipEnded(FriendshipEnded e) {
-        performs.friendshipEnded(e.a().value(), e.b().value());
+        friendPerformAlerts.friendshipEnded(e.a().value(), e.b().value());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void sent(FriendRequestSent e) {
-        writer.create(
+        notificationWriter.create(
                 e.addressee().value(),
                 NotificationKind.FRIEND_REQUEST_RECEIVED,
                 e.requester().value(),
@@ -36,7 +36,7 @@ class SocialNotificationSource {
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void accepted(FriendRequestAccepted e) {
-        writer.create(
+        notificationWriter.create(
                 e.requester().value(),
                 NotificationKind.FRIEND_REQUEST_ACCEPTED,
                 e.addressee().value(),
@@ -46,7 +46,7 @@ class SocialNotificationSource {
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void closed(FriendRequestClosed e) {
-        writer.closeFriendRequest(
+        notificationWriter.closeFriendRequest(
                 e.addressee().value(),
                 key("friend-request", e.requester().value(), e.addressee().value(), e.requestCreatedAt()),
                 FriendRequestState.valueOf(e.outcome().name()));

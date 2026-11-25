@@ -11,11 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class TrackAccountDeletion {
-    private final LibraryRepository repository;
+    private final LibraryRepository libraryRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void delete(UUID owner) {
-        repository.lockForDeletion(owner);
-        repository.deleteAccount(owner);
+        libraryRepository.lockForDeletion(owner);
+        libraryRepository.deleteAccount(owner);
     }
 }

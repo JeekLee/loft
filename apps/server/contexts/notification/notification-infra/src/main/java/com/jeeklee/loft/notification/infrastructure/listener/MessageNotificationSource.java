@@ -16,18 +16,18 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @RequiredArgsConstructor
 class MessageNotificationSource {
-    private final MessageNotifications notifications;
+    private final MessageNotifications messageNotifications;
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void sent(MessageSent e) {
-        notifications.received(
+        messageNotifications.received(
                 e.recipientId(), e.senderId(), e.conversationId(), e.messageId(), e.preview(), e.sentAt());
     }
 
     /** Read to the latest message: the reader's item about the counterpart is read too. A partial read keeps it. */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void read(ConversationRead e) {
-        if (e.readToLatest()) notifications.conversationRead(e.readerId(), e.counterpartId());
+        if (e.readToLatest()) messageNotifications.conversationRead(e.readerId(), e.counterpartId());
     }
 
     /**
@@ -38,6 +38,6 @@ class MessageNotificationSource {
      */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void forgotten(MessagesForgotten e) {
-        notifications.messagesForgotten(e.userId());
+        messageNotifications.messagesForgotten(e.userId());
     }
 }

@@ -19,7 +19,7 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 class ReportRepositoryImpl implements ReportRepository, ReportDao {
 
-    private final JpaReportRepository jpa;
+    private final JpaReportRepository jpaReportRepository;
     private final EntityManager entityManager;
 
     @Override
@@ -32,8 +32,9 @@ class ReportRepositoryImpl implements ReportRepository, ReportDao {
     @Override
     public List<Report> newestFirst(@Nullable ReportCursor after, int limit) {
         List<ReportJpaEntity> rows = after == null
-                ? jpa.findNewest(Limit.of(limit))
-                : jpa.findNewestAfter(after.createdAt(), after.id().uuid(), Limit.of(limit));
+                ? jpaReportRepository.findNewest(Limit.of(limit))
+                : jpaReportRepository.findNewestAfter(
+                        after.createdAt(), after.id().uuid(), Limit.of(limit));
         return rows.stream().map(ReportEntityMapper::toDomain).toList();
     }
 }

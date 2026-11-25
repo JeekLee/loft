@@ -10,15 +10,15 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 class NoticeReaderRepositoryImpl implements NoticeReaderRepository {
-    private final JpaNoticeReaderRepository jpa;
+    private final JpaNoticeReaderRepository jpaNoticeReaderRepository;
 
     @Override
     public void save(NoticeReader reader) {
-        jpa.upsert(reader.userId().value(), reader.lastSeenAt());
+        jpaNoticeReaderRepository.upsert(reader.userId().value(), reader.lastSeenAt());
     }
 
     @Override
     public void delete(AuthorId user) {
-        jpa.deleteById(user.value());
+        jpaNoticeReaderRepository.deleteById(user.value());
     }
 }

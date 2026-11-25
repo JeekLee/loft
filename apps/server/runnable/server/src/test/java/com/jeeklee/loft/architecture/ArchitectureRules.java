@@ -14,8 +14,11 @@ import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaEnumConstant;
+import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMember;
 import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.core.domain.JavaParameterizedType;
+import com.tngtech.archunit.core.domain.JavaType;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
@@ -25,6 +28,7 @@ import com.tngtech.archunit.library.dependencies.Slice;
 import com.tngtech.archunit.library.dependencies.SliceAssignment;
 import com.tngtech.archunit.library.dependencies.SliceIdentifier;
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
+import java.beans.Introspector;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -102,6 +106,112 @@ public final class ArchitectureRules {
     public static final ArchRule NO_AUTOWIRED = noAutowired(ROOT_PACKAGE);
     public static final ArchRule APPLICATION_BEANS_ARE_SERVICES = applicationBeansAreServices(ROOT_PACKAGE);
     public static final ArchRule BEANS_USE_LOMBOK_CONSTRUCTORS = beansUseLombokConstructors(ROOT_PACKAGE);
+    public static final ArchRule INJECTED_FIELDS_NAME_THEIR_TYPES = injectedFieldsNameTheirTypes(ROOT_PACKAGE);
+
+    static ArchRule injectedFieldsNameTheirTypes(String root) {
+        return classes()
+                .that()
+                .resideInAPackage(root + "..")
+                .should(new ArchCondition<JavaClass>("name final bean fields after their types (ADR-0046)") {
+                    private final Set<JavaClass> products = new java.util.HashSet<>();
+
+                    @Override
+                    public void init(Collection<JavaClass> all) {
+                        products.clear();
+                        all.stream()
+                                .flatMap(c -> c.getMethods().stream())
+                                .filter(m -> m.isAnnotatedWith("org.springframework.context.annotation.Bean"))
+                                .map(m -> m.getRawReturnType())
+                                .filter(c -> !c.getConstructors().isEmpty()
+                                        && c.getConstructors().stream()
+                                                .allMatch(k -> k.isAnnotatedWith("lombok.Generated")))
+                                .forEach(products::add);
+                    }
+
+                    @Override
+                    public void check(JavaClass type, ConditionEvents events) {
+                        if (!type.isAnnotatedWith("org.springframework.stereotype.Component")
+                                && !type.isMetaAnnotatedWith("org.springframework.stereotype.Component")
+                                && !products.contains(type)) return;
+                        for (JavaField field : type.getFields()) {
+                            if (!finalInstance(field)) continue;
+                            String raw = field.getRawType().getName();
+                            if (raw.equals("java.util.Optional")) {
+                                events.add(SimpleConditionEvent.violated(
+                                        field, field.getFullName() + " must not store Optional (ADR-0044)"));
+                                continue;
+                            }
+                            if (valueField(field)) continue;
+                            String expected = dependencyName(field.getType());
+                            long same = type.getFields().stream()
+                                    .filter(ArchitectureRules::finalInstance)
+                                    .filter(f -> f.getRawType().equals(field.getRawType()))
+                                    .filter(f -> dependencyName(f.getType()).equals(expected))
+                                    .count();
+                            boolean valid = field.getName().equals(expected);
+                            if (same > 1) {
+                                String qualifier = field.tryGetAnnotationOfType(
+                                                "org.springframework.beans.factory.annotation.Qualifier")
+                                        .map(a -> a.get("value")
+                                                .map(Object::toString)
+                                                .orElse(""))
+                                        .orElse("");
+                                String name = field.getName();
+                                valid = name.equals(qualifier)
+                                        || (name.length() > expected.length()
+                                                && name.endsWith(Character.toUpperCase(expected.charAt(0))
+                                                        + expected.substring(1)));
+                            }
+                            events.add(new SimpleConditionEvent(
+                                    field,
+                                    valid,
+                                    field.getFullName() + " must be named " + expected
+                                            + (same > 1
+                                                    ? " with a descriptive prefix, or its @Qualifier bean name"
+                                                    : "")));
+                        }
+                    }
+                })
+                .allowEmptyShould(true);
+    }
+
+    private static boolean finalInstance(JavaField field) {
+        return field.getModifiers().contains(JavaModifier.FINAL)
+                && !field.getModifiers().contains(JavaModifier.STATIC);
+    }
+
+    private static boolean valueField(JavaField field) {
+        return field.isAnnotatedWith("org.springframework.beans.factory.annotation.Value")
+                || field.getRawType().isPrimitive()
+                || Set.of(
+                                "java.lang.String",
+                                "java.lang.Boolean",
+                                "java.lang.Byte",
+                                "java.lang.Short",
+                                "java.lang.Integer",
+                                "java.lang.Long",
+                                "java.lang.Float",
+                                "java.lang.Double",
+                                "java.lang.Character",
+                                "java.time.Duration",
+                                "java.nio.file.Path")
+                        .contains(field.getRawType().getName());
+    }
+
+    private static String dependencyName(JavaType type) {
+        String raw = type.toErasure().getName();
+        if (type instanceof JavaParameterizedType generic
+                && generic.getActualTypeArguments().size() == 1) {
+            String element = Introspector.decapitalize(
+                    generic.getActualTypeArguments().getFirst().toErasure().getSimpleName());
+            if (Set.of("java.util.List", "java.util.Set", "java.util.Collection")
+                    .contains(raw)) {
+                return element + (element.endsWith("s") ? "List" : "s");
+            }
+            if (raw.equals("org.springframework.beans.factory.ObjectProvider")) return element + "Provider";
+        }
+        return Introspector.decapitalize(type.toErasure().getSimpleName());
+    }
 
     static ArchRule noAutowired(String root) {
         return noClasses()

@@ -30,12 +30,12 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class StudioPlaylistService {
-    private final PlaybackEngine engine;
-    private final StudioDirectoryView studios;
-    private final ChannelAudience audience;
-    private final UploadLookup uploads;
-    private final SoundCloudMetadata soundcloud;
-    private final ItemIdGenerator ids;
+    private final PlaybackEngine playbackEngine;
+    private final StudioDirectoryView studioDirectoryView;
+    private final ChannelAudience channelAudience;
+    private final UploadLookup uploadLookup;
+    private final SoundCloudMetadata soundCloudMetadata;
+    private final ItemIdGenerator itemIdGenerator;
     private final Clock clock;
 
     public record Playlist(
@@ -56,10 +56,10 @@ public class StudioPlaylistService {
     public Playlist get(Actor actor, ChannelId channel) {
         StudioRef studio = studio(channel);
         boolean manager = studio.kind() == StudioKindView.ALLOCATED ? actor.id().equals(studio.owner()) : actor.admin();
-        if (!manager && !audience.isInside(actor.id(), channel)) {
+        if (!manager && !channelAudience.isInside(actor.id(), channel)) {
             throw ExceptionCreator.create(PlaybackErrorCode.NOT_INSIDE);
         }
-        return Objects.requireNonNull(engine.change(channel, (stored, timeline, now) -> {
+        return Objects.requireNonNull(playbackEngine.change(channel, (stored, timeline, now) -> {
             ItemId current =
                     timeline.nowPlaying() != null && timeline.nowPlaying().fromPlaylist() ? timeline.playingId() : null;
             return new Change<>(
@@ -68,7 +68,7 @@ public class StudioPlaylistService {
                     new Playlist(
                             channel.studioId().orElseThrow(),
                             stored.playlistItems().stream()
-                                    .map(engine::itemView)
+                                    .map(playbackEngine::itemView)
                                     .toList(),
                             PlaybackChannel.MAX_WAITING,
                             current));
@@ -77,7 +77,7 @@ public class StudioPlaylistService {
 
     public List<Summary> summaries(Actor actor) {
         HallPlaylistService.requireAdmin(actor);
-        return studios.publicStudios().stream()
+        return studioDirectoryView.publicStudios().stream()
                 .map(studio -> {
                     Playlist playlist = get(actor, ChannelId.studio(studio.studioId()));
                     return new Summary(
@@ -93,7 +93,7 @@ public class StudioPlaylistService {
 
     public SoundCloudResolveService.ResolvedTrack resolve(Actor actor, ChannelId channel, String input) {
         checkCanWrite(actor, channel);
-        var track = soundcloud.lookup(SoundCloudUrl.fromShareText(input));
+        var track = soundCloudMetadata.lookup(SoundCloudUrl.fromShareText(input));
         return new SoundCloudResolveService.ResolvedTrack(track.permalink(), track.title(), track.thumbnailUrl());
     }
 
@@ -116,7 +116,7 @@ public class StudioPlaylistService {
         return addPrepared(
                 actor,
                 channel,
-                QueueService.soundCloudItem(actor, channel, url, duration, soundcloud, ids, clock),
+                QueueService.soundCloudItem(actor, channel, url, duration, soundCloudMetadata, itemIdGenerator, clock),
                 skipDuplicate);
     }
 
@@ -130,12 +130,12 @@ public class StudioPlaylistService {
             Actor actor, ChannelId channel, UploadId uploadId, boolean perform, boolean skipDuplicate) {
         checkCanWrite(actor, channel);
         refusePerform(perform);
-        return engine.uploadLocked(
+        return playbackEngine.uploadLocked(
                 uploadId,
                 () -> addPrepared(
                         actor,
                         channel,
-                        QueueService.uploadItem(actor, channel, uploadId, false, ids, clock, uploads),
+                        QueueService.uploadItem(actor, channel, uploadId, false, itemIdGenerator, clock, uploadLookup),
                         skipDuplicate));
     }
 
@@ -145,7 +145,7 @@ public class StudioPlaylistService {
         if (!item.channelId().equals(channel) || !item.addedBy(actor.id())) {
             throw new IllegalArgumentException("prepared item must belong to the actor and channel");
         }
-        return Objects.requireNonNull(engine.change(channel, (stored, timeline, now) -> {
+        return Objects.requireNonNull(playbackEngine.change(channel, (stored, timeline, now) -> {
             boolean duplicate = stored.playlistItems().stream()
                     .anyMatch(i -> i.source() == item.source() && i.sourceRef().equals(item.sourceRef()));
             if (duplicate && skipDuplicate) {
@@ -155,13 +155,13 @@ public class StudioPlaylistService {
             return new Change<>(
                     next,
                     timeline.onItemAdded(now, next.items(), next.delay()),
-                    new AddOutcome(AddStatus.ADDED, engine.itemView(next.item(item.id()))));
+                    new AddOutcome(AddStatus.ADDED, playbackEngine.itemView(next.item(item.id()))));
         }));
     }
 
     public void remove(Actor actor, ChannelId channel, ItemId itemId) {
         checkCanWrite(actor, channel);
-        engine.change(channel, (stored, timeline, now) -> {
+        playbackEngine.change(channel, (stored, timeline, now) -> {
             requirePlaylist(stored.item(itemId));
             PlaybackChannel next = stored.remove(itemId);
             return Change.of(next, timeline.onItemRemoved(itemId, now, next.items(), next.delay()));
@@ -170,7 +170,7 @@ public class StudioPlaylistService {
 
     public void move(Actor actor, ChannelId channel, ItemId itemId, int index) {
         checkCanWrite(actor, channel);
-        engine.change(channel, (stored, timeline, now) -> {
+        playbackEngine.change(channel, (stored, timeline, now) -> {
             requirePlaylist(stored.item(itemId));
             return Change.of(stored.move(itemId, index, timeline.playingId()), timeline.unchanged());
         });
@@ -186,7 +186,7 @@ public class StudioPlaylistService {
 
     private StudioRef studio(ChannelId channel) {
         return channel.studioId()
-                .flatMap(studios::studio)
+                .flatMap(studioDirectoryView::studio)
                 .orElseThrow(() -> ExceptionCreator.create(PlaybackErrorCode.CHANNEL_NOT_FOUND));
     }
 }

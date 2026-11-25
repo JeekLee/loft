@@ -18,12 +18,12 @@ class OccupancyRelay implements org.springframework.beans.factory.InitializingBe
 
     private static final System.Logger LOG = System.getLogger(OccupancyRelay.class.getName());
 
-    private final PlaybackEngine engine;
-    private final OccupancyFeed feed;
+    private final PlaybackEngine playbackEngine;
+    private final OccupancyFeed occupancyFeed;
 
     private void changed(AudienceSpace space, boolean occupied) {
         try {
-            engine.occupancyChanged(WorldChannelAudience.channelOf(space), occupied);
+            playbackEngine.occupancyChanged(WorldChannelAudience.channelOf(space), occupied);
         } catch (RuntimeException e) {
             // The engine already backs off and reconciles failed changes in its sweep (Ruling R37) and does not throw
             // them; this only guards the world's executor against anything unexpected.
@@ -33,6 +33,6 @@ class OccupancyRelay implements org.springframework.beans.factory.InitializingBe
 
     @Override
     public void afterPropertiesSet() {
-        feed.subscribe(this::changed);
+        occupancyFeed.subscribe(this::changed);
     }
 }

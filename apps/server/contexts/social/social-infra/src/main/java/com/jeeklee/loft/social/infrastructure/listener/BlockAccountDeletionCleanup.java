@@ -19,12 +19,12 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @RequiredArgsConstructor
 class BlockAccountDeletionCleanup {
 
-    private final BlockService blocks;
+    private final BlockService blockService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onUserDeleted(UserDeletedEvent event) {
         try {
-            int removed = blocks.forget(UserId.of(event.userId().value()));
+            int removed = blockService.forget(UserId.of(event.userId().value()));
             log.info("Account deleted, {} block(s) involving it removed", removed);
         } catch (RuntimeException e) {
             // The delete has committed and the client got its answer. Leftover rows only name an id nobody uses again;

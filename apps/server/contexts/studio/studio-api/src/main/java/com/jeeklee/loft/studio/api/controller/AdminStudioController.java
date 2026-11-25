@@ -20,35 +20,37 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AdminStudioController implements AdminStudioApi {
 
-    private final StudioAdminQueries queries;
-    private final StudioAllocationService allocation;
+    private final StudioAdminQueries studioAdminQueries;
+    private final StudioAllocationService studioAllocationService;
 
     @Override
     public List<AdminStudioApplicationResponse> listStudioApplications() {
-        return queries.pendingApplications().stream()
+        return studioAdminQueries.pendingApplications().stream()
                 .map(AdminStudioApplicationResponse::of)
                 .toList();
     }
 
     @Override
     public ApproveResponse approveStudioApplication(Principal principal, String id) {
-        return ApproveResponse.of(allocation.approve(StudioIds.application(id), member(principal)));
+        return ApproveResponse.of(studioAllocationService.approve(StudioIds.application(id), member(principal)));
     }
 
     @Override
     public ResponseEntity<Void> rejectStudioApplication(Principal principal, String id, ReasonRequest request) {
-        allocation.reject(StudioIds.application(id), member(principal), request.reason());
+        studioAllocationService.reject(StudioIds.application(id), member(principal), request.reason());
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public List<AdminStudioResponse> listAdminStudios() {
-        return queries.studios().stream().map(AdminStudioResponse::of).toList();
+        return studioAdminQueries.studios().stream()
+                .map(AdminStudioResponse::of)
+                .toList();
     }
 
     @Override
     public ResponseEntity<Void> revokeStudio(Principal principal, String id, ReasonRequest request) {
-        allocation.revoke(StudioIds.studio(id), member(principal), request.reason());
+        studioAllocationService.revoke(StudioIds.studio(id), member(principal), request.reason());
         return ResponseEntity.noContent().build();
     }
 }

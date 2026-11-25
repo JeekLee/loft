@@ -17,14 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NoticeAdminQueries {
-    private final NoticeDao notices;
-    private final BulletinMembers members;
+    private final NoticeDao noticeDao;
+    private final BulletinMembers bulletinMembers;
 
     @Transactional(readOnly = true)
     public List<AdminNotice> list(AuthorId actor) {
-        if (!members.isAdmin(actor)) throw ExceptionCreator.create(CommonErrorCode.FORBIDDEN);
-        var rows = notices.all();
-        var authors = members.authors(rows.stream()
+        if (!bulletinMembers.isAdmin(actor)) throw ExceptionCreator.create(CommonErrorCode.FORBIDDEN);
+        var rows = noticeDao.all();
+        var authors = bulletinMembers.authors(rows.stream()
                 .map(NoticeView::author)
                 .filter(Objects::nonNull)
                 .distinct()

@@ -28,64 +28,64 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class FriendPerformAlerts {
     static final Duration THROTTLE = Duration.ofMinutes(30);
-    private final NotificationRepository repository;
-    private final NotificationPreferenceRepository preferences;
-    private final NotificationWriter writer;
-    private final NotificationChanges changes;
-    private final PerformStudios studios;
-    private final NotificationFriends friends;
-    private final StudioOccupancy occupancy;
+    private final NotificationRepository notificationRepository;
+    private final NotificationPreferenceRepository notificationPreferenceRepository;
+    private final NotificationWriter notificationWriter;
+    private final NotificationChanges notificationChanges;
+    private final PerformStudios performStudios;
+    private final NotificationFriends notificationFriends;
+    private final StudioOccupancy studioOccupancy;
     private final Clock clock;
 
     @Transactional
     public void started(String studioId, String itemId, UUID performer) {
-        var place = studios.ownedAllocated(performer, studioId).orElse(null);
+        var place = performStudios.ownedAllocated(performer, studioId).orElse(null);
         if (place == null) return;
         var payload = new NotificationPayload.Perform(studioId, place.floor(), place.slot(), itemId, true);
         Instant windowStart = clock.instant().minus(THROTTLE);
-        for (UUID friend : friends.friendsOf(performer)) {
+        for (UUID friend : notificationFriends.friendsOf(performer)) {
             if (friend.equals(performer)
-                    || !preferences.friendPerform(friend)
-                    || friends.blockedEitherWay(friend, performer)
-                    || occupancy.inside(friend, studioId)) continue;
-            var recent = repository
+                    || !notificationPreferenceRepository.friendPerform(friend)
+                    || notificationFriends.blockedEitherWay(friend, performer)
+                    || studioOccupancy.inside(friend, studioId)) continue;
+            var recent = notificationRepository
                     .latestPerform(friend, performer)
                     .filter(item -> item.createdAt().isAfter(windowStart))
                     .orElse(null);
             if (recent == null) {
-                writer.create(
+                notificationWriter.create(
                         friend,
                         NotificationKind.FRIEND_PERFORM_STARTED,
                         performer,
                         payload,
                         "perform:" + itemId + ":" + friend);
             } else if (!recent.payload().equals(payload)
-                    && repository.repointPerform(recent.id().value(), payload)) {
-                changes.changed(friend, List.of(recent.id().value()));
+                    && notificationRepository.repointPerform(recent.id().value(), payload)) {
+                notificationChanges.changed(friend, List.of(recent.id().value()));
             }
         }
     }
 
     @Transactional
     public void ended(String itemId) {
-        push(repository.endPerforms(itemId));
+        push(notificationRepository.endPerforms(itemId));
     }
 
     /** Joins the social transaction that ended the friendship (unfriend or block). */
     @Transactional(propagation = Propagation.MANDATORY)
     public void friendshipEnded(UUID a, UUID b) {
-        push(repository.endPerformsBetween(a, b));
+        push(notificationRepository.endPerformsBetween(a, b));
     }
 
     /** Boot sweep: stages are in memory, so nothing stored can still be live after a restart. */
     @Transactional
     public int endAllLive() {
-        var changed = repository.endLivePerforms();
+        var changed = notificationRepository.endLivePerforms();
         push(changed);
         return changed.size();
     }
 
     private void push(List<NotificationRepository.PerformChange> changed) {
-        changed.forEach(c -> changes.changed(c.recipient(), List.of(c.id())));
+        changed.forEach(c -> notificationChanges.changed(c.recipient(), List.of(c.id())));
     }
 }

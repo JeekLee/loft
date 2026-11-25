@@ -45,12 +45,12 @@ public class DevLoginController {
     static final String REGISTRATION_ID = "dev";
     private static final Duration TOKEN_LIFETIME = Duration.ofDays(1);
 
-    private final GoogleLoginService logins;
-    private final NicknameService nicknames;
-    private final AvatarService avatars;
-    private final AdminBootstrapProperties bootstrap;
+    private final GoogleLoginService googleLoginService;
+    private final NicknameService nicknameService;
+    private final AvatarService avatarService;
+    private final AdminBootstrapProperties adminBootstrapProperties;
     private final Clock clock;
-    private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
+    private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
     @PostMapping("/api/dev/login")
     ResponseEntity<Void> login(
@@ -61,11 +61,11 @@ public class DevLoginController {
         if (name != null) {
             NicknameName.of(name); // reject a bad name (IDN-001/002) before creating the account
         }
-        User user = logins.login(new GoogleAccount(subject, email, true), bootstrap.email());
+        User user = googleLoginService.login(new GoogleAccount(subject, email, true), adminBootstrapProperties.email());
         if (name != null) {
-            user = nicknames.set(user.id(), name);
+            user = nicknameService.set(user.id(), name);
             if (!Boolean.FALSE.equals(body.avatar()) && user.avatarIfSet().isEmpty()) {
-                user = avatars.set(user.id(), avatars.defaultAppearance());
+                user = avatarService.set(user.id(), avatarService.defaultAppearance());
             }
         }
 
@@ -87,7 +87,7 @@ public class DevLoginController {
         context.setAuthentication(
                 new OAuth2AuthenticationToken(principal, principal.getAuthorities(), REGISTRATION_ID));
         SecurityContextHolder.setContext(context);
-        contexts.saveContext(context, request, response);
+        securityContextRepository.saveContext(context, request, response);
         return ResponseEntity.noContent().build();
     }
 }

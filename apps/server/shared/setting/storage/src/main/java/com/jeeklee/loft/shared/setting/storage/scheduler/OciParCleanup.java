@@ -26,28 +26,28 @@ import org.springframework.beans.factory.InitializingBean;
 @RequiredArgsConstructor
 public class OciParCleanup implements InitializingBean, DisposableBean {
 
-    private final OciObjectStore store;
-    private final BooleanSupplier used;
+    private final OciObjectStore ociObjectStore;
+    private final BooleanSupplier booleanSupplier;
     private final Duration firstDelay;
     private final Duration interval;
-    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
+    private final ScheduledExecutorService scheduledExecutorService = Executors.newSingleThreadScheduledExecutor(
             Thread.ofVirtual().name("oci-par-cleanup").factory());
 
     private @Nullable ScheduledFuture<?> schedule;
 
     @Override
     public void afterPropertiesSet() {
-        schedule = executor.scheduleWithFixedDelay(
+        schedule = scheduledExecutorService.scheduleWithFixedDelay(
                 this::run, firstDelay.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     public void run() {
-        if (!used.getAsBoolean()) {
+        if (!booleanSupplier.getAsBoolean()) {
             log.debug("OCI store not used yet; skipping the read PAR cleanup");
             return;
         }
         try {
-            int deleted = store.deleteExpiredPars();
+            int deleted = ociObjectStore.deleteExpiredPars();
             log.info("Deleted {} expired read PAR(s)", deleted);
         } catch (RuntimeException e) {
             log.warn("Could not clean up expired read PARs (next run tries again): {}", e.toString());
@@ -59,6 +59,6 @@ public class OciParCleanup implements InitializingBean, DisposableBean {
         if (schedule != null) {
             schedule.cancel(false);
         }
-        executor.shutdownNow();
+        scheduledExecutorService.shutdownNow();
     }
 }

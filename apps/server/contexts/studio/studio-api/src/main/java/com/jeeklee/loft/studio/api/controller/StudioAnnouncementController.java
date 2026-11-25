@@ -15,12 +15,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class StudioAnnouncementController implements StudioAnnouncementApi {
-    private final StudioAnnouncementService service;
+    private final StudioAnnouncementService studioAnnouncementService;
     private final Clock clock;
 
     @Override
     public AnnouncementManagement myAnnouncementList(Principal principal) {
-        var result = service.list(StudioIds.member(principal));
+        var result = studioAnnouncementService.list(StudioIds.member(principal));
         return new AnnouncementManagement(
                 result.items().stream().map(this::item).toList(),
                 result.ended().stream().map(this::item).toList());
@@ -28,14 +28,14 @@ public class StudioAnnouncementController implements StudioAnnouncementApi {
 
     @Override
     public AnnouncementItem myAnnouncementCreate(Principal principal, AnnouncementCreateRequest request) {
-        return item(service.create(
+        return item(studioAnnouncementService.create(
                 StudioIds.member(principal),
                 input(request.title(), request.body(), request.startDate(), request.endDate(), request.pinned())));
     }
 
     @Override
     public AnnouncementItem myAnnouncementEdit(Principal principal, String id, AnnouncementEditRequest request) {
-        return item(service.edit(
+        return item(studioAnnouncementService.edit(
                 StudioIds.member(principal),
                 id(id),
                 input(request.title(), request.body(), request.startDate(), request.endDate(), request.pinned()),
@@ -44,12 +44,13 @@ public class StudioAnnouncementController implements StudioAnnouncementApi {
 
     @Override
     public AnnouncementItem myAnnouncementTakeDown(Principal principal, String id, AnnouncementVersionRequest request) {
-        return item(service.takeDown(StudioIds.member(principal), id(id), version(request.version())));
+        return item(
+                studioAnnouncementService.takeDown(StudioIds.member(principal), id(id), version(request.version())));
     }
 
     @Override
     public AnnouncementManagement adminAnnouncementList(Principal principal, String studioId) {
-        var result = service.listAsAdmin(StudioIds.member(principal), StudioIds.studio(studioId));
+        var result = studioAnnouncementService.listAsAdmin(StudioIds.member(principal), StudioIds.studio(studioId));
         return new AnnouncementManagement(
                 result.items().stream().map(this::item).toList(),
                 result.ended().stream().map(this::item).toList());
@@ -58,7 +59,7 @@ public class StudioAnnouncementController implements StudioAnnouncementApi {
     @Override
     public AnnouncementItem adminAnnouncementCreate(
             Principal principal, String studioId, AnnouncementCreateRequest request) {
-        return item(service.createAsAdmin(
+        return item(studioAnnouncementService.createAsAdmin(
                 StudioIds.member(principal),
                 StudioIds.studio(studioId),
                 input(request.title(), request.body(), request.startDate(), request.endDate(), request.pinned())));
@@ -67,7 +68,7 @@ public class StudioAnnouncementController implements StudioAnnouncementApi {
     @Override
     public AnnouncementItem adminAnnouncementEdit(
             Principal principal, String studioId, String id, AnnouncementEditRequest request) {
-        return item(service.editAsAdmin(
+        return item(studioAnnouncementService.editAsAdmin(
                 StudioIds.member(principal),
                 StudioIds.studio(studioId),
                 id(id),
@@ -78,13 +79,13 @@ public class StudioAnnouncementController implements StudioAnnouncementApi {
     @Override
     public AnnouncementItem adminAnnouncementTakeDown(
             Principal principal, String studioId, String id, AnnouncementVersionRequest request) {
-        return item(service.takeDownAsAdmin(
+        return item(studioAnnouncementService.takeDownAsAdmin(
                 StudioIds.member(principal), StudioIds.studio(studioId), id(id), version(request.version())));
     }
 
     @Override
     public List<AnnouncementSummary> adminAnnouncementSummaries(Principal principal) {
-        return service.summaries(StudioIds.member(principal)).stream()
+        return studioAnnouncementService.summaries(StudioIds.member(principal)).stream()
                 .map(s -> new AnnouncementSummary(s.studioId(), s.name(), s.activeCount()))
                 .toList();
     }
@@ -95,7 +96,7 @@ public class StudioAnnouncementController implements StudioAnnouncementApi {
                         org.springframework.web.context.request.RequestContextHolder.currentRequestAttributes())
                 .getRequest();
         boolean admin = request.isUserInRole("ADMIN");
-        var result = service.visitor(StudioIds.member(principal), admin, StudioIds.studio(studioId));
+        var result = studioAnnouncementService.visitor(StudioIds.member(principal), admin, StudioIds.studio(studioId));
         return new AnnouncementVisitor(
                 result.revision(), result.items().stream().map(this::item).toList(), result.nextChangeAt());
     }

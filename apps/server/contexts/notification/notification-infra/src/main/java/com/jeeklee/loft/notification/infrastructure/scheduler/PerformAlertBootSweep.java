@@ -13,12 +13,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class PerformAlertBootSweep implements SmartLifecycle {
     private static final System.Logger LOG = System.getLogger(PerformAlertBootSweep.class.getName());
-    private final FriendPerformAlerts alerts;
+    private final FriendPerformAlerts friendPerformAlerts;
     private volatile boolean running;
 
     @Override
     public void start() {
-        int ended = alerts.endAllLive();
+        int ended = friendPerformAlerts.endAllLive();
         LOG.log(System.Logger.Level.INFO, "Ended " + ended + " live friend perform alerts at boot");
         running = true;
     }

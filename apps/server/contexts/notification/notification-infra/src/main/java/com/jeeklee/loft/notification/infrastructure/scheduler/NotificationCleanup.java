@@ -8,10 +8,10 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class NotificationCleanup {
-    private final NotificationRetention retention;
+    private final NotificationRetention notificationRetention;
 
     @Scheduled(cron = "0 0 4 * * *", zone = "Asia/Seoul")
     public void purge() {
-        retention.purge();
+        notificationRetention.purge();
     }
 }

@@ -20,37 +20,43 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 class LibraryRepositoryImpl implements LibraryRepository {
-    private final JPAQueryFactory query;
+    private final JPAQueryFactory JPAQueryFactory;
     private final EntityManager entityManager;
-    private final TrackAccounts accounts;
-    private final JpaLibraryOwnerRepository owners;
+    private final TrackAccounts trackAccounts;
+    private final JpaLibraryOwnerRepository jpaLibraryOwnerRepository;
 
     @Override
     public void lock(UUID owner) {
         lockForDeletion(owner);
-        accounts.requireExisting(owner);
+        trackAccounts.requireExisting(owner);
     }
 
     @Override
     public void lockForDeletion(UUID owner) {
-        owners.lockOwner(owner);
+        jpaLibraryOwnerRepository.lockOwner(owner);
     }
 
     @Override
     public void deleteAccount(UUID owner) {
         var upload = QUploadTrackJpaEntity.uploadTrackJpaEntity;
-        if (query.select(upload.id).from(upload).where(upload.ownerId.eq(owner)).fetchFirst() != null)
+        if (JPAQueryFactory.select(upload.id)
+                        .from(upload)
+                        .where(upload.ownerId.eq(owner))
+                        .fetchFirst()
+                != null)
             throw new IllegalStateException("Uploads must be removed through TrackService before collection cleanup");
         var sc = QSoundCloudTrackJpaEntity.soundCloudTrackJpaEntity;
         // Never bulk-delete uploads: their objects and playback events belong to TrackService.
-        query.delete(sc).where(sc.ownerId.eq(owner)).execute();
+        JPAQueryFactory.delete(sc).where(sc.ownerId.eq(owner)).execute();
         var item = QLibraryTrackJpaEntity.libraryTrackJpaEntity;
         var folder = QLibraryFolderJpaEntity.libraryFolderJpaEntity;
         var o = QLibraryOwnerJpaEntity.libraryOwnerJpaEntity;
-        query.delete(item).where(item.ownerId.eq(owner.toString())).execute();
+        JPAQueryFactory.delete(item).where(item.ownerId.eq(owner.toString())).execute();
         // The existing deferred self-FK permits deleting the entire folder tree together.
-        query.delete(folder).where(folder.ownerId.eq(owner.toString())).execute();
-        query.delete(o).where(o.ownerId.eq(owner.toString())).execute();
+        JPAQueryFactory.delete(folder)
+                .where(folder.ownerId.eq(owner.toString()))
+                .execute();
+        JPAQueryFactory.delete(o).where(o.ownerId.eq(owner.toString())).execute();
     }
 
     @Override
@@ -61,8 +67,7 @@ class LibraryRepositoryImpl implements LibraryRepository {
         var t = QTrackJpaEntity.trackJpaEntity;
         String key = owner.toString();
         // DTO projections avoid stale managed rows after bulk diff writes in the same transaction.
-        var folders = query
-                .select(Projections.constructor(
+        var folders = JPAQueryFactory.select(Projections.constructor(
                         LibraryFolderJpaEntity.class, f.id, f.ownerId, f.parentId, f.name, f.depth, f.createdAt))
                 .from(f)
                 .where(f.ownerId.eq(key))
@@ -71,7 +76,7 @@ class LibraryRepositoryImpl implements LibraryRepository {
                 .map(LibraryEntityMapper::toDomain)
                 .toList();
         Map<UUID, Map<UUID, Instant>> memberships = new HashMap<>();
-        query.select(m.id.libraryTrackId, m.id.folderId, m.createdAt)
+        JPAQueryFactory.select(m.id.libraryTrackId, m.id.folderId, m.createdAt)
                 .from(m)
                 .join(i)
                 .on(i.id.eq(m.id.libraryTrackId))
@@ -84,12 +89,12 @@ class LibraryRepositoryImpl implements LibraryRepository {
                                 Objects.requireNonNull(row.get(m.id.folderId)),
                                 Objects.requireNonNull(row.get(m.createdAt))));
         Map<TrackId, Track> tracks = new HashMap<>();
-        query.selectFrom(t).where(t.ownerId.eq(owner)).fetch().forEach(row -> {
+        JPAQueryFactory.selectFrom(t).where(t.ownerId.eq(owner)).fetch().forEach(row -> {
             Track track = TrackEntityMapper.toDomain(row);
             tracks.put(track.id(), track);
         });
-        var items = query
-                .select(Projections.constructor(LibraryTrackJpaEntity.class, i.id, i.ownerId, i.trackId, i.createdAt))
+        var items = JPAQueryFactory.select(
+                        Projections.constructor(LibraryTrackJpaEntity.class, i.id, i.ownerId, i.trackId, i.createdAt))
                 .from(i)
                 .where(i.ownerId.eq(key))
                 .fetch()
@@ -117,8 +122,9 @@ class LibraryRepositoryImpl implements LibraryRepository {
         after.items().forEach(row -> nextItems.put(row.id(), row));
         oldItems.keySet().stream()
                 .filter(id -> !nextItems.containsKey(id))
-                .forEach(id ->
-                        query.delete(i).where(i.id.eq(id), i.ownerId.eq(key)).execute());
+                .forEach(id -> JPAQueryFactory.delete(i)
+                        .where(i.id.eq(id), i.ownerId.eq(key))
+                        .execute());
         oldItems.values().stream()
                 .filter(row -> !nextItems.containsKey(row.id()) && row.track() instanceof SoundCloudTrack)
                 .forEach(row -> entityManager.remove(entityManager.getReference(
@@ -126,8 +132,9 @@ class LibraryRepositoryImpl implements LibraryRepository {
         entityManager.flush();
         oldFolders.keySet().stream()
                 .filter(id -> !nextFolders.containsKey(id))
-                .forEach(id ->
-                        query.delete(f).where(f.id.eq(id), f.ownerId.eq(key)).execute());
+                .forEach(id -> JPAQueryFactory.delete(f)
+                        .where(f.id.eq(id), f.ownerId.eq(key))
+                        .execute());
         // Flush inserts before updates; scalar parent IDs preserve the deferred self-FK without ORM cascades.
         List<LibraryFolderJpaEntity> insertedFolders = after.folders().stream()
                 .filter(row -> !oldFolders.containsKey(row.id()))
@@ -138,7 +145,7 @@ class LibraryRepositoryImpl implements LibraryRepository {
             LibraryFolder old = oldFolders.get(folder.id());
             int depth = after.depth(folder.id());
             if (old != null && (!old.equals(folder) || before.depth(folder.id()) != depth))
-                query.update(f)
+                JPAQueryFactory.update(f)
                         .set(f.parentId, folder.parentId())
                         .set(f.name, folder.name())
                         .set(f.depth, depth)
@@ -169,7 +176,7 @@ class LibraryRepositoryImpl implements LibraryRepository {
             Map<UUID, Instant> previous = old == null ? Map.of() : old.memberships();
             previous.keySet().stream()
                     .filter(folder -> !item.memberships().containsKey(folder) && nextFolders.containsKey(folder))
-                    .forEach(folder -> query.delete(m)
+                    .forEach(folder -> JPAQueryFactory.delete(m)
                             .where(m.id.libraryTrackId.eq(item.id()), m.id.folderId.eq(folder))
                             .execute());
             item.memberships().forEach((folder, at) -> {
@@ -187,7 +194,7 @@ class LibraryRepositoryImpl implements LibraryRepository {
             item.memberships().forEach((folder, at) -> {
                 Instant earlier = old.memberships().get(folder);
                 if (earlier != null && !earlier.equals(at))
-                    query.update(m)
+                    JPAQueryFactory.update(m)
                             .set(m.createdAt, at)
                             .where(m.id.libraryTrackId.eq(item.id()), m.id.folderId.eq(folder))
                             .execute();

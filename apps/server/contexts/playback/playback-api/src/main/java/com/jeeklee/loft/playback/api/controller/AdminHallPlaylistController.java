@@ -27,45 +27,46 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AdminHallPlaylistController implements AdminHallPlaylistApi {
 
-    private final CurrentActor actor;
-    private final HallPlaylistService hall;
-    private final SoundCloudResolveService resolver;
+    private final CurrentActor currentActor;
+    private final HallPlaylistService hallPlaylistService;
+    private final SoundCloudResolveService soundCloudResolveService;
 
     @Override
     public SoundCloudResolveResponse resolveHallSoundCloud(String input) {
-        return SoundCloudResolveResponse.of(resolver.resolve(actor.get(), ChannelId.HALL, input));
+        return SoundCloudResolveResponse.of(
+                soundCloudResolveService.resolve(currentActor.get(), ChannelId.HALL, input));
     }
 
     @Override
     public PlaybackResponse getHallPlaylist() {
-        return PlaybackResponse.of(hall.state(actor.get()));
+        return PlaybackResponse.of(hallPlaylistService.state(currentActor.get()));
     }
 
     @Override
     public ResponseEntity<PlaybackItemResponse> addToHallPlaylist(HallAddRequest request) {
         ItemSource source = request.source() == null ? ItemSource.UPLOAD : request.source();
-        var admin = actor.get();
+        var admin = currentActor.get();
         var item = source == ItemSource.SOUNDCLOUD
-                ? hall.addSoundCloud(admin, required(request.url()), request.durationMs())
-                : hall.add(admin, PlaybackIds.upload(required(request.uploadId())));
+                ? hallPlaylistService.addSoundCloud(admin, required(request.url()), request.durationMs())
+                : hallPlaylistService.add(admin, PlaybackIds.upload(required(request.uploadId())));
         return ResponseEntity.status(HttpStatus.CREATED).body(PlaybackItemResponse.of(item));
     }
 
     @Override
     public ResponseEntity<Void> removeFromHallPlaylist(String itemId) {
-        hall.remove(actor.get(), PlaybackIds.item(itemId));
+        hallPlaylistService.remove(currentActor.get(), PlaybackIds.item(itemId));
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<Void> moveInHallPlaylist(String itemId, PositionRequest request) {
-        hall.move(actor.get(), PlaybackIds.item(itemId), Objects.requireNonNull(request.index()));
+        hallPlaylistService.move(currentActor.get(), PlaybackIds.item(itemId), Objects.requireNonNull(request.index()));
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<Void> setHallDelay(DelayRequest request) {
-        hall.setDelay(actor.get(), Objects.requireNonNull(request.delayMs()));
+        hallPlaylistService.setDelay(currentActor.get(), Objects.requireNonNull(request.delayMs()));
         return ResponseEntity.noContent().build();
     }
 

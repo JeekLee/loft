@@ -25,9 +25,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AvatarService {
 
-    private final UserRepository users;
-    private final AvatarCatalog catalog;
-    private final ApplicationEventPublisher events;
+    private final UserRepository userRepository;
+    private final AvatarCatalog avatarCatalog;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     /**
      * Validates every id against the manifest and saves the look. When it differs from the stored one, publishes
@@ -38,23 +38,25 @@ public class AvatarService {
      */
     public User set(UserId userId, AvatarAppearance appearance) {
         for (AvatarAxis axis : AvatarAxis.values()) {
-            if (!catalog.hasOption(axis, appearance.option(axis))) {
+            if (!avatarCatalog.hasOption(axis, appearance.option(axis))) {
                 throw ExceptionCreator.create(IdentityErrorCode.UNKNOWN_AVATAR_OPTION);
             }
         }
-        User user = users.findById(userId).orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
+        User user = userRepository
+                .findById(userId)
+                .orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
         if (user.avatarIfSet().equals(Optional.of(appearance))) {
             return user;
         }
-        User saved = users.save(user.changeAvatar(appearance));
+        User saved = userRepository.save(user.changeAvatar(appearance));
         // The save above committed its own transaction (no surrounding one), so this is after commit.
-        events.publishEvent(new AvatarChangedEvent(userId, appearance));
+        applicationEventPublisher.publishEvent(new AvatarChangedEvent(userId, appearance));
         return saved;
     }
 
     /** The manifest's default look (every id valid). */
     public AvatarAppearance defaultAppearance() {
-        return catalog.defaultAppearance();
+        return avatarCatalog.defaultAppearance();
     }
 
     /**
@@ -62,10 +64,10 @@ public class AvatarService {
      * the manifest default's id on that axis (RF5, ruling R11). Never fails on stale data.
      */
     public AvatarAppearance resolve(AvatarAppearance stored) {
-        AvatarAppearance defaults = catalog.defaultAppearance();
+        AvatarAppearance defaults = avatarCatalog.defaultAppearance();
         AvatarAppearance resolved = stored;
         for (AvatarAxis axis : AvatarAxis.values()) {
-            if (!catalog.hasOption(axis, stored.option(axis))) {
+            if (!avatarCatalog.hasOption(axis, stored.option(axis))) {
                 resolved = resolved.withOption(axis, defaults.option(axis));
             }
         }
@@ -78,7 +80,9 @@ public class AvatarService {
      * @throws com.jeeklee.loft.shared.exception.NotFoundException {@code IDN-005} for an unknown user
      */
     public Optional<AvatarAppearance> appearanceOf(UserId userId) {
-        User user = users.findById(userId).orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
+        User user = userRepository
+                .findById(userId)
+                .orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
         return user.avatarIfSet().map(this::resolve);
     }
 }

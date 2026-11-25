@@ -18,14 +18,14 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @RequiredArgsConstructor
 public class StudioMemberCleanup {
-    private final StudioRegularsService regulars;
-    private final StudioBanService bans;
+    private final StudioRegularsService studioRegularsService;
+    private final StudioBanService studioBanService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void deleted(UserDeletedEvent event) {
         var member = new MemberId(event.userId().value());
-        regulars.deleteMember(member);
-        bans.deleteMember(member);
+        studioRegularsService.deleteMember(member);
+        studioBanService.deleteMember(member);
     }
 }

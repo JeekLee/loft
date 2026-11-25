@@ -34,9 +34,9 @@ public class ReportAdminService {
     public static final int DEFAULT_LIMIT = 20;
     public static final int MAX_LIMIT = 100;
 
-    private final ReportDao reports;
+    private final ReportDao reportDao;
     private final Members members;
-    private final ReportableDoorPhotos photos;
+    private final ReportableDoorPhotos reportableDoorPhotos;
 
     /**
      * A page of reports for an admin.
@@ -59,7 +59,7 @@ public class ReportAdminService {
         }
         ReportCursor after = cursor == null || cursor.isEmpty() ? null : ReportCursor.decode(cursor);
         // One extra row tells whether another page follows.
-        List<Report> rows = reports.newestFirst(after, size + 1);
+        List<Report> rows = reportDao.newestFirst(after, size + 1);
         boolean more = rows.size() > size;
         List<Report> pageRows = more ? rows.subList(0, size) : rows;
 
@@ -91,7 +91,9 @@ public class ReportAdminService {
     private ReportSubjectView subjectOf(Report report) {
         var subject = report.subject();
         String studioId = subject.studioId() == null ? null : subject.studioId().value();
-        var current = studioId == null ? null : photos.describe(studioId).orElse(null);
+        var current = studioId == null
+                ? null
+                : reportableDoorPhotos.describe(studioId).orElse(null);
         return new ReportSubjectView(
                 subject.kind(),
                 studioId,

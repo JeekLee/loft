@@ -18,26 +18,27 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @RequiredArgsConstructor
 public class WorldAnnouncementPusher {
-    private final WorldRuntime world;
+    private final WorldRuntime worldRuntime;
     private final Clock clock;
-    private final Set<String> dirty = new LinkedHashSet<>();
+    private final Set<String> strings = new LinkedHashSet<>();
     private Instant last = Instant.MIN;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public synchronized void changed(StudioAnnouncementsChanged event) {
-        dirty.add(event.studioId().value());
+        strings.add(event.studioId().value());
     }
 
     @Scheduled(fixedDelay = 1000)
     public synchronized void flush() {
-        if (dirty.isEmpty()) return;
+        if (strings.isEmpty()) return;
         var now = clock.instant();
         if (now.isBefore(last.plus(Duration.ofSeconds(1)))) return;
-        var ids = List.copyOf(dirty);
+        var ids = List.copyOf(strings);
         // Reserve the window and clear only this batch before delivery: a reentrant change survives.
-        dirty.clear();
+        strings.clear();
         last = now;
-        world.outbound()
+        worldRuntime
+                .outbound()
                 .toAll(ServerMessage.newBuilder()
                         .setStudioAnnouncementsChanged(
                                 com.jeeklee.loft.protocol.v1.StudioAnnouncementsChanged.newBuilder()
