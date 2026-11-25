@@ -218,3 +218,7 @@ BC API handlers use `@CurrentUserId String callerId` from `shared.support.securi
 `:shared:support:security` may depend only on kernel/setting, and BC API modules plus runnable may consume it. Other technical shared-module restrictions remain unchanged. Generic security handlers and CSRF configuration live in support/security; identity retains OIDC/session/onboarding composition. See [ADR-0047](../../../docs/adr/0047-support-security-caller-and-authority-annotations.md).
 
 ADR-0049 rollout: `identity`, `studio`, `social`, `notification`, `moderation`, `bulletin`, `playback`, `track`, `voice`, `world` app modules use `implementation` for their own domain. Their production APIs may depend only on app DTOs/primitives; the Gradle/ArchUnit `API_DOMAIN_FREE_CONTEXTS` lists define the current enforced scope. The runnable realtime adapter declares its domain dependencies explicitly.
+
+## Null-marked packages (ADR-0050)
+
+Every production package under `com.jeeklee.loft` needs its own `package-info.java` with `@NullMarked` and an `org.jspecify.annotations.NullMarked` import; parent defaults do not cover subpackages. `PACKAGES_ARE_NULL_MARKED` enforces this for contexts, shared and runnable modules. Generated protocol code is excluded; keep generated QueryDSL sources under build output.

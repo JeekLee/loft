@@ -133,6 +133,42 @@ public final class ArchitectureRules {
     public static final ArchRule BEANS_USE_LOMBOK_CONSTRUCTORS = beansUseLombokConstructors(ROOT_PACKAGE);
     public static final ArchRule INJECTED_FIELDS_NAME_THEIR_TYPES = injectedFieldsNameTheirTypes(ROOT_PACKAGE);
 
+    public static final ArchRule PACKAGES_ARE_NULL_MARKED = packagesAreNullMarked(ROOT_PACKAGE);
+
+    static ArchRule packagesAreNullMarked(String root) {
+        return classes()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .resideOutsideOfPackage(root + ".protocol..")
+                .should(new ArchCondition<JavaClass>("have a package-info annotated @NullMarked (ADR-0050)") {
+                    private final Set<String> marked = new java.util.HashSet<>();
+                    private final Set<String> checked = new java.util.HashSet<>();
+
+                    @Override
+                    public void init(Collection<JavaClass> all) {
+                        marked.clear();
+                        checked.clear();
+                        all.stream()
+                                .filter(c -> c.getSimpleName().equals("package-info"))
+                                .filter(c -> c.isAnnotatedWith("org.jspecify.annotations.NullMarked"))
+                                .map(JavaClass::getPackageName)
+                                .forEach(marked::add);
+                    }
+
+                    @Override
+                    public void check(JavaClass type, ConditionEvents events) {
+                        String pkg = type.getPackageName();
+                        if (!checked.add(pkg)) return;
+                        events.add(new SimpleConditionEvent(
+                                type,
+                                marked.contains(pkg),
+                                pkg + " must declare @NullMarked in its own package-info.java"));
+                    }
+                })
+                .allowEmptyShould(true);
+    }
+
     static ArchRule injectedFieldsNameTheirTypes(String root) {
         return classes()
                 .that()

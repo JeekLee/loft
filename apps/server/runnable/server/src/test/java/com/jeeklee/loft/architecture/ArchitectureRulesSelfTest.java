@@ -60,6 +60,22 @@ import org.junit.jupiter.api.Test;
  * fixtures under {@code com.jeeklee.loft.archfixture} as a stand-in package root.
  */
 class ArchitectureRulesSelfTest {
+    @Test
+    void nullMarkedPackagesRequireTheirOwnAnnotatedPackageInfo() {
+        var fixtures = new ClassFileImporter().importPackages("com.jeeklee.archfixture.nullmarked");
+        var result = ArchitectureRules.packagesAreNullMarked("com.jeeklee.archfixture.nullmarked")
+                .evaluate(fixtures);
+        assertThat(fixtures.contain("com.jeeklee.archfixture.nullmarked.good.package-info"))
+                .isTrue();
+        assertThat(result.getFailureReport().getDetails()).hasSize(3);
+        assertThat(result.getFailureReport().toString())
+                .contains(
+                        "nullmarked.missing must declare",
+                        "nullmarked.good.child must declare",
+                        "nullmarked.unmarked must declare")
+                .doesNotContain("nullmarked.good must declare", "nullmarked.protocol must declare");
+    }
+
     @org.junit.jupiter.api.Test
     void apiDomainBanRejectsDomainImport() {
         var rule = ArchitectureRules.apiDoesNotDependOnDomain("com.jeeklee.archfixture.apidomain");
