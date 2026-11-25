@@ -4,10 +4,11 @@
 //
 //   <bc>-domain -> shared:kernel
 //   <bc>-app    -> shared:kernel, own domain
-//   <bc>-infra  -> shared:kernel, own app/domain, shared:setting:*, shared:storage, and allowed BC apps
+//   <bc>-infra  -> shared:kernel, own app/domain, shared:setting:*, shared:support:*, and allowed BC apps
 //   <bc>-api    -> shared:kernel, own app/domain; own infra only as runtimeOnly/testRuntimeOnly
 //   runnable:*  -> shared:kernel, shared:protocol, every <bc>-api, <bc>-app (the realtime adapter)
-//   shared:storage -> shared:kernel, shared:setting:database (only BC infra and runnable:server may use storage)
+//   shared:setting:* -> shared:kernel, shared:setting:*
+//   shared:support:* -> shared:kernel, shared:setting:* (only BC infra and runnable:server may use these)
 //   other shared:* -> nothing
 //
 // studio-infra -> social-app (event friends and invitation delivery/redaction); social-infra -> studio-app.
@@ -62,7 +63,7 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
             "domain" -> false
             "app" -> sameBc && otherLayer == "domain"
             "infra" -> (sameBc && otherLayer in setOf("app", "domain")) ||
-                target.startsWith(":shared:setting:") || target == ":shared:storage" ||
+                target.startsWith(":shared:setting:") || target.startsWith(":shared:support:") ||
                 (other != null && !sameBc && otherLayer == "app" &&
                     (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty()))
             // Controllers must not compile against JPA adapters: infra reaches an api module only at runtime.
@@ -73,11 +74,12 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
     }
     if (self.startsWith(":runnable:")) {
         return target == ":shared:kernel" || target == ":shared:protocol" ||
-            (self == ":runnable:server" && target == ":shared:storage") ||
+            (self == ":runnable:server" &&
+                (target.startsWith(":shared:setting:") || target.startsWith(":shared:support:"))) ||
             (other != null && other.groupValues[2] in setOf("api", "app"))
     }
-    if (self == ":shared:storage") return target in setOf(":shared:kernel", ":shared:setting:database")
-    if (self == ":shared:setting:database") return target == ":shared:kernel"
+    if (self.startsWith(":shared:setting:") || self.startsWith(":shared:support:"))
+        return target == ":shared:kernel" || target.startsWith(":shared:setting:")
     // shared:* (kernel also guarded by loft.shared-kernel): no loft module dependencies.
     return false
 }

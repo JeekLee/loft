@@ -4,9 +4,6 @@ plugins { id("loft.setting") }
 // version order across BCs).
 dependencies {
     api(project(":shared:kernel"))
-    implementation(libs.spring.boot.starter.aop)
-    testImplementation(libs.spring.boot.starter.test)
-    testImplementation(libs.testcontainers.postgresql)
     api(libs.spring.boot.starter.data.jpa)
     api(libs.flyway.core)
     runtimeOnly(libs.flyway.database.postgresql)

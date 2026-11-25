@@ -1,6 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    implementation(project(":shared:support:concurrency"))
     implementation(project(":shared:kernel"))
     implementation(project(":studio:studio-app"))
     implementation(project(":studio:studio-domain"))
@@ -9,7 +10,7 @@ dependencies {
     implementation(libs.spring.security.crypto)
     // StudioMembers reads names and tags through identity's application layer (CONTEXT_MAP: studio -> identity).
     implementation(project(":identity:identity-app"))
-    implementation(project(":shared:storage"))
+    implementation(project(":shared:setting:storage"))
     implementation(project(":social:social-app"))
     implementation(libs.jackson.databind)
 }

@@ -3,7 +3,7 @@ package com.jeeklee.loft.studio.api;
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.shared.storage.ImageObjects;
+import com.jeeklee.loft.shared.setting.storage.ImageObjects;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
 import com.jeeklee.loft.studio.application.service.*;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
@@ -146,7 +146,7 @@ class DoorPhotoReliabilityIT {
                 .isZero();
         uploads.removeQueuedObjects();
         assertThatThrownBy(() -> images.read(key))
-                .isInstanceOf(com.jeeklee.loft.shared.storage.ObjectStoreException.class);
+                .isInstanceOf(com.jeeklee.loft.shared.setting.storage.ObjectStoreException.class);
     }
 
     @Test

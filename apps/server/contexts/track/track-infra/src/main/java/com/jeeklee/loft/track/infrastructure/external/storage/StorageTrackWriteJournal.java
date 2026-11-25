@@ -1,6 +1,6 @@
 package com.jeeklee.loft.track.infrastructure.external.storage;
 
-import com.jeeklee.loft.shared.storage.ObjectWriteJournal;
+import com.jeeklee.loft.shared.setting.storage.ObjectWriteJournal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;

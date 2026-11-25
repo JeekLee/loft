@@ -115,7 +115,7 @@ class AdvisoryLockArchitectureTest {
                 .should(new ArchCondition<JavaClass>("keep advisory SQL in PgAdvisoryLocks") {
                     @Override
                     public void check(JavaClass type, ConditionEvents events) {
-                        if (type.getName().equals("com.jeeklee.loft.shared.setting.database.lock.PgAdvisoryLocks"))
+                        if (type.getName().equals("com.jeeklee.loft.shared.support.concurrency.PgAdvisoryLocks"))
                             return;
                         try (var in =
                                 type.getSource().orElseThrow().getUri().toURL().openStream()) {

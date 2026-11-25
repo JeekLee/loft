@@ -68,13 +68,13 @@
 
 **백엔드**
 - Java 패키지 루트 `com.jeeklee.loft`, Gradle group `com.jeeklee.loft`.
-- 모듈(ADR-0011): BC 마다 `:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`. 그 밖에 `:shared:kernel`, `:shared:setting:database`(JPA·Flyway·마이그레이션), `:shared:protocol`(생성 코드), `:shared:storage`(객체 저장소 인프라, jar `loft-storage`), `:runnable:server`(Boot 앱). 폴더는 `contexts/<bc>/`, `shared/`, `runnable/`. jar 이름은 `loft-<모듈 이름>`(예: `loft-identity-app`, `loft-kernel`, `loft-server`).
+- 모듈(ADR-0011): BC 마다 `:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`. 그 밖에 `:shared:kernel`, `:shared:setting:database`(JPA·Flyway·마이그레이션), `:shared:protocol`(생성 코드), `:shared:setting:storage`(객체 저장소 인프라, jar `loft-storage`), `:runnable:server`(Boot 앱). 폴더는 `contexts/<bc>/`, `shared/`, `runnable/`. jar 이름은 `loft-<모듈 이름>`(예: `loft-identity-app`, `loft-kernel`, `loft-server`).
 - 도메인 모델 패키지: `<bc>.domain.model.<aggregate>`(애그리거트 루트, 자기 id, 그 애그리거트만 쓰는 값·enum), `<bc>.domain.model.common`(다른 BC 를 가리키는 id, 같은 BC 의 애그리거트 둘 이상이 쓰는 값), `<bc>.domain.support`(도메인 개념이 아닌 도우미). 애그리거트끼리는 id 로만 가리키고, 애그리거트가 하나뿐인 BC 도 같은 모양을 쓴다. UUID id 의 정식 표기 검사는 `com.jeeklee.loft.shared.id.Uuids`.
 - 앱 포트 패키지: `<bc>.application.repository`(애그리거트 영속, 애그리거트당 하나), `<bc>.application.dao`(읽기 전용 조회, `application.dto`의 앱 DTO 반환), `<bc>.application.port`(외부 호출).
 - Infra 패키지(ADR-0037): `config`, `entity`, `mapper`, `repository`, `repository.jpa`(custom fragment는 `.custom`/`.custom.impl`), `dao`, `external.<target>`, `listener`, `scheduler`, `exception`. Spring 설정·properties는 `config`, 엔티티·키는 `entity`, 매퍼는 `mapper`, Spring Data는 `repository.jpa`, 포트 구현은 `repository`/`dao`에 둔다. 다른 BC와 외부 시스템 어댑터는 모두 `external.<target>`(예: `external.identity`, `external.storage`). Spring 이벤트 소비자는 기존 이름 그대로 `listener`, 주기 작업·스위퍼·스케줄링 어댑터는 `scheduler`다. `config.<Bc>JpaConfig`는 자기 `entity`와 `repository.jpa`만 각각 스캔한다. ArchUnit `INFRASTRUCTURE_LAYOUT`와 `JPA_CONFIG_PER_BC`가 강제한다.
 - 클래스 이름: Spring Data `JpaXxxRepository`, 포트 구현 `XxxRepositoryImpl`·`XxxDaoImpl`, 매퍼 `XxxEntityMapper`, JPA 엔티티 `XxxJpaEntity`, BC 의 JPA 설정 `XxxJpaConfig`(예: `IdentityJpaConfig`), Swagger 인터페이스 `XxxApi` ← `XxxController`(예: `MeApi` ← `MeController`), BC 의 OpenAPI 설정 `XxxApiGroupConfig`.
 - 도메인 모델은 불변 record. 상태 변경 메서드는 동사 이름에 새 인스턴스를 돌려준다(`User.recordLogin`, `promoteToAdmin`, `changeNickname`). `set*` 이름은 쓰지 않는다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`).
-- BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md`의 11개 모듈 BC와 `admin`만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared:kernel`; `com.jeeklee.loft.shared.storage..`는 `shared:storage`에만 두고 `<bc>-infra`와 `runnable:server`만 참조). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
+- BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md`의 11개 모듈 BC와 `admin`만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared:kernel`; `com.jeeklee.loft.shared.setting.storage..`는 `shared:setting:storage`에만 두고 `<bc>-infra`와 `runnable:server`만 참조). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
 - ID 값 객체: `<애그리거트>Id`(`StudioId`, `UserId` …). JSON 에서는 문자열.
 - 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC를 알 수 있어야 한다. **고정 wire 코드 예외(ADR-0033): social은 기존 MSG- 전체와 MOD-001–003을 소유한다. 웹이 코드 리터럴로 분기하므로 값·HTTP 상태·메시지를 바꾸지 않는다.** `SocialErrorCode`(SOC-), `MessageErrorCode`(MSG-), `BlockErrorCode`(MOD-001/002/003)를 합치지 않는다. MOD-002는 신고용 `ModerationErrorCode`에도 같은 값으로 남으며 MOD-001/003 번호는 그 enum에서 재사용하지 않는다. BC 접두어(`STU`·`COM`·`IDN`·`WLD`·`MOD`·`VOC`·`PLY`·`BLT`·`LIB`·`SOC`·`MSG`·`GTH` 외에는 초안. `VOC` 는 M3 가 확정했지만 아직 쓰는 코드가 없다 — 음성 토큰의 실패는 공통 코드 `COM-401`/`403`/`404`/`429` 로 충분했다):
 
@@ -399,7 +399,7 @@ See [ADR-0039](adr/0039-track-bounded-context.md).
 
 ## PostgreSQL advisory locks (ADR-0038)
 
-`shared.lock.AdvisoryLock` + `LockNamespace`는 JDK-only `shared:kernel`의 선언이다. `shared:setting:database` → `shared:kernel` 의존만 허용하며 `shared.setting.database.lock`의 `AdvisoryLockAspect`·`PgAdvisoryLocks`·설정은 기술 인프라다(`shared.storage`처럼 infra/조립 루트만 참조). 커널 패키지/클래스패스 검사에서 이 인프라 패키지는 제외한다. Spring/SpEL은 database 모듈에만 둔다.
+`shared.lock.AdvisoryLock` + `LockNamespace`는 JDK-only `shared:kernel`의 선언이다. `shared:support:concurrency` → `shared:setting:database`·`shared:kernel` 의존을 허용하며 `shared.support.concurrency`의 `AdvisoryLockAspect`·`PgAdvisoryLocks`·설정은 기술 인프라다(`shared.setting.storage`처럼 infra/조립 루트만 참조). 커널 패키지/클래스패스 검사에서 이 인프라 패키지는 제외한다. Spring/SpEL은 concurrency 모듈에만 둔다.
 
 기존 트랜잭션 안에서 public bean 메서드에 `@AdvisoryLock(namespace = ..., key = "#owner.value()")`를 쓴다. 트랜잭션 advice → lock advice 순서를 명시하고 활성 트랜잭션이 없으면 즉시 실패한다. 키는 PostgreSQL `hashtextextended(namespace + ':' + key, 0)` bigint 하나이며 namespace는 `upload-owner`·`social`·`block`·`message-user`·`studio-event`다. 여러 쪽지 사용자는 계산된 bigint 오름차순(ADR-0030), 이벤트는 client → owner(조건부) → venue 순서다. SQL은 `PgAdvisoryLocks`에만 두고 앱은 annotation 또는 기존 포트를 쓴다. 업로드는 `UploadTrackTransactions`의 owner 쓰기 단계에 annotation을 쓴다.
 
@@ -432,3 +432,6 @@ See [ADR-0039](adr/0039-track-bounded-context.md).
 ## Bean style (ADR-0041)
 
 Application service beans use `@Service`; constructor dependencies are `private final` fields with `@RequiredArgsConstructor`. Main code must not use `@Autowired`, setter/field injection or test-seam constructors. Factories supply derived dependencies; lifecycle hooks register callbacks after injection. `Qualifier` and `Value` are copied to Lombok constructor parameters. Keep profile restrictions and proxy boundaries. Named exceptions and rule boundaries are maintained in the [architecture exceptions register](ARCHITECTURE_EXCEPTIONS.md).
+
+
+공유 기술 모듈 배치는 [ADR-0043](adr/0043-shared-layout-setting-vs-support.md)를 따른다: `shared/setting/storage`는 저장소 설정·수명주기, `shared/support/concurrency`는 advisory-lock 구현이다. `setting:*`는 kernel·다른 setting에, `support:*`는 kernel·setting에만 의존한다. BC infra와 조립 루트만 이 기술 모듈을 사용한다.

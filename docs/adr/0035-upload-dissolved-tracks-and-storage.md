@@ -17,7 +17,7 @@ Library owns `domain.model.track.Track`, `TrackId`, `TrackTitle`, `Cover`, `Cove
 `StorageQuota` and `TrackLimits`. `TrackService` and `TrackQueries` retain the former upload use cases;
 the mp3 probe, persistence and account-deletion cleanup move with them. `TrackErrorCode` retains UPL wire codes.
 
-Object storage is shared infrastructure, extracted in PR A as `:shared:storage`: local/OCI objects, signed
+Object storage is shared infrastructure, extracted in PR A as `:shared:setting:storage`: local/OCI objects, signed
 reads, small images, write journal, removal queue and sweeper. Only BC infra and the runnable composition root
 may depend on it. Library-app defines `TrackFiles`, `TrackFileException`, `TrackReadUrl`, `TrackWriteJournal`
 and `TrackObjectRemovals`; library-infra's `StorageTrack*` adapters translate to the shared implementations.
@@ -60,3 +60,9 @@ The music model and bag live in one BC. Shared storage has no music dependency; 
 deletion policy with library. Two-way BC partnerships require keeping calls at infra → app boundaries and
 checking Spring startup through integration tests. Deploy the stacked storage and Track changes together;
 no production migration or deployment is part of these refactoring PRs.
+
+
+## Shared layout update (2026-11-25)
+
+[ADR-0043](0043-shared-layout-setting-vs-support.md) places storage in `:shared:setting:storage`
+and advisory-lock implementation in `:shared:support:concurrency`. Kernel declarations and all behavior stay unchanged.

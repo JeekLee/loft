@@ -1,6 +1,6 @@
 package com.jeeklee.loft.track.infrastructure.external.storage;
 
-import com.jeeklee.loft.shared.storage.ObjectStore;
+import com.jeeklee.loft.shared.setting.storage.ObjectStore;
 import com.jeeklee.loft.track.application.dto.TrackReadUrl;
 import com.jeeklee.loft.track.application.exception.TrackFileException;
 import java.nio.file.Path;
@@ -17,7 +17,7 @@ class StorageTrackFiles implements com.jeeklee.loft.track.application.port.Track
     public void put(String key, Path file, String contentType) {
         try {
             objects.put(key, file, contentType);
-        } catch (com.jeeklee.loft.shared.storage.ObjectStoreException e) {
+        } catch (com.jeeklee.loft.shared.setting.storage.ObjectStoreException e) {
             throw new TrackFileException("Object storage unavailable", e);
         }
     }
@@ -26,7 +26,7 @@ class StorageTrackFiles implements com.jeeklee.loft.track.application.port.Track
     public byte[] read(String key) {
         try {
             return objects.read(key);
-        } catch (com.jeeklee.loft.shared.storage.ObjectStoreException e) {
+        } catch (com.jeeklee.loft.shared.setting.storage.ObjectStoreException e) {
             throw new TrackFileException("Object storage unavailable", e);
         }
     }
@@ -35,7 +35,7 @@ class StorageTrackFiles implements com.jeeklee.loft.track.application.port.Track
     public void delete(String key) {
         try {
             objects.delete(key);
-        } catch (com.jeeklee.loft.shared.storage.ObjectStoreException e) {
+        } catch (com.jeeklee.loft.shared.setting.storage.ObjectStoreException e) {
             throw new TrackFileException("Object storage unavailable", e);
         }
     }
@@ -45,7 +45,7 @@ class StorageTrackFiles implements com.jeeklee.loft.track.application.port.Track
         try {
             var url = objects.readUrl(key, ttl);
             return new TrackReadUrl(url.uri(), url.expiresAt());
-        } catch (com.jeeklee.loft.shared.storage.ObjectStoreException e) {
+        } catch (com.jeeklee.loft.shared.setting.storage.ObjectStoreException e) {
             throw new TrackFileException("Object storage unavailable", e);
         }
     }

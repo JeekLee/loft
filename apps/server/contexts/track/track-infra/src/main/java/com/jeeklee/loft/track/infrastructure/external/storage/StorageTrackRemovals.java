@@ -1,6 +1,6 @@
 package com.jeeklee.loft.track.infrastructure.external.storage;
 
-import com.jeeklee.loft.shared.storage.ObjectRemovals;
+import com.jeeklee.loft.shared.setting.storage.ObjectRemovals;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

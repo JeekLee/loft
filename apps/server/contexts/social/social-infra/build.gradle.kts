@@ -1,6 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    implementation(project(":shared:support:concurrency"))
     implementation(project(":shared:kernel"))
     implementation(project(":social:social-app"))
     implementation(project(":social:social-domain"))

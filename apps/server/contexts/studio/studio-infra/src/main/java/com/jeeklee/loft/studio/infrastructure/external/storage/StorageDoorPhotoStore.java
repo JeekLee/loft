@@ -1,6 +1,6 @@
 package com.jeeklee.loft.studio.infrastructure.external.storage;
 
-import com.jeeklee.loft.shared.storage.ImageObjects;
+import com.jeeklee.loft.shared.setting.storage.ImageObjects;
 import com.jeeklee.loft.studio.application.port.DoorPhotoStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

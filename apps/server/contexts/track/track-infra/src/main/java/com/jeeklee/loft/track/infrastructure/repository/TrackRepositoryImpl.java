@@ -1,6 +1,6 @@
 package com.jeeklee.loft.track.infrastructure.repository;
 
-import com.jeeklee.loft.shared.storage.ObjectRemovalQueue;
+import com.jeeklee.loft.shared.setting.storage.ObjectRemovalQueue;
 import com.jeeklee.loft.track.application.port.TrackAccounts;
 import com.jeeklee.loft.track.application.repository.TrackRepository;
 import com.jeeklee.loft.track.domain.model.common.MemberId;

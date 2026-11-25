@@ -12,7 +12,7 @@
 apps/web           React + Vite + Phaser 3 SPA (@loft/web)
 apps/server        Java 21 + Spring Boot 3, Gradle 멀티모듈, BC 별 모듈 (ADR-0011):
                    contexts/<bc>/<bc>-{domain,app,api,infra} (BC 10개 + 비모듈 admin 패키지), shared/kernel, shared/setting/database (JPA·Flyway·마이그레이션),
-                   shared/storage (객체 저장소·복구 저널·삭제 대기열), shared/protocol (생성 코드), runnable/server (Boot 앱, 실시간 어댑터, IT·ArchUnit).
+                   shared/setting/storage (객체 저장소·복구 저널·삭제 대기열), shared/support/concurrency (advisory lock 구현), shared/protocol (생성 코드), runnable/server (Boot 앱, 실시간 어댑터, IT·ArchUnit).
                    Gradle 경로: BC 는 :studio:studio-app 처럼 contexts/ 를 빼고 짧게(settings.gradle.kts 가 매핑), 공용은 :shared:kernel 처럼 폴더 그대로
 packages/protocol  WebSocket 메시지 Protobuf → Java, TS 코드 생성 (@loft/protocol)
 packages/art       픽셀아트 생성 스크립트 → 스프라이트 시트, 타일셋 (M2 에서 생김)
@@ -23,7 +23,7 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 
 ## 명령
 
-업로드 곡은 track의 `UploadTrack` 애그리거트가 소유한다(ADR-0035·0036·0039). `Track`은 `UploadTrack`·`SoundCloudTrack`의 sealed 인터페이스이며 `LibraryTrack`은 곡 id와 폴더 소속을 담는다. 객체 저장소는 `shared:storage` 인프라다. 별도 upload BC/모듈은 없으며 기존 `/api/uploads`·UPL 오류 계약은 유지한다.
+업로드 곡은 track의 `UploadTrack` 애그리거트가 소유한다(ADR-0035·0036·0039). `Track`은 `UploadTrack`·`SoundCloudTrack`의 sealed 인터페이스이며 `LibraryTrack`은 곡 id와 폴더 소속을 담는다. 객체 저장소는 `shared:setting:storage` 인프라다. 별도 upload BC/모듈은 없으며 기존 `/api/uploads`·UPL 오류 계약은 유지한다.
 
 - pnpm 10 은 `corepack pnpm` 으로 쓴다(`packageManager` 고정).
 - 루트: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` (`pnpm -r` 로 각 패키지 실행)
@@ -59,3 +59,6 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 ## Bean style (ADR-0041)
 
 Application service beans use `@Service`; constructor dependencies are `private final` fields with `@RequiredArgsConstructor`. Main code must not use `@Autowired`, setter/field injection or test-seam constructors. Factories supply derived dependencies; lifecycle hooks register callbacks after injection. `Qualifier` and `Value` are copied to Lombok constructor parameters. Keep profile restrictions and proxy boundaries. Named exceptions and rule boundaries are maintained in the [architecture exceptions register](docs/ARCHITECTURE_EXCEPTIONS.md).
+
+
+공유 기술 모듈 배치는 [ADR-0043](docs/adr/0043-shared-layout-setting-vs-support.md)를 따른다: `shared/setting/storage`는 저장소 설정·수명주기, `shared/support/concurrency`는 advisory-lock 구현이다. `setting:*`는 kernel·다른 setting에, `support:*`는 kernel·setting에만 의존한다. BC infra와 조립 루트만 이 기술 모듈을 사용한다.

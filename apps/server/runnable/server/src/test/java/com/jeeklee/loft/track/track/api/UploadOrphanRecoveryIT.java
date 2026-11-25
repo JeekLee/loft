@@ -3,7 +3,7 @@ package com.jeeklee.loft.track.track.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jeeklee.loft.shared.storage.ImageObjects;
+import com.jeeklee.loft.shared.setting.storage.ImageObjects;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.track.application.port.TrackFiles;

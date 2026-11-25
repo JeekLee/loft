@@ -1,7 +1,7 @@
 package com.jeeklee.loft.social.infrastructure.repository;
 
 import com.jeeklee.loft.shared.lock.LockNamespace;
-import com.jeeklee.loft.shared.setting.database.lock.PgAdvisoryLocks;
+import com.jeeklee.loft.shared.support.concurrency.PgAdvisoryLocks;
 import com.jeeklee.loft.social.application.repository.ConversationRepository;
 import com.jeeklee.loft.social.application.repository.MessageSettingRepository;
 import com.jeeklee.loft.social.domain.model.common.UserId;

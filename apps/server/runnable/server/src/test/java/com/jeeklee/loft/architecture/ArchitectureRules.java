@@ -467,19 +467,25 @@ public final class ArchitectureRules {
     }
 
     private static ArchRule storageIsInfrastructure(String root) {
-        String storage = root + ".shared.storage..";
+        String storage = root + ".shared.setting.storage..";
         ArchRule callers = noClasses()
                 .that()
                 .resideInAPackage(root + "..")
                 .and()
                 .resideOutsideOfPackages(
-                        root + ".*.infrastructure..", root + ".api..", storage, root + ".shared.setting.database..")
+                        root + ".*.infrastructure..",
+                        root + ".api..",
+                        storage,
+                        root + ".shared.setting.database..",
+                        root + ".shared.support.concurrency..")
                 .should()
                 .dependOnClassesThat()
-                .resideInAnyPackage(storage, root + ".shared.setting.database..");
+                .resideInAnyPackage(
+                        storage, root + ".shared.setting.database..", root + ".shared.support.concurrency..");
         ArchRule independent = noClasses()
                 .that()
-                .resideInAPackage(storage)
+                .resideInAnyPackage(
+                        storage, root + ".shared.setting.database..", root + ".shared.support.concurrency..")
                 .should()
                 .dependOnClassesThat(resideInAPackage(root + "..").and(not(resideInAPackage(root + ".shared.."))));
         return CompositeArchRule.of(callers)
@@ -491,13 +497,17 @@ public final class ArchitectureRules {
     private static ArchRule sharedKernelIsIndependent(String root) {
         String shared = root + "." + SHARED + "..";
         var kernel = resideInAPackage(shared)
-                .and(not(resideInAPackage(root + ".shared.storage..")))
-                .and(not(resideInAPackage(root + ".shared.setting.database..")));
+                .and(not(resideInAPackage(root + ".shared.setting.storage..")))
+                .and(not(resideInAPackage(root + ".shared.setting.database..")))
+                .and(not(resideInAPackage(root + ".shared.support.concurrency..")));
         ArchRule noLoftOutsideShared = noClasses()
                 .that()
                 .resideInAPackage(shared)
                 .and()
-                .resideOutsideOfPackages(root + ".shared.storage..", root + ".shared.setting.database..")
+                .resideOutsideOfPackages(
+                        root + ".shared.setting.storage..",
+                        root + ".shared.setting.database..",
+                        root + ".shared.support.concurrency..")
                 .should()
                 .dependOnClassesThat(resideInAPackage(root + "..").and(not(kernel)))
                 .as("shared kernel classes should not depend on any BC, api, protocol or other package under " + root);
@@ -505,7 +515,10 @@ public final class ArchitectureRules {
                 .that()
                 .resideInAPackage(shared)
                 .and()
-                .resideOutsideOfPackages(root + ".shared.storage..", root + ".shared.setting.database..")
+                .resideOutsideOfPackages(
+                        root + ".shared.setting.storage..",
+                        root + ".shared.setting.database..",
+                        root + ".shared.support.concurrency..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(SHARED_KERNEL_FORBIDDEN_FRAMEWORKS);
