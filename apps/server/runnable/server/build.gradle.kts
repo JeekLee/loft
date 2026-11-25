@@ -103,6 +103,11 @@ val openApiSpec = layout.projectDirectory.file("openapi/loft-api.json")
 // R45 rollback compatibility boots the pre-fix YAML with the retained compose probe environment.
 val prodCompose = rootProject.layout.projectDirectory.file("../../infra/compose.prod.yml")
 tasks.withType<Test>().configureEach {
+    // Include package-only descriptors even when javac emits no package-info.class (ADR-0050).
+    inputs.files(rootProject.fileTree(rootProject.projectDir.resolve("../..")) {
+        include("**/src/main/java/com/jeeklee/loft/**/*.java")
+        exclude("**/build/**", "**/node_modules/**", "**/.gradle/**", "**/com/jeeklee/loft/protocol/**")
+    }).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("productionJavaSources")
     inputs.file(contextMap).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("contextMap")
     systemProperty("loft.contextMap", contextMap.asFile.absolutePath)
     inputs.file(openApiSpec).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("openApiSpec")

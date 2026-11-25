@@ -24,6 +24,12 @@ tests and test fixtures. Self-tests cover missing defaults, a marked parent with
 unmarked child, a package-info carrying another annotation, a compliant package and the
 protocol exclusion. A real-file deletion also proves the production rule fails.
 
+`ArchitectureTest.productionSourcePackagesAreNullMarked` also walks production Java
+source directories, including package-info-only packages that javac would otherwise
+omit from bytecode when unannotated. It requires an actual `@NullMarked` annotation
+(outside comments) in each descriptor. Gradle declares these sources as test inputs,
+so changing an otherwise invisible descriptor reruns the check.
+
 Generated `com.jeeklee.loft.protocol..` is excluded: protobuf owns those sources.
 Generated QueryDSL sources remain build output in handwritten infrastructure packages;
 no generated sources are edited. Rule boundaries are recorded in
