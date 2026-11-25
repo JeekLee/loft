@@ -14,4 +14,12 @@ public record PerformStarted(
         @NonNull String studioId,
         @NonNull ItemId itemId,
         @NonNull MemberId performerId,
-        @NonNull Instant at) {}
+        @NonNull Instant at) {
+    public String itemIdValue() {
+        return itemId.value();
+    }
+
+    public String performerIdValue() {
+        return performerId.value();
+    }
+}

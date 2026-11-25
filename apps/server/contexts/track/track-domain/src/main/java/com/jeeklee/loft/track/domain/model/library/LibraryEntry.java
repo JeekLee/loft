@@ -19,7 +19,16 @@ public record LibraryEntry(
 
     public enum Source {
         UPLOAD,
-        SOUNDCLOUD
+        SOUNDCLOUD;
+
+        public static Source of(String value) {
+            try {
+                return valueOf(value);
+            } catch (IllegalArgumentException e) {
+                throw com.jeeklee.loft.shared.exception.ExceptionCreator.create(
+                        com.jeeklee.loft.shared.exception.CommonErrorCode.INVALID_REQUEST);
+            }
+        }
     }
 
     public UUID id() {

@@ -7,7 +7,6 @@ import com.jeeklee.loft.playback.application.port.StudioSignFeed;
 import com.jeeklee.loft.playback.application.service.StudioSignDebouncer;
 import com.jeeklee.loft.playback.infrastructure.config.StudioSignBeans;
 import com.jeeklee.loft.world.application.port.StudioSigns;
-import com.jeeklee.loft.world.domain.model.studio.NeonSign;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -55,15 +54,6 @@ public final class WorldStudioSigns implements StudioSignFeed, DisposableBean {
                 throw new UnsupportedOperationException("one-shot debounce only");
             }
         };
-        return new StudioSignDebouncer(
-                clock,
-                scheduler,
-                (id, sign) -> world.set(
-                        id,
-                        switch (sign) {
-                            case OFF -> NeonSign.OFF;
-                            case LISTEN -> NeonSign.LISTEN;
-                            case LIVE -> NeonSign.LIVE;
-                        }));
+        return new StudioSignDebouncer(clock, scheduler, (id, sign) -> world.setName(id, sign.name()));
     }
 }

@@ -117,7 +117,9 @@ class LibraryDiffSaveIT {
                 item,
                 keep.id());
         library.deleteFolder(owner, root.id());
-        assertThat(library.get(owner).folders()).extracting(LibraryFolder::id).containsExactly(keep.id());
+        assertThat(library.get(owner).folders())
+                .extracting(com.jeeklee.loft.track.application.dto.LibraryView.Folder::id)
+                .containsExactly(keep.id());
         assertThat(jdbc.queryForMap("select *,xmin::text as version from loft.library_tracks where id=?", item))
                 .isEqualTo(bag);
         assertThat(jdbc.queryForList(

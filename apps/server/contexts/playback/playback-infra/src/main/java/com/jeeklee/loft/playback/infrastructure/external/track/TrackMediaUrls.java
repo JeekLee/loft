@@ -20,7 +20,7 @@ public class TrackMediaUrls implements MediaUrls {
     @Override
     public Optional<ItemMedia> forUpload(UploadId uploadId) {
         return trackQueries
-                .media(new com.jeeklee.loft.track.domain.model.track.TrackId(uploadId.value()))
+                .mediaFor(uploadId.value())
                 .map(media -> new ItemMedia(
                         media.audioUrl().toString(),
                         media.coverUrl() == null ? null : media.coverUrl().toString(),

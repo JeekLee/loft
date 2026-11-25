@@ -3,7 +3,7 @@ package com.jeeklee.loft.playback.infrastructure.external.track;
 import com.jeeklee.loft.playback.application.port.UploadLookup;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
-import com.jeeklee.loft.track.application.dto.TrackView;
+import com.jeeklee.loft.track.application.dto.UploadDto;
 import com.jeeklee.loft.track.application.service.TrackQueries;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -18,12 +18,10 @@ public class TrackLookupAdapter implements UploadLookup {
 
     @Override
     public Optional<UploadRef> find(UploadId uploadId) {
-        return trackQueries
-                .find(new com.jeeklee.loft.track.domain.model.track.TrackId(uploadId.value()))
-                .map(TrackLookupAdapter::ref);
+        return trackQueries.findUpload(uploadId.value()).map(TrackLookupAdapter::ref);
     }
 
-    private static UploadRef ref(TrackView view) {
-        return new UploadRef(new MemberId(view.ownerId().value()), view.title(), view.durationMs(), view.hasCover());
+    private static UploadRef ref(UploadDto view) {
+        return new UploadRef(new MemberId(view.ownerId()), view.title(), view.durationMs(), view.hasCover());
     }
 }

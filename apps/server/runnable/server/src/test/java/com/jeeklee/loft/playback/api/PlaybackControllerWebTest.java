@@ -17,10 +17,10 @@ import com.jeeklee.loft.identity.api.security.SecurityConfig;
 import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.playback.api.controller.AdminHallPlaylistController;
-import com.jeeklee.loft.playback.api.controller.CurrentActor;
 import com.jeeklee.loft.playback.api.controller.PlaybackController;
 import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;
 import com.jeeklee.loft.playback.application.port.UploadLookup.UploadRef;
+import com.jeeklee.loft.playback.application.service.*;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
@@ -61,7 +61,9 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     ErrorResponseWriter.class,
     ErrorResponseAuthenticationEntryPoint.class,
     ErrorResponseAccessDeniedHandler.class,
-    CurrentActor.class,
+    PlaybackCaller.class,
+    PlaybackRequestService.class,
+    HallPlaylistRequests.class,
     PlaybackFakes.class,
 })
 @ActiveProfiles("dev")

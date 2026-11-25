@@ -7,6 +7,12 @@ plugins {
 }
 
 dependencies {
+    // ADR-0049: explicit realtime domain dependencies, no longer exported by app modules.
+    implementation(project(":playback:playback-domain"))
+    implementation(project(":world:world-domain"))
+    implementation(project(":voice:voice-domain"))
+    // Track test fixtures and integration test seeds use track aggregates.
+    testImplementation(project(":track:track-domain"))
     implementation(project(":shared:support:concurrency"))
     implementation(project(":shared:support:security"))
     implementation(project(":shared:kernel"))

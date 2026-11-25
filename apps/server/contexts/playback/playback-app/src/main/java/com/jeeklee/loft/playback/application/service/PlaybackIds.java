@@ -1,4 +1,4 @@
-package com.jeeklee.loft.playback.api.controller;
+package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;

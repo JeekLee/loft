@@ -6,7 +6,6 @@ import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.world.application.dto.AudienceSpace;
 import com.jeeklee.loft.world.application.dto.RoomId;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -24,7 +23,7 @@ public class WorldChannelAudience implements ChannelAudience {
     @Override
     public boolean isInside(MemberId member, ChannelId channel) {
         return audienceDirectory
-                .spaceOf(new ParticipantId(member.value()))
+                .spaceOfId(member.value())
                 .map(space -> space.equals(spaceOf(channel)))
                 .orElse(false);
     }

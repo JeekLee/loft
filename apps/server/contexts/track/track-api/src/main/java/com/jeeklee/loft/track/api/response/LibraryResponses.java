@@ -3,7 +3,6 @@ package com.jeeklee.loft.track.api.response;
 import com.jeeklee.loft.track.application.dto.LibraryView;
 import com.jeeklee.loft.track.application.port.TrackPlayback;
 import com.jeeklee.loft.track.application.service.LibraryBatchEnqueue;
-import com.jeeklee.loft.track.domain.model.library.LibraryFolder;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.*;
@@ -49,11 +48,6 @@ public final class LibraryResponses {
         }
     }
 
-    public enum Source {
-        UPLOAD,
-        SOUNDCLOUD
-    }
-
     @Schema(name = "LibraryFolder")
     public record Folder(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
@@ -67,7 +61,7 @@ public final class LibraryResponses {
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             Instant createdAt) {
-        public static Folder of(LibraryFolder f) {
+        public static Folder of(LibraryView.Folder f) {
             return new Folder(f.id(), f.parentId(), f.name(), f.createdAt());
         }
     }
@@ -91,8 +85,10 @@ public final class LibraryResponses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             UUID id,
 
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            Source source,
+            @Schema(
+                    requiredMode = Schema.RequiredMode.REQUIRED,
+                    allowableValues = {"UPLOAD", "SOUNDCLOUD"})
+            String source,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
             UUID uploadId,
@@ -132,7 +128,7 @@ public final class LibraryResponses {
         public static Item of(LibraryView.Item i) {
             return new Item(
                     i.id(),
-                    Source.valueOf(i.source()),
+                    i.source(),
                     i.uploadId(),
                     i.trackId(),
                     i.url(),
@@ -204,8 +200,10 @@ public final class LibraryResponses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             String id,
 
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            Source source,
+            @Schema(
+                    requiredMode = Schema.RequiredMode.REQUIRED,
+                    allowableValues = {"UPLOAD", "SOUNDCLOUD"})
+            String source,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             String sourceRef,
@@ -233,7 +231,7 @@ public final class LibraryResponses {
         public static Queued of(TrackPlayback.Queued q) {
             return new Queued(
                     q.id(),
-                    Source.valueOf(q.source()),
+                    q.source(),
                     q.sourceRef(),
                     q.title(),
                     q.durationMs(),

@@ -8,4 +8,8 @@ import com.jeeklee.loft.track.domain.model.track.TrackId;
  * transaction; consumers listen after commit ({@code @TransactionalEventListener(AFTER_COMMIT)}). playback removes
  * the queue items that play it (M5 P6). The stored objects are removed after commit by upload itself.
  */
-public record UploadTrackDeleted(TrackId uploadId, MemberId ownerId) {}
+public record UploadTrackDeleted(TrackId uploadId, MemberId ownerId) {
+    public String uploadIdValue() {
+        return uploadId.value();
+    }
+}

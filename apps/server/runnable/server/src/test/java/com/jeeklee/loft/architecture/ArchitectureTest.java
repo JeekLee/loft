@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 
 /** Checks {@link ArchitectureRules} against all production classes of every server module. */
 class ArchitectureTest {
-
     @Test
     void apiDoesNotDependOnDomain() {
         ArchitectureRules.apiDoesNotDependOnDomain(ArchitectureRules.ROOT_PACKAGE)

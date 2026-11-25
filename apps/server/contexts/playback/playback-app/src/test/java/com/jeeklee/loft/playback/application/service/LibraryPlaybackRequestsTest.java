@@ -1,19 +1,17 @@
-package com.jeeklee.loft.track.infrastructure.external.playback;
+package com.jeeklee.loft.playback.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
-import com.jeeklee.loft.playback.application.service.PlaybackActors;
-import com.jeeklee.loft.playback.application.service.QueueService;
 import org.junit.jupiter.api.Test;
 
-class PlaybackTrackTest {
+class LibraryPlaybackRequestsTest {
     @Test
     void resolvedTitleUsesQueueLengthAndFallbackRulesWithoutAddingArtist() {
         SoundCloudMetadata metadata = mock(SoundCloudMetadata.class);
-        PlaybackTrack library = new PlaybackTrack(
+        LibraryPlaybackRequests library = new LibraryPlaybackRequests(
                 metadata,
                 mock(QueueService.class),
                 mock(PlaybackActors.class),

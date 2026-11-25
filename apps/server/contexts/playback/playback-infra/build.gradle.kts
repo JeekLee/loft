@@ -1,6 +1,10 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    // Existing adapter regressions construct callee aggregates; production uses raw app contracts.
+    testImplementation(project(":track:track-domain"))
+    testImplementation(project(":world:world-domain"))
+
     implementation(project(":shared:kernel"))
     implementation(project(":playback:playback-app"))
     implementation(project(":playback:playback-domain"))

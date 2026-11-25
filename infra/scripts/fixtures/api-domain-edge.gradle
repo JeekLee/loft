@@ -1,0 +1,7 @@
+gradle.beforeProject { project ->
+    if (project.path == ':playback:playback-api') {
+        project.afterEvaluate {
+            project.dependencies.add('implementation', project.project(':playback:playback-domain'))
+        }
+    }
+}

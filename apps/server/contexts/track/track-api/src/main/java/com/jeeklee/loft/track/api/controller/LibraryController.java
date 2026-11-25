@@ -7,7 +7,6 @@ import com.jeeklee.loft.track.api.request.LibraryRequests.*;
 import com.jeeklee.loft.track.api.response.LibraryResponses.*;
 import com.jeeklee.loft.track.application.port.TrackPlayback;
 import com.jeeklee.loft.track.application.service.*;
-import com.jeeklee.loft.track.domain.model.library.Library;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -63,8 +62,7 @@ public class LibraryController implements LibraryApi {
 
     @Override
     public ResponseEntity<Item> soundcloud(@CurrentUserId String callerId, SoundCloudSave body) {
-        Library.duration(body.durationMs());
-        var track = trackPlayback.resolve(body.url());
+        var track = libraryService.resolve(body.url(), body.durationMs());
         var saved = libraryService.saveSoundCloud(owner(callerId), track, body.durationMs(), body.folderIds());
         return ResponseEntity.status(saved.created() ? 201 : 200).body(Item.of(saved.item()));
     }

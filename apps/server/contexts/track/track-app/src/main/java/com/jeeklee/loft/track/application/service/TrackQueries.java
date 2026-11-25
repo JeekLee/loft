@@ -76,6 +76,14 @@ public class TrackQueries {
         });
     }
 
+    public Optional<com.jeeklee.loft.track.application.dto.UploadDto> findUpload(String id) {
+        return find(new TrackId(id)).map(view -> com.jeeklee.loft.track.application.dto.UploadDto.of(view, null));
+    }
+
+    public Optional<TrackMedia> mediaFor(String id) {
+        return media(new TrackId(id));
+    }
+
     private TrackReadUrl read(String key) {
         try {
             return trackFiles.readUrl(key, MEDIA_URL_TTL);

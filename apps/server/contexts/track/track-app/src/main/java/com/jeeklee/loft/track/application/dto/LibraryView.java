@@ -7,9 +7,19 @@ import lombok.NonNull;
 import org.jspecify.annotations.Nullable;
 
 public record LibraryView(
-        @NonNull List<LibraryFolder> folders,
+        @NonNull List<Folder> folders,
         @NonNull List<Item> items,
         @NonNull Limits limits) {
+    public record Folder(
+            @NonNull UUID id,
+            @Nullable UUID parentId,
+            @NonNull String name,
+            @NonNull Instant createdAt) {
+        public static Folder of(LibraryFolder f) {
+            return new Folder(f.id(), f.parentId(), f.name(), f.createdAt());
+        }
+    }
+
     public record Limits(int maxItems, int maxFolders, int maxDepth, int folderNameMax) {}
 
     public record Item(
