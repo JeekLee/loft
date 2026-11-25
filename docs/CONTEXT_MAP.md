@@ -191,7 +191,7 @@ ADR-0036: sealed `Track`은 `UploadTrack`과 사용자별 `SoundCloudTrack`이�
 
 ## 공유 커널 (`shared`)
 
-- 위치: Gradle 모듈 `apps/server/shared/kernel`, 패키지 `com.jeeklee.loft.shared..` 중 `storage..`·`setting.database..`를 제외한 부분. `storage..`는 아래 공유 저장소 모듈에만 둔다. BC 모듈·`runnable:server` 안에는 `shared` 코드를 두지 않는다.
+- 위치: Gradle 모듈 `apps/server/shared/kernel`, 패키지 `com.jeeklee.loft.shared..` 중 `setting.database..`·`setting.storage..`·`support.concurrency..`를 제외한 부분. `setting.storage..`는 아래 공유 저장소 모듈에만 둔다. BC 모듈·`runnable:server` 안에는 `shared` 코드를 두지 않는다.
 - 담는 것: BC 를 가로지르는 원시 타입만 — 에러 모델(`shared.exception`: `ErrorCode`, `ErrorType`, `AbstractException` 과 9개 하위 예외(429 `TooManyRequestsException` 은 M4 S2, 413 `PayloadTooLargeException` 은 M5 P2, 503 `ServiceUnavailableException` 은 M5 P4), `ExceptionCreator`, `CommonErrorCode`), ID·값 객체 기반 타입, HTTP 속도 제한 표시 `shared.ratelimit.RateLimited`(어노테이션만. 집행은 조립 루트 `api.config.RateLimitInterceptor`). 비즈니스 로직은 두지 않는다.
 - 의존할 수 있는 것: JDK(와 컴파일 시 Lombok, 널 어노테이션 JSpecify)뿐. 어떤 BC 에도, `api`·`protocol` 에도, Spring·Jakarta·Jackson 에도 의존하지 않는다.
 - 의존할 수 있는 쪽: 모든 BC 와 `api`.
