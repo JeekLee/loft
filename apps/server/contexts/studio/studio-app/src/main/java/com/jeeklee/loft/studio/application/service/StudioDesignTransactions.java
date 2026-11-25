@@ -25,7 +25,7 @@ public class StudioDesignTransactions {
     private final StudioRepository studioRepository;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final Clock clock;
-    private final Map<StudioId, Instant> map = new HashMap<>();
+    private final Map<StudioId, Instant> changedAt = new HashMap<>();
 
     @Transactional
     public StudioDesign change(MemberId owner, StudioDesign design) {
@@ -50,7 +50,7 @@ public class StudioDesignTransactions {
     private StudioDesign save(Studio current, Studio next) {
         if (current.design() == next.design()) return current.design();
         Instant now = clock.instant();
-        Instant last = map.get(current.id());
+        Instant last = changedAt.get(current.id());
         if (last != null && now.isBefore(last.plusSeconds(10)))
             throw ExceptionCreator.create(StudioErrorCode.DESIGN_RATE_LIMITED);
         studioRepository.save(next);
@@ -60,11 +60,12 @@ public class StudioDesignTransactions {
                 new org.springframework.transaction.support.TransactionSynchronization() {
                     @Override
                     public void afterCommit() {
-                        map.entrySet()
+                        changedAt
+                                .entrySet()
                                 .removeIf(entry -> !entry.getValue()
                                         .plus(Duration.ofSeconds(10))
                                         .isAfter(now));
-                        map.put(current.id(), now);
+                        changedAt.put(current.id(), now);
                     }
                 });
         return next.design();

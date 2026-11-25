@@ -48,7 +48,7 @@ final class StudioEntryRequests {
     private final StudioPasswords studioPasswords;
     private final Executor executor;
     private final @Nullable ExecutorService executorService;
-    private final Set<ConnectionId> connectionIds = ConcurrentHashMap.newKeySet();
+    private final Set<ConnectionId> checking = ConcurrentHashMap.newKeySet();
 
     /**
      * Sends {@code EnterStudio} for {@code request} through {@code send} (now, or after the password check), or calls
@@ -177,8 +177,8 @@ final class StudioEntryRequests {
 
     private void submit(
             ConnectionId connection, Runnable prepare, Check check, Consumer<WorldCommand> send, Runnable busy) {
-        synchronized (connectionIds) {
-            if (!connectionIds.add(connection)) {
+        synchronized (checking) {
+            if (!checking.add(connection)) {
                 busy.run();
                 return;
             }
@@ -198,11 +198,11 @@ final class StudioEntryRequests {
                         return;
                     }
                     if (command == null) return;
-                    synchronized (connectionIds) {
+                    synchronized (checking) {
                         try {
                             send.accept(command);
                         } finally {
-                            connectionIds.remove(connection);
+                            checking.remove(connection);
                             handed = true;
                         }
                     }
@@ -210,20 +210,20 @@ final class StudioEntryRequests {
                     // Enqueue and release atomically with respect to the next socket attempt. An eager actor can
                     // reply immediately; that reply's next attempt must neither overtake nor see a stale busy flag.
                     if (!handed)
-                        synchronized (connectionIds) {
-                            connectionIds.remove(connection);
+                        synchronized (checking) {
+                            checking.remove(connection);
                         }
                 }
             });
         } catch (RejectedExecutionException e) {
-            connectionIds.remove(connection);
+            checking.remove(connection);
             busy.run();
         }
     }
 
     /** The socket closed. */
     void forget(ConnectionId connection) {
-        connectionIds.remove(connection);
+        checking.remove(connection);
     }
 
     /** Stops the own pool (checks in flight are interrupted; their sockets are closing anyway). Later entries: busy. */

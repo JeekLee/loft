@@ -43,7 +43,7 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
     private final WorldRuntime worldRuntime;
     private final Clock clock;
     private volatile boolean running;
-    private final ExecutorService executorService = Executors.newSingleThreadExecutor(task -> {
+    private final ExecutorService executor = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, THREAD_NAME);
         thread.setDaemon(true);
         return thread;
@@ -52,7 +52,7 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
     /** A stage began or ended in the world. Actor thread: enqueue only. */
     void changed(StageChange change) {
         try {
-            executorService.execute(() -> {
+            executor.execute(() -> {
                 try {
                     applicationEventPublisher.publishEvent(event(change));
                 } catch (RuntimeException e) {
@@ -76,20 +76,20 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
 
     /** Waits until everything enqueued so far has been published (tests). */
     void drain() throws InterruptedException, ExecutionException {
-        executorService.submit(() -> {}).get();
+        executor.submit(() -> {}).get();
     }
 
     boolean awaitTermination(long timeout, TimeUnit unit) throws InterruptedException {
-        return executorService.awaitTermination(timeout, unit);
+        return executor.awaitTermination(timeout, unit);
     }
 
     /** Publishes what is already queued (bounded), then drops later calls. */
     void close() {
-        executorService.shutdown();
+        executor.shutdown();
         try {
-            if (!executorService.awaitTermination(5, TimeUnit.SECONDS)) executorService.shutdownNow();
+            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) executor.shutdownNow();
         } catch (InterruptedException e) {
-            executorService.shutdownNow();
+            executor.shutdownNow();
             Thread.currentThread().interrupt();
         }
     }

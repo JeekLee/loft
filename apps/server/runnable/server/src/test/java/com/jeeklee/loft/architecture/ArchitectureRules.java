@@ -112,72 +112,70 @@ public final class ArchitectureRules {
         return classes()
                 .that()
                 .resideInAPackage(root + "..")
-                .should(new ArchCondition<JavaClass>("name final bean fields after their types (ADR-0046)") {
-                    private final Set<JavaClass> products = new java.util.HashSet<>();
+                .should(
+                        new ArchCondition<JavaClass>(
+                                "name constructor-injected bean fields after their types (ADR-0046)") {
+                            private final Set<JavaClass> products = new java.util.HashSet<>();
 
-                    @Override
-                    public void init(Collection<JavaClass> all) {
-                        products.clear();
-                        all.stream()
-                                .flatMap(c -> c.getMethods().stream())
-                                .filter(m -> m.isAnnotatedWith("org.springframework.context.annotation.Bean"))
-                                .map(m -> m.getRawReturnType())
-                                .filter(c -> !c.getConstructors().isEmpty()
-                                        && c.getConstructors().stream()
-                                                .allMatch(k -> k.isAnnotatedWith("lombok.Generated")))
-                                .forEach(products::add);
-                    }
+                            @Override
+                            public void init(Collection<JavaClass> all) {
+                                products.clear();
+                                all.stream()
+                                        .flatMap(c -> c.getMethods().stream())
+                                        .filter(m -> m.isAnnotatedWith("org.springframework.context.annotation.Bean"))
+                                        .map(m -> m.getRawReturnType())
+                                        .filter(c -> !c.getConstructors().isEmpty()
+                                                && c.getConstructors().stream()
+                                                        .allMatch(k -> k.isAnnotatedWith("lombok.Generated")))
+                                        .forEach(products::add);
+                            }
 
-                    @Override
-                    public void check(JavaClass type, ConditionEvents events) {
-                        if (!type.isAnnotatedWith("org.springframework.stereotype.Component")
-                                && !type.isMetaAnnotatedWith("org.springframework.stereotype.Component")
-                                && !products.contains(type)) return;
-                        for (JavaField field : type.getFields()) {
-                            if (!finalInstance(field)) continue;
-                            String raw = field.getRawType().getName();
-                            if (raw.equals("java.util.Optional")) {
-                                events.add(SimpleConditionEvent.violated(
-                                        field, field.getFullName() + " must not store Optional (ADR-0044)"));
-                                continue;
+                            @Override
+                            public void check(JavaClass type, ConditionEvents events) {
+                                if (!type.isAnnotatedWith("org.springframework.stereotype.Component")
+                                        && !type.isMetaAnnotatedWith("org.springframework.stereotype.Component")
+                                        && !products.contains(type)) return;
+                                for (JavaField field : type.getFields()) {
+                                    if (!ConstructorInjectedFields.includes(field)) continue;
+                                    String raw = field.getRawType().getName();
+                                    if (raw.equals("java.util.Optional")) {
+                                        events.add(SimpleConditionEvent.violated(
+                                                field, field.getFullName() + " must not store Optional (ADR-0044)"));
+                                        continue;
+                                    }
+                                    if (valueField(field)) continue;
+                                    String expected = dependencyName(field.getType());
+                                    long same = type.getFields().stream()
+                                            .filter(ConstructorInjectedFields::includes)
+                                            .filter(f -> f.getRawType().equals(field.getRawType()))
+                                            .filter(f ->
+                                                    dependencyName(f.getType()).equals(expected))
+                                            .count();
+                                    boolean valid = field.getName().equals(expected);
+                                    if (same > 1) {
+                                        String qualifier = field.tryGetAnnotationOfType(
+                                                        "org.springframework.beans.factory.annotation.Qualifier")
+                                                .map(a -> a.get("value")
+                                                        .map(Object::toString)
+                                                        .orElse(""))
+                                                .orElse("");
+                                        String name = field.getName();
+                                        valid = name.equals(qualifier)
+                                                || (name.length() > expected.length()
+                                                        && name.endsWith(Character.toUpperCase(expected.charAt(0))
+                                                                + expected.substring(1)));
+                                    }
+                                    events.add(new SimpleConditionEvent(
+                                            field,
+                                            valid,
+                                            field.getFullName() + " must be named " + expected
+                                                    + (same > 1
+                                                            ? " with a descriptive prefix, or its @Qualifier bean name"
+                                                            : "")));
+                                }
                             }
-                            if (valueField(field)) continue;
-                            String expected = dependencyName(field.getType());
-                            long same = type.getFields().stream()
-                                    .filter(ArchitectureRules::finalInstance)
-                                    .filter(f -> f.getRawType().equals(field.getRawType()))
-                                    .filter(f -> dependencyName(f.getType()).equals(expected))
-                                    .count();
-                            boolean valid = field.getName().equals(expected);
-                            if (same > 1) {
-                                String qualifier = field.tryGetAnnotationOfType(
-                                                "org.springframework.beans.factory.annotation.Qualifier")
-                                        .map(a -> a.get("value")
-                                                .map(Object::toString)
-                                                .orElse(""))
-                                        .orElse("");
-                                String name = field.getName();
-                                valid = name.equals(qualifier)
-                                        || (name.length() > expected.length()
-                                                && name.endsWith(Character.toUpperCase(expected.charAt(0))
-                                                        + expected.substring(1)));
-                            }
-                            events.add(new SimpleConditionEvent(
-                                    field,
-                                    valid,
-                                    field.getFullName() + " must be named " + expected
-                                            + (same > 1
-                                                    ? " with a descriptive prefix, or its @Qualifier bean name"
-                                                    : "")));
-                        }
-                    }
-                })
+                        })
                 .allowEmptyShould(true);
-    }
-
-    private static boolean finalInstance(JavaField field) {
-        return field.getModifiers().contains(JavaModifier.FINAL)
-                && !field.getModifiers().contains(JavaModifier.STATIC);
     }
 
     private static boolean valueField(JavaField field) {

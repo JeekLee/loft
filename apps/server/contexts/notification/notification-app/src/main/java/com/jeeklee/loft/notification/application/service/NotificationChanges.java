@@ -12,9 +12,9 @@ import org.springframework.transaction.support.*;
 @RequiredArgsConstructor
 public class NotificationChanges {
     private static final System.Logger LOG = System.getLogger(NotificationChanges.class.getName());
-    private final Object object = new Object();
+    private final Object key = new Object();
     // Bounded stripes avoid retaining a lock for every recipient ever seen. ReentrantLock does not pin virtual threads.
-    private final List<ReentrantLock> reentrantLocks =
+    private final List<ReentrantLock> deliveryLocks =
             IntStream.range(0, 256).mapToObj(ignored -> new ReentrantLock()).toList();
     private final NotificationChangesTransactions notificationChangesTransactions;
 
@@ -22,22 +22,21 @@ public class NotificationChanges {
         if (!TransactionSynchronizationManager.isActualTransactionActive())
             throw new IllegalStateException("notification changes require a transaction");
         @SuppressWarnings("unchecked")
-        Map<UUID, Set<String>> existing =
-                (Map<UUID, Set<String>>) TransactionSynchronizationManager.getResource(object);
+        Map<UUID, Set<String>> existing = (Map<UUID, Set<String>>) TransactionSynchronizationManager.getResource(key);
         Map<UUID, Set<String>> pending;
         if (existing != null) pending = existing;
         else {
             pending = new LinkedHashMap<>();
-            TransactionSynchronizationManager.bindResource(object, pending);
+            TransactionSynchronizationManager.bindResource(key, pending);
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void suspend() {
-                    TransactionSynchronizationManager.unbindResource(object);
+                    TransactionSynchronizationManager.unbindResource(key);
                 }
 
                 @Override
                 public void resume() {
-                    TransactionSynchronizationManager.bindResource(object, pending);
+                    TransactionSynchronizationManager.bindResource(key, pending);
                 }
 
                 @Override
@@ -45,7 +44,7 @@ public class NotificationChanges {
                     pending.forEach((user, changed) -> {
                         // Acquire only after the producer commit, before any projection/count reads.
                         // Enqueue under the same lock so an older snapshot cannot follow a newer delivery.
-                        var deliveryLock = reentrantLocks.get(Math.floorMod(user.hashCode(), reentrantLocks.size()));
+                        var deliveryLock = deliveryLocks.get(Math.floorMod(user.hashCode(), deliveryLocks.size()));
                         deliveryLock.lock();
                         try {
                             notificationChangesTransactions.deliver(user, changed);
@@ -62,7 +61,7 @@ public class NotificationChanges {
 
                 @Override
                 public void afterCompletion(int status) {
-                    TransactionSynchronizationManager.unbindResourceIfPossible(object);
+                    TransactionSynchronizationManager.unbindResourceIfPossible(key);
                 }
             });
         }

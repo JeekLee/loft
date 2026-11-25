@@ -30,14 +30,14 @@ public class OciParCleanup implements InitializingBean, DisposableBean {
     private final BooleanSupplier booleanSupplier;
     private final Duration firstDelay;
     private final Duration interval;
-    private final ScheduledExecutorService scheduledExecutorService = Executors.newSingleThreadScheduledExecutor(
+    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
             Thread.ofVirtual().name("oci-par-cleanup").factory());
 
     private @Nullable ScheduledFuture<?> schedule;
 
     @Override
     public void afterPropertiesSet() {
-        schedule = scheduledExecutorService.scheduleWithFixedDelay(
+        schedule = executor.scheduleWithFixedDelay(
                 this::run, firstDelay.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
     }
 
@@ -59,6 +59,6 @@ public class OciParCleanup implements InitializingBean, DisposableBean {
         if (schedule != null) {
             schedule.cancel(false);
         }
-        scheduledExecutorService.shutdownNow();
+        executor.shutdownNow();
     }
 }

@@ -17,10 +17,10 @@ import org.springframework.transaction.support.*;
 @RequiredArgsConstructor
 public class MessageChanges {
     private static final System.Logger LOG = System.getLogger(MessageChanges.class.getName());
-    private final Object object = new Object();
+    private final Object key = new Object();
     // Bounded stripes per conversation: an older snapshot never follows a newer delivery. ReentrantLock does not pin
     // virtual threads.
-    private final List<ReentrantLock> reentrantLocks =
+    private final List<ReentrantLock> deliveryLocks =
             IntStream.range(0, 256).mapToObj(ignored -> new ReentrantLock()).toList();
     private final MessageChangesTransactions messageChangesTransactions;
 
@@ -53,19 +53,19 @@ public class MessageChanges {
     private Map<ConversationId, Pending> pending() {
         if (!TransactionSynchronizationManager.isActualTransactionActive())
             throw new IllegalStateException("message changes require a transaction");
-        var existing = (Map<ConversationId, Pending>) TransactionSynchronizationManager.getResource(object);
+        var existing = (Map<ConversationId, Pending>) TransactionSynchronizationManager.getResource(key);
         if (existing != null) return existing;
         Map<ConversationId, Pending> pending = new LinkedHashMap<>();
-        TransactionSynchronizationManager.bindResource(object, pending);
+        TransactionSynchronizationManager.bindResource(key, pending);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void suspend() {
-                TransactionSynchronizationManager.unbindResource(object);
+                TransactionSynchronizationManager.unbindResource(key);
             }
 
             @Override
             public void resume() {
-                TransactionSynchronizationManager.bindResource(object, pending);
+                TransactionSynchronizationManager.bindResource(key, pending);
             }
 
             @Override
@@ -75,14 +75,14 @@ public class MessageChanges {
 
             @Override
             public void afterCompletion(int status) {
-                TransactionSynchronizationManager.unbindResourceIfPossible(object);
+                TransactionSynchronizationManager.unbindResourceIfPossible(key);
             }
         });
         return pending;
     }
 
     private void deliver(ConversationId id, Pending pending) {
-        var lock = reentrantLocks.get(Math.floorMod(id.hashCode(), reentrantLocks.size()));
+        var lock = deliveryLocks.get(Math.floorMod(id.hashCode(), deliveryLocks.size()));
         lock.lock();
         try {
             messageChangesTransactions.deliver(id, pending.added, pending.redacted);

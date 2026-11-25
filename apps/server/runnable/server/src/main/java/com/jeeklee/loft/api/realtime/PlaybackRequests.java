@@ -56,7 +56,7 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
     private final PerformMarginService performMarginService;
     private final PlaybackMetrics playbackMetrics;
     private final PlaybackMessages playbackMessages;
-    private final ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(
+    private final ThreadPoolExecutor pushes = new ThreadPoolExecutor(
             1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY), daemon("playback-push"));
 
     /** A client's {@code RequestPlayback}: the state of its current channel, or the EMPTY state. */
@@ -145,7 +145,7 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
 
     private void submit(ConnectionId connection, Runnable task) {
         try {
-            threadPoolExecutor.execute(() -> {
+            pushes.execute(() -> {
                 try {
                     task.run();
                 } catch (RuntimeException e) {
@@ -161,7 +161,7 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
 
     @Override
     public void destroy() {
-        threadPoolExecutor.shutdownNow();
+        pushes.shutdownNow();
     }
 
     private static java.util.concurrent.ThreadFactory daemon(String name) {
@@ -175,7 +175,7 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
 
     @Override
     public void afterPropertiesSet() {
-        playbackMetrics.pushQueue(() -> threadPoolExecutor.getQueue().size());
+        playbackMetrics.pushQueue(() -> pushes.getQueue().size());
         worldRuntime.onBaseline(this::afterBaseline);
     }
 }

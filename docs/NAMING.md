@@ -6,11 +6,12 @@
 ## Injected dependency names
 
 Spring stereotype beans (including `@Configuration`) and repository-owned `@Bean` products
-with Lombok constructors name final instance fields after their declared type (ADR-0046):
+with Lombok constructors name constructor-injected final instance fields after their declared type (ADR-0046):
 `AccountService accountService`, `UserRepository userRepository`, `MeterRegistry meterRegistry`,
 `Executor executor`. Use `java.beans.Introspector.decapitalize(simpleTypeName)`; two leading
-capitals stay intact (`URLParser URLParser`). The rule also covers initialized final instance
-state in these classes, so it is structural rather than dependent on constructor generation.
+capitals stay intact (`URLParser URLParser`). Only fields without an initializer are in scope.
+Fields with an initializer are internal state and retain meaningful role names (`slots`, `sends`,
+`windows`, `mailbox`), even when their type is also used by an injected dependency.
 
 - `List<X>`, `Set<X>`, `Collection<X>`: decapitalize `X` and append `s`, or `List` when that name
   already ends in `s` (`List<StoredObjectReferences> storedObjectReferencesList`).

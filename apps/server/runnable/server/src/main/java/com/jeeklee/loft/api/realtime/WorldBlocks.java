@@ -48,7 +48,7 @@ public class WorldBlocks {
      * Per blocker, how many block events there were (only ever grows; one entry per person who ever blocked or unblocked
      * while the server ran, so bounded by the accounts).
      */
-    private final Map<ParticipantId, Long> map = new ConcurrentHashMap<>();
+    private final Map<ParticipantId, Long> generations = new ConcurrentHashMap<>();
 
     /** Whom {@code user} blocks, read for a join, with the generation seen before the read. May throw. */
     Read read(ParticipantId user) {
@@ -68,11 +68,11 @@ public class WorldBlocks {
     }
 
     private long generation(ParticipantId user) {
-        return map.getOrDefault(user, 0L);
+        return generations.getOrDefault(user, 0L);
     }
 
     private void changed(ParticipantId blocker) {
-        map.merge(blocker, 1L, Long::sum);
+        generations.merge(blocker, 1L, Long::sum);
     }
 
     /** One join's read: whom the joiner blocked, and the joiner's generation before reading. */

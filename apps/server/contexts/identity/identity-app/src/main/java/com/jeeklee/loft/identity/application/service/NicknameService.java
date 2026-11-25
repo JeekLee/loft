@@ -36,7 +36,7 @@ public class NicknameService {
     private final UserRepository userRepository;
     private final RandomPort randomPort;
     private final ApplicationEventPublisher applicationEventPublisher;
-    private final NicknameTagAllocator nicknameTagAllocator = new NicknameTagAllocator();
+    private final NicknameTagAllocator allocator = new NicknameTagAllocator();
 
     /**
      * Normalizes and validates {@code rawName}, assigns a tag and saves. When the nickname others see changed,
@@ -77,6 +77,6 @@ public class NicknameService {
         current.filter(n -> n.name().key().equals(name.key())).ifPresent(n -> taken.remove(n.tag()));
         return current.map(Nickname::tag)
                 .filter(tag -> !taken.contains(tag))
-                .orElseGet(() -> nicknameTagAllocator.allocate(taken, randomPort::nextInt));
+                .orElseGet(() -> allocator.allocate(taken, randomPort::nextInt));
     }
 }

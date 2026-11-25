@@ -11,10 +11,11 @@ across Spring services, adapters, configuration, and Lombok-generated constructo
 
 ## Decision
 
-Use `Introspector.decapitalize(simpleTypeName)` for final instance fields of Spring stereotype
+Use `Introspector.decapitalize(simpleTypeName)` for constructor-injected final instance fields of Spring stereotype
 beans and configuration classes, and for repository classes returned by `@Bean` factories
-with Lombok constructors. Two leading capitals remain capitals. Initialized final instance
-state follows the same structural rule.
+with Lombok constructors. Two leading capitals remain capitals. Only fields without an initializer
+are in scope, whether assigned by a Lombok or explicit constructor. Fields with an initializer
+are internal state and keep meaningful role names; they do not participate in injected-type multiplicity.
 
 Collections `List<X>`, `Set<X>`, and `Collection<X>` use the element's decapitalized name plus
 `s`, or `List` if that name already ends in `s`. `ObjectProvider<X>` uses that element name plus
@@ -43,7 +44,10 @@ full application against disposable PostgreSQL on base and head and compare ever
 dependency-name set; do not substitute compilation for this wiring check.
 
 `ArchitectureRules.INJECTED_FIELDS_NAME_THEIR_TYPES` checks production classes, including
-meta-stereotypes and Lombok `@Bean` products. Its fixtures cover generic forms, acronyms,
+meta-stereotypes and Lombok `@Bean` products. Since bytecode erases field initializers, `ConstructorInjectedFields`
+parses repository Java source syntax with the JDK compiler API to identify the exact initializer
+boundary; it fails if a scoped field has no source declaration. Its fixtures cover initialized
+role-named state alongside injected fields of the same type, as well as generic forms, acronyms,
 infrastructure types, values, duplicate-type disambiguation, and Optional rejection. The rule
 was demonstrated red against pre-rename production classes. Named structural exceptions
 are recorded in `docs/ARCHITECTURE_EXCEPTIONS.md`; no grandfathered name allowance exists.

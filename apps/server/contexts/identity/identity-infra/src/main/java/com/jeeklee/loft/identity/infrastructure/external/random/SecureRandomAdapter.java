@@ -10,15 +10,15 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class SecureRandomAdapter implements RandomPort {
 
-    private final SecureRandom secureRandom = new SecureRandom();
+    private final SecureRandom random = new SecureRandom();
 
     @Override
     public int nextInt(int bound) {
-        return secureRandom.nextInt(bound);
+        return random.nextInt(bound);
     }
 
     @Override
     public long nextLong() {
-        return secureRandom.nextLong();
+        return random.nextLong();
     }
 }

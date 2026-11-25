@@ -50,7 +50,7 @@ public class DevLoginController {
     private final AvatarService avatarService;
     private final AdminBootstrapProperties adminBootstrapProperties;
     private final Clock clock;
-    private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
+    private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
     @PostMapping("/api/dev/login")
     ResponseEntity<Void> login(
@@ -87,7 +87,7 @@ public class DevLoginController {
         context.setAuthentication(
                 new OAuth2AuthenticationToken(principal, principal.getAuthorities(), REGISTRATION_ID));
         SecurityContextHolder.setContext(context);
-        securityContextRepository.saveContext(context, request, response);
+        contexts.saveContext(context, request, response);
         return ResponseEntity.noContent().build();
     }
 }

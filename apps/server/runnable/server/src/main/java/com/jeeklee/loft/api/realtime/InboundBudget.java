@@ -35,18 +35,18 @@ final class InboundBudget {
     private final int burst;
     private final Duration closeAfter;
     private final Clock clock;
-    private final Map<String, Bucket> map = new ConcurrentHashMap<>();
+    private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
 
     Verdict admit(String socketId) {
         Instant now = clock.instant();
-        Bucket bucket = map.computeIfAbsent(socketId, id -> new Bucket(burst, now));
+        Bucket bucket = buckets.computeIfAbsent(socketId, id -> new Bucket(burst, now));
         synchronized (bucket) {
             return bucket.admit(now);
         }
     }
 
     void forget(String socketId) {
-        map.remove(socketId);
+        buckets.remove(socketId);
     }
 
     private final class Bucket {

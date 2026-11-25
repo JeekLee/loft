@@ -46,7 +46,7 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
     private final UserRepository userRepository;
     private final AuthenticationEntryPoint authenticationEntryPoint;
     private final AccessDeniedHandler accessDeniedHandler;
-    private final AuthenticationTrustResolver authenticationTrustResolver = new AuthenticationTrustResolverImpl();
+    private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
 
     @Override
     public boolean beforeHandshake(
@@ -94,7 +94,7 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
     private Optional<User> findUser(@Nullable Principal principal) {
         if (!(principal instanceof Authentication authentication)
                 || !authentication.isAuthenticated()
-                || authenticationTrustResolver.isAnonymous(authentication)) {
+                || trustResolver.isAnonymous(authentication)) {
             return Optional.empty();
         }
         UserId id;

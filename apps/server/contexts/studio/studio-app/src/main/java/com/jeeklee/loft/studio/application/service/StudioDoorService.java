@@ -24,7 +24,7 @@ public class StudioDoorService {
     private final DoorPhotoStore doorPhotoStore;
     private final DoorPhotoValidator doorPhotoValidator;
     private final StudioDoorTransactions studioDoorTransactions;
-    private final Map<String, byte[]> map = new LinkedHashMap<>();
+    private final Map<String, byte[]> cache = new LinkedHashMap<>();
 
     public StudioView plate(MemberId owner, @Nullable DoorPlateColor color) {
         return studioDoorTransactions.plate(owner, color);
@@ -52,16 +52,16 @@ public class StudioDoorService {
         Studio studio = studioRepository.findById(id).filter(Studio::active).orElseThrow(StudioDoorService::missing);
         DoorPhoto photo = studio.doorPhoto();
         if (photo == null || photo.version() != version) throw missing();
-        synchronized (map) {
-            byte[] cached = map.get(photo.key());
+        synchronized (cache) {
+            byte[] cached = cache.get(photo.key());
             if (cached != null) return cached.clone();
         }
         byte[] loaded = doorPhotoStore.read(photo.key());
-        synchronized (map) {
-            byte[] cached = map.get(photo.key());
+        synchronized (cache) {
+            byte[] cached = cache.get(photo.key());
             if (cached != null) return cached.clone();
-            if (map.size() >= 512) map.remove(map.keySet().iterator().next());
-            map.put(photo.key(), loaded);
+            if (cache.size() >= 512) cache.remove(cache.keySet().iterator().next());
+            cache.put(photo.key(), loaded);
             return loaded.clone();
         }
     }
