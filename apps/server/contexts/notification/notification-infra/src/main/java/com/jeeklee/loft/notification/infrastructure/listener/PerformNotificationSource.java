@@ -19,8 +19,7 @@ class PerformNotificationSource {
 
     @EventListener
     public void started(PerformStarted e) {
-        friendPerformAlerts.started(
-                e.studioId(), e.itemId().value(), e.performerId().uuid());
+        friendPerformAlerts.started(e.studioId(), e.itemIdValue(), java.util.UUID.fromString(e.performerIdValue()));
     }
 
     /**
@@ -31,10 +30,10 @@ class PerformNotificationSource {
     @EventListener
     public void ended(PerformEnded e) {
         try {
-            friendPerformAlerts.ended(e.itemId().value());
+            friendPerformAlerts.ended(e.itemIdValue());
         } catch (RuntimeException first) {
             LOG.log(System.Logger.Level.WARNING, "Ending perform alerts failed once; retrying", first);
-            friendPerformAlerts.ended(e.itemId().value());
+            friendPerformAlerts.ended(e.itemIdValue());
         }
     }
 }

@@ -27,4 +27,8 @@ public interface AudienceDirectory {
 
     /** The live connections of the people in {@code space} (someone in the grace has none). */
     Set<ConnectionId> connections(AudienceSpace space);
+
+    default Optional<AudienceSpace> spaceOfId(String participant) {
+        return spaceOf(new ParticipantId(participant));
+    }
 }

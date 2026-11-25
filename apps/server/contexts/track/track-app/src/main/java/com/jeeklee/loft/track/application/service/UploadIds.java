@@ -1,4 +1,4 @@
-package com.jeeklee.loft.track.api.controller;
+package com.jeeklee.loft.track.application.service;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.track.domain.exception.TrackErrorCode;

@@ -1,7 +1,6 @@
 package com.jeeklee.loft.playback.api.response;
 
-import com.jeeklee.loft.playback.application.dto.ItemView;
-import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
+import com.jeeklee.loft.playback.application.dto.PlaybackItemDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
@@ -14,7 +13,10 @@ public record PlaybackItemResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Item id (UUID v7)")
         String id,
 
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ItemSource source,
+        @Schema(
+                allowableValues = {"UPLOAD", "SOUNDCLOUD"},
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        String source,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "SoundCloud numeric track id or upload id")
         String sourceRef,
@@ -40,15 +42,15 @@ public record PlaybackItemResponse(
         @Nullable
         String sourceUrl) {
 
-    public static PlaybackItemResponse of(ItemView item) {
+    public static PlaybackItemResponse of(PlaybackItemDto item) {
         return new PlaybackItemResponse(
-                item.id().value(),
+                item.id(),
                 item.source(),
                 item.sourceRef(),
                 item.title(),
                 item.durationMs(),
                 item.thumbnailUrl(),
-                new PlaybackAddedByResponse(item.addedBy().value(), item.addedByName()),
+                new PlaybackAddedByResponse(item.addedBy().id(), item.addedBy().name()),
                 item.perform(),
                 item.hasCover(),
                 item.sourceUrl());

@@ -23,9 +23,12 @@ class TrackQueueCleanup {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(UploadTrackDeleted event) {
         try {
-            queueService.removeUpload(new UploadId(event.uploadId().value()));
+            queueService.removeUpload(new UploadId(event.uploadIdValue()));
         } catch (RuntimeException e) {
-            LOG.log(System.Logger.Level.ERROR, "Removing upload " + event.uploadId() + " from the queues failed", e);
+            LOG.log(
+                    System.Logger.Level.ERROR,
+                    "Removing upload " + event.uploadIdValue() + " from the queues failed",
+                    e);
         }
     }
 }

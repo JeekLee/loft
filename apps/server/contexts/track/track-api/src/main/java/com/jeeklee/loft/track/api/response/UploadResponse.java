@@ -1,8 +1,7 @@
 package com.jeeklee.loft.track.api.response;
 
-import com.jeeklee.loft.track.application.dto.TrackView;
+import com.jeeklee.loft.track.application.dto.UploadDto;
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.net.URI;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
@@ -33,14 +32,14 @@ public record UploadResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, format = "date-time")
         Instant createdAt) {
 
-    public static UploadResponse of(TrackView view, @Nullable URI coverUrl) {
+    public static UploadResponse of(UploadDto view) {
         return new UploadResponse(
-                view.uploadId().value(),
+                view.uploadId(),
                 view.title(),
                 view.durationMs(),
                 view.sizeBytes(),
                 view.hasCover(),
-                coverUrl == null ? null : coverUrl.toString(),
+                view.coverUrl() == null ? null : view.coverUrl().toString(),
                 view.createdAt());
     }
 }

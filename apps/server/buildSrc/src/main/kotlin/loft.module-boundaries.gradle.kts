@@ -15,7 +15,7 @@
 // track-infra -> playback-app, identity-app; playback-infra -> track-app (the CONTEXT_MAP allow-list below is authoritative).
 // Cross-BC calls go through a port in the caller's app, implemented in the caller's infra against the callee's app.
 
-val API_DOMAIN_FREE_CONTEXTS = setOf("social", "notification", "moderation", "bulletin")
+val API_DOMAIN_FREE_CONTEXTS = setOf("social", "notification", "moderation", "bulletin", "playback", "track", "voice", "world")
 
 val bcModule = Regex(":([a-z]+):\\1-(domain|app|api|infra)")
 
@@ -65,11 +65,15 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
         if (target == ":shared:kernel") return true
         val sameBc = other != null && other.groupValues[1] == bc
         val otherLayer = other?.groupValues?.get(2)
-        if (layer == "api" && bc in API_DOMAIN_FREE_CONTEXTS && otherLayer == "domain") return false
+        if (layer == "api" && bc in API_DOMAIN_FREE_CONTEXTS && otherLayer == "domain") {
+            // Existing aggregate fixtures may use their own domain in tests only.
+            return configuration == "testImplementation" && sameBc
+        }
         return when (layer) {
             "domain" -> false
             "app" -> sameBc && otherLayer == "domain"
-            "infra" -> (sameBc && otherLayer in setOf("app", "domain")) ||
+            "infra" -> (configuration == "testImplementation" && other != null && otherLayer == "domain" &&
+                (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty())) || (sameBc && otherLayer in setOf("app", "domain")) ||
                 target.startsWith(":shared:setting:") || (target.startsWith(":shared:support:") && target != ":shared:support:security") ||
                 (other != null && !sameBc && otherLayer == "app" &&
                     (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty()))

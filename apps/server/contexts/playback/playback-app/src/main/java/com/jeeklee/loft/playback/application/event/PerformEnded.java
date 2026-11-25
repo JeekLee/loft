@@ -8,4 +8,12 @@ import lombok.NonNull;
 public record PerformEnded(
         @NonNull String studioId,
         @NonNull ItemId itemId,
-        @NonNull Instant at) {}
+        @NonNull Instant at) {
+    public String itemIdValue() {
+        return itemId.value();
+    }
+
+    public static PerformEnded fromValues(String studioId, String itemId, Instant at) {
+        return new PerformEnded(studioId, new ItemId(itemId), at);
+    }
+}

@@ -68,7 +68,8 @@ class UploadControllerTest {
                         events,
                         clock),
                 staging);
-        controller = new UploadController(service, new TrackQueries(uploads, store));
+        controller = new UploadController(new com.jeeklee.loft.track.application.service.UploadRequests(
+                service, new TrackQueries(uploads, store)));
     }
 
     @Test

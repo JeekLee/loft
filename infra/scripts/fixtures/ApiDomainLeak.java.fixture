@@ -1,0 +1,7 @@
+package com.jeeklee.loft.playback.api.controller;
+
+import com.jeeklee.loft.playback.domain.model.channel.ItemId;
+
+final class ApiDomainLeak {
+    ItemId id;
+}

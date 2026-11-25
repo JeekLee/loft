@@ -25,6 +25,12 @@ public class LibraryService {
     private final LibraryRepository libraryRepository;
     private final TrackQueries trackQueries;
     private final Clock clock;
+    private final com.jeeklee.loft.track.application.port.TrackPlayback trackPlayback;
+
+    public Resolved resolve(String input, int durationMs) {
+        Library.duration(durationMs);
+        return trackPlayback.resolve(input);
+    }
 
     private record TrackSummary(UUID id, String title, int durationMs, boolean hasCover, Instant createdAt) {}
 
@@ -55,7 +61,7 @@ public class LibraryService {
         Map<UUID, TrackSummary> live = new HashMap<>();
         loaded.uploads().forEach(u -> live.put(u.id(), u));
         return new LibraryView(
-                l.folders(),
+                l.folders().stream().map(LibraryView.Folder::of).toList(),
                 l.items().stream()
                         .sorted(Comparator.comparing(LibraryEntry::addedAt)
                                 .reversed()
@@ -95,29 +101,29 @@ public class LibraryService {
     }
 
     @Transactional
-    public LibraryFolder createFolder(UUID owner, String name, @Nullable UUID parent) {
+    public LibraryView.Folder createFolder(UUID owner, String name, @Nullable UUID parent) {
         Loaded loaded = current(owner);
         Library l = loaded.library();
         UUID id = UUID.randomUUID();
         l = l.createFolder(id, name, parent, clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS));
         libraryRepository.save(owner, loaded.before(), l);
-        return l.folder(id);
+        return LibraryView.Folder.of(l.folder(id));
     }
 
     @Transactional
-    public LibraryFolder rename(UUID owner, UUID id, String name) {
+    public LibraryView.Folder rename(UUID owner, UUID id, String name) {
         Loaded loaded = current(owner);
         Library l = loaded.library().rename(id, name);
         libraryRepository.save(owner, loaded.before(), l);
-        return l.folder(id);
+        return LibraryView.Folder.of(l.folder(id));
     }
 
     @Transactional
-    public LibraryFolder move(UUID owner, UUID id, @Nullable UUID parent) {
+    public LibraryView.Folder move(UUID owner, UUID id, @Nullable UUID parent) {
         Loaded loaded = current(owner);
         Library l = loaded.library().move(id, parent);
         libraryRepository.save(owner, loaded.before(), l);
-        return l.folder(id);
+        return LibraryView.Folder.of(l.folder(id));
     }
 
     @Transactional

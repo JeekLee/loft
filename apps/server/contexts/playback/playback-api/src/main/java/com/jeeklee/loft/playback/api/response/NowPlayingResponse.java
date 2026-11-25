@@ -1,6 +1,6 @@
 package com.jeeklee.loft.playback.api.response;
 
-import com.jeeklee.loft.playback.application.dto.NowPlayingView;
+import com.jeeklee.loft.playback.application.dto.NowPlayingDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** The playing item: its position is {@code serverNow - startedAtServerMs - delayMs} (negative: not started yet). */
@@ -16,7 +16,7 @@ public record NowPlayingResponse(
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean fromPlaylist) {
 
-    public static NowPlayingResponse of(NowPlayingView now) {
+    public static NowPlayingResponse of(NowPlayingDto now) {
         return new NowPlayingResponse(
                 PlaybackItemResponse.of(now.item()), now.startedAtServerMs(), now.delayMs(), now.fromPlaylist());
     }

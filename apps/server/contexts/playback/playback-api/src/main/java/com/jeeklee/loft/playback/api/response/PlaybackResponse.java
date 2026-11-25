@@ -1,8 +1,7 @@
 package com.jeeklee.loft.playback.api.response;
 
-import com.jeeklee.loft.playback.application.dto.NowPlayingView;
-import com.jeeklee.loft.playback.application.dto.PlaybackStateView;
-import com.jeeklee.loft.playback.domain.model.channel.QueuePolicy;
+import com.jeeklee.loft.playback.application.dto.NowPlayingDto;
+import com.jeeklee.loft.playback.application.dto.PlaybackDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -34,15 +33,19 @@ public record PlaybackResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "D setting, applies from the next item")
         int listenerDelayMs,
 
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) QueuePolicy queuePolicy,
+        @Schema(
+                allowableValues = {"ANYONE", "OWNER_AND_REGULARS"},
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        String queuePolicy,
+
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<PlaybackItemResponse> playlistNext,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int playlistSize,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int playlistIndex) {
 
-    public static PlaybackResponse of(PlaybackStateView state) {
-        NowPlayingView now = state.nowPlaying();
+    public static PlaybackResponse of(PlaybackDto state) {
+        NowPlayingDto now = state.nowPlaying();
         return new PlaybackResponse(
-                state.channelId().value(),
+                state.channelId(),
                 state.version(),
                 now == null ? null : NowPlayingResponse.of(now),
                 state.upcoming().stream().map(PlaybackItemResponse::of).toList(),

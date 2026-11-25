@@ -1,6 +1,5 @@
 package com.jeeklee.loft.playback.api.request;
 
-import com.jeeklee.loft.playback.domain.model.channel.ItemSource;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import org.jspecify.annotations.Nullable;
@@ -11,8 +10,11 @@ import org.jspecify.annotations.Nullable;
  */
 @Schema(name = "QueueAddRequest")
 public record QueueAddRequest(
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @NotNull
-        ItemSource source,
+        @Schema(
+                allowableValues = {"UPLOAD", "SOUNDCLOUD"},
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull
+        String source,
 
         @Schema(description = "SOUNDCLOUD: public track link") @Nullable
         String url,

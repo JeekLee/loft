@@ -4,5 +4,9 @@ package com.jeeklee.loft.world.domain.model.studio;
 public enum NeonSign {
     OFF,
     LISTEN,
-    LIVE
+    LIVE;
+
+    public static NeonSign of(String value) {
+        return valueOf(value);
+    }
 }

@@ -83,4 +83,10 @@ Single clocks, infrastructure dependencies, collections, providers, and acronym-
 
 ADR-0047: BC API → shared:support:security is the narrow caller/authority annotation exception. Domain/app remain excluded. Support depends on no BC: identity implements AuthorityVerifier, runnable implements SecurityErrorWriter. SecurityConfig stays in identity because its OIDC/onboarding/logout composition uses identity types.
 
-ADR-0049: API_DOMAIN_FREE_CONTEXTS currently covers social, notification, moderation and bulletin in both Gradle and ArchUnit. Their APIs have no domain dependency exceptions. Social fallback application-port wiring now lives in infrastructure.config; application parsing helpers retain the old HTTP error policies.
+ADR-0049: API_DOMAIN_FREE_CONTEXTS currently covers social, notification, moderation, bulletin, playback, track, voice and world in both Gradle and ArchUnit. Their APIs have no domain dependency exceptions. Social fallback application-port wiring now lives in infrastructure.config; application parsing helpers retain the old HTTP error policies.
+
+## ADR-0049 API/domain cut: playback, track, voice, world
+
+These four API modules have no production domain dependency; Gradle and ArchUnit enforce the explicit `API_DOMAIN_FREE_CONTEXTS` lists. Playback's `CurrentActor` and API `PlaybackIds`, and track API `UploadIds`, are resolved by application services instead. No new production exception is needed.
+
+`track-api` tests keep an explicit test-only track-domain dependency to assert aggregate state after upload writes. Playback infra tests keep test-only track/world domain dependencies for existing real adapter fixtures, and voice infra tests keep test-only world-domain fixtures. Runnable's explicit playback/world/voice domain dependencies remain under `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`; track-domain is test-only.

@@ -13,4 +13,14 @@ public interface ParticipantProfiles {
 
     /** The current profile, or empty when the account is gone or not onboarded. */
     Optional<Profile> find(ParticipantId participant);
+
+    default Optional<String> displayName(String participant) {
+        ParticipantId id;
+        try {
+            id = new ParticipantId(participant);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+        return find(id).map(Profile::displayName);
+    }
 }

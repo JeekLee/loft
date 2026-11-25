@@ -63,10 +63,14 @@ class ArchitectureRulesSelfTest {
     @org.junit.jupiter.api.Test
     void apiDomainBanRejectsDomainImport() {
         var rule = ArchitectureRules.apiDoesNotDependOnDomain("com.jeeklee.archfixture.apidomain");
-        var fixture = new com.tngtech.archunit.core.importer.ClassFileImporter()
-                .importClasses(com.jeeklee.archfixture.apidomain.social.api.ApiUsesDomain.class);
-        org.assertj.core.api.Assertions.assertThat(rule.evaluate(fixture).hasViolation())
-                .isTrue();
+        for (var type : java.util.List.of(
+                com.jeeklee.archfixture.apidomain.social.api.ApiUsesDomain.class,
+                com.jeeklee.archfixture.apidomain.playback.api.ApiUsesDomain.class)) {
+            var fixture = new ClassFileImporter().importClasses(type);
+            var result = rule.evaluate(fixture);
+            assertThat(result.hasViolation()).as(type.getName()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains(type.getName());
+        }
     }
 
     @Test
