@@ -25,16 +25,25 @@ Its aspect checks authentication, the session snapshot, and `spi.AuthorityVerifi
 The identity implementation reads `UserRepository` every time, refusing deleted accounts, malformed ids,
 and demoted admins immediately (KI-005); a newly promoted user still needs a fresh login.
 All-admin controllers carry a class guard. Controllers that also serve ordinary users carry method
-guards only on admin methods. The chain retains a pre-MVC `/api/admin/**` authorization rule delegating to support
-AuthorityChecks and its identity AuthorityVerifier, alongside the controller aspect. Spring's security
-request matcher supplies the same normalized path matching as the original URL rule, including encoded
-segments such as `/api/%61dmin/notices`; no raw-URI comparison or custom URL decoding is used.
-The existing MVC exception handler turns aspect denial into the same COM-403 JSON body.
-The authorization filter runs before onboarding and MVC argument binding, preserving COM-403 for
-non-admin, incomplete-member, demoted-session and deleted-account callers even when an encoded admin
-request has an invalid body or names an unknown endpoint. Anonymous denial remains COM-401 through
-the existing exception translation. OnboardingGuardFilter only handles identity existence/onboarding;
-controller guards independently enforce the same support authority policy as defense in depth.
+guards only on admin methods. By explicit user decision, **authority checks run only in the
+RequireAuthority aspect**, like Connectors. SecurityConfig has no admin authority matcher or
+AuthorityChecks call; its general `anyRequest().authenticated()` rule covers normal and encoded
+admin paths and returns 401 COM-401 for anonymous requests (existing CSRF precedence remains).
+
+This deliberately accepts MVC error precedence: an authenticated non-admin may receive 400 COM-400
+for binding/validation failures or 404 COM-404 for an unknown admin path before the aspect can run.
+A valid request to a guarded handler, including an encoded path, receives 403 COM-403 without invoking
+the handler unless both the session authority and current stored ADMIN role pass. KI-005 is unchanged.
+The existing MVC exception handler supplies the common denial body.
+
+OnboardingGuardFilter remains an identity lifecycle guard, not an authority checker. Existing accounts
+with incomplete onboarding receive 403 IDN-004 on admin paths before MVC/aspect processing, including
+encoded paths; previously the URL authority rule produced COM-403 for non-admin members first.
+For a missing account only, a normalized MVC admin-path matcher defers lifecycle rejection to the
+handler aspect so valid admin requests from deleted sessions receive 403 COM-403 via AuthorityVerifier.
+This matcher performs no authority check or access grant, and does not bypass onboarding for any existing
+account. Binding/404 can precede the aspect for those deleted sessions too; ordinary routes retain
+401 COM-401 with session invalidation for deleted accounts. There is no custom URL decoding.
 ArchUnit resolves Spring's combined class/method/interface mappings and rejects unguarded admin routes.
 
 ## Placement
