@@ -38,7 +38,7 @@ boundaries rather than duplicating its dependency matrix. Effort is a rough engi
 
 Error Prone 2.52.0: `StringConcatToTextBlock` is disabled in `loft.java-conventions`
 because its literal matcher throws `NoSuchElementException` on Lombok-generated
-record `@NonNull` NPE messages (ADR-0043). This is a formatting suggestion; NullAway
+record `@NonNull` NPE messages (ADR-0044). This is a formatting suggestion; NullAway
 and CheckReturnValue remain ERROR. Re-enable when the checker handles synthetic
 source-less literals. No exception to the component-nullability or Optional-field
 architecture rules is permitted.

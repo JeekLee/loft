@@ -62,7 +62,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
 ## 도메인과 영속성
 
-- ADR-0043: domain / `application.dto` record의 모든 참조 컴포넌트는 `lombok.NonNull`(런타임 NPE 검사) 또는 JSpecify `@Nullable`을 명시한다. primitive에는 붙이지 않는다. compact constructor의 필드 `Objects.requireNonNull` 검사는 컴포넌트 `@NonNull`로 선언하고, 사용자 검증보다 먼저 실행한다. 수동 생성자는 파라미터, Lombok 생성자는 필드에 `@NonNull`을 붙인다. `Optional<T>`은 메서드 반환값에만 쓰고 필드·컴포넌트·파라미터는 `@Nullable T`로 표현한다. nullable 상태의 narrowing이나 반환값 검사는 `Objects.requireNonNull`을 유지한다. ArchUnit이 domain / application DTO의 명시적 nullability와 Optional 필드 금지를 강제한다.
+- ADR-0044: domain / `application.dto` record의 모든 참조 컴포넌트는 `lombok.NonNull`(런타임 NPE 검사) 또는 JSpecify `@Nullable`을 명시한다. primitive에는 붙이지 않는다. compact constructor의 필드 `Objects.requireNonNull` 검사는 컴포넌트 `@NonNull`로 선언하고, 사용자 검증보다 먼저 실행한다. 수동 생성자는 파라미터, Lombok 생성자는 필드에 `@NonNull`을 붙인다. `Optional<T>`은 메서드 반환값에만 쓰고 필드·컴포넌트·파라미터는 `@Nullable T`로 표현한다. nullable 상태의 narrowing이나 반환값 검사는 `Objects.requireNonNull`을 유지한다. ArchUnit이 domain / application DTO의 명시적 nullability와 Optional 필드 금지를 강제한다.
 
 - 도메인 모델은 순수 Java **불변 record**. 상태 변경은 새 인스턴스를 돌려주고(`User.changeNickname` 처럼 동사 이름, `set*` 금지), 호출한 쪽이 돌려받은 값을 저장한다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`)를 붙여 결과를 버리면 컴파일 오류(Error Prone)가 나게 한다. Spring, JPA, Jackson 어노테이션 금지. 상태가 없는 도메인 서비스에만 `@Service` 허용. `[playground ADR-02]` `[Connectors]`
 - JPA 엔티티(`XxxJpaEntity`)는 `<bc>-infra` 에 따로 두고, 손으로 쓴 매퍼(`XxxEntityMapper`)로 변환한다. Spring Data 는 `JpaXxxRepository`, 포트 구현은 `XxxRepositoryImpl`. 도메인 = JPA 엔티티 구조는 쓰지 않는다. `[pfplay-platform: *Data 이중 ID 문제]`
