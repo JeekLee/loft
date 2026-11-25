@@ -1,29 +1,24 @@
 package com.jeeklee.loft.bulletin.application.service;
 
-import com.jeeklee.loft.bulletin.application.dao.NoticeDao;
 import com.jeeklee.loft.bulletin.application.dto.NoticeView;
 import com.jeeklee.loft.bulletin.domain.model.common.AuthorId;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+/** Converts adapter inputs before crossing the proxied transaction boundary (ADR-0038). */
 @Service
 @RequiredArgsConstructor
 public class NoticeQueries {
-    @Transactional(readOnly = true)
+    private final NoticeQueriesTransactions noticeQueriesTransactions;
+
+    public record NoticeList(List<NoticeView> notices, boolean unread) {}
+
     public NoticeList listForCaller(String user) {
         return list(NoticeIds.viewer(user));
     }
 
-    private final NoticeDao noticeDao;
-
-    @Transactional(readOnly = true)
     public NoticeList list(AuthorId user) {
-        return new NoticeList(
-                noticeDao.latest(50),
-                noticeDao.anyCreatedAfter(noticeDao.reader(user).lastSeenAt()));
+        return noticeQueriesTransactions.list(user);
     }
-
-    public record NoticeList(List<NoticeView> notices, boolean unread) {}
 }

@@ -39,7 +39,7 @@ class SocialTargetPrivacyTest {
             return scenario.equals("unknown") ? Optional.empty() : Optional.of(TARGET);
         }
     };
-    final SocialService social = new SocialService(
+    final SocialService social = new SocialService(new SocialTransactions(
             repo,
             repo,
             members,
@@ -68,7 +68,7 @@ class SocialTargetPrivacyTest {
             ids -> Map.of(),
             (ids, kind) -> {},
             Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
-            event -> {});
+            event -> {}));
 
     static SocialMembers.Member member(UserId id) {
         return new SocialMembers.Member(

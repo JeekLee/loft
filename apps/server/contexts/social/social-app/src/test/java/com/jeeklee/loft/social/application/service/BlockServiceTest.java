@@ -29,7 +29,8 @@ class BlockServiceTest {
     private final RecordingEvents events = new RecordingEvents();
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z"));
     private final SocialServiceTest socialFixture = new SocialServiceTest();
-    private final BlockService service = new BlockService(store, store, members, events, clock, socialFixture.social);
+    private final BlockService service =
+            new BlockService(new BlockTransactions(store, store, members, events, clock, socialFixture.social));
 
     private final UserId alice = members.add("앨리스", "0001");
     private final UserId bob = members.add("밥", "0002");
@@ -48,7 +49,7 @@ class BlockServiceTest {
     @Test
     void blockingDirectlyEndsFriendshipBeforePublishingTheBlock() {
         socialFixture.repo.befriend(alice, bob, clock.instant());
-        var ordered = new BlockService(
+        var ordered = new BlockService(new BlockTransactions(
                 store,
                 store,
                 members,
@@ -61,7 +62,7 @@ class BlockServiceTest {
                     events.publishEvent(event);
                 },
                 clock,
-                socialFixture.social);
+                socialFixture.social));
         ordered.block(alice, bob);
         assertThat(socialFixture.repo.friends(alice)).isEmpty();
         assertThat(socialFixture.repo.friends(bob)).isEmpty();

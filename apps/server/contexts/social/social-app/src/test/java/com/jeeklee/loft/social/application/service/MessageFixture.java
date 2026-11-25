@@ -75,12 +75,13 @@ final class MessageFixture {
                     .findFirst();
         }
     };
-    final FriendshipQueries friendPort = new FriendshipQueries(new SocialServiceTest.Memory() {
-        @Override
-        public boolean areFriends(UserId a, UserId b) {
-            return friendships.contains(Set.of(a, b));
-        }
-    });
+    final FriendshipQueries friendPort =
+            new FriendshipQueries(new FriendshipQueriesTransactions(new SocialServiceTest.Memory() {
+                @Override
+                public boolean areFriends(UserId a, UserId b) {
+                    return friendships.contains(Set.of(a, b));
+                }
+            }));
     final com.jeeklee.loft.social.application.dao.BlockDao blockPort =
             new com.jeeklee.loft.social.application.support.InMemoryBlocks() {
                 @Override
@@ -91,9 +92,11 @@ final class MessageFixture {
     final MessageRateLimits limits = new MessageRateLimits(clock);
     final MessageIds ids = new MessageIds(clock);
     final MessageViews views = new MessageViews(store, memberPort, friendPort, blockPort, clock);
-    final MessageService service = new MessageService(store, store, views, changes, limits, ids, publisher, clock);
-    final MessageQueries queries = new MessageQueries(store, views, memberPort, limits);
-    final MessageSettingsService settings = new MessageSettingsService(store, store, clock);
+    final MessageService service =
+            new MessageService(new MessageTransactions(store, store, views, changes, limits, ids, publisher, clock));
+    final MessageQueries queries = new MessageQueries(new MessageQueriesTransactions(store, views, memberPort, limits));
+    final MessageSettingsService settings =
+            new MessageSettingsService(new MessageSettingsTransactions(store, store, clock));
 
     private int next = 1000;
 
