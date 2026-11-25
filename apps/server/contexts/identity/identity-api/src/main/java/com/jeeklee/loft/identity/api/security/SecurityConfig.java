@@ -120,7 +120,17 @@ public class SecurityConfig {
                             .requestMatchers(HttpMethod.GET, "/api/storage/local/**")
                             .permitAll();
                     // Admin screens (M4 studio-api, M3 moderation): session ROLE_ADMIN and the stored role (KI-005).
-                    authorize.requestMatchers("/api/admin/**").authenticated();
+                    authorize.requestMatchers("/api/admin/**").access((authentication, context) -> {
+                        try {
+                            authorityChecks.require(
+                                    authentication.get(),
+                                    com.jeeklee.loft.shared.support.security.enums.Authority.ADMIN);
+                            return new org.springframework.security.authorization.AuthorizationDecision(true);
+                        } catch (org.springframework.security.core.AuthenticationException
+                                | org.springframework.security.access.AccessDeniedException denied) {
+                            return new org.springframework.security.authorization.AuthorizationDecision(false);
+                        }
+                    });
                     authorize.anyRequest().authenticated();
                 })
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(csrfHandler))
@@ -143,8 +153,7 @@ public class SecurityConfig {
                         .invalidateHttpSession(true)
                         .clearAuthentication(true))
                 .addFilterAfter(
-                        new OnboardingGuardFilter(users, entryPoint, accessDeniedHandler, authorityChecks),
-                        AuthorizationFilter.class);
+                        new OnboardingGuardFilter(users, entryPoint, accessDeniedHandler), AuthorizationFilter.class);
         return http.build();
     }
 

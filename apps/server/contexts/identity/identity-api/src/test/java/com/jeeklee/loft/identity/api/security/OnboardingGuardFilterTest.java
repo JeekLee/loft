@@ -40,8 +40,7 @@ class OnboardingGuardFilterTest {
             (request, response, e) -> {
                 denied = e;
                 response.setStatus(403);
-            },
-            new com.jeeklee.loft.shared.support.security.handler.AuthorityChecks(new IdentityAuthorityVerifier(users)));
+            });
 
     @AfterEach
     void clearContext() {

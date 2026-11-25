@@ -48,18 +48,13 @@ public class OnboardingGuardFilter extends OncePerRequestFilter {
 
     private static final String DEV_LOGIN = "POST /api/dev/login";
 
-    private final com.jeeklee.loft.shared.support.security.handler.AuthorityChecks authorityChecks;
     private final UserRepository users;
     private final AuthenticationEntryPoint entryPoint;
     private final AccessDeniedHandler accessDeniedHandler;
     private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
 
     public OnboardingGuardFilter(
-            UserRepository users,
-            AuthenticationEntryPoint entryPoint,
-            AccessDeniedHandler accessDeniedHandler,
-            com.jeeklee.loft.shared.support.security.handler.AuthorityChecks authorityChecks) {
-        this.authorityChecks = authorityChecks;
+            UserRepository users, AuthenticationEntryPoint entryPoint, AccessDeniedHandler accessDeniedHandler) {
         this.users = users;
         this.entryPoint = entryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
@@ -73,18 +68,6 @@ public class OnboardingGuardFilter extends OncePerRequestFilter {
         if (authentication == null || !isGuarded(request.getMethod(), path) || !isLoggedIn(authentication)) {
             chain.doFilter(request, response);
             return;
-        }
-        // Preserve the old authorization-before-onboarding error precedence on admin paths.
-        // Controller annotations remain mandatory and independently enforce the same support policy.
-        if (path.equals("/api/admin") || path.startsWith("/api/admin/")) {
-            try {
-                new com.jeeklee.loft.shared.support.security.handler.AuthorityChecks(
-                                new IdentityAuthorityVerifier(users))
-                        .require(authentication, com.jeeklee.loft.shared.support.security.enums.Authority.ADMIN);
-            } catch (AccessDeniedException denied) {
-                accessDeniedHandler.handle(request, response, denied);
-                return;
-            }
         }
         Optional<User> user = findUser(authentication.getName());
         if (user.isEmpty()) {

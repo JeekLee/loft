@@ -49,6 +49,7 @@ import org.springframework.web.bind.annotation.RestController;
 // LoftApplication is not in a parent package of identity.*; name it (slice filters still apply to its scan).
 @ContextConfiguration(classes = LoftApplication.class)
 @Import({
+    com.jeeklee.loft.bulletin.api.controller.AdminNoticeController.class,
     SecurityConfig.class,
     com.jeeklee.loft.shared.support.security.config.SecuritySupportConfig.class,
     com.jeeklee.loft.shared.support.security.annotation.RequireAuthorityAspect.class,
@@ -64,6 +65,76 @@ import org.springframework.web.bind.annotation.RestController;
 @ActiveProfiles("dev")
 @TestPropertySource(properties = "loft.identity.admin-bootstrap.email=Owner@Example.com")
 class SecurityChainWebTest {
+
+    @Test
+    void encodedAdminUnknownPathPreserves403() throws Exception {
+        var member = devLogin(null, "encoded-member@example.com", "루나");
+        mvc.perform(get(java.net.URI.create("/api/%61dmin/unknown-review-route"))
+                        .session(member))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COM-403"));
+    }
+
+    @Test
+    void encodedAdminInvalidBodyPreserves403() throws Exception {
+        var member = devLogin(null, "encoded-member@example.com", "루나");
+        mvc.perform(post(java.net.URI.create("/api/%61dmin/notices"))
+                        .session(member)
+                        .with(xsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COM-403"));
+    }
+
+    @Test
+    void encodedAdminIncompleteMemberPreserves403() throws Exception {
+        assertEncodedAdminForbidden(devLogin(null, "encoded-incomplete@example.com", null));
+    }
+
+    @Test
+    void encodedAdminDemotedSessionPreserves403() throws Exception {
+        var session = devLogin(null, "owner@example.com", "루나");
+        User stored = users.findByGoogleSubject("dev:owner@example.com").orElseThrow();
+        users.save(User.register(
+                        stored.id(),
+                        new com.jeeklee.loft.identity.domain.model.user.GoogleAccount(
+                                "dev:owner@example.com", "owner@example.com", true),
+                        IdentityFixtures.NOW)
+                .changeNickname(stored.nicknameIfSet().orElseThrow())
+                .changeAvatar(stored.avatarIfSet().orElseThrow()));
+        assertEncodedAdminForbidden(session);
+    }
+
+    @Test
+    void encodedAdminDeletedAccountPreserves403() throws Exception {
+        var session = devLogin(null, "owner@example.com", "루나");
+        users.delete(
+                users.findByGoogleSubject("dev:owner@example.com").orElseThrow().id());
+        assertEncodedAdminForbidden(session);
+        assertThat(session.isInvalid()).isFalse();
+    }
+
+    private void assertEncodedAdminForbidden(MockHttpSession session) throws Exception {
+        mvc.perform(post(java.net.URI.create("/api/%61dmin/notices"))
+                        .session(session)
+                        .with(xsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COM-403"));
+        mvc.perform(get(java.net.URI.create("/api/%61dmin/unknown-review-route"))
+                        .session(session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COM-403"));
+        org.mockito.Mockito.verifyNoInteractions(noticeAdminService, noticeAdminQueries);
+    }
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.jeeklee.loft.bulletin.application.service.NoticeAdminService noticeAdminService;
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.jeeklee.loft.bulletin.application.service.NoticeAdminQueries noticeAdminQueries;
 
     @Autowired
     MockMvc mvc;
