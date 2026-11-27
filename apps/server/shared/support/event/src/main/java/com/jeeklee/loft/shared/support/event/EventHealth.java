@@ -15,6 +15,8 @@ public final class EventHealth implements HealthIndicator {
 
     @Override
     public Health health() {
+        if (!eventDispatcher.enabled())
+            return Health.unknown().withDetail("dispatcherEnabled", false).build();
         Instant success = eventDispatcher.lastSuccess();
         boolean unavailable = success == null
                 || eventDispatcher.databaseError()

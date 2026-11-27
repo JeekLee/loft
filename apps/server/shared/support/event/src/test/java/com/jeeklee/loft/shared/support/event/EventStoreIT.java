@@ -71,7 +71,7 @@ class EventStoreIT {
         store.registerConsumers();
         best = new BestEffortEvents(registry, metrics, properties);
         // Dispatcher deliberately not started: every interleaving is controlled by the test.
-        var dispatcher = new EventDispatcher(store, properties);
+        var dispatcher = new EventDispatcher(store, properties, true);
         var target = new IntegrationEventPublisher(store, registry, json, dispatcher, best, metrics);
         var factory = new ProxyFactory(target);
         factory.addAdvice(new TransactionInterceptor(

@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.stereotype.Component;
@@ -16,6 +17,10 @@ import org.springframework.stereotype.Component;
 public final class EventDispatcher implements ApplicationListener<ContextRefreshedEvent>, DisposableBean {
     private final EventStore eventStore;
     private final EventProperties eventProperties;
+
+    @Value("${loft.events.dispatcher-enabled:true}")
+    private final boolean enabled;
+
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().name("integration-outbox-", 0).factory());
     private final AtomicBoolean started = new AtomicBoolean();
@@ -28,7 +33,7 @@ public final class EventDispatcher implements ApplicationListener<ContextRefresh
 
     @Override
     public void onApplicationEvent(ContextRefreshedEvent event) {
-        if (!started.compareAndSet(false, true)) return;
+        if (!enabled || !started.compareAndSet(false, true)) return;
         eventStore.registerConsumers();
         var unusedPoll = executor.scheduleWithFixedDelay(
                 this::poll, 0, eventProperties.pollInterval().toMillis(), TimeUnit.MILLISECONDS);
@@ -81,6 +86,10 @@ public final class EventDispatcher implements ApplicationListener<ContextRefresh
 
     public @Nullable Instant lastSuccess() {
         return lastSuccess;
+    }
+
+    boolean enabled() {
+        return enabled;
     }
 
     public boolean databaseError() {
