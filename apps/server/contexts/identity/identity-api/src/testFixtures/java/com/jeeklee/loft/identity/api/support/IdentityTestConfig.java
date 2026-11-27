@@ -50,7 +50,7 @@ public class IdentityTestConfig {
 
     @Bean
     AccountService accountService(UserRepository users, ApplicationEventPublisher events) {
-        return new AccountService(users, events);
+        return new AccountService(users, events, fact -> {}, IdentityFixtures.CLOCK);
     }
 
     @Bean

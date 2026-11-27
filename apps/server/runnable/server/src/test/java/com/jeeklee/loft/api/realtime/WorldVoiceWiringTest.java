@@ -13,6 +13,7 @@ import com.jeeklee.loft.protocol.v1.SendChat;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
 import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.social.application.event.UserBlocked;
 import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;

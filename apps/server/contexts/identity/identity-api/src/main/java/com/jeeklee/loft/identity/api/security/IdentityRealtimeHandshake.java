@@ -1,11 +1,9 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.identity.api.security;
 
-import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
-import com.jeeklee.loft.identity.domain.model.user.User;
-import com.jeeklee.loft.identity.domain.model.user.UserId;
-import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.identity.application.dto.UserData;
+import com.jeeklee.loft.identity.application.service.AccountService;
 import com.jeeklee.loft.shared.support.realtime.RealtimeHandshakePolicy;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -37,13 +35,13 @@ import org.springframework.web.socket.WebSocketHandler;
  * <p>Defense in depth: the security chain ({@code SecurityConfig} + {@code OnboardingGuardFilter}) already answers
  * these cases for {@code /ws} before the request reaches the handshake handler, with the same rule (account read by
  * principal name on every request). This interceptor re-checks so the socket is never opened without a bound,
- * onboarded {@link UserId}, and it is the only place that writes the session attributes.
+ * onboarded {@code userId}, and it is the only place that writes the session attributes.
  */
 @Component
 @RequiredArgsConstructor
 public class IdentityRealtimeHandshake implements RealtimeHandshakePolicy {
 
-    private final UserRepository userRepository;
+    private final AccountService accountService;
     private final AuthenticationEntryPoint authenticationEntryPoint;
     private final AccessDeniedHandler accessDeniedHandler;
     private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
@@ -62,7 +60,7 @@ public class IdentityRealtimeHandshake implements RealtimeHandshakePolicy {
         HttpServletRequest httpRequest = servletRequest.getServletRequest();
         HttpServletResponse httpResponse = servletResponse.getServletResponse();
 
-        Optional<User> user = findUser(request.getPrincipal());
+        Optional<UserData> user = findUser(request.getPrincipal());
         if (user.isEmpty()) {
             authenticationEntryPoint.commence(
                     httpRequest, httpResponse, new InsufficientAuthenticationException("Realtime needs a login"));
@@ -72,11 +70,10 @@ public class IdentityRealtimeHandshake implements RealtimeHandshakePolicy {
             accessDeniedHandler.handle(
                     httpRequest,
                     httpResponse,
-                    new AccessDeniedException(
-                            "Onboarding required", ExceptionCreator.create(IdentityErrorCode.ONBOARDING_REQUIRED)));
+                    new AccessDeniedException("Onboarding required", AccountService.onboardingRequired()));
             return false;
         }
-        attributes.put(RealtimeSessionAttributes.USER_ID, user.get().id().value());
+        attributes.put(RealtimeSessionAttributes.USER_ID, user.get().id());
         HttpSession session = httpRequest.getSession(false);
         if (session != null) {
             attributes.put(RealtimeSessionAttributes.HTTP_SESSION_ID, session.getId());
@@ -91,22 +88,16 @@ public class IdentityRealtimeHandshake implements RealtimeHandshakePolicy {
             WebSocketHandler wsHandler,
             @Nullable Exception exception) {}
 
-    private Optional<User> findUser(@Nullable Principal principal) {
+    private Optional<UserData> findUser(@Nullable Principal principal) {
         if (!(principal instanceof Authentication authentication)
                 || !authentication.isAuthenticated()
                 || trustResolver.isAnonymous(authentication)) {
             return Optional.empty();
         }
-        UserId id;
-        try {
-            id = new UserId(
-                    authentication.getPrincipal()
-                                    instanceof com.jeeklee.loft.shared.support.security.dto.UserPrincipal caller
-                            ? caller.getUserId()
-                            : authentication.getName());
-        } catch (IllegalArgumentException e) {
-            return Optional.empty();
-        }
-        return userRepository.findById(id);
+        String id = authentication.getPrincipal()
+                        instanceof com.jeeklee.loft.shared.support.security.dto.UserPrincipal caller
+                ? caller.getUserId()
+                : authentication.getName();
+        return accountService.find(id);
     }
 }

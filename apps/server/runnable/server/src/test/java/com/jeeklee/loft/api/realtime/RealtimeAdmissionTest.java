@@ -7,13 +7,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.jeeklee.loft.identity.api.event.AccountDeletedListener;
+import com.jeeklee.loft.identity.api.security.RealtimeLoginCheck;
+import com.jeeklee.loft.identity.api.session.RealtimeLoginRevocation;
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
-import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
 import java.util.HashMap;
 import java.util.Map;
@@ -32,7 +35,8 @@ class RealtimeAdmissionTest {
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final MapSessionRepository httpSessions = new MapSessionRepository(new HashMap<>());
     private final RealtimeConnections connections = RealtimeTestConnections.inline();
-    private final RealtimeLoginRevocation revocation = new RealtimeLoginRevocation(connections);
+    private final RealtimeLoginRevocation revocation =
+            new RealtimeLoginRevocation(TestRealtimeBeans.socketLogins(connections));
 
     @Test
     void validLoginIsRegisteredAndStaysOpen() throws Exception {
@@ -51,7 +55,9 @@ class RealtimeAdmissionTest {
         User user = onboarded();
         WebSocketSession socket = socket(user, liveHttpSession());
         users.delete(user.id());
-        revocation.onUserDeleted(new UserDeletedEvent(user.id()));
+        new AccountDeletedListener(TestRealtimeBeans.socketLogins(connections))
+                .onAccountDeleted(
+                        new AccountDeletedListener.AccountDeleted(user.id().value()), null);
 
         handler(users).afterConnectionEstablished(socket);
 
@@ -102,7 +108,9 @@ class RealtimeAdmissionTest {
 
         revocation.onLogout(httpSession);
         revocation.onLogout(httpSession);
-        revocation.onUserDeleted(new UserDeletedEvent(user.id()));
+        new AccountDeletedListener(TestRealtimeBeans.socketLogins(connections))
+                .onAccountDeleted(
+                        new AccountDeletedListener.AccountDeleted(user.id().value()), null);
 
         verify(socket, org.mockito.Mockito.atLeastOnce()).close(RealtimeConnections.UNAUTHENTICATED);
     }
@@ -117,7 +125,9 @@ class RealtimeAdmissionTest {
         WebSocketSession socket = socket(user, liveHttpSession());
         UserRepository racing = mock(UserRepository.class);
         when(racing.findById(user.id())).thenAnswer(invocation -> {
-            revocation.onUserDeleted(new UserDeletedEvent(user.id()));
+            new AccountDeletedListener(TestRealtimeBeans.socketLogins(connections))
+                    .onAccountDeleted(
+                            new AccountDeletedListener.AccountDeleted(user.id().value()), null);
             return Optional.of(user);
         });
 
@@ -140,7 +150,11 @@ class RealtimeAdmissionTest {
         return TestRealtimeBeans.handler(
                 IdentityFixtures.CLOCK,
                 connections,
-                new RealtimeLoginCheck(userRepository, httpSessions, IdentityFixtures.CLOCK),
+                new RealtimeLoginCheck(
+                        new com.jeeklee.loft.identity.application.service.AccountService(
+                                userRepository, event -> {}, fact -> {}, IdentityFixtures.CLOCK),
+                        httpSessions,
+                        IdentityFixtures.CLOCK),
                 mock(WorldGateway.class));
     }
 

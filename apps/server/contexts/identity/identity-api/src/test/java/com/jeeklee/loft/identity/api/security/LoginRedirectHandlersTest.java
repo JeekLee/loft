@@ -59,7 +59,8 @@ class LoginRedirectHandlersTest {
 
         new LoginSuccessHandler(
                         new com.jeeklee.loft.identity.application.service.AccountPresentationService(
-                                new com.jeeklee.loft.identity.application.service.AccountService(users, event -> {})),
+                                new com.jeeklee.loft.identity.application.service.AccountService(
+                                        users, event -> {}, fact -> {}, java.time.Clock.systemUTC())),
                         SESSION_TIMEOUT)
                 .onAuthenticationSuccess(
                         request,
@@ -147,7 +148,8 @@ class LoginRedirectHandlersTest {
 
         new LoginSuccessHandler(
                         new com.jeeklee.loft.identity.application.service.AccountPresentationService(
-                                new com.jeeklee.loft.identity.application.service.AccountService(users, event -> {})),
+                                new com.jeeklee.loft.identity.application.service.AccountService(
+                                        users, event -> {}, fact -> {}, java.time.Clock.systemUTC())),
                         SESSION_TIMEOUT)
                 .onAuthenticationSuccess(
                         request,
@@ -208,7 +210,8 @@ class LoginRedirectHandlersTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
         new LoginSuccessHandler(
                         new com.jeeklee.loft.identity.application.service.AccountPresentationService(
-                                new com.jeeklee.loft.identity.application.service.AccountService(users, event -> {})),
+                                new com.jeeklee.loft.identity.application.service.AccountService(
+                                        users, event -> {}, fact -> {}, java.time.Clock.systemUTC())),
                         SESSION_TIMEOUT)
                 .onAuthenticationSuccess(
                         new MockHttpServletRequest("GET", "/login/oauth2/code/google"),

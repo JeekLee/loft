@@ -298,6 +298,14 @@ class ArchitectureTest {
 
     @Test
     void compositionRootUsesBcInternalsOnlyInRealtime() {
+        org.assertj.core.api.Assertions.assertThat(PRODUCTION_CLASSES.stream()
+                        .filter(type -> type.getPackageName().equals("com.jeeklee.loft.api.realtime"))
+                        .filter(type -> !type.getName().contains("$")
+                                && !type.getSimpleName().equals("package-info"))
+                        .map(type -> type.getSimpleName())
+                        .collect(java.util.stream.Collectors.toSet()))
+                .isNotEmpty()
+                .isEqualTo(ArchitectureRules.RUNNABLE_REALTIME_ADAPTERS);
         ArchitectureRules.COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME.check(PRODUCTION_CLASSES);
     }
 

@@ -4,6 +4,10 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":shared:support:event"))
+    implementation(project(":shared:support:realtime"))
+    implementation(libs.spring.boot.starter.websocket)
+
     // Application exports the shared kernel; its domain is hidden (ADR-0049).
     implementation(project(":identity:identity-app"))
 

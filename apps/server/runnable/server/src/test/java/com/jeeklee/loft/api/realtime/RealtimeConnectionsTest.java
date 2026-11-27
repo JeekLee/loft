@@ -17,6 +17,7 @@ import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
 import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSendOverflow;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;

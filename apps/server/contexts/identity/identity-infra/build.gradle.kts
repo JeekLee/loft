@@ -1,6 +1,11 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    implementation(project(":shared:support:realtime"))
+    implementation(project(":shared:support:event"))
+    testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.boot.starter.websocket)
+
     implementation(project(":shared:kernel"))
     implementation(project(":identity:identity-app"))
     implementation(project(":identity:identity-domain"))

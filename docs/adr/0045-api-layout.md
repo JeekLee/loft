@@ -20,6 +20,7 @@ Under `com.jeeklee.loft.<bc>.api`, use these direct subpackages:
 | `controller` | `*Controller` and controller-only helpers (`*Ids`, `CurrentActor`) |
 | `request` | Request bodies, forms and params, including `*Requests` holders |
 | `response` | Response bodies and views, including `*Responses` holders |
+| `event` | Consumer-owned records and named integration listeners, including identity account-deleted socket revocation |
 | `config` | API module `@Configuration`, `@ConfigurationProperties` and `*ApiGroupConfig`, including `SocialDefaults` (a configuration class) |
 
 Keep helpers package-private where possible. Placement applies to top-level types; nested records/enums stay with their owner, including the existing `FriendRequests.Result`. Every new production package is `@NullMarked`, enforced by `PACKAGES_ARE_NULL_MARKED` ([ADR-0050](0050-null-marked-packages.md)). Root `package-info` remains allowed; world has no API classes.
@@ -28,8 +29,8 @@ Existing feature packages are deliberate exceptions:
 
 | Package | Types / responsibility |
 | --- | --- |
-| `identity.api.security` | `SecurityConfig`, `CurrentAdminAuthorizationManager`, `DiscardingAuthorizedClientRepository`, `LoftOidcUser`, `LoftOidcUserService`, `LoginFailureHandler`, `LoginSuccessHandler`, `OnboardingGuardFilter`, `ShortLivedAuthorizationRequestRepository`; authentication chain configuration stays next to its helpers |
-| `identity.api.session` | `AccountSessionsRevoker`, `SessionLogout`, `SessionLogoutListener`; session revocation/logout and its extension hook |
+| `identity.api.security` | `SecurityConfig`, `CurrentAdminAuthorizationManager`, `DiscardingAuthorizedClientRepository`, `LoftOidcUser`, `LoftOidcUserService`, `LoginFailureHandler`, `LoginSuccessHandler`, `OnboardingGuardFilter`, `ShortLivedAuthorizationRequestRepository`, `IdentityRealtimeHandshake`, `RealtimeLoginCheck`; authentication chain configuration stays next to its helpers |
+| `identity.api.session` | `AccountSessionsRevoker`, `SessionLogout`, `SessionLogoutListener`, `RealtimeLoginRevocation`; session revocation/logout and its extension hook |
 | `identity.api.dev` | `DevLoginController`, `DevLoginRequest`; profile-restricted development login |
 | `studio.api.e2e` | `E2eStudioEventClock`, `E2eStudioEventClockController`; existing profile-restricted clock fixture |
 

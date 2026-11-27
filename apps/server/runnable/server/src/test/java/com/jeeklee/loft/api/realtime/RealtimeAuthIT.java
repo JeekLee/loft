@@ -11,6 +11,7 @@ import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.Ping;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionSweep;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
@@ -50,6 +51,7 @@ import org.springframework.web.socket.handler.WebSocketSessionDecorator;
 // The recording logout listener lives here rather than in its own IT class, to avoid one more cached context
 // (each holds its own connection pool against the shared PostgreSQL container).
 @Import(RealtimeAuthIT.RecordingLogoutListenerConfig.class)
+@org.springframework.test.context.TestPropertySource(properties = "loft.events.dispatcher-enabled=true")
 class RealtimeAuthIT {
 
     /** What a {@link SessionLogoutListener} saw: the session id and whether that session still existed. */
@@ -265,7 +267,7 @@ class RealtimeAuthIT {
 
         UserId luna = userId("luna@example.com");
         WebSocketSession server = WebSocketSessionDecorator.unwrap(connections.open().stream()
-                .filter(socket -> luna.equals(RealtimeSessionAttributes.userId(socket)))
+                .filter(socket -> luna.value().equals(RealtimeSessionAttributes.userId(socket)))
                 .findFirst()
                 .orElseThrow());
         jakarta.websocket.Session container =

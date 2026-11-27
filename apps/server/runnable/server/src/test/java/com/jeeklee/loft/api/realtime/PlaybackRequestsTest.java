@@ -9,6 +9,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.jeeklee.loft.identity.api.security.RealtimeLoginCheck;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
@@ -16,6 +17,7 @@ import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.PlaybackState;
 import com.jeeklee.loft.protocol.v1.RequestPlayback;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
 import com.jeeklee.loft.world.application.dto.AudienceSpace;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;

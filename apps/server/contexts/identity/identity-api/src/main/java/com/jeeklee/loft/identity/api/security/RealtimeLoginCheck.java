@@ -1,9 +1,9 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.identity.api.security;
 
-import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.model.user.User;
-import com.jeeklee.loft.identity.domain.model.user.UserId;
+import com.jeeklee.loft.identity.application.dto.UserData;
+import com.jeeklee.loft.identity.application.service.AccountService;
 import com.jeeklee.loft.shared.support.realtime.RealtimeLoginValidator;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionSweep;
 import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
 import java.time.Clock;
@@ -25,19 +25,19 @@ import org.springframework.web.socket.WebSocketSession;
 @RequiredArgsConstructor
 public class RealtimeLoginCheck implements RealtimeLoginValidator {
 
-    private final UserRepository userRepository;
+    private final AccountService accountService;
     private final SessionRepository<? extends Session> sessionRepository;
     private final Clock clock;
 
     @Override
     public boolean isStillValid(WebSocketSession socket) {
-        UserId userId = RealtimeSessionAttributes.userId(socket);
+        String userId = RealtimeSessionAttributes.userId(socket);
         String httpSessionId = RealtimeSessionAttributes.httpSessionId(socket);
         if (userId == null || httpSessionId == null) {
             return false;
         }
         boolean accountValid =
-                userRepository.findById(userId).map(User::onboarded).orElse(false);
+                accountService.find(userId).map(UserData::onboarded).orElse(false);
         return accountValid && isLive(sessionRepository.findById(httpSessionId));
     }
 
