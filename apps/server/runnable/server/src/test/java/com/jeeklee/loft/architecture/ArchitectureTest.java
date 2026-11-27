@@ -310,6 +310,39 @@ class ArchitectureTest {
     }
 
     @Test
+    void runnableCannotReachTheWorldExecutionHost() {
+        com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses()
+                .that()
+                .resideInAPackage("com.jeeklee.loft.api..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        "com.jeeklee.loft.world.infrastructure..", "com.jeeklee.loft.world.application.actor..")
+                .check(PRODUCTION_CLASSES);
+        com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses()
+                .that()
+                .resideInAPackage("com.jeeklee.loft.api..")
+                .should()
+                .dependOnClassesThat()
+                .haveFullyQualifiedName("com.jeeklee.loft.world.application.port.WorldExecution")
+                .check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void worldFacadeAndItsRequestsExposeNoDomainOrActorTypes() {
+        for (var method : com.jeeklee.loft.world.application.service.WorldFacade.class.getDeclaredMethods()) {
+            if (!java.lang.reflect.Modifier.isPublic(method.getModifiers())) continue;
+            assertThat(method.toGenericString()).doesNotContain(".domain.", ".actor.", ".infrastructure.");
+        }
+        for (var type : com.jeeklee.loft.world.application.dto.WorldInput.class.getDeclaredClasses()) {
+            for (var component : type.getRecordComponents()) {
+                assertThat(component.getGenericType().getTypeName())
+                        .doesNotContain(".domain.", ".actor.", ".infrastructure.");
+            }
+        }
+    }
+
+    @Test
     void domainIsFrameworkFree() {
         ArchitectureRules.DOMAIN_IS_FRAMEWORK_FREE.check(PRODUCTION_CLASSES);
     }

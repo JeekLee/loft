@@ -34,10 +34,10 @@ boundaries rather than duplicating its dependency matrix. Effort is a rough engi
 | Native SQL custom-fragment convention | `social.infrastructure.repository.jpa.custom.impl.JpaSocialFriendshipRepositoryCustomImpl` (1 file) | PostgreSQL friendship/request ON CONFLICT operations | Retain isolated fragment with concurrency tests | Medium research | [0037](adr/0037-infra-layout-by-technical-role.md) |
 | Advisory SQL placement | `shared.support.concurrency.PgAdvisoryLocks` (1 allowed class) | One technical component owns PostgreSQL advisory-lock SQL | Keep central owner; change only with locking architecture | Large | [0038](adr/0038-declarative-transactions-and-advisory-locks.md) |
 | BC_SLICES_RESPECT_CONTEXT_MAP / TOP_LEVEL_PACKAGES_ARE_KNOWN / Gradle module boundaries | `api`, generated `protocol` (2 non-BC package roots); self test-fixture dependencies | Composition root assembles BCs; generated protocol is not a BC; fixture module depends on itself | Keep deliberate boundaries; new roots require table/rule changes | Small review | [0011](adr/0011-per-bc-modules-connectors-pattern.md) |
-| COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME / Gradle runnable dependencies | 26 explicitly enumerated remaining `api.realtime` classes (30 before identity extraction); runnable → BC app modules and explicit identity/studio/social/notification/moderation/playback/world/voice domain modules | Realtime adapter joins actors, sockets and app ports | Extract a separate realtime assembly module if needed | Large | [0011](adr/0011-per-bc-modules-connectors-pattern.md) |
+| COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME / Gradle runnable dependencies | 24 explicitly enumerated remaining `api.realtime` classes (26 before world runtime extraction); runnable → BC app modules and explicit identity/studio/social/notification/moderation/playback/world/voice domain modules | Realtime adapter joins actors, sockets and app ports | Extract a separate realtime assembly module if needed | Large | [0011](adr/0011-per-bc-modules-connectors-pattern.md) |
 | SHARED_KERNEL_IS_INDEPENDENT / STORAGE_IS_INFRASTRUCTURE / module and classpath rules | `shared.setting.storage..`, `shared.setting.database..`, `shared.setting.redis..`, `shared.support.concurrency..`, `shared.support.security..`, `shared.support.event..`, `shared.support.realtime..` (7 technical package trees) | Technical shared modules deliberately use frameworks; kernel stays JDK/Lombok/JSpecify only | Preserve independent module checks; do not widen kernel | Medium if reorganized | [0038](adr/0038-declarative-transactions-and-advisory-locks.md) |
 | DOMAIN_IS_FRAMEWORK_FREE / domain classpath | Stateless domain `@Service` beans (stereotype only) | Domain services may be Spring-registered without framework behavior | Keep documented exception or explicitly assemble pure services | Small | [0001](adr/0001-modular-monolith-layer-modules.md) |
-| NullAway initialization (`lifecycle-state`) | WorldRuntime and MicrometerPlaybackMetrics (2 generated constructors) | Owned actor/listener state and meter handles initialize in afterPropertiesSet before bean publication; only `NullAway.Init` is suppressed | Extract immutable prebuilt resource holders if lifecycle complexity grows | Medium | [0041](adr/0041-bean-style-service-lombok-constructor-injection.md) |
+| NullAway initialization (`lifecycle-state`) | world-infra runtime.WorldRuntime and MicrometerPlaybackMetrics (2 generated constructors) | Owned actor/listener state and meter handles initialize in afterPropertiesSet before bean publication; only `NullAway.Init` is suppressed | Extract immutable prebuilt resource holders if lifecycle complexity grows | Medium | [0041](adr/0041-bean-style-service-lombok-constructor-injection.md) |
 | Logger categories, historical #647 | Pinned `loft.library` topics: **0 remaining classes** | Resolved on the parent app-layout branch: logger categories now follow `track` packages | No work left; retain history to prevent accidental reintroduction | Done | [0039](adr/0039-track-bounded-context.md) |
 
 Error Prone 2.52.0: `StringConcatToTextBlock` is disabled in `loft.java-conventions`
@@ -112,10 +112,31 @@ under `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`. API → own infra e
 check excludes only automatic own-main/own-fixture java-test-fixtures edges.
 
 Identity realtime extraction narrows `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME` to
-`RUNNABLE_REALTIME_ADAPTERS`, an explicit 26-class list (including their nested classes), rather than
+`RUNNABLE_REALTIME_ADAPTERS`, an explicit 24-class list (including their nested classes), rather than
 a package-wide exemption. The production test requires a non-empty exact match, so adding a new adapter
 or restoring `IdentityRealtimeHandshake`, `RealtimeLoginCheck`, `RealtimeLoginRevocation` or the typed
 `RealtimeSessionAttributes` facade fails. Primitive attributes stay in support/realtime; remaining BC
 handlers convert their own ids. Identity API depends on support/realtime and support/event; identity infra
 implements app-owned outbound ports using those modules. App/domain have no support dependencies.
 See ADR-0051 for the first producer and accepted deletion-close dispatch latency.
+
+World runtime extraction removes `WorldRuntime`, `WorldProperties`, `MicrometerWorldMetrics` and
+`StudioWorldFeed` from that whitelist. The temporary `WorldRealtime` and `WorldDelivery` adapters
+retain protocol conversion/delivery until PR 5, yielding 24 classes. The exact non-empty production
+match remains enforced; restoring the world host in runnable is a negative fixture. A separate
+rule forbids runnable from reaching world infrastructure, the actor package or `WorldExecution`,
+even from a whitelisted adapter. `WorldFacade` methods and `WorldInput` components are checked for
+domain/actor/infra-free signatures.
+
+World infrastructure adds the technical roles `runtime`, `lifecycle` and `metrics` alongside the
+existing infrastructure roles (ADR-0037). Runtime owns mailbox/ticker/occupancy/outbound executors,
+properties and metric creation; protocol delivery implements app outbox/connection ports in runnable.
+The app facade uses primitive request/query DTOs and an app-owned execution port. No new cross-BC
+dependency or `api.internal` interface is needed for this PR; existing published audience/occupancy
+ports and callers remain until their owning migrations.
+
+The Gradle runnable rule permits exactly `:runnable:server` → `:world:world-infra` on
+`testImplementation` so existing real-host gateway/resync/flood/removal regressions retain their
+assertions. Main compile dependencies remain infra-free, production assembly remains `runtimeOnly`,
+and API → infra remains forbidden on every configuration. This test-only exception expires when
+the world realtime tests move with their adapters in PR 5. The all-configuration SCC check is unchanged.

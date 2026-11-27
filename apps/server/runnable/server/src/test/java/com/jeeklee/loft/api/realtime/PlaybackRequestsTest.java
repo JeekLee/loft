@@ -159,7 +159,7 @@ class PlaybackRequestsTest {
     }
 
     private PlaybackRequests requests(Optional<AudienceSpace> space) {
-        WorldRuntime world = mock(WorldRuntime.class);
+        WorldRealtime world = mock(WorldRealtime.class);
         when(world.outbound()).thenReturn(outbound);
         when(world.audience()).thenReturn(new AudienceDirectory() {
             @Override

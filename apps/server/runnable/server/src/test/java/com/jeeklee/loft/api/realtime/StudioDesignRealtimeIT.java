@@ -39,7 +39,7 @@ class StudioDesignRealtimeIT {
     int port;
 
     @Autowired
-    WorldRuntime world;
+    WorldRealtime world;
 
     @Autowired
     StudioDirectory directory;

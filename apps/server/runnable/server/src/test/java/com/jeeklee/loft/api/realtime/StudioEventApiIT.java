@@ -73,7 +73,7 @@ class StudioEventApiIT {
     AccountService accounts;
 
     @Autowired
-    WorldRuntime world;
+    WorldRealtime world;
 
     @Autowired
     StudioDirectory directory;

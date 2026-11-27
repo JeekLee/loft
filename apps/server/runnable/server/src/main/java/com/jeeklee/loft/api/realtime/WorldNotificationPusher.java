@@ -11,13 +11,13 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class WorldNotificationPusher implements NotificationPusher {
-    private final WorldRuntime worldRuntime;
+    private final WorldRealtime worldRealtime;
 
     @Override
     public void changed(UUID recipient, List<NotificationItem> items, long unreadCount) {
         var changed = NotificationsChanged.newBuilder().setUnreadCount((int) Math.min(0xffff_ffffL, unreadCount));
         items.forEach(item -> changed.addUpserted(proto(item)));
-        worldRuntime
+        worldRealtime
                 .outbound()
                 .toUser(
                         new ParticipantId(recipient.toString()),

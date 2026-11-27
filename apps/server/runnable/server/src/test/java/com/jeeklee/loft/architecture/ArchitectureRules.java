@@ -668,14 +668,18 @@ public final class ArchitectureRules {
                                 "external",
                                 "listener",
                                 "scheduler",
+                                "runtime",
+                                "lifecycle",
+                                "metrics",
                                 "exception");
                         String top = role.isEmpty() ? "" : role.substring(1).split("\\.")[0];
                         if (!allowed.contains(top) || role.equals(".external")) {
-                            events.add(SimpleConditionEvent.violated(
-                                    type,
-                                    type.getName()
-                                            + " should reside in infrastructure.config, entity, mapper, repository, dao,"
-                                            + " external.<target>, listener, scheduler or exception"));
+                            events.add(
+                                    SimpleConditionEvent.violated(
+                                            type,
+                                            type.getName()
+                                                    + " should reside in infrastructure.config, entity, mapper, repository, dao,"
+                                                    + " external.<target>, listener, scheduler, runtime, lifecycle, metrics or exception"));
                         }
                         if (name.endsWith("JpaEntity") || name.endsWith("JpaKey")) {
                             requireRole(type, role, "entity", events);
@@ -722,7 +726,6 @@ public final class ArchitectureRules {
 
     static final Set<String> RUNNABLE_REALTIME_ADAPTERS = Set.of(
             "MicrometerPlaybackMetrics",
-            "MicrometerWorldMetrics",
             "PerformFriendPresence",
             "PerformStageEvents",
             "PlaybackMessages",
@@ -730,7 +733,6 @@ public final class ArchitectureRules {
             "PlaybackRequests",
             "ServerMessages",
             "StudioEntryRequests",
-            "StudioWorldFeed",
             "VoiceAccountRemoval",
             "WorldAnnouncementPusher",
             "WorldAudienceBeans",
@@ -742,9 +744,9 @@ public final class ArchitectureRules {
             "WorldMessages",
             "WorldNotificationPusher",
             "WorldOutbound",
-            "WorldProperties",
+            "WorldRealtime",
+            "WorldDelivery",
             "WorldReportContextSource",
-            "WorldRuntime",
             "WorldStudioEventPusher",
             "WorldStudioOccupancy");
 

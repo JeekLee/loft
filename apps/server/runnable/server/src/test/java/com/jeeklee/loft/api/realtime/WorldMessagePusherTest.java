@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 class WorldMessagePusherTest {
-    final WorldRuntime world = mock(WorldRuntime.class);
+    final WorldRealtime world = mock(WorldRealtime.class);
     final WorldOutbound outbound = mock(WorldOutbound.class);
     final UserId user = new UserId(UUID.fromString("0190f0f0-0000-7000-8000-000000000001"));
     final UUID other = UUID.fromString("0190f0f0-0000-7000-8000-000000000002");

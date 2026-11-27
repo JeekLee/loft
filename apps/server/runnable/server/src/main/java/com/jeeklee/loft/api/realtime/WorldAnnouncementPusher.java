@@ -18,7 +18,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @RequiredArgsConstructor
 public class WorldAnnouncementPusher {
-    private final WorldRuntime worldRuntime;
+    private final WorldRealtime worldRealtime;
     private final Clock clock;
     private final Set<String> dirty = new LinkedHashSet<>();
     private Instant last = Instant.MIN;
@@ -37,7 +37,7 @@ public class WorldAnnouncementPusher {
         // Reserve the window and clear only this batch before delivery: a reentrant change survives.
         dirty.clear();
         last = now;
-        worldRuntime
+        worldRealtime
                 .outbound()
                 .toAll(ServerMessage.newBuilder()
                         .setStudioAnnouncementsChanged(

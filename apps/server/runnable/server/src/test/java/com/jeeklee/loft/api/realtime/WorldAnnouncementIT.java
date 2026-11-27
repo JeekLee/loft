@@ -29,7 +29,7 @@ class WorldAnnouncementIT {
     StudioDirectory directory;
 
     @Autowired
-    WorldRuntime world;
+    WorldRealtime world;
 
     @Autowired
     Clock clock;

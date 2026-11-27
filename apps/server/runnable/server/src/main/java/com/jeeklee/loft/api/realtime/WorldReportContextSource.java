@@ -44,7 +44,7 @@ public class WorldReportContextSource implements ReportContextSource {
 
     static final Duration DEFAULT_WAIT = Duration.ofMillis(500);
 
-    private final WorldRuntime worldRuntime;
+    private final WorldRealtime worldRealtime;
     private final Clock clock;
 
     @org.springframework.beans.factory.annotation.Qualifier("worldLookupWait")
@@ -67,7 +67,7 @@ public class WorldReportContextSource implements ReportContextSource {
 
     private Map<ParticipantId, Whereabouts> locate(ParticipantId reporter, ParticipantId target) {
         CompletableFuture<Map<ParticipantId, Whereabouts>> answer = new CompletableFuture<>();
-        worldRuntime.tell(new WorldCommand.Locate(Set.of(reporter, target), answer));
+        worldRealtime.tell(new WorldCommand.Locate(Set.of(reporter, target), answer));
         try {
             return answer.get(wait.toNanos(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {

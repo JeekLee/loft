@@ -42,7 +42,7 @@ public class WorldBlocks {
         Set<ParticipantId> blockedBy(ParticipantId blocker);
     }
 
-    private final WorldRuntime worldRuntime;
+    private final WorldRealtime worldRealtime;
     private final Source source;
     /**
      * Per blocker, how many block events there were (only ever grows; one entry per person who ever blocked or unblocked
@@ -63,7 +63,7 @@ public class WorldBlocks {
     void afterJoin(ParticipantId user, Read read) {
         long now = generation(user);
         if (now != read.generation()) {
-            worldRuntime.tell(new WorldCommand.SetBlocks(user, source.blockedBy(user)));
+            worldRealtime.tell(new WorldCommand.SetBlocks(user, source.blockedBy(user)));
         }
     }
 
@@ -86,7 +86,7 @@ public class WorldBlocks {
     public void onUserBlocked(UserBlocked event) {
         ParticipantId blocker = new ParticipantId(event.blocker().toString());
         changed(blocker);
-        worldRuntime.tell(new WorldCommand.AddBlock(
+        worldRealtime.tell(new WorldCommand.AddBlock(
                 blocker, new ParticipantId(event.blocked().toString())));
     }
 
@@ -94,7 +94,7 @@ public class WorldBlocks {
     public void onUserUnblocked(UserUnblocked event) {
         ParticipantId blocker = new ParticipantId(event.blocker().toString());
         changed(blocker);
-        worldRuntime.tell(new WorldCommand.RemoveBlock(
+        worldRealtime.tell(new WorldCommand.RemoveBlock(
                 blocker, new ParticipantId(event.blocked().toString())));
     }
 }

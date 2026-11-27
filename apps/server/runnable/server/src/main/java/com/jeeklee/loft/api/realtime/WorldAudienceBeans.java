@@ -5,22 +5,15 @@ import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
 import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
 import com.jeeklee.loft.shared.support.realtime.SocketCommandThrottle;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
-import com.jeeklee.loft.world.application.port.OccupancyFeed;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The world actor's audience copy and occupancy feed as beans (M5 P6), for playback-infra's {@code
- * WorldChannelAudience} and {@code OccupancyRelay} (CONTEXT_MAP playback → world): the actor lives in {@link
- * WorldRuntime}, so the composition root hands its read ports to the BCs that may use them.
+ * Remaining protocol and cross-context adapter wiring for PR 5. The runtime and its published audience/occupancy
+ * beans are owned by world infrastructure; this composition root never reaches the execution host.
  */
 @Configuration(proxyBeanMethods = false)
 class WorldAudienceBeans {
-
-    @Bean
-    AudienceDirectory worldAudienceDirectory(WorldRuntime world) {
-        return world.audience();
-    }
 
     @Bean
     com.jeeklee.loft.studio.application.port.StudioAnnouncementAudience studioAnnouncementAudience(
@@ -33,11 +26,6 @@ class WorldAudienceBeans {
     }
 
     @Bean
-    OccupancyFeed worldOccupancyFeed(WorldRuntime world) {
-        return world.occupancy();
-    }
-
-    @Bean
     WorldBlocks.Source worldBlockSource(com.jeeklee.loft.social.application.service.BlockService blocks) {
         return blocker ->
                 blocks.blockedIdsOf(com.jeeklee.loft.social.domain.model.common.UserId.of(blocker.value())).stream()
@@ -46,27 +34,37 @@ class WorldAudienceBeans {
     }
 
     @Bean
-    PlaybackMessages playbackMessages(WorldRuntime world) {
+    PlaybackMessages playbackMessages(WorldRealtime world) {
         return new PlaybackMessages(
                 world.worldId(), world.audience().hallFloor().value());
     }
 
     @Bean
-    WorldRuntime.Inputs worldRuntimeInputs(
-            com.jeeklee.loft.world.application.port.FloorMaps maps,
-            WorldProperties properties,
+    WorldDelivery worldDelivery(
+            com.jeeklee.loft.world.application.port.WorldDeliverySettings settings,
             RealtimeConnections connections,
-            java.time.Clock clock,
-            io.micrometer.core.instrument.MeterRegistry meters,
-            com.jeeklee.loft.world.application.port.StudioBans bans) {
-        return new WorldRuntime.Inputs(
-                maps.load(),
-                properties,
+            @org.springframework.beans.factory.annotation.Qualifier("worldOutboundExecutor")
+                    java.util.concurrent.Executor io) {
+        return new WorldDelivery(
+                com.jeeklee.loft.world.application.dto.WorldSettings.defaults(),
                 connections::send,
                 socket -> connections.close(socket, org.springframework.web.socket.CloseStatus.SESSION_NOT_RELIABLE),
-                clock,
-                new MicrometerWorldMetrics(meters),
-                bans);
+                io,
+                settings.resyncDepth(),
+                settings.closeDepth());
+    }
+
+    @Bean
+    WorldOutbound worldOutbound(WorldDelivery delivery) {
+        return delivery.outbound();
+    }
+
+    @Bean
+    org.springframework.beans.factory.InitializingBean worldResync(
+            WorldDelivery delivery, com.jeeklee.loft.world.application.service.WorldFacade facade) {
+        return () -> delivery.onResync(
+                (user, connection) -> facade.tell(new com.jeeklee.loft.world.application.dto.WorldInput.RequestSnapshot(
+                        user.value(), connection.value())));
     }
 
     @Bean

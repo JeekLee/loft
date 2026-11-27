@@ -24,15 +24,15 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class PlaybackPushes implements PlaybackPublisher {
 
-    private final WorldRuntime worldRuntime;
+    private final WorldRealtime worldRealtime;
     private final PlaybackMessages playbackMessages;
 
     @Override
     public void publish(ChannelId channel, PlaybackStateView state) {
         try {
             ServerMessage message = playbackMessages.state(state);
-            for (ConnectionId connection : worldRuntime.audience().connections(spaceOf(channel))) {
-                worldRuntime.outbound().direct(connection, message);
+            for (ConnectionId connection : worldRealtime.audience().connections(spaceOf(channel))) {
+                worldRealtime.outbound().direct(connection, message);
             }
         } catch (RuntimeException e) {
             log.warn("Could not queue the playback state of {} (version {})", channel, state.version(), e);

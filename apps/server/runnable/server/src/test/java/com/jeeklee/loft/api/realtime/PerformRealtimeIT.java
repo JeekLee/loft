@@ -26,7 +26,7 @@ class PerformRealtimeIT {
     int port;
 
     @Autowired
-    WorldRuntime world;
+    WorldRealtime world;
 
     @Autowired
     PerformStage stage;

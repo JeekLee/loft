@@ -55,7 +55,7 @@ import org.springframework.web.socket.WebSocketSession;
  * Snapshot from the actor) is limited to {@value #JOINS_PER_SECOND} per second per socket, checked before the read.
  * Other commands from a socket that is not the user's joined one are answered {@code WLD-002} here and never reach the
  * actor; an over-long chat is answered {@code WLD-003} here. A client command the actor's full mailbox refuses ({@link
- * WorldRuntime#offer}) closes its socket with 1013.
+ * WorldRealtime#offer}) closes its socket with 1013.
  *
  * <p><b>Leaving.</b> An unexpectedly closed current socket (network drop) is a {@code Disconnect}:
  * the presence stays for the grace and then leaves (DISCONNECTED). LEAVING keeps a short silent grace; login revocation removes it at once
@@ -76,7 +76,7 @@ public class WorldGateway
     /** JoinWorld per socket per second (R34): a client joins once per socket, and again only after WLD-001. */
     static final int JOINS_PER_SECOND = 1;
 
-    private final WorldRuntime worldRuntime;
+    private final WorldRealtime worldRealtime;
     private final ParticipantProfiles participantProfiles;
     private final WorldBlocks worldBlocks;
     private final RealtimeConnections realtimeConnections;
@@ -106,7 +106,7 @@ public class WorldGateway
     public void opened(WebSocketSession socket) {
         ParticipantId user = participant(socket);
         if (user != null) {
-            worldRuntime.outbound().open(socket, user);
+            worldRealtime.outbound().open(socket, user);
         }
     }
 
@@ -125,7 +125,7 @@ public class WorldGateway
     public void closed(
             WebSocketSession socket, boolean leaving, boolean revoked, RealtimeConnections.CloseCause cause) {
         ConnectionId connection = new ConnectionId(socket.getId());
-        worldRuntime.outbound().closed(connection);
+        worldRealtime.outbound().closed(connection);
         worldQueries.forget(socket.getId());
         worldJoins.forget(socket.getId());
         inboundBudget.forget(socket.getId());
@@ -138,8 +138,8 @@ public class WorldGateway
             if (!joined.equals(connection)) {
                 return joined; // replaced by another tab: not a disconnect
             }
-            if (cause == RealtimeConnections.CloseCause.SUBJECT_REMOVED) worldRuntime.tell(new WorldCommand.Leave(id));
-            else worldRuntime.tell(new WorldCommand.Disconnect(id, connection, leaving, revoked));
+            if (cause == RealtimeConnections.CloseCause.SUBJECT_REMOVED) worldRealtime.tell(new WorldCommand.Leave(id));
+            else worldRealtime.tell(new WorldCommand.Disconnect(id, connection, leaving, revoked));
             return null;
         });
     }
@@ -158,11 +158,11 @@ public class WorldGateway
                 return false;
             }
             case DROP_AND_NOTIFY -> {
-                worldRuntime
+                worldRealtime
                         .outbound()
                         .direct(
                                 new ConnectionId(socket.getId()),
-                                worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED));
+                                worldRealtime.messages().error(WorldErrorCode.RATE_LIMITED));
                 return false;
             }
             case CLOSE -> {
@@ -217,9 +217,9 @@ public class WorldGateway
         ClientMessage.BodyCase kind = message.getBodyCase();
         if (kind == ClientMessage.BodyCase.JOIN_WORLD) {
             if (!worldJoins.tryAcquire(socket.getId(), kind)) {
-                worldRuntime
+                worldRealtime
                         .outbound()
-                        .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED));
+                        .direct(connection, worldRealtime.messages().error(WorldErrorCode.RATE_LIMITED));
                 return;
             }
             join(socket, user, connection);
@@ -229,12 +229,12 @@ public class WorldGateway
                 && !connection.equals(current.get(user))) return;
         if (!connection.equals(current.get(user))) {
             // Not joined (never, refused for capacity, or replaced by another tab): the actor would only refuse it.
-            worldRuntime.outbound().reply(connection, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
+            worldRealtime.outbound().reply(connection, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
             return;
         }
         if ((kind == ClientMessage.BodyCase.REQUEST_SNAPSHOT || kind == ClientMessage.BodyCase.LIST_FLOORS)
                 && !worldQueries.tryAcquire(socket.getId(), kind)) {
-            worldRuntime.outbound().direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED));
+            worldRealtime.outbound().direct(connection, worldRealtime.messages().error(WorldErrorCode.RATE_LIMITED));
             return;
         }
         if (kind == ClientMessage.BodyCase.ENTER_STUDIO) {
@@ -244,9 +244,9 @@ public class WorldGateway
                     connection,
                     message.getEnterStudio(),
                     command -> send(socket, command),
-                    () -> worldRuntime
+                    () -> worldRealtime
                             .outbound()
-                            .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED)));
+                            .direct(connection, worldRealtime.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         if (kind == ClientMessage.BodyCase.VISIT_GATHERING_STUDIO) {
@@ -257,12 +257,12 @@ public class WorldGateway
                     message.getVisitGatheringStudio().getGatheringId(),
                     gatheringService,
                     command -> send(socket, command),
-                    error -> worldRuntime
+                    error -> worldRealtime
                             .outbound()
                             .direct(connection, com.jeeklee.loft.shared.support.realtime.ServerMessages.error(error)),
-                    () -> worldRuntime
+                    () -> worldRealtime
                             .outbound()
-                            .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED)));
+                            .direct(connection, worldRealtime.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         if (kind == ClientMessage.BodyCase.VISIT_OWN_STUDIO) {
@@ -271,12 +271,12 @@ public class WorldGateway
                     connection,
                     ownStudios,
                     command -> send(socket, command),
-                    error -> worldRuntime
+                    error -> worldRealtime
                             .outbound()
                             .direct(connection, com.jeeklee.loft.shared.support.realtime.ServerMessages.error(error)),
-                    () -> worldRuntime
+                    () -> worldRealtime
                             .outbound()
-                            .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED)));
+                            .direct(connection, worldRealtime.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         if (kind == ClientMessage.BodyCase.VISIT_FRIEND_STUDIO) {
@@ -286,19 +286,19 @@ public class WorldGateway
                     message.getVisitFriendStudio(),
                     friendVisits,
                     command -> send(socket, command),
-                    error -> worldRuntime
+                    error -> worldRealtime
                             .outbound()
                             .direct(connection, com.jeeklee.loft.shared.support.realtime.ServerMessages.error(error)),
-                    () -> worldRuntime
+                    () -> worldRealtime
                             .outbound()
-                            .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED)));
+                            .direct(connection, worldRealtime.messages().error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         WorldMessages.Decoded decoded = WorldMessages.decode(message, user, connection);
         if (decoded.command() != null) {
             send(socket, decoded.command());
         } else if (decoded.error() != null) {
-            worldRuntime.outbound().direct(connection, worldRuntime.messages().error(decoded.error()));
+            worldRealtime.outbound().direct(connection, worldRealtime.messages().error(decoded.error()));
         }
     }
 
@@ -329,15 +329,15 @@ public class WorldGateway
         }
         current.compute(user, (id, previous) -> {
             if (previous != null && !previous.equals(connection)) {
-                worldRuntime.outbound().replace(previous, connection);
-                WebSocketSession old = worldRuntime.outbound().socket(previous);
+                worldRealtime.outbound().replace(previous, connection);
+                WebSocketSession old = worldRealtime.outbound().socket(previous);
                 if (old != null) {
                     realtimeConnections.close(old, RealtimeConnections.REPLACED);
                 }
             }
             // The blocks travel in the Join (one mailbox entry, review V5 I1): no bubble from someone they blocked
             // reaches them, and no grace expiry can come between (R8).
-            if (!worldRuntime.offer(new WorldCommand.Join(id, profile, connection, blocked.blocked()))) {
+            if (!worldRealtime.offer(new WorldCommand.Join(id, profile, connection, blocked.blocked()))) {
                 overloaded(socket);
             }
             return connection;
@@ -353,13 +353,13 @@ public class WorldGateway
         if (profileChanged.remove(user)) {
             participantProfiles
                     .find(user)
-                    .ifPresent(fresh -> worldRuntime.tell(new WorldCommand.UpdateProfile(user, fresh)));
+                    .ifPresent(fresh -> worldRealtime.tell(new WorldCommand.UpdateProfile(user, fresh)));
         }
     }
 
     /** A client command to the actor; a full mailbox refuses it and closes the socket it came from (R34). */
     private void send(WebSocketSession socket, WorldCommand command) {
-        if (!worldRuntime.offer(command)) {
+        if (!worldRealtime.offer(command)) {
             overloaded(socket);
         }
     }
@@ -396,7 +396,7 @@ public class WorldGateway
         profileChanged.add(user);
         participantProfiles
                 .find(user)
-                .ifPresent(profile -> worldRuntime.tell(new WorldCommand.UpdateProfile(user, profile)));
+                .ifPresent(profile -> worldRealtime.tell(new WorldCommand.UpdateProfile(user, profile)));
     }
 
     /** A deleted account leaves the world at once (identity closes its sockets with 4401 through the durable account-deleted consumer). */
@@ -406,7 +406,7 @@ public class WorldGateway
         ParticipantId user = new ParticipantId(event.userId().value());
         profileChanged.remove(user);
         current.compute(user, (id, joined) -> {
-            worldRuntime.tell(new WorldCommand.Leave(id));
+            worldRealtime.tell(new WorldCommand.Leave(id));
             return null;
         });
     }
@@ -425,6 +425,6 @@ public class WorldGateway
 
     @Override
     public void afterPropertiesSet() {
-        worldRuntime.onJoinRefused(this::joinRefused);
+        worldRealtime.onJoinRefused(this::joinRefused);
     }
 }

@@ -17,6 +17,7 @@ import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import com.jeeklee.loft.world.domain.model.presence.Appearance;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
+import com.jeeklee.loft.world.infrastructure.config.WorldProperties;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -33,7 +34,7 @@ class WorldReportContextSourceTest {
     static final String LUNA = "0190f0f0-0000-7000-8000-000000000001";
     static final String SOL = "0190f0f0-0000-7000-8000-000000000002";
 
-    private final WorldRuntime runtime = TestRealtimeBeans.worldRuntime(
+    private final TestWorldRealtime runtime = TestRealtimeBeans.worldRuntime(
             new WorldMaps(openFloor(), openFloor(), openFloor()),
             new WorldProperties(50, Duration.ofSeconds(10), 200, 1000, 10_000, Duration.ofSeconds(10)),
             (socket, message) -> {},

@@ -56,7 +56,7 @@ public class PlaybackRequests
 
     private static final int QUEUE_CAPACITY = 4096;
 
-    private final WorldRuntime worldRuntime;
+    private final WorldRealtime worldRealtime;
     private final PlaybackEngine playbackEngine;
     private final PerformMarginService performMarginService;
     private final PlaybackMetrics playbackMetrics;
@@ -85,17 +85,17 @@ public class PlaybackRequests
         String rawUserId = RealtimeSessionAttributes.userId(socket);
         UserId userId = rawUserId == null ? null : new UserId(rawUserId);
         if (userId == null) {
-            worldRuntime.outbound().direct(connection, ServerMessages.emptyPlayback());
+            worldRealtime.outbound().direct(connection, ServerMessages.emptyPlayback());
             return;
         }
         ParticipantId user = new ParticipantId(userId.value());
         submit(connection, () -> {
-            Optional<ChannelId> channel = worldRuntime.audience().spaceOf(user).map(PlaybackPushes::channelOf);
+            Optional<ChannelId> channel = worldRealtime.audience().spaceOf(user).map(PlaybackPushes::channelOf);
             ServerMessage state = channel.map(c -> stateOrEmpty(c, connection)).orElse(null);
             if (state == null) {
                 log.debug("RequestPlayback from {} where no music plays; replying with the empty state", connection);
             }
-            worldRuntime.outbound().direct(connection, state != null ? state : ServerMessages.emptyPlayback());
+            worldRealtime.outbound().direct(connection, state != null ? state : ServerMessages.emptyPlayback());
         });
     }
 
@@ -110,8 +110,8 @@ public class PlaybackRequests
         ConnectionId connection = new ConnectionId(socket.getId());
         submit(
                 connection,
-                () -> worldRuntime.audience().spaceOf(user).ifPresent(space -> {
-                    if (!worldRuntime.audience().connections(space).contains(connection)) {
+                () -> worldRealtime.audience().spaceOf(user).ifPresent(space -> {
+                    if (!worldRealtime.audience().connections(space).contains(connection)) {
                         return;
                     }
                     ChannelId channel = PlaybackPushes.channelOf(space);
@@ -128,14 +128,14 @@ public class PlaybackRequests
 
     /** On the actor thread: resolve the channel now (cheap), fetch and queue its state on {@code playback-push}. */
     private void afterBaseline(ParticipantId user, ConnectionId connection) {
-        worldRuntime
+        worldRealtime
                 .audience()
                 .spaceOf(user)
                 .map(PlaybackPushes::channelOf)
                 .ifPresent(channel -> submit(connection, () -> {
                     ServerMessage state = stateOrEmpty(channel, connection);
                     if (state != null) {
-                        worldRuntime.outbound().direct(connection, state);
+                        worldRealtime.outbound().direct(connection, state);
                     }
                 }));
     }
@@ -198,6 +198,6 @@ public class PlaybackRequests
     @Override
     public void afterPropertiesSet() {
         playbackMetrics.pushQueue(() -> pushes.getQueue().size());
-        worldRuntime.onBaseline(this::afterBaseline);
+        worldRealtime.onBaseline(this::afterBaseline);
     }
 }

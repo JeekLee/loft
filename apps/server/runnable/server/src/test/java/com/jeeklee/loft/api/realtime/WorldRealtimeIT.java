@@ -75,7 +75,7 @@ class WorldRealtimeIT {
     private final List<Client> clients = new ArrayList<>();
 
     @Autowired
-    WorldRuntime world;
+    WorldRealtime world;
 
     /** Everyone who joined in this test (Snapshot.self_user_id). */
     private final Set<String> joined = ConcurrentHashMap.newKeySet();

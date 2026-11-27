@@ -32,6 +32,7 @@ import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
 import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import com.jeeklee.loft.world.domain.model.presence.Appearance;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
+import com.jeeklee.loft.world.infrastructure.config.WorldProperties;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -95,7 +96,7 @@ class WorldFloodControlTest {
     private final CountDownLatch stalled = new CountDownLatch(1);
     private final RealtimeConnections connections = mock(RealtimeConnections.class);
     private final AtomicInteger profileReads = new AtomicInteger();
-    private WorldRuntime runtime;
+    private TestWorldRealtime runtime;
     private WorldGateway gateway;
     private RealtimeWebSocketHandler handler;
 

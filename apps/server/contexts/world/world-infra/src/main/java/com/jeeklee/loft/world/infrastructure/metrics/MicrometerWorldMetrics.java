@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.world.infrastructure.metrics;
 
 import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
@@ -18,14 +18,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * The published percentiles and {@code MAX} cover Micrometer's decaying window (about 2 minutes), not the server's
  * whole life; the time is the command's handling only, not its wait in the mailbox.
  */
-final class MicrometerWorldMetrics implements WorldMetrics {
+public final class MicrometerWorldMetrics implements WorldMetrics {
 
     static final String NAME = "loft.world.command";
 
     private final MeterRegistry registry;
     private final Map<Class<?>, Timer> timers = new ConcurrentHashMap<>();
 
-    MicrometerWorldMetrics(MeterRegistry registry) {
+    public MicrometerWorldMetrics(MeterRegistry registry) {
         this.registry = registry;
         for (Class<?> kind : WorldCommand.class.getPermittedSubclasses()) {
             timers.put(kind, timerFor(kind));

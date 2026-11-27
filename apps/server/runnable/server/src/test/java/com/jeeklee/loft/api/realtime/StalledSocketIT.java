@@ -112,7 +112,7 @@ class StalledSocketIT {
     UserRepository users;
 
     @Autowired
-    WorldRuntime world;
+    WorldRealtime world;
 
     /** A spy only to see which close the server chose; every call goes to the real bean. */
     @MockitoSpyBean
@@ -227,7 +227,7 @@ class StalledSocketIT {
                 stalledSteps,
                 worstMillis);
 
-        // The server ended it by the M2 policy: close 4500 (WorldRuntime's overflow → RealtimeConnections), and with
+        // The server ended it by the M2 policy: close 4500 (WorldRealtime's overflow → RealtimeConnections), and with
         // no other close code (e.g. 1008 from the inbound budget). The close frame itself cannot reach a client that
         // does not read (its window is full), so the
         // container gives up on it and drops the connection: the client sees the stream end, not a 4500 frame.

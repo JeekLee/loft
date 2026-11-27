@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 class WorldFriendPresenceTest {
     private static final UserId A = UserId.of("0190f0f0-0000-7000-8000-000000000001");
     private static final UserId B = UserId.of("0190f0f0-0000-7000-8000-000000000002");
-    private final WorldRuntime world = mock(WorldRuntime.class);
+    private final WorldRealtime world = mock(WorldRealtime.class);
 
     @Test
     void oneLocateForTheWholeSetMapsOnlineAwayGraceAndRoom() {

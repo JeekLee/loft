@@ -87,6 +87,8 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
         }
     }
     if (self.startsWith(":runnable:")) {
+        // Realtime wiring regressions construct the real extracted host; production still uses runtimeOnly.
+        if (self == ":runnable:server" && target == ":world:world-infra" && configuration == "testImplementation") return true
         return target == ":shared:kernel" || target == ":shared:protocol" ||
             (self == ":runnable:server" &&
                 target in setOf(":shared:setting:storage", ":shared:support:concurrency", ":shared:support:security", ":shared:support:realtime")) ||
