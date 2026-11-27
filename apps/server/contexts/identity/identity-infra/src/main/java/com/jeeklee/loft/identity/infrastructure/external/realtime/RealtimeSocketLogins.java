@@ -13,7 +13,7 @@ public class RealtimeSocketLogins implements SocketLogins {
 
     @Override
     public void closeUser(String userId) {
-        realtimeConnections.closeUser(userId);
+        realtimeConnections.closeUser(userId, RealtimeConnections.CloseCause.SUBJECT_REMOVED);
     }
 
     @Override

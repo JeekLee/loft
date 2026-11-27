@@ -100,13 +100,13 @@ may consume it to declare inbound listeners; app/domain cannot. Its only project
 are kernel and setting/database. PostgreSQL-specific JDBC is deliberate for transactional
 sequence allocation, SKIP LOCKED, leases, receipts and cleanup; it is not a BC JDBC exception.
 The runnable owns composition and uses its test-fixtures contract checker only in tests.
-No production business producer/consumer or cross-BC event Java type dependency is introduced.
+Identity account deletion is the first production producer/consumer; it introduces no cross-BC event Java type dependency.
 
 
 ADR-0052 / ADR-0043: support/realtime may depend on the protocol Java module for the single
 protobuf envelope, and BC APIs may consume support/realtime for handler registration. This is
 the sole support → protocol exception; no BC dependency is allowed. Its authentication hooks
-are implemented by runnable identity adapters, and existing BC handlers remain in `api.realtime`
+are implemented by identity API adapters, while the remaining BC handlers stay in runnable `api.realtime`
 under `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`. API → own infra edges are removed in every configuration; runnable owns production `runtimeOnly` assembly. The all-configuration SCC
 check excludes only automatic own-main/own-fixture java-test-fixtures edges.
 

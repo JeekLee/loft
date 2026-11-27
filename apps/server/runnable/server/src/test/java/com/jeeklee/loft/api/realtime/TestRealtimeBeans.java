@@ -27,7 +27,7 @@ final class TestRealtimeBeans {
     static com.jeeklee.loft.identity.application.port.SocketLogins socketLogins(RealtimeConnections connections) {
         return new com.jeeklee.loft.identity.application.port.SocketLogins() {
             public void closeUser(String id) {
-                connections.closeUser(id);
+                connections.closeUser(id, RealtimeConnections.CloseCause.SUBJECT_REMOVED);
             }
 
             public void closeHttpSession(String id) {

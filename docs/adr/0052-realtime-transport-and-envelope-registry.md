@@ -46,3 +46,18 @@ the framework-free kernel, and permits BC API/infra/runnable callers. Negative f
 a realtime → BC class reference fails. The existing
 `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME` remains: BC adapters still live in
 `api.realtime`; no exception is widened to support.
+
+
+## Removal cause across close callbacks
+
+The transport registry can record a generic server-owned `CloseCause.SUBJECT_REMOVED` before
+scheduling user socket closure. The cause is held in the private registered socket, cannot be supplied
+by a peer close code/reason or attributes, survives ordinary revocation attempts, and is captured
+before the registry entry is removed. The optional lifecycle overload carries it to BC adapters.
+Identity infra uses it only for deleted accounts. Ordinary logout, expiry and other close paths keep
+the unspecified cause and their existing behavior; close codes and messages are unchanged.
+
+World maps subject removal to its existing `Leave` command (REMOVED), rather than a revoked
+`Disconnect` (DISCONNECTED). The legacy world deletion listener still emits `Leave`; either order
+therefore removes the member once, and subsequent Leave/Disconnect callbacks do nothing. This
+avoids ordering the outbox against the legacy Spring event and does not migrate world cleanup.

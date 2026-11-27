@@ -9,4 +9,10 @@ public interface RealtimeLifecycle {
     void opened(WebSocketSession socket);
 
     void closed(WebSocketSession socket, boolean leaving, boolean revoked);
+
+    /** Optional server-owned close cause; existing adapters retain their ordinary close behavior. */
+    default void closed(
+            WebSocketSession socket, boolean leaving, boolean revoked, RealtimeConnections.CloseCause cause) {
+        closed(socket, leaving, revoked);
+    }
 }
