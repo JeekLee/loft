@@ -35,7 +35,7 @@ public final class IntegrationEventContracts {
                 fail("Missing producer: " + consumer.name());
                 continue;
             }
-            compatible(producer.record(), consumer.record(), consumer.name());
+            compatible(mapper, producer.record(), consumer.record(), consumer.name());
             JsonNode payload = mapper.valueToTree(producer.sample());
             codec.decode(payload, consumer.record());
         }
@@ -45,12 +45,12 @@ public final class IntegrationEventContracts {
         return name + ":" + version;
     }
 
-    private static void compatible(Type producer, Type consumer, String path) {
+    private static void compatible(ObjectMapper mapper, Type producer, Type consumer, String path) {
         if (producer instanceof ParameterizedType p && consumer instanceof ParameterizedType c) {
             if (!p.getRawType().equals(c.getRawType())) fail("Collection type mismatch at " + path);
             Type[] pa = p.getActualTypeArguments();
             Type[] ca = c.getActualTypeArguments();
-            for (int i = 0; i < pa.length; i++) compatible(pa[i], ca[i], path + "[]");
+            for (int i = 0; i < pa.length; i++) compatible(mapper, pa[i], ca[i], path + "[]");
             return;
         }
         if (!(producer instanceof Class<?> p) || !(consumer instanceof Class<?> c)) {
@@ -58,7 +58,7 @@ public final class IntegrationEventContracts {
             return;
         }
         if (p.isArray() && c.isArray()) {
-            compatible(p.componentType(), c.componentType(), path + "[]");
+            compatible(mapper, p.componentType(), c.componentType(), path + "[]");
             return;
         }
         if (p.isRecord() && c.isRecord()) {
@@ -71,13 +71,21 @@ public final class IntegrationEventContracts {
                     continue;
                 }
                 nullableCompatible(source.getAnnotatedType(), field.getAnnotatedType(), path + "." + field.getName());
-                compatible(source.getGenericType(), field.getGenericType(), path + "." + field.getName());
+                compatible(mapper, source.getGenericType(), field.getGenericType(), path + "." + field.getName());
             }
         } else if (p.isEnum() && c.isEnum()) {
-            var accepted =
-                    Arrays.stream(c.getEnumConstants()).map(Object::toString).toList();
-            if (!Arrays.stream(p.getEnumConstants()).map(Object::toString).allMatch(accepted::contains))
-                fail("Enum mismatch at " + path);
+            var accepted = Arrays.stream(c.getEnumConstants())
+                    .map(value -> mapper.<JsonNode>valueToTree(value))
+                    .toList();
+            for (Object value : p.getEnumConstants()) {
+                JsonNode wire = mapper.valueToTree(value);
+                if (!accepted.contains(wire)) fail("Enum mismatch at " + path);
+                try {
+                    mapper.treeToValue(wire, c);
+                } catch (com.fasterxml.jackson.core.JsonProcessingException error) {
+                    fail("Enum mismatch at " + path);
+                }
+            }
         } else if (!box(p).equals(box(c))) fail("Type mismatch at " + path);
     }
 
@@ -87,6 +95,10 @@ public final class IntegrationEventContracts {
         boolean c = Arrays.stream(consumer.getAnnotations())
                 .anyMatch(a -> a.annotationType().getSimpleName().equals("Nullable"));
         if (p && !c) fail("Nullable producer requires nullable consumer at " + path);
+        if (producer instanceof java.lang.reflect.AnnotatedArrayType pa
+                && consumer instanceof java.lang.reflect.AnnotatedArrayType ca)
+            nullableCompatible(
+                    pa.getAnnotatedGenericComponentType(), ca.getAnnotatedGenericComponentType(), path + "[]");
         if (producer instanceof java.lang.reflect.AnnotatedParameterizedType pa
                 && consumer instanceof java.lang.reflect.AnnotatedParameterizedType ca) {
             for (int i = 0; i < pa.getAnnotatedActualTypeArguments().length; i++)

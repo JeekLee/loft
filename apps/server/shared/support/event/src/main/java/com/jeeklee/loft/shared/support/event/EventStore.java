@@ -109,17 +109,26 @@ public final class EventStore {
             var expired = jdbcTemplate.query(
                     """
                     UPDATE loft.integration_event_delivery d SET status=CASE WHEN attempts+1 >= ? THEN 'FAILED' ELSE 'RETRY' END,
-                    attempts=attempts+1,last_error_code='LEASE_EXPIRED',lease_token=NULL,lease_until=NULL,next_attempt_at=now()
+                    attempts=attempts+1,last_error_code='LEASE_EXPIRED',lease_token=NULL,lease_until=NULL
                     WHERE (d.event_id,d.consumer_id) IN (SELECT event_id,consumer_id FROM loft.integration_event_delivery
                     WHERE status='IN_FLIGHT' AND lease_until < now() FOR UPDATE SKIP LOCKED LIMIT ?)
                     RETURNING d.event_id,d.consumer_id,d.status,
-                    (SELECT name FROM loft.integration_event e WHERE e.event_id=d.event_id)
+                    (SELECT name FROM loft.integration_event e WHERE e.event_id=d.event_id),d.attempts
                     """,
-                    (rs, row) ->
-                            new Expired(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4)),
+                    (rs, row) -> new Expired(
+                            rs.getObject(1, UUID.class),
+                            rs.getString(2),
+                            rs.getString(3),
+                            rs.getString(4),
+                            rs.getInt(5)),
                     eventProperties.maxAttempts(),
                     eventProperties.batchSize());
             for (var lease : expired) {
+                jdbcTemplate.update(
+                        "UPDATE loft.integration_event_delivery SET next_attempt_at=now()+(? * interval '1 millisecond') WHERE event_id=? AND consumer_id=?",
+                        backoff.delay(lease.attempts()).toMillis(),
+                        lease.eventId(),
+                        lease.consumer());
                 eventMetrics.count(
                         lease.status().equals("FAILED") ? "failed" : "retry",
                         lease.name(),
@@ -343,5 +352,5 @@ public final class EventStore {
 
     private record Stored(EventEnvelope envelope, JsonNode payload, int attempts) {}
 
-    private record Expired(UUID eventId, String consumer, String status, String name) {}
+    private record Expired(UUID eventId, String consumer, String status, String name, int attempts) {}
 }
