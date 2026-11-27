@@ -27,6 +27,9 @@ Every `contexts/<bc>/<bc>-infra` uses technical roles beneath `com.jeeklee.loft.
 | `external.<target>` | Other BCs or systems: identity, playback, storage, mp3, crypto, random, map, avatar, context, etc. |
 | `listener` | Spring event consumers, account deletion and lifecycle reactions |
 | `scheduler` | Scheduled jobs, sweeps and scheduling adapters |
+| `runtime` | In-memory actor hosting and execution/lifecycle resources |
+| `lifecycle` | Startup bootstrap and readiness barriers |
+| `metrics` | App metric-port implementations and registration |
 | `exception` | Infrastructure exceptions |
 
 Planner calls: `listener` and `scheduler` are separate top-level packages because Loft has many of both;

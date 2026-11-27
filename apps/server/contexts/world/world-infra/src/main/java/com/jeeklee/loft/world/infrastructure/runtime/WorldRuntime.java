@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.world.infrastructure.runtime;
 
 import com.jeeklee.loft.world.application.actor.WorldActor;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
@@ -7,10 +7,13 @@ import com.jeeklee.loft.world.application.dto.WorldSettings;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
 import com.jeeklee.loft.world.application.port.OccupancyFeed;
 import com.jeeklee.loft.world.application.port.RoomMembership;
+import com.jeeklee.loft.world.application.port.WorldConnections;
+import com.jeeklee.loft.world.application.port.WorldExecution;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
+import com.jeeklee.loft.world.application.port.WorldOutbox;
 import com.jeeklee.loft.world.application.port.WorldScheduler;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
-import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.infrastructure.config.WorldProperties;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
@@ -23,14 +26,11 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
-import org.springframework.web.socket.WebSocketSession;
 
 /**
  * The one world (R2: {@code "loft"}) and the threads around it:
@@ -39,10 +39,6 @@ import org.springframework.web.socket.WebSocketSession;
  *   <li>{@code world-actor}: the actor's mailbox, one platform thread; every command runs there (ADR-0002).
  *   <li>{@code world-ticker}: fires the 20 Hz tick and the periodic check; it only enqueues commands.
  *   <li>{@code world-occupancy}: hands room and hall occupancy changes to playback (M5 P6), off the actor.
- *   <li>{@code world-out-N}: drains each socket's outbound queue ({@link WorldOutbound}); the only threads that write
- *       world messages to sockets (R19: never the actor or the ticker). Platform threads, at most one per socket at a
- *       time, because a write blocked on a stalled client may hold a monitor in the container (W3) and would pin a
- *       virtual thread's carrier.
  * </ul>
  *
  * The floors are read from the maps when the bean is created: a broken map stops the server from starting.
@@ -55,6 +51,7 @@ import org.springframework.web.socket.WebSocketSession;
 public class WorldRuntime
         implements org.springframework.beans.factory.InitializingBean,
                 SmartLifecycle,
+                WorldExecution,
                 com.jeeklee.loft.world.application.port.PerformStage,
                 com.jeeklee.loft.world.application.port.StudioSigns {
 
@@ -64,18 +61,12 @@ public class WorldRuntime
     private final ExecutorService mailbox =
             new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, queue, daemon("world-actor"));
     private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor(daemon("world-ticker"));
-    private final ExecutorService io = Executors.newCachedThreadPool(daemon("world-out"));
     /** Occupancy changes for playback (M5 P6), one at a time, never on the actor thread. */
     private final ExecutorService occupancy = Executors.newSingleThreadExecutor(daemon("world-occupancy"));
 
     private WorldActor actor;
-    private WorldOutbound outbound;
-    private WorldMessages messages;
     private int mailboxCapacity;
     private volatile boolean running;
-    private volatile BiConsumer<ParticipantId, ConnectionId> joinRefusals = (user, connection) -> {};
-    private volatile BiConsumer<ParticipantId, ConnectionId> baselines = (user, connection) -> {};
-    private volatile Consumer<com.jeeklee.loft.world.application.dto.StageChange> stageChanges = change -> {};
 
     /** The same wiring without metrics (tests). */
     @Override
@@ -97,6 +88,7 @@ public class WorldRuntime
      * Hands {@code command} to the actor. After shutdown (sockets still closing, a drain finishing) the mailbox is
      * gone: the command is dropped quietly, the world it was for no longer exists.
      */
+    @Override
     public void tell(WorldCommand command) {
         try {
             actor.tell(command);
@@ -113,6 +105,7 @@ public class WorldRuntime
      * which are bounded by the sockets and identity events behind them. The check and the enqueue are not atomic, so a
      * few concurrent offers may pass the limit by one each: the bound is soft, it only has to stop unbounded growth.
      */
+    @Override
     public boolean offer(WorldCommand command) {
         if (queue.size() >= mailboxCapacity) {
             return false;
@@ -122,55 +115,30 @@ public class WorldRuntime
     }
 
     /** Commands waiting for the actor (tests). */
-    int queuedCommands() {
+    public int queuedCommands() {
         return queue.size();
     }
 
-    /** Who to tell when the actor refuses a join for capacity (called on the actor thread: must only record). */
-    public void onJoinRefused(BiConsumer<ParticipantId, ConnectionId> handler) {
-        this.joinRefusals = handler;
-    }
-
-    /**
-     * Who to tell right after a baseline was queued for a connection (M5 P6). Called on the actor thread: must only
-     * record or hand off.
-     */
-    public void onBaseline(BiConsumer<ParticipantId, ConnectionId> handler) {
-        this.baselines = handler;
-    }
-
-    /**
-     * Who to tell when a stage begins or ends in the world (M22 FWS, {@link PerformStageEvents}). Called on the actor
-     * thread: must only hand off.
-     */
-    public void onStageChange(Consumer<com.jeeklee.loft.world.application.dto.StageChange> handler) {
-        this.stageChanges = handler;
-    }
-
     /** Who is in each studio room and in the hall (M5 P6), from the actor's published copy; safe from any thread. */
+    @Override
     public AudienceDirectory audience() {
         return actor.audience();
     }
 
     /** When a room or the hall empties or fills (M5 P6); listeners run on {@code world-occupancy}. */
+    @Override
     public OccupancyFeed occupancy() {
         return actor.occupancy();
     }
 
     /** The world's id ({@code Scope.world_id}). */
+    @Override
     public String worldId() {
         return actor.worldId();
     }
 
-    public WorldOutbound outbound() {
-        return outbound;
-    }
-
-    public WorldMessages messages() {
-        return messages;
-    }
-
     /** Which studio room each participant is in (M4), from the actor's published copy; safe from any thread. */
+    @Override
     public RoomMembership roomMembership() {
         return actor.roomMembership();
     }
@@ -207,7 +175,7 @@ public class WorldRuntime
         }
         ticker.shutdownNow();
         mailbox.shutdownNow();
-        io.shutdownNow();
+        inputs.outboundExecutor().shutdownNow();
         occupancy.shutdownNow();
     }
 
@@ -225,6 +193,11 @@ public class WorldRuntime
         return running;
     }
 
+    /** Production delivery pool, shared with real-host wiring tests. Socket writes use platform daemon threads. */
+    public static ExecutorService outboundExecutor() {
+        return Executors.newCachedThreadPool(daemon("world-out"));
+    }
+
     private static ThreadFactory daemon(String name) {
         AtomicInteger counter = new AtomicInteger();
         return runnable -> {
@@ -236,11 +209,12 @@ public class WorldRuntime
 
     private final Inputs inputs;
 
-    record Inputs(
+    public record Inputs(
             WorldMaps maps,
             WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
+            WorldOutbox outbox,
+            WorldConnections connections,
+            ExecutorService outboundExecutor,
             Clock clock,
             WorldMetrics metrics,
             com.jeeklee.loft.world.application.port.StudioBans bans) {}
@@ -249,8 +223,7 @@ public class WorldRuntime
     public void afterPropertiesSet() {
         var maps = inputs.maps();
         var properties = inputs.properties();
-        var sender = inputs.sender();
-        var closeSlow = inputs.closeSlow();
+
         var clock = inputs.clock();
         var metrics = inputs.metrics();
         var bans = inputs.bans();
@@ -273,37 +246,18 @@ public class WorldRuntime
                 defaults.hearing(),
                 defaults.audibleEveryTicks(),
                 properties.leaveGrace());
-        this.messages = new WorldMessages(settings.worldId(), settings.hearing());
-        this.outbound = new WorldOutbound(
-                messages, sender, io, properties.resyncDepth(), properties.closeDepth(), new WorldOutbound.Listener() {
-                    @Override
-                    public void resync(ParticipantId user, ConnectionId connection) {
-                        tell(new WorldCommand.RequestSnapshot(user, connection));
-                    }
-
-                    @Override
-                    public void overflow(WebSocketSession socket) {
-                        closeSlow.accept(socket);
-                    }
-
-                    @Override
-                    public void joinRefused(ParticipantId user, ConnectionId connection) {
-                        joinRefusals.accept(user, connection);
-                    }
-
-                    @Override
-                    public void baseline(ParticipantId user, ConnectionId connection) {
-                        baselines.accept(user, connection);
-                    }
-
-                    @Override
-                    public void stageChanged(com.jeeklee.loft.world.application.dto.StageChange change) {
-                        stageChanges.accept(change);
-                    }
-                });
         // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
         // migration seeds floor 2, so it always exists).
         this.actor = new WorldActor(
-                settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics, occupancy, bans);
+                settings,
+                maps,
+                inputs.outbox(),
+                inputs.connections(),
+                this::schedule,
+                clock,
+                mailbox,
+                metrics,
+                occupancy,
+                bans);
     }
 }

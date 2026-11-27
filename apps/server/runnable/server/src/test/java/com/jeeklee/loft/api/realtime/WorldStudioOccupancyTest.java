@@ -16,7 +16,7 @@ class WorldStudioOccupancyTest {
 
     @Test
     void readsThePublishedRoomCopyWithoutAskingTheActor() {
-        var world = mock(WorldRuntime.class);
+        var world = mock(WorldRealtime.class);
         RoomMembership rooms = p ->
                 p.equals(new ParticipantId(IN.toString())) ? Optional.of(new RoomId("studio-1")) : Optional.empty();
         when(world.roomMembership()).thenReturn(rooms);

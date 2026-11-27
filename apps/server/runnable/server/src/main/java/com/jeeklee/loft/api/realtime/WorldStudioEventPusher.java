@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class WorldStudioEventPusher implements StudioEventPusher {
-    private final WorldRuntime worldRuntime;
+    private final WorldRealtime worldRealtime;
     private final Clock clock;
     private boolean dirty;
     private long revision;
@@ -29,7 +29,7 @@ public class WorldStudioEventPusher implements StudioEventPusher {
     public synchronized void flush() {
         var now = clock.instant();
         if (!dirty || now.isBefore(last.plus(Duration.ofSeconds(1)))) return;
-        worldRuntime
+        worldRealtime
                 .outbound()
                 .toAll(ServerMessage.newBuilder()
                         .setGatheringsChanged(GatheringsChanged.newBuilder().setRevision(++revision))

@@ -581,6 +581,16 @@ class ArchitectureRulesSelfTest {
     class CompositionRootUsesBcInternalsOnlyInRealtime {
 
         @Test
+        void flagsAWorldHostRestoredInRunnableRealtime() {
+            EvaluationResult result = evaluate(
+                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                    com.jeeklee.loft.archfixture.api.realtime.WorldRuntime.class,
+                    AdminReport.class);
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("WorldRuntime");
+        }
+
+        @Test
         void flagsAnIdentityAdapterRestoredInRunnableRealtime() {
             EvaluationResult result = evaluate(
                     RULES.compositionRootUsesBcInternalsOnlyInRealtime(),

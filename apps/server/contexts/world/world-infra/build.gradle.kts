@@ -1,6 +1,9 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    implementation(libs.slf4j.api)
+    implementation(libs.spring.boot.autoconfigure)
+    implementation(libs.micrometer.core)
     // Real domain fixtures in connector tests only (ADR-0049).
     testImplementation(project(":studio:studio-domain"))
     // Real domain fixtures in connector tests only (ADR-0049).

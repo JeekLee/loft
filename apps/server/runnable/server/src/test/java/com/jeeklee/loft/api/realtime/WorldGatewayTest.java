@@ -27,6 +27,7 @@ import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
 import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import com.jeeklee.loft.world.domain.model.presence.Appearance;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
+import com.jeeklee.loft.world.infrastructure.config.WorldProperties;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -137,9 +138,9 @@ class WorldGatewayTest {
 
     private final Map<String, List<ServerMessage>> sent = new ConcurrentHashMap<>();
     private final RealtimeConnections connections = mock(RealtimeConnections.class);
-    private WorldRuntime runtime = runtime(50);
+    private TestWorldRealtime runtime = runtime(50);
 
-    private WorldRuntime runtime(int capacity) {
+    private TestWorldRealtime runtime(int capacity) {
         return TestRealtimeBeans.worldRuntime(
                 maps(new FloorMap(
                         new FloorInfo(new FloorId("1"), 1, "test"),

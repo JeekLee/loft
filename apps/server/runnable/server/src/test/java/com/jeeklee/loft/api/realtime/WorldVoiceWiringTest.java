@@ -23,6 +23,7 @@ import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
 import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import com.jeeklee.loft.world.domain.model.presence.Appearance;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
+import com.jeeklee.loft.world.infrastructure.config.WorldProperties;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -38,7 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.socket.WebSocketSession;
 
 /**
- * M3 V5 through the production wiring: the real {@link WorldRuntime} (actor, mailbox, ticker, I/O pool), {@link
+ * M3 V5 through the production wiring: the real {@link WorldRealtime} (actor, mailbox, ticker, I/O pool), {@link
  * WorldOutbound}, {@link WorldGateway} and {@link WorldBlocks}, with only the socket write and the block store faked.
  *
  * <ul>
@@ -55,9 +56,9 @@ class WorldVoiceWiringTest {
     static final ParticipantId SOL_ID = new ParticipantId(SOL.value());
 
     private final Map<String, List<ServerMessage>> sent = new ConcurrentHashMap<>();
-    private WorldRuntime runtime = runtime();
+    private TestWorldRealtime runtime = runtime();
 
-    private WorldRuntime runtime() {
+    private TestWorldRealtime runtime() {
         return TestRealtimeBeans.worldRuntime(
                 maps(openFloor()),
                 new WorldProperties(50, Duration.ofSeconds(10), 200, 1000, 10_000, Duration.ofSeconds(10)),

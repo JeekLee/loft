@@ -17,6 +17,7 @@ import com.jeeklee.loft.world.application.port.OwnStudios;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
 import com.jeeklee.loft.world.application.port.StudioPasswords;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
+import com.jeeklee.loft.world.infrastructure.config.WorldProperties;
 import java.time.Clock;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -64,7 +65,7 @@ final class TestRealtimeBeans {
         return new RealtimeWebSocketHandler(clock, connections, login, world, routes.build());
     }
 
-    static WorldRuntime worldRuntime(
+    static TestWorldRealtime worldRuntime(
             WorldMaps maps,
             WorldProperties properties,
             WorldOutbound.Sender sender,
@@ -73,7 +74,7 @@ final class TestRealtimeBeans {
         return worldRuntime(maps, properties, sender, closeSlow, clock, WorldMetrics.NONE);
     }
 
-    static WorldRuntime worldRuntime(
+    static TestWorldRealtime worldRuntime(
             WorldMaps maps,
             WorldProperties properties,
             WorldOutbound.Sender sender,
@@ -90,7 +91,7 @@ final class TestRealtimeBeans {
                 com.jeeklee.loft.world.application.port.StudioBans.UNAVAILABLE);
     }
 
-    static WorldRuntime worldRuntime(
+    static TestWorldRealtime worldRuntime(
             WorldMaps maps,
             WorldProperties properties,
             WorldOutbound.Sender sender,
@@ -98,14 +99,27 @@ final class TestRealtimeBeans {
             Clock clock,
             WorldMetrics metrics,
             com.jeeklee.loft.world.application.port.StudioBans bans) {
-        var runtime =
-                new WorldRuntime(new WorldRuntime.Inputs(maps, properties, sender, closeSlow, clock, metrics, bans));
-        runtime.afterPropertiesSet();
-        return runtime;
+        var io = com.jeeklee.loft.world.infrastructure.runtime.WorldRuntime.outboundExecutor();
+        var delivery = new WorldDelivery(
+                com.jeeklee.loft.world.application.dto.WorldSettings.defaults(),
+                sender,
+                closeSlow,
+                io,
+                properties.resyncDepth(),
+                properties.closeDepth());
+        var host = new com.jeeklee.loft.world.infrastructure.runtime.WorldRuntime(
+                new com.jeeklee.loft.world.infrastructure.runtime.WorldRuntime.Inputs(
+                        maps, properties, delivery.outbound(), delivery.outbound(), io, clock, metrics, bans));
+        host.afterPropertiesSet();
+        var facade = new com.jeeklee.loft.world.application.service.WorldFacade(host);
+        delivery.onResync(
+                (user, connection) -> facade.tell(new com.jeeklee.loft.world.application.dto.WorldInput.RequestSnapshot(
+                        user.value(), connection.value())));
+        return new TestWorldRealtime(facade, delivery, host, io);
     }
 
     static WorldGateway worldGateway(
-            WorldRuntime world,
+            WorldRealtime world,
             ParticipantProfiles profiles,
             RealtimeConnections connections,
             RealtimeProperties properties,
@@ -115,7 +129,7 @@ final class TestRealtimeBeans {
     }
 
     static WorldGateway worldGateway(
-            WorldRuntime world,
+            WorldRealtime world,
             ParticipantProfiles profiles,
             StudioPasswords passwords,
             RealtimeConnections connections,
@@ -126,7 +140,7 @@ final class TestRealtimeBeans {
     }
 
     static WorldGateway worldGateway(
-            WorldRuntime world,
+            WorldRealtime world,
             ParticipantProfiles profiles,
             WorldBlocks blocks,
             RealtimeConnections connections,
@@ -137,7 +151,7 @@ final class TestRealtimeBeans {
     }
 
     static WorldGateway worldGateway(
-            WorldRuntime world,
+            WorldRealtime world,
             ParticipantProfiles profiles,
             StudioPasswords passwords,
             WorldBlocks blocks,
@@ -156,7 +170,7 @@ final class TestRealtimeBeans {
     }
 
     static WorldGateway worldGateway(
-            WorldRuntime world,
+            WorldRealtime world,
             ParticipantProfiles profiles,
             StudioPasswords passwords,
             WorldBlocks blocks,
@@ -177,7 +191,7 @@ final class TestRealtimeBeans {
     }
 
     static WorldGateway worldGateway(
-            WorldRuntime world,
+            WorldRealtime world,
             ParticipantProfiles profiles,
             StudioPasswords passwords,
             WorldBlocks blocks,
@@ -206,12 +220,12 @@ final class TestRealtimeBeans {
         return gateway;
     }
 
-    static PlaybackRequests playbackRequests(WorldRuntime world, PlaybackEngine engine, PlaybackPushes pushes) {
+    static PlaybackRequests playbackRequests(WorldRealtime world, PlaybackEngine engine, PlaybackPushes pushes) {
         return playbackRequests(world, engine, pushes, new PerformMarginService(engine), PlaybackMetrics.NONE);
     }
 
     static PlaybackRequests playbackRequests(
-            WorldRuntime world,
+            WorldRealtime world,
             PlaybackEngine engine,
             PlaybackPushes pushes,
             PerformMarginService margins,
@@ -221,14 +235,14 @@ final class TestRealtimeBeans {
         return bean;
     }
 
-    static PerformStageEvents performStageEvents(WorldRuntime world, ApplicationEventPublisher events, Clock clock) {
+    static PerformStageEvents performStageEvents(WorldRealtime world, ApplicationEventPublisher events, Clock clock) {
         var bean = new PerformStageEvents(events, world, clock);
         bean.afterPropertiesSet();
         return bean;
     }
 
     static PerformStageEvents performStageEvents(
-            ApplicationEventPublisher events, Clock clock, @org.jspecify.annotations.Nullable WorldRuntime world) {
+            ApplicationEventPublisher events, Clock clock, @org.jspecify.annotations.Nullable WorldRealtime world) {
         var bean = new PerformStageEvents(events, world, clock);
 
         return bean;

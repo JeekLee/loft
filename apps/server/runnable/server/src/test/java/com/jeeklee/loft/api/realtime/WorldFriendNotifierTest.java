@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class WorldFriendNotifierTest {
     @Test
     void deliversEachUserEvenWhenAnotherDeliveryFailsAndNeverThrows() {
-        var world = mock(WorldRuntime.class);
+        var world = mock(WorldRealtime.class);
         var outbound = mock(WorldOutbound.class);
         when(world.outbound()).thenReturn(outbound);
         var message = ServerMessage.newBuilder()

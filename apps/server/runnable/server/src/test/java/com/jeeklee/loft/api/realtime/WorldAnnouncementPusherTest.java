@@ -14,7 +14,7 @@ import org.mockito.ArgumentCaptor;
 
 class WorldAnnouncementPusherTest {
     static final class Context {
-        final WorldRuntime world = mock(WorldRuntime.class);
+        final WorldRealtime world = mock(WorldRealtime.class);
         final WorldOutbound outbound = mock(WorldOutbound.class);
         final Clock clock = mock(Clock.class);
         Instant now = Instant.parse("2026-11-19T12:00:00Z");

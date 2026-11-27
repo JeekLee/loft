@@ -47,7 +47,7 @@ class VoiceRealtimeIT {
     UserRepository users;
 
     @Autowired
-    WorldRuntime world;
+    WorldRealtime world;
 
     private final List<WorldSocketTestClient> clients = new ArrayList<>();
     private final Set<String> joined = ConcurrentHashMap.newKeySet();

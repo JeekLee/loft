@@ -21,13 +21,13 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class WorldMessagePusher implements MessagePusher {
-    private final WorldRuntime worldRuntime;
+    private final WorldRealtime worldRealtime;
 
     @Override
     public void changed(UserId user, MessagesChange change) {
 
         try {
-            worldRuntime
+            worldRealtime
                     .outbound()
                     .toUser(
                             new ParticipantId(user.toString()),

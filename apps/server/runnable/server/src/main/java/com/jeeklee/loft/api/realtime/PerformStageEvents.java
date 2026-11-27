@@ -40,7 +40,7 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
     private static final System.Logger LOG = System.getLogger(PerformStageEvents.class.getName());
 
     private final ApplicationEventPublisher applicationEventPublisher;
-    private final WorldRuntime worldRuntime;
+    private final WorldRealtime worldRealtime;
     private final Clock clock;
     private volatile boolean running;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(task -> {
@@ -123,6 +123,6 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
 
     @Override
     public void afterPropertiesSet() {
-        worldRuntime.onStageChange(this::changed);
+        worldRealtime.onStageChange(this::changed);
     }
 }

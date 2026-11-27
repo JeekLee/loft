@@ -19,6 +19,7 @@ import com.jeeklee.loft.world.domain.model.floor.FloorInfo;
 import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import com.jeeklee.loft.world.domain.model.presence.Appearance;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
+import com.jeeklee.loft.world.infrastructure.config.WorldProperties;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -34,7 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.socket.WebSocketSession;
 
 /**
- * Review Focus 3/4 through the production wiring (review W5 I2): the real {@link WorldRuntime} (actor, mailbox,
+ * Review Focus 3/4 through the production wiring (review W5 I2): the real {@link WorldRealtime} (actor, mailbox,
  * ticker, I/O pool), {@link WorldOutbound} and {@link WorldGateway}, with only the socket write faked. One socket
  * stalls while the other walks; the stalled one falls behind, then gets a fresh Snapshot from the real actor and
  * continues gap-free after it; the other gets every event meanwhile; no write ever runs on the actor or ticker
@@ -50,7 +51,7 @@ class WorldResyncWiringTest {
 
     private final List<Sent> sent = new CopyOnWriteArrayList<>();
     private final Map<String, CountDownLatch> stalls = new ConcurrentHashMap<>();
-    private final WorldRuntime runtime = TestRealtimeBeans.worldRuntime(
+    private final TestWorldRealtime runtime = TestRealtimeBeans.worldRuntime(
             maps(openFloor()),
             new WorldProperties(50, Duration.ofSeconds(10), RESYNC_DEPTH, 1000, 10_000, Duration.ofSeconds(10)),
             (socket, message) -> {

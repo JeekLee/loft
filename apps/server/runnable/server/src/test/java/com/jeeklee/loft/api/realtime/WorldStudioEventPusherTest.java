@@ -11,7 +11,7 @@ import org.mockito.ArgumentCaptor;
 class WorldStudioEventPusherTest {
     @Test
     void coalescesAtMostOnceASecondAndIncrementsRevision() {
-        var world = mock(WorldRuntime.class);
+        var world = mock(WorldRealtime.class);
         var outbound = mock(WorldOutbound.class);
         when(world.outbound()).thenReturn(outbound);
         var clock = mock(Clock.class);
