@@ -118,7 +118,8 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
     /**
      * The relay queue position is the bootstrap watermark. The full read and every delta/reconcile run on
      * this same thread: a read started before the watermark cannot overwrite the bootstrap afterwards.
-     * Waiting happens on the lifecycle thread, never on the actor. Failure prevents websocket readiness.
+     * Waiting happens on the lifecycle thread, never on the actor. Full-load failure prevents readiness;
+     * failed deltas retain the base's asynchronous retries and can complete after readiness.
      */
     public void bootstrap() {
         var ready = new java.util.concurrent.CompletableFuture<Void>();
@@ -131,7 +132,7 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
                         "Studio directory loaded: floors "
                                 + loaded.floors().stream().map(FloorId::value).toList()
                                 + ", " + loaded.studios().size() + " studio(s)");
-                // Changes submitted while the directory was read precede this readiness barrier.
+                // Initial delta attempts precede this barrier; their delayed retries follow the base policy.
                 relayThreads.sync().execute(() -> ready.complete(null));
             } catch (RuntimeException failure) {
                 ready.completeExceptionally(failure);

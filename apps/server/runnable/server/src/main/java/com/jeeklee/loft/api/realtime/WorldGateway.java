@@ -134,12 +134,15 @@ public class WorldGateway
         if (user == null) {
             return;
         }
+        var departure = worldRealtime.prepare(
+                cause == RealtimeConnections.CloseCause.SUBJECT_REMOVED
+                        ? new WorldCommand.Leave(user)
+                        : new WorldCommand.Disconnect(user, connection, leaving, revoked));
         current.computeIfPresent(user, (id, joined) -> {
             if (!joined.equals(connection)) {
                 return joined; // replaced by another tab: not a disconnect
             }
-            if (cause == RealtimeConnections.CloseCause.SUBJECT_REMOVED) worldRealtime.tell(new WorldCommand.Leave(id));
-            else worldRealtime.tell(new WorldCommand.Disconnect(id, connection, leaving, revoked));
+            departure.tell();
             return null;
         });
     }
@@ -327,6 +330,7 @@ public class WorldGateway
             realtimeConnections.close(socket, CloseStatus.SERVER_ERROR);
             return;
         }
+        var join = worldRealtime.prepare(new WorldCommand.Join(user, profile, connection, blocked.blocked()));
         current.compute(user, (id, previous) -> {
             if (previous != null && !previous.equals(connection)) {
                 worldRealtime.outbound().replace(previous, connection);
@@ -337,7 +341,7 @@ public class WorldGateway
             }
             // The blocks travel in the Join (one mailbox entry, review V5 I1): no bubble from someone they blocked
             // reaches them, and no grace expiry can come between (R8).
-            if (!worldRealtime.offer(new WorldCommand.Join(id, profile, connection, blocked.blocked()))) {
+            if (!join.offer()) {
                 overloaded(socket);
             }
             return connection;
@@ -405,8 +409,9 @@ public class WorldGateway
     public void onUserDeleted(UserDeletedEvent event) {
         ParticipantId user = new ParticipantId(event.userId().value());
         profileChanged.remove(user);
+        var removal = worldRealtime.prepare(new WorldCommand.Leave(user));
         current.compute(user, (id, joined) -> {
-            worldRealtime.tell(new WorldCommand.Leave(id));
+            removal.tell();
             return null;
         });
     }

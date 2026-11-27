@@ -43,13 +43,12 @@ class WorldAudienceBeans {
     WorldDelivery worldDelivery(
             com.jeeklee.loft.world.application.port.WorldDeliverySettings settings,
             RealtimeConnections connections,
-            @org.springframework.beans.factory.annotation.Qualifier("worldOutboundExecutor")
-                    java.util.concurrent.Executor io) {
+            com.jeeklee.loft.world.application.port.WorldDeliveryExecutor io) {
         return new WorldDelivery(
                 com.jeeklee.loft.world.application.dto.WorldSettings.defaults(),
                 connections::send,
                 socket -> connections.close(socket, org.springframework.web.socket.CloseStatus.SESSION_NOT_RELIABLE),
-                io,
+                io::execute,
                 settings.resyncDepth(),
                 settings.closeDepth());
     }

@@ -3,6 +3,7 @@ package com.jeeklee.loft.world.infrastructure.config;
 import com.jeeklee.loft.world.application.dto.*;
 import com.jeeklee.loft.world.application.port.*;
 import com.jeeklee.loft.world.infrastructure.metrics.MicrometerWorldMetrics;
+import com.jeeklee.loft.world.infrastructure.runtime.WorldOutboundPool;
 import com.jeeklee.loft.world.infrastructure.runtime.WorldRuntime;
 import java.time.Clock;
 import java.util.concurrent.*;
@@ -16,8 +17,7 @@ class WorldRuntimeBeans {
             WorldProperties properties,
             WorldOutbox outbox,
             WorldConnections connections,
-            @org.springframework.beans.factory.annotation.Qualifier("worldOutboundExecutor")
-                    ExecutorService outboundExecutor,
+            WorldOutboundPool outboundPool,
             Clock clock,
             io.micrometer.core.instrument.MeterRegistry meters,
             StudioBans bans) {
@@ -26,15 +26,15 @@ class WorldRuntimeBeans {
                 properties,
                 outbox,
                 connections,
-                outboundExecutor,
+                outboundPool.executor(),
                 clock,
                 new MicrometerWorldMetrics(meters),
                 bans);
     }
 
-    @Bean(destroyMethod = "shutdownNow")
-    ExecutorService worldOutboundExecutor() {
-        return WorldRuntime.outboundExecutor();
+    @Bean
+    WorldOutboundPool worldOutboundExecutor() {
+        return new WorldOutboundPool();
     }
 
     @Bean

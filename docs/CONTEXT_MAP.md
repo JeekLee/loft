@@ -366,8 +366,10 @@ exposes no domain, actor or infrastructure types. No new cross-BC caller require
 `world-infra.lifecycle.WorldDirectoryBootstrap` keeps phase `DEFAULT_PHASE - 4000`, after runtime's
 `DEFAULT_PHASE - 4096` and before the web server. It uses the single studio-sync queue position as
 a watermark: earlier rereads finish before the initial load, changes submitted during the load are
-applied afterwards, then a second queue barrier opens readiness. This removes the assumption that
-only HTTP writes during startup. A failed load fails startup; directory reads and five-minute reconcile
+attempted afterwards, then a second queue barrier opens readiness. Failed delta reads retain the base's
+asynchronous retry/reconcile policy and can finish after readiness; the barrier does not establish their
+successful application. This pre-existing startup stale-projection interval remains for separate work.
+A failed load fails startup; directory reads and five-minute reconcile
 stay off the actor thread. The existing retry policy and mailbox/output delivery semantics are unchanged.
 Published `AudienceDirectory` and `OccupancyFeed` beans now come from `world-infra.config.WorldRuntimeBeans`;
 their existing cross-BC consumers are unchanged in this PR.
