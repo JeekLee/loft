@@ -278,6 +278,7 @@ class EventSupportTest {
         var store = mock(EventStore.class);
         var dispatcher = mock(EventDispatcher.class);
         var best = mock(BestEffortEvents.class);
+        org.mockito.Mockito.when(dispatcher.enabled()).thenReturn(true);
         org.mockito.Mockito.when(store.backlog())
                 .thenReturn(java.util.Map.of("failed", 1L, "unresolved_consumers", 0L, "oldest_pending_seconds", 10L));
         var health = new EventHealth(store, dispatcher, best);

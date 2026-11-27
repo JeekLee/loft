@@ -85,7 +85,15 @@ best-effort queue/drop/failure counts. Poison backlog is DEGRADED; database/poll
 or unresolved consumers is DOWN. Metrics use only name/consumer/status labels, never keys,
 event IDs or payload. Failure logs contain eventId, consumer and error code only.
 
-Cleanup runs each minute in small batches: fully completed event/delivery rows after 7 days,
+`loft.events.dispatcher-enabled` defaults to `true`. Generic runnable `@IntegrationTest`
+contexts set it to `false`: the poller's delivery-then-event table locks can deadlock with
+DatabaseCleaner's event-then-delivery TRUNCATE even with an empty outbox. Disabling it skips
+consumer registration, polling, cleanup and after-commit wakeups; the health indicator reports
+UNKNOWN with `dispatcherEnabled=false` without querying the database. Tests that need durable
+dispatch must override the property to `true` (for example with `@TestPropertySource`);
+support/event's own tests retain enabled dispatcher configuration and control its lifecycle.
+
+Cleanup first runs after one minute, then hourly in small batches: fully completed event/delivery rows after 7 days,
 receipts after 30 days only when their retained event no longer exists. FAILED and pending
 events are never automatically deleted. Redelivery audit and key sequence rows are retained;
 key rows are small high-water marks, avoiding sequence reuse. Payload minimization/redaction

@@ -27,6 +27,9 @@ import org.springframework.context.annotation.Import;
         classes = LoftApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
+            // Generic database-cleaned tests do not exercise durable dispatch. Its poller takes delivery/event
+            // table locks in the opposite order to TRUNCATE, even on an empty outbox. Event tests opt in explicitly.
+            "loft.events.dispatcher-enabled=false",
             // Cached full-app contexts must not reserve ten idle DB connections each (KI-008).
             "spring.datasource.hikari.minimum-idle=0",
             // Existing full-app tests exercise JDBC sessions, not Redis. RedisHealthIT covers the real dependency.
