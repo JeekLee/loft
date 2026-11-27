@@ -33,6 +33,18 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("dev")
 class OpenApiDevIT {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.context.ApplicationContext applicationContext;
+
+    @Test
+    void applicationExecutorRemainsVirtualWithTheWorldHostInstalled() throws Exception {
+        var executor = applicationContext.getBean(
+                "applicationTaskExecutor", org.springframework.core.task.AsyncTaskExecutor.class);
+        assertThat(executor.submit(() -> Thread.currentThread().isVirtual())
+                        .get(5, java.util.concurrent.TimeUnit.SECONDS))
+                .isTrue();
+    }
+
     private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
 
     @LocalServerPort

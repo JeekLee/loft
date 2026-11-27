@@ -18,11 +18,34 @@ public class WorldFacade {
     private final WorldExecution worldExecution;
 
     public void tell(WorldInput input) {
-        worldExecution.tell(Mapping.toCommand(input));
+        prepare(input).tell();
     }
 
     public boolean offer(WorldInput input) {
-        return worldExecution.offer(Mapping.toCommand(input));
+        return prepare(input).offer();
+    }
+
+    /** Parse and copy before acquiring caller locks; the returned handle only enqueues the prepared command. */
+    public Prepared prepare(WorldInput input) {
+        WorldCommand command = Mapping.toCommand(input);
+        return new Prepared() {
+            @Override
+            public void tell() {
+                worldExecution.tell(command);
+            }
+
+            @Override
+            public boolean offer() {
+                return worldExecution.offer(command);
+            }
+        };
+    }
+
+    /** Opaque command with no actor/domain payload exposed to callers. */
+    public interface Prepared {
+        void tell();
+
+        boolean offer();
     }
 
     public String worldId() {

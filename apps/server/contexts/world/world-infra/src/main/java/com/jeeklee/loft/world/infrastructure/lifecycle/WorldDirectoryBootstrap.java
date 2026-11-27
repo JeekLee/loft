@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
-/** Queue-position watermark: all prior changes precede the load, all later rereads follow it, before WS readiness. */
+/** Queue-position watermark for the load and initial delta attempts; delayed retries do not block readiness. */
 @Component
 @RequiredArgsConstructor
 public class WorldDirectoryBootstrap implements SmartLifecycle {

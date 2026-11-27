@@ -1,6 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    testImplementation(libs.spring.boot.starter.test)
     implementation(libs.slf4j.api)
     implementation(libs.spring.boot.autoconfigure)
     implementation(libs.micrometer.core)

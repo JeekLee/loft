@@ -28,6 +28,10 @@ public class WorldRealtime {
         return worldFacade.offer(Inputs.fromCommand(command));
     }
 
+    public WorldFacade.Prepared prepare(WorldCommand command) {
+        return worldFacade.prepare(Inputs.fromCommand(command));
+    }
+
     public WorldOutbound outbound() {
         return worldDelivery.outbound();
     }
