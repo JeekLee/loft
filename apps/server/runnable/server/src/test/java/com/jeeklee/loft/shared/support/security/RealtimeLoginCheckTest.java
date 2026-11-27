@@ -1,11 +1,13 @@
-package com.jeeklee.loft.identity.api.security;
+package com.jeeklee.loft.shared.support.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
+import com.jeeklee.loft.identity.api.security.IdentityAccountSecurityPolicy;
 import com.jeeklee.loft.identity.application.dto.UserData;
 import com.jeeklee.loft.identity.application.service.AccountService;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
+import com.jeeklee.loft.shared.support.security.realtime.RealtimeLoginCheck;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,8 +24,12 @@ class RealtimeLoginCheckTest {
     private final Instant now = Instant.parse("2026-11-27T00:00:00Z");
     private final AccountService accounts = mock(AccountService.class);
     private final MapSessionRepository sessions = new MapSessionRepository(new HashMap<>());
-    private final RealtimeLoginCheck check =
-            new RealtimeLoginCheck(accounts, sessions, Clock.fixed(now, ZoneOffset.UTC));
+    private final RealtimeLoginCheck check = new RealtimeLoginCheck(
+            new IdentityAccountSecurityPolicy(
+                    new com.jeeklee.loft.identity.application.service.AccountPresentationService(accounts),
+                    new org.springframework.web.servlet.handler.HandlerMappingIntrospector()),
+            sessions,
+            Clock.fixed(now, ZoneOffset.UTC));
 
     @Test
     void missingAttributesOrDeletedAccountAreInvalid() {

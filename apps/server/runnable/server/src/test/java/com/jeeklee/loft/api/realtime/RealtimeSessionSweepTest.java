@@ -7,7 +7,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.jeeklee.loft.identity.api.security.RealtimeLoginCheck;
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
@@ -18,6 +17,7 @@ import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
 import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionSweep;
+import com.jeeklee.loft.shared.support.security.realtime.RealtimeLoginCheck;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -124,8 +124,11 @@ class RealtimeSessionSweepTest {
 
     private RealtimeLoginCheck check(UserRepository userRepository, Instant now) {
         return new RealtimeLoginCheck(
-                new com.jeeklee.loft.identity.application.service.AccountService(
-                        userRepository, event -> {}, fact -> {}, IdentityFixtures.CLOCK),
+                new com.jeeklee.loft.identity.api.security.IdentityAccountSecurityPolicy(
+                        new com.jeeklee.loft.identity.application.service.AccountPresentationService(
+                                new com.jeeklee.loft.identity.application.service.AccountService(
+                                        userRepository, event -> {}, fact -> {}, IdentityFixtures.CLOCK)),
+                        new org.springframework.web.servlet.handler.HandlerMappingIntrospector()),
                 sessions(),
                 Clock.fixed(now, ZoneOffset.UTC));
     }

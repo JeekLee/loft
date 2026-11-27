@@ -76,20 +76,32 @@ class SecurityErrorHandlersTest {
         assertThat(response.getContentAsString()).doesNotContain("ADMIN");
     }
 
-    /** A filter that denies for a domain reason passes its code as the cause, e.g. IDN-004 onboarding. */
+    /** Custom filters throw the application exception directly, retaining the common body and logging. */
     @Test
-    void accessDeniedHandlerUsesTheCodeOfAnApplicationCause() throws Exception {
+    void exceptionHandlerFilterUsesTheApplicationCode() throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        new ErrorResponseAccessDeniedHandler(writer)
-                .handle(
-                        new MockHttpServletRequest("GET", "/api/rooms"),
-                        response,
-                        new AccessDeniedException("onboarding required", ExceptionCreator.create(TestCode.NOT_YET)));
+        new com.jeeklee.loft.shared.support.security.filter.SecurityExceptionHandlerFilter(writer, java.util.List.of())
+                .doFilter(new MockHttpServletRequest("GET", "/api/rooms"), response, (request, res) -> {
+                    throw ExceptionCreator.create(TestCode.NOT_YET);
+                });
 
         assertThat(response.getStatus()).isEqualTo(403);
         assertThat(body(response)).isEqualTo(new ErrorResponse("TST-403", "Finish setup first", FIXED_TIME));
         assertWarn("TST-403");
+    }
+
+    @Test
+    void springAccessDeniedNeverSmugglesAnApplicationCause() throws Exception {
+        var response = new MockHttpServletResponse();
+        new ErrorResponseAccessDeniedHandler(writer)
+                .handle(
+                        new MockHttpServletRequest(),
+                        response,
+                        new AccessDeniedException("denied", ExceptionCreator.create(TestCode.NOT_YET)));
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(body(response)).isEqualTo(new ErrorResponse("COM-403", "Access denied", FIXED_TIME));
+        assertWarn("COM-403");
     }
 
     enum TestCode implements ErrorCode {

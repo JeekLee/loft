@@ -7,8 +7,8 @@ Accepted — 2026-11-25.
 ## Decision
 
 Add `:shared:support:security`, package `com.jeeklee.loft.shared.support.security`, following
-Connectors' annotation/dto/enums/config/handler roles. It may depend only on kernel and setting
-modules; BC API modules and the composition root may consume it. Domain/app may not.
+Connectors' annotation/dto/enums/config/handler roles. It may depend on kernel and setting
+modules, plus the narrow support/realtime hook edge; BC API modules and the composition root may consume it. Domain/app may not.
 
 `dto.UserPrincipal` is the authenticated caller contract: String `getUserId()` and Spring authorities.
 Identity's `LoftOidcUser` implements it while retaining its original class name, `DefaultOidcUser`
@@ -36,7 +36,8 @@ A valid request to a guarded handler, including an encoded path, receives 403 CO
 the handler unless both the session authority and current stored ADMIN role pass. KI-005 is unchanged.
 The existing MVC exception handler supplies the common denial body.
 
-OnboardingGuardFilter remains an identity lifecycle guard, not an authority checker. Existing accounts
+AccountStateFilter is a generic lifecycle mechanism, not an authority checker. IdentityAccountSecurityPolicy
+implements AccountSecurityPolicy and owns account existence, onboarding, the onboarding allow-list and dev-login exemption. Existing accounts
 with incomplete onboarding receive 403 IDN-004 on admin paths before MVC/aspect processing, including
 encoded paths; previously the URL authority rule produced COM-403 for non-admin members first.
 For a missing account only, a normalized MVC admin-path matcher defers lifecycle rejection to the
@@ -51,14 +52,20 @@ ArchUnit resolves Spring's combined class/method/interface mappings and rejects 
 | Class | Destination / retained location | Reason |
 |---|---|---|
 | ErrorResponseAuthenticationEntryPoint | support/security/handler (from runnable/api/error) | Generic COM-401 entry point |
-| ErrorResponseAccessDeniedHandler | support/security/handler (from runnable/api/error) | Generic COM-403 / caused domain-error handler |
+| ErrorResponseAccessDeniedHandler | support/security/handler (from runnable/api/error) | Generic COM-403 handler for Spring authorization and CSRF |
 | CSRF cookie bean | support/security/config/SecuritySupportConfig (from identity SecurityConfig) | Generic readable XSRF-TOKEN cookie with SameSite=Lax |
-| SecurityConfig | identity-api/security | Chain composes identity repositories, login service, onboarding filter, session timeout and logout; moving it would require support → identity |
+| SecurityConfig | support/security/config | Shared chain, path rules, CSRF, request cache, logout mechanics and filter order |
+| SecurityExceptionHandlerFilter | support/security/filter | Catches AbstractException, selects status by exception subtype, writes the existing SecurityErrorWriter body and invokes side-effect observers |
+| AccountStateFilter | support/security/filter | Delegates account decisions to AccountSecurityPolicy after AuthorizationFilter |
+| IdentityAccountSecurityPolicy | identity-api/security | Current-account lookup, onboarding allow-list, dev-login exemption and missing-account admin-path deferral |
+| IdentityLoginConfig | identity-api/security | Contributes Google oauth2Login and SessionLogout through SecurityChainCustomizer |
+| OnboardingRequiredException | identity-app/exception | Owns IDN-004 without exporting domain types to the API |
+| SecurityRealtimeHandshake / RealtimeLoginCheck | support/security/realtime | Implement support/realtime hooks using AccountSecurityPolicy; bind primitive session attributes and recheck session liveness |
 | LoftOidcUser | identity-api/security | OIDC account mapping and serialized session type must retain their identity and hierarchy |
 | LoftOidcUserService | identity-api/security | Google login maps provider claims to identity accounts |
 | IdentityAuthorityVerifier | identity-api/security | Current stored roles belong to identity; implements a support SPI |
 | CurrentAdminAuthorizationManager | removed | Aspect plus identity SPI replaces its snapshot/current-role check |
-| OnboardingGuardFilter | identity-api/security | Identity account existence and onboarding policy |
+| OnboardingGuardFilter | removed | Replaced by shared AccountStateFilter and identity policy SPI |
 | LoginSuccessHandler | identity-api/security | Identity onboarding redirect and authenticated-session lifetime |
 | LoginFailureHandler | identity-api/security | Google OAuth login error redirect and sanitized provider logging |
 | ShortLivedAuthorizationRequestRepository | identity-api/security | OAuth state session lifecycle |
@@ -71,7 +78,17 @@ ArchUnit resolves Spring's combined class/method/interface mappings and rejects 
 
 The support error handlers depend on `spi.SecurityErrorWriter`, so they retain the exact common
 serialization/logging implementation without depending on runnable or an identity module.
-WebSocket remains plain Spring WebSocket with Protobuf, not STOMP. Handshake identity reads the
+**Support owns mechanism and chain; BCs answer through SPIs.** SecurityChainCustomizer contributes
+identity-owned Google OAuth configuration; it does not introduce a support → BC dependency.
+SecurityExceptionHandlerFilter precedes SecurityContextHolderFilter (and therefore CSRF, login and
+authorization); AccountStateFilter remains after AuthorizationFilter. Spring's entry point and
+access-denied handler retain COM-401/COM-403 handling, including CSRF. Expected custom filter failures
+are thrown directly, without AccessDeniedException cause-smuggling. SecurityExceptionObserver runs
+before writing; the shared AccountUnavailableException observer invalidates the session and clears the
+security context. Future JWT filters can be placed inside this error boundary without changing it.
+The status mapping follows Connectors and includes Loft's additional 409/413/429 exception types.
+
+WebSocket remains plain Spring WebSocket with Protobuf, not STOMP. The shared handshake reads the
 UserPrincipal id when present, retaining Authentication-name compatibility; message handlers keep
 the established session attributes and never change message principals or payloads.
 

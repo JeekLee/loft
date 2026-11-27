@@ -75,7 +75,7 @@ class WorldGatewayTest {
         var handler = TestRealtimeBeans.handler(
                 Clock.systemUTC(),
                 registry,
-                mock(com.jeeklee.loft.identity.api.security.RealtimeLoginCheck.class),
+                mock(com.jeeklee.loft.shared.support.security.realtime.RealtimeLoginCheck.class),
                 gateway);
         org.mockito.Mockito.doAnswer(call -> {
                     handler.afterConnectionClosed(luna, call.getArgument(0));

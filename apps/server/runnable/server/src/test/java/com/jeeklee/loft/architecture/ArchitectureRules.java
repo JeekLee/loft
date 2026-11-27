@@ -857,11 +857,21 @@ public final class ArchitectureRules {
                         root + ".*.api..",
                         root + ".*.infrastructure..",
                         root + ".api..",
-                        root + ".shared.support.realtime..")
+                        root + ".shared.support.realtime..",
+                        root + ".shared.support.security..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAPackage(root + ".shared.support.realtime..");
+        ArchRule securityChainOwnership = noClasses()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .resideOutsideOfPackages(root + ".shared.support.security..")
+                .should()
+                .dependOnClassesThat()
+                .haveFullyQualifiedName("org.springframework.security.web.SecurityFilterChain");
         return CompositeArchRule.of(callers)
+                .and(securityChainOwnership)
                 .and(integrationEventBoundaries(root))
                 .and(realtimeCallers)
                 .and(realtimeIndependent)

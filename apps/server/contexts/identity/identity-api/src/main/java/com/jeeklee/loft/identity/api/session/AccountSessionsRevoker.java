@@ -31,7 +31,7 @@ public class AccountSessionsRevoker {
             log.info("Account deleted, {} session(s) revoked", ids.size());
         } catch (RuntimeException e) {
             // The delete has committed and the client gets 204 either way. Leftover sessions are still refused
-            // on their next request (OnboardingGuardFilter: account gone → 401), just not "at once".
+            // on their next request (AccountStateFilter: account gone → 401), just not "at once".
             log.warn("Account deleted but its other sessions could not be revoked; they end on their next request", e);
         }
     }

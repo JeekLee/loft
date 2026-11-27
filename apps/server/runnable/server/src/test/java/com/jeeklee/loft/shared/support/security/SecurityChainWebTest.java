@@ -1,4 +1,4 @@
-package com.jeeklee.loft.identity.api.security;
+package com.jeeklee.loft.shared.support.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jeeklee.loft.api.LoftApplication;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
 import com.jeeklee.loft.identity.api.dev.DevLoginController;
+import com.jeeklee.loft.identity.api.security.IdentityAuthorityVerifier;
+import com.jeeklee.loft.identity.api.security.IdentityLoginConfig;
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;
 import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
@@ -42,7 +44,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The real {@link SecurityConfig} chain (CSRF, entry point, onboarding guard, logout, dev login) over in-memory
+ * The real {@link IdentityLoginConfig} chain (CSRF, entry point, onboarding guard, logout, dev login) over in-memory
  * identity use cases. Runs without a database; the full-context version is {@code SecurityConfigIT}.
  */
 @WebMvcTest(controllers = {DevLoginController.class, SecurityChainWebTest.ProbeController.class})
@@ -50,7 +52,7 @@ import org.springframework.web.bind.annotation.RestController;
 @ContextConfiguration(classes = LoftApplication.class)
 @Import({
     com.jeeklee.loft.bulletin.api.controller.AdminNoticeController.class,
-    SecurityConfig.class,
+    IdentityLoginConfig.class,
     com.jeeklee.loft.shared.support.security.config.SecuritySupportConfig.class,
     com.jeeklee.loft.shared.support.security.annotation.RequireAuthorityAspect.class,
     IdentityAuthorityVerifier.class,
@@ -65,6 +67,22 @@ import org.springframework.web.bind.annotation.RestController;
 @ActiveProfiles("dev")
 @TestPropertySource(properties = "loft.identity.admin-bootstrap.email=Owner@Example.com")
 class SecurityChainWebTest {
+    @Autowired
+    private org.springframework.security.web.FilterChainProxy securityFilterChain;
+
+    @Test
+    void customFailureBoundaryWrapsSpringFiltersAndAccountGuardStaysAfterAuthorization() {
+        assertThat(securityFilterChain.getFilters("/api/me").stream()
+                        .map(Object::getClass)
+                        .toList())
+                .containsSubsequence(
+                        com.jeeklee.loft.shared.support.security.filter.SecurityExceptionHandlerFilter.class,
+                        org.springframework.security.web.context.SecurityContextHolderFilter.class,
+                        org.springframework.security.web.csrf.CsrfFilter.class,
+                        org.springframework.security.web.authentication.logout.LogoutFilter.class,
+                        org.springframework.security.web.access.intercept.AuthorizationFilter.class,
+                        com.jeeklee.loft.shared.support.security.filter.AccountStateFilter.class);
+    }
 
     @Test
     void encodedAdminUnknownPathMayReturn404BeforeTheAspect() throws Exception {

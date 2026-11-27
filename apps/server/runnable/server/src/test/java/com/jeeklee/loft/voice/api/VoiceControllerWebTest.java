@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jeeklee.loft.api.LoftApplication;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
 import com.jeeklee.loft.identity.api.dev.DevLoginController;
-import com.jeeklee.loft.identity.api.security.SecurityConfig;
+import com.jeeklee.loft.identity.api.security.IdentityLoginConfig;
 import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAccessDeniedHandler;
@@ -44,7 +44,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 @WebMvcTest(controllers = {VoiceController.class, DevLoginController.class})
 @ContextConfiguration(classes = LoftApplication.class)
 @Import({
-    SecurityConfig.class,
+    IdentityLoginConfig.class,
     IdentityTestConfig.class,
     ErrorResponseWriter.class,
     ErrorResponseAuthenticationEntryPoint.class,

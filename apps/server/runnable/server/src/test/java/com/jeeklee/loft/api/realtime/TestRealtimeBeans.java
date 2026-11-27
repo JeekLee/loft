@@ -1,6 +1,5 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.identity.api.security.RealtimeLoginCheck;
 import com.jeeklee.loft.playback.application.port.PlaybackMetrics;
 import com.jeeklee.loft.playback.application.service.PerformMarginService;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
@@ -10,6 +9,7 @@ import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
 import com.jeeklee.loft.shared.support.realtime.RealtimeRoutes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
 import com.jeeklee.loft.shared.support.realtime.SocketCommandThrottle;
+import com.jeeklee.loft.shared.support.security.realtime.RealtimeLoginCheck;
 import com.jeeklee.loft.social.application.port.FriendVisits;
 import com.jeeklee.loft.world.application.dto.EntryGrant;
 import com.jeeklee.loft.world.application.dto.WorldMaps;
