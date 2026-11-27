@@ -427,7 +427,7 @@ public final class ArchitectureRules {
                                         && Set.of(".security", ".session", ".dev")
                                                 .contains(role))
                                 || (bc.equals("studio") && role.equals(".e2e"));
-                        boolean valid = Set.of(".api", ".controller", ".request", ".response", ".config")
+                        boolean valid = Set.of(".api", ".controller", ".request", ".response", ".config", ".event")
                                         .contains(role)
                                 || feature;
                         if (name.endsWith("Api")) valid &= type.isInterface() && role.equals(".api");
@@ -754,7 +754,8 @@ public final class ArchitectureRules {
                         root + ".shared.setting.redis..",
                         root + ".shared.setting.database..",
                         root + ".shared.support.concurrency..",
-                        root + ".shared.support.security..")
+                        root + ".shared.support.security..",
+                        root + ".shared.support.event..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(
@@ -769,7 +770,8 @@ public final class ArchitectureRules {
                         root + ".shared.setting.redis..",
                         root + ".shared.setting.database..",
                         root + ".shared.support.concurrency..",
-                        root + ".shared.support.security..")
+                        root + ".shared.support.security..",
+                        root + ".shared.support.event..")
                 .should()
                 .dependOnClassesThat(resideInAPackage(root + "..").and(not(resideInAPackage(root + ".shared.."))));
         ArchRule redisCallers = noClasses()
@@ -800,12 +802,38 @@ public final class ArchitectureRules {
                 .dependOnClassesThat()
                 .resideInAPackage(root + ".shared.support.security..");
         return CompositeArchRule.of(callers)
+                .and(integrationEventBoundaries(root))
                 .and(securityCallers)
                 .and(independent)
                 .and(redisCallers)
                 .and(redisIndependent)
                 .allowEmptyShould(true)
                 .because("shared storage is technical infrastructure, never a domain/application/API dependency");
+    }
+
+    static ArchRule integrationEventBoundaries(String root) {
+        String event = root + ".shared.support.event..";
+        var kernel = resideInAPackage(root + ".shared..")
+                .and(not(resideInAPackage(root + ".shared.setting..")))
+                .and(not(resideInAPackage(root + ".shared.support..")));
+        return CompositeArchRule.of(noClasses()
+                        .that()
+                        .resideInAPackage(root + "..")
+                        .and()
+                        .resideOutsideOfPackages(
+                                root + ".*.api..", root + ".*.infrastructure..", root + ".api..", event)
+                        .should()
+                        .dependOnClassesThat()
+                        .resideInAPackage(event))
+                .and(noClasses()
+                        .that()
+                        .resideInAPackage(event)
+                        .should()
+                        .dependOnClassesThat(resideInAPackage(root + "..")
+                                .and(not(kernel))
+                                .and(not(resideInAPackage(event)))
+                                .and(not(resideInAPackage(root + ".shared.setting.database..")))))
+                .allowEmptyShould(true);
     }
 
     private static ArchRule sharedKernelIsIndependent(String root) {
@@ -815,7 +843,8 @@ public final class ArchitectureRules {
                 .and(not(resideInAPackage(root + ".shared.setting.redis..")))
                 .and(not(resideInAPackage(root + ".shared.setting.database..")))
                 .and(not(resideInAPackage(root + ".shared.support.concurrency..")))
-                .and(not(resideInAPackage(root + ".shared.support.security..")));
+                .and(not(resideInAPackage(root + ".shared.support.security..")))
+                .and(not(resideInAPackage(root + ".shared.support.event..")));
         ArchRule noLoftOutsideShared = noClasses()
                 .that()
                 .resideInAPackage(shared)
@@ -825,7 +854,8 @@ public final class ArchitectureRules {
                         root + ".shared.setting.redis..",
                         root + ".shared.setting.database..",
                         root + ".shared.support.concurrency..",
-                        root + ".shared.support.security..")
+                        root + ".shared.support.security..",
+                        root + ".shared.support.event..")
                 .should()
                 .dependOnClassesThat(resideInAPackage(root + "..").and(not(kernel)))
                 .as("shared kernel classes should not depend on any BC, api, protocol or other package under " + root);
@@ -838,7 +868,8 @@ public final class ArchitectureRules {
                         root + ".shared.setting.redis..",
                         root + ".shared.setting.database..",
                         root + ".shared.support.concurrency..",
-                        root + ".shared.support.security..")
+                        root + ".shared.support.security..",
+                        root + ".shared.support.event..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(SHARED_KERNEL_FORBIDDEN_FRAMEWORKS);

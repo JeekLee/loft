@@ -333,6 +333,13 @@ ADR-0040 separates application `service` beans, `dto` data carriers (including D
 
 ## API layout
 
+`api` is the only module a BC exposes to the outside: REST, WS, integration-event inbound and
+internal-call interfaces. Outbound adapters remain in infra. [ADR-0051](adr/0051-name-based-integration-events.md)
+adds `:shared:support:event` for producer-owned name + JSON facts and independent consumer
+`api.event` records. BC API/infra and runnable may depend on it; app/domain may not. The support
+module depends only on kernel and setting/database, with no BC/protocol/realtime edge. Applications
+publish through their own ports. Existing typed business events/listeners remain until separate PRs.
+
 [ADR-0045](adr/0045-api-layout.md) places each BC's OpenAPI interfaces in `api.api`, controllers and their helpers in `api.controller`, wire types in `api.request` / `api.response`, and configuration in `api.config`. Identity keeps `api.security` (including its security chain configuration), `api.session` and `api.dev`; studio keeps `api.e2e`. World has no API classes. These internal moves add no BC dependency edges; the composition root still accesses BC web entry points through their API modules.
 
 
