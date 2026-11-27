@@ -355,8 +355,10 @@ ADR-0049: playback/track HTTP input conversion belongs to application services; 
 
 ## Realtime transport and runtime composition (ADR-0052)
 
-`shared/support/realtime` owns transport and the immutable BodyCase registry. Runnable's
-`api.realtime` retains identity authentication/revocation adapters and all BC handlers, registering
+`shared/support/realtime` owns transport and the immutable BodyCase registry.
+`identity-api` owns session-based handshake/login checks, logout and the account-deleted socket consumer.
+`identity-infra` implements the app-owned socket-close and integration-event ports. Runnable
+`api.realtime` retains the other BC handlers and the legacy world/profile/delete bridges, registering
 world and playback callbacks through `RealtimeRoutes`. BC APIs may depend on support/realtime;
 support/realtime cannot depend on any BC. The narrow protocol exception is documented in ADR-0043.
 Authentication is an SPI, with primitive user/session ids at the transport boundary. The existing
@@ -364,3 +366,12 @@ composition-root realtime exception remains until the BC-specific migration PRs.
 
 All ten `<bc>-infra` runtime dependencies are now explicit in runnable; API modules no longer reference infra in any configuration. `verifyProjectDependencyCycles` checks every configuration's project
 edges together using SCC detection; only automatic self test-fixture edges are excluded.
+
+Identity publishes `identity.account-deleted` v1 (`userId: string`, `deletedAt: long` in epoch milliseconds)
+inside `AccountService.delete` through its own `IntegrationEvents` port. Infra writes the support/event outbox
+with key `user:<userId>`. `identity.socket-account-deleted` is the sole deletion socket consumer in
+`identity.api.event`; it is idempotent. `authVersion` is deferred to the JWT work, and profile integration
+events are deferred to the world migration. The existing `UserDeletedEvent` and the existing infrastructure cleanup
+listeners remain unchanged. Only socket closure leaves the old event path. Approved timing change:
+delete-driven closure waits for after-commit dispatch (normally immediate wakeup, about 250 ms poll fallback);
+logout remains immediate after session invalidation, and close code/message remain 4401/unauthenticated.

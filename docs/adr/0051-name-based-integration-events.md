@@ -72,8 +72,8 @@ these consumer prerequisites; boot sweep and epoch/version checks remain BC resp
 Test-only producer manifests supply name/version, record schema and synthetic sample. The
 reusable checker compares consumer subsets recursively (including nested record/collection
 types and nullable fields) and round-trips serialized samples through the actual consumer
-decoder. The runnable contract test currently has an empty producer catalog and discovers
-production listeners; adding a listener requires a manifest. Fixtures cover positive and
+decoder. The runnable contract test includes identity account-deleted and discovers
+all production listeners; adding a listener requires a manifest. Fixtures cover positive and
 negative contracts. Schema evolution starts with optional additive fields; breaking changes
 need a new version, dual reads and backlog drain.
 
@@ -101,7 +101,30 @@ belongs to producers and subsequent account-deletion integration; no business da
 in this PR. Alert on increasing oldest pending age/FAILED/blocked keys, repair the cause and
 use audited redelivery. Do not clear FAILED to unblock later events automatically.
 
-The first PR has no business producer/consumer. Rollback can remove the dispatcher image
-while leaving additive tables. Once events are wired, a rollback must retain compatible
+The support/event foundation PR had no business producer/consumer. Once events are wired, a rollback must retain compatible
 consumers or drain pending work. No broker, business-listener migration, notification change,
 protocol or HTTP contract change is included.
+
+## First producer: identity account deletion
+
+Identity's `AccountService.delete` explicitly calls its app-owned `IntegrationEvents` port in
+the existing deletion transaction. Identity infra serializes the producer-owned `AccountDeleted`
+record and invokes durable `publish`: `identity.account-deleted`, version 1, JSON
+`userId: string, deletedAt: long` (epoch milliseconds), ordering key `user:<userId>`.
+No authentication version exists in the session model; `authVersion` is deferred to JWT work.
+Profile-changed remains on the existing typed Spring event path until the world migration.
+
+The first and only new consumer is `identity.socket-account-deleted` in identity API's `event`
+package, with its own `AccountDeleted(String userId)` subset record. It revokes sockets through
+identity's app-owned `SocketLogins` port, implemented in identity infra with support/realtime.
+Repeated delivery and missing/already-closed sockets are harmless. The old deletion socket
+listener is removed; the old `UserDeletedEvent` and its existing infrastructure cleanup listeners
+remain unchanged. No cleanup consumes both paths.
+
+The supervisor explicitly accepted one timing change: deletion-driven socket closure now waits
+for outbox dispatch after commit (normally immediate wakeup, roughly 250 ms poll fallback).
+Logout still closes immediately after HTTP session invalidation. Handshake/onboarding rules,
+registration recheck, session expiry checks and 4401/unauthenticated are unchanged. Tests that
+exercise deletion socket closure enable the dispatcher explicitly; integration tests are
+compiled but not run under the task's execution policy. Rollback images must retain this
+consumer or drain its durable backlog.

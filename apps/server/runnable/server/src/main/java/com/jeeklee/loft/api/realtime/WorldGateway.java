@@ -11,6 +11,7 @@ import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
 import com.jeeklee.loft.shared.support.realtime.RealtimeLifecycle;
 import com.jeeklee.loft.shared.support.realtime.RealtimeRouteRegistrar;
 import com.jeeklee.loft.shared.support.realtime.RealtimeRoutes;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.realtime.SocketCommandThrottle;
 import com.jeeklee.loft.social.application.port.FriendVisits;
 import com.jeeklee.loft.studio.application.service.StudioEventService;
@@ -391,8 +392,8 @@ public class WorldGateway
                 .ifPresent(profile -> worldRuntime.tell(new WorldCommand.UpdateProfile(user, profile)));
     }
 
-    /** A deleted account leaves the world at once (its sockets are closed with 4401 by RealtimeLoginRevocation). */
-    @Order(0) // enqueue REMOVED before login revocation closes the deleted account's sockets
+    /** A deleted account leaves the world at once (identity closes its sockets with 4401 through the durable account-deleted consumer). */
+    @Order(0) // prioritize world removal among the legacy after-commit cleanups
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onUserDeleted(UserDeletedEvent event) {
         ParticipantId user = new ParticipantId(event.userId().value());
@@ -410,7 +411,8 @@ public class WorldGateway
     }
 
     private static @Nullable ParticipantId participant(WebSocketSession socket) {
-        UserId userId = RealtimeSessionAttributes.userId(socket);
+        String rawUserId = RealtimeSessionAttributes.userId(socket);
+        UserId userId = rawUserId == null ? null : new UserId(rawUserId);
         return userId == null ? null : new ParticipantId(userId.value());
     }
 

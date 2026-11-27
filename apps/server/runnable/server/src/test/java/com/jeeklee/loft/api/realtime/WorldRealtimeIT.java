@@ -54,7 +54,13 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
  */
 @IntegrationTest
 @ActiveProfiles("e2e")
-@TestPropertySource(properties = {"loft.world.capacity=3", "loft.world.grace=1s", "loft.world.leave-grace=2s"})
+@TestPropertySource(
+        properties = {
+            "loft.events.dispatcher-enabled=true",
+            "loft.world.capacity=3",
+            "loft.world.grace=1s",
+            "loft.world.leave-grace=2s"
+        })
 class WorldRealtimeIT {
 
     @LocalServerPort

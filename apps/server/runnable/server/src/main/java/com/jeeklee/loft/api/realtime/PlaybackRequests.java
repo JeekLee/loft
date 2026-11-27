@@ -13,6 +13,7 @@ import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.support.realtime.RealtimeRouteRegistrar;
 import com.jeeklee.loft.shared.support.realtime.RealtimeRoutes;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import java.util.Optional;
@@ -81,7 +82,8 @@ public class PlaybackRequests
     /** A client's {@code RequestPlayback}: the state of its current channel, or the EMPTY state. */
     public void request(WebSocketSession socket) {
         ConnectionId connection = new ConnectionId(socket.getId());
-        UserId userId = RealtimeSessionAttributes.userId(socket);
+        String rawUserId = RealtimeSessionAttributes.userId(socket);
+        UserId userId = rawUserId == null ? null : new UserId(rawUserId);
         if (userId == null) {
             worldRuntime.outbound().direct(connection, ServerMessages.emptyPlayback());
             return;
@@ -99,7 +101,8 @@ public class PlaybackRequests
 
     /** 122 runs on the bounded playback executor, never the actor or its baseline callback. */
     public void margin(WebSocketSession socket, PerformMarginReport report) {
-        UserId userId = RealtimeSessionAttributes.userId(socket);
+        String rawUserId = RealtimeSessionAttributes.userId(socket);
+        UserId userId = rawUserId == null ? null : new UserId(rawUserId);
         if (userId == null) {
             return;
         }

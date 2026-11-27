@@ -18,13 +18,17 @@ class AccountServiceTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final List<Object> published = new ArrayList<>();
-    private final AccountService service = new AccountService(users, event -> {
-        // Deleted before the event goes out, so listeners never see the user.
-        if (event instanceof UserDeletedEvent deleted) {
-            assertThat(users.findById(deleted.userId())).isEmpty();
-        }
-        published.add(event);
-    });
+    private final AccountService service = new AccountService(
+            users,
+            event -> {
+                // Deleted before the event goes out, so listeners never see the user.
+                if (event instanceof UserDeletedEvent deleted) {
+                    assertThat(users.findById(deleted.userId())).isEmpty();
+                }
+                published.add(event);
+            },
+            fact -> {},
+            java.time.Clock.systemUTC());
 
     @Test
     void deletesThenPublishesUserDeletedEvent() {

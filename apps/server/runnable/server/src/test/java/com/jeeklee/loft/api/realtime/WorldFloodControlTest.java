@@ -11,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.jeeklee.loft.identity.api.security.RealtimeLoginCheck;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.JoinWorld;
@@ -20,6 +21,7 @@ import com.jeeklee.loft.protocol.v1.SendChat;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
 import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.dto.WorldMaps;

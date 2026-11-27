@@ -720,12 +720,48 @@ public final class ArchitectureRules {
         }
     }
 
+    static final Set<String> RUNNABLE_REALTIME_ADAPTERS = Set.of(
+            "MicrometerPlaybackMetrics",
+            "MicrometerWorldMetrics",
+            "PerformFriendPresence",
+            "PerformStageEvents",
+            "PlaybackMessages",
+            "PlaybackPushes",
+            "PlaybackRequests",
+            "ServerMessages",
+            "StudioEntryRequests",
+            "StudioWorldFeed",
+            "VoiceAccountRemoval",
+            "WorldAnnouncementPusher",
+            "WorldAudienceBeans",
+            "WorldBlocks",
+            "WorldFriendNotifier",
+            "WorldFriendPresence",
+            "WorldGateway",
+            "WorldMessagePusher",
+            "WorldMessages",
+            "WorldNotificationPusher",
+            "WorldOutbound",
+            "WorldProperties",
+            "WorldReportContextSource",
+            "WorldRuntime",
+            "WorldStudioEventPusher",
+            "WorldStudioOccupancy");
+
     private static ArchRule compositionRootUsesBcInternalsOnlyInRealtime(String root) {
         return noClasses()
                 .that()
                 .resideInAPackage(root + ".api..")
-                .and()
-                .resideOutsideOfPackage(root + ".api.realtime..")
+                .and(not(new DescribedPredicate<JavaClass>("remaining enumerated realtime adapters") {
+                    @Override
+                    public boolean test(JavaClass type) {
+                        String prefix = root + ".api.realtime.";
+                        return type.getName().startsWith(prefix)
+                                && RUNNABLE_REALTIME_ADAPTERS.contains(type.getName()
+                                        .substring(prefix.length())
+                                        .split("\\$")[0]);
+                    }
+                }))
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(root + ".*.application..", root + ".*.domain..", root + ".*.infrastructure..")

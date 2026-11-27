@@ -1,5 +1,6 @@
 package com.jeeklee.loft.api.realtime;
 
+import com.jeeklee.loft.identity.api.security.RealtimeLoginCheck;
 import com.jeeklee.loft.playback.application.port.PlaybackMetrics;
 import com.jeeklee.loft.playback.application.service.PerformMarginService;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
@@ -23,6 +24,18 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.socket.WebSocketSession;
 
 final class TestRealtimeBeans {
+    static com.jeeklee.loft.identity.application.port.SocketLogins socketLogins(RealtimeConnections connections) {
+        return new com.jeeklee.loft.identity.application.port.SocketLogins() {
+            public void closeUser(String id) {
+                connections.closeUser(id);
+            }
+
+            public void closeHttpSession(String id) {
+                connections.closeHttpSession(id);
+            }
+        };
+    }
+
     static RealtimeWebSocketHandler handler(
             Clock clock, RealtimeConnections connections, RealtimeLoginCheck login, WorldGateway world) {
         return handler(

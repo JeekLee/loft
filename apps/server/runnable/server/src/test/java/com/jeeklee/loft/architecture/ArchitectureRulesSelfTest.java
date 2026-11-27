@@ -17,7 +17,7 @@ import com.jeeklee.loft.archfixture.FixtureRootThing;
 import com.jeeklee.loft.archfixture.admin.application.AdminReport;
 import com.jeeklee.loft.archfixture.api.FixtureWiring;
 import com.jeeklee.loft.archfixture.api.config.FixtureConfigUsesApp;
-import com.jeeklee.loft.archfixture.api.realtime.FixtureRealtimeUsesApp;
+import com.jeeklee.loft.archfixture.api.realtime.WorldGateway;
 import com.jeeklee.loft.archfixture.lobby.LobbyThing;
 import com.jeeklee.loft.archfixture.playback.application.QueueReportsToAdmin;
 import com.jeeklee.loft.archfixture.playback.application.QueueUsesInfrastructure;
@@ -581,11 +581,19 @@ class ArchitectureRulesSelfTest {
     class CompositionRootUsesBcInternalsOnlyInRealtime {
 
         @Test
-        void allowsTheRealtimeAdapterToUseApplicationTypes() {
+        void flagsAnIdentityAdapterRestoredInRunnableRealtime() {
             EvaluationResult result = evaluate(
                     RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
-                    FixtureRealtimeUsesApp.class,
+                    com.jeeklee.loft.archfixture.api.realtime.RealtimeLoginCheck.class,
                     AdminReport.class);
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("RealtimeLoginCheck");
+        }
+
+        @Test
+        void allowsTheRealtimeAdapterToUseApplicationTypes() {
+            EvaluationResult result = evaluate(
+                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(), WorldGateway.class, AdminReport.class);
 
             assertThat(result.hasViolation()).isFalse();
         }

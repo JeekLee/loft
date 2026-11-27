@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** No business producers yet. Adding a listener without adding a test-only producer manifest fails here. */
+/** Discovers every production consumer against producer schemas. Adding a listener without adding a test-only producer manifest fails here. */
 class IntegrationEventContractTest {
     @Test
     void productionContracts() throws Exception {
@@ -28,7 +28,15 @@ class IntegrationEventContractTest {
                         annotation.schemaVersion(),
                         Class.forName(method.getRawParameterTypes().getFirst().getName())));
             }
-        IntegrationEventContracts.check(new ObjectMapper().findAndRegisterModules(), List.of(), consumers);
+        IntegrationEventContracts.check(
+                new ObjectMapper().findAndRegisterModules(),
+                List.of(new IntegrationEventContracts.Producer(
+                        com.jeeklee.loft.identity.application.event.AccountDeleted.NAME,
+                        1,
+                        com.jeeklee.loft.identity.application.event.AccountDeleted.class,
+                        new com.jeeklee.loft.identity.application.event.AccountDeleted(
+                                "01890a5d-ac96-774b-bcce-b302099a8057", 1795737600000L))),
+                consumers);
     }
 
     public record Producer(long id, String ignored) {}

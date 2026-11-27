@@ -1,16 +1,17 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.identity.api.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.jeeklee.loft.api.error.ErrorResponseWriter;
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
 import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAccessDeniedHandler;
 import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAuthenticationEntryPoint;
+import com.jeeklee.loft.shared.support.security.spi.SecurityErrorWriter;
 import java.security.Principal;
 import java.util.HashMap;
 import java.util.List;
@@ -25,14 +26,20 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.web.socket.handler.BinaryWebSocketHandler;
 
-class RealtimeHandshakeInterceptorTest {
+class IdentityRealtimeHandshakeTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final ObjectMapper objectMapper =
             JsonMapper.builder().findAndAddModules().build();
-    private final ErrorResponseWriter writer = new ErrorResponseWriter(IdentityFixtures.CLOCK, objectMapper);
+    private final SecurityErrorWriter writer = (response, code, error) -> {
+        response.setStatus(code.getType().status());
+        objectMapper.writeValue(response.getOutputStream(), java.util.Map.of("code", code.getCode()));
+    };
     private final IdentityRealtimeHandshake interceptor = new IdentityRealtimeHandshake(
-            users, new ErrorResponseAuthenticationEntryPoint(writer), new ErrorResponseAccessDeniedHandler(writer));
+            new com.jeeklee.loft.identity.application.service.AccountService(
+                    users, event -> {}, fact -> {}, IdentityFixtures.CLOCK),
+            new ErrorResponseAuthenticationEntryPoint(writer),
+            new ErrorResponseAccessDeniedHandler(writer));
 
     private final MockHttpServletResponse response = new MockHttpServletResponse();
     private final Map<String, Object> attributes = new HashMap<>();

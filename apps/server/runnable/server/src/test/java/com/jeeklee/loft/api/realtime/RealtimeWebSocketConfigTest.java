@@ -3,6 +3,7 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.jeeklee.loft.identity.api.security.RealtimeLoginCheck;
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;
 import com.jeeklee.loft.shared.support.realtime.RealtimeHandshakeInterceptor;
 import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketConfig;

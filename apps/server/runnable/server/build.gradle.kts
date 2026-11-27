@@ -36,7 +36,7 @@ dependencies {
     runtimeOnly(project(":world:world-infra"))
 
     implementation(project(":identity:identity-api"))
-    // The realtime adapter (api.realtime) re-checks the login against identity's app port and listens to its events.
+    // Remaining world profile/delete bridges still consume identity app events; login policy lives in identity API.
     implementation(project(":identity:identity-app"))
     // The world actor (W2); the realtime adapter (W5) drives it. Also puts world classes under ArchUnit.
     implementation(project(":world:world-app"))

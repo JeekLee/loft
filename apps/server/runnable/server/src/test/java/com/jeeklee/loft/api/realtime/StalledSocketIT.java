@@ -8,7 +8,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
-import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.JoinWorld;
 import com.jeeklee.loft.protocol.v1.ListFloors;
@@ -16,6 +15,7 @@ import com.jeeklee.loft.protocol.v1.Move;
 import com.jeeklee.loft.protocol.v1.PresenceLeftReason;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
@@ -249,7 +249,7 @@ class StalledSocketIT {
 
     private ConnectionId connectionOf(String userId) {
         return connections.open().stream()
-                .filter(s -> new UserId(userId).equals(RealtimeSessionAttributes.userId(s)))
+                .filter(s -> userId.equals(RealtimeSessionAttributes.userId(s)))
                 .map(s -> new ConnectionId(s.getId()))
                 .findFirst()
                 .orElseThrow();

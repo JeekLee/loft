@@ -23,7 +23,8 @@ class RequireAuthorityAspectTest {
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final IdentityAuthorityVerifier verifier =
             new IdentityAuthorityVerifier(new com.jeeklee.loft.identity.application.service.AccountPresentationService(
-                    new com.jeeklee.loft.identity.application.service.AccountService(users, event -> {})));
+                    new com.jeeklee.loft.identity.application.service.AccountService(
+                            users, event -> {}, fact -> {}, java.time.Clock.systemUTC())));
 
     @com.jeeklee.loft.shared.support.security.annotation.RequireAuthority(
             com.jeeklee.loft.shared.support.security.enums.Authority.ADMIN)
