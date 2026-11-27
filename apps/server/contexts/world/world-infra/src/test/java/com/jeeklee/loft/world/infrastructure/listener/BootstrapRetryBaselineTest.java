@@ -67,7 +67,7 @@ class BootstrapRetryBaselineTest {
             // Exact c7994b80 StudioWorldFeed.start sequence: load, reload, running=true; no relay/retry barrier.
             feed.reload(directory.load());
         } else {
-            var bootstrap = new WorldDirectoryBootstrap(relay.get());
+            var bootstrap = new WorldDirectoryBootstrap(directory, feed);
             bootstrap.start();
             assertThat(bootstrap.isRunning()).isTrue();
         }

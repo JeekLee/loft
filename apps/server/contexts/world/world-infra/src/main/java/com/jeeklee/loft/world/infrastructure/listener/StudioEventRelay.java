@@ -115,32 +115,6 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
         run("floor added", () -> studioFeed.floorAdded(new FloorId(String.valueOf(event.floorValue()))));
     }
 
-    /**
-     * The relay queue position is the bootstrap watermark. The full read and every delta/reconcile run on
-     * this same thread: a read started before the watermark cannot overwrite the bootstrap afterwards.
-     * Waiting happens on the lifecycle thread, never on the actor. Full-load failure prevents readiness;
-     * failed deltas retain the base's asynchronous retries and can complete after readiness.
-     */
-    public void bootstrap() {
-        var ready = new java.util.concurrent.CompletableFuture<Void>();
-        relayThreads.sync().execute(() -> {
-            try {
-                StudioDirectory.Loaded loaded = studioDirectory.load();
-                studioFeed.reload(loaded);
-                LOG.log(
-                        System.Logger.Level.INFO,
-                        "Studio directory loaded: floors "
-                                + loaded.floors().stream().map(FloorId::value).toList()
-                                + ", " + loaded.studios().size() + " studio(s)");
-                // Initial delta attempts precede this barrier; their delayed retries follow the base policy.
-                relayThreads.sync().execute(() -> ready.complete(null));
-            } catch (RuntimeException failure) {
-                ready.completeExceptionally(failure);
-            }
-        });
-        ready.join();
-    }
-
     /** Queues a re-read of the whole directory behind the changes already queued (the periodic reconcile). */
     void reconcile() {
         run("reconcile", this::reconcileNow);

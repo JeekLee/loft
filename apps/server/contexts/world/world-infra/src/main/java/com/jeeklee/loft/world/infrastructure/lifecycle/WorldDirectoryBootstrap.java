@@ -1,21 +1,31 @@
 package com.jeeklee.loft.world.infrastructure.lifecycle;
 
-import com.jeeklee.loft.world.infrastructure.listener.StudioEventRelay;
+import com.jeeklee.loft.world.application.port.StudioDirectory;
+import com.jeeklee.loft.world.application.port.StudioFeed;
+import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
-/** Queue-position watermark for the load and initial delta attempts; delayed retries do not block readiness. */
+/** Full load on the lifecycle caller, concurrent with relay deltas and their retry deadlines, as on base. */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class WorldDirectoryBootstrap implements SmartLifecycle {
-    private final StudioEventRelay studioEventRelay;
+    private final StudioDirectory studioDirectory;
+    private final StudioFeed studioFeed;
     private volatile boolean running;
 
     @Override
     public synchronized void start() {
         if (!running) {
-            studioEventRelay.bootstrap();
+            StudioDirectory.Loaded loaded = studioDirectory.load();
+            studioFeed.reload(loaded);
+            log.info(
+                    "Studio directory loaded: floors {}, {} studio(s)",
+                    loaded.floors().stream().map(FloorId::value).toList(),
+                    loaded.studios().size());
             running = true;
         }
     }

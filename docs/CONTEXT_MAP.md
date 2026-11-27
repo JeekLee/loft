@@ -364,13 +364,13 @@ The temporary adapter converts the old delivery-side domain data to/from facade 
 exposes no domain, actor or infrastructure types. No new cross-BC caller requires an internal API here.
 
 `world-infra.lifecycle.WorldDirectoryBootstrap` keeps phase `DEFAULT_PHASE - 4000`, after runtime's
-`DEFAULT_PHASE - 4096` and before the web server. It uses the single studio-sync queue position as
-a watermark: earlier rereads finish before the initial load, changes submitted during the load are
-attempted afterwards, then a second queue barrier opens readiness. Failed delta reads retain the base's
-asynchronous retry/reconcile policy and can finish after readiness; the barrier does not establish their
-successful application. This pre-existing startup stale-projection interval remains for separate work.
-A failed load fails startup; directory reads and five-minute reconcile
-stay off the actor thread. The existing retry policy and mailbox/output delivery semantics are unchanged.
+`DEFAULT_PHASE - 4096` and before the web server. Like base, it runs the full load on the lifecycle
+caller, then tells the snapshot and opens readiness. Delta rereads remain concurrent on studio-sync;
+their first attempts and retry deadlines must not queue behind a long full load. No bootstrap watermark
+or relay/retry barrier is installed in this behavior-preserving extraction. Readiness with failed deltas
+pending, and a stale snapshot overwriting a successful concurrent delta, remain pre-existing limitations
+for separate work. A failed full load fails startup. Full reads, relay reads and five-minute reconcile
+stay off the actor thread; retry policy, lifecycle phases and mailbox/output delivery semantics are unchanged.
 Published `AudienceDirectory` and `OccupancyFeed` beans now come from `world-infra.config.WorldRuntimeBeans`;
 their existing cross-BC consumers are unchanged in this PR.
 
