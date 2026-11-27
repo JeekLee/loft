@@ -1,15 +1,20 @@
 package com.jeeklee.loft.shared.support.event;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.awaitility.Awaitility.await;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
 import org.springframework.aop.framework.ProxyFactory;
@@ -18,6 +23,9 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -39,6 +47,7 @@ class EventStoreIT {
     BestEffortEvents best;
     EventRegistry registry;
     Probe probe;
+    DataSourceTransactionManager manager;
     final ObjectMapper mapper = new ObjectMapper();
 
     @BeforeEach
@@ -50,7 +59,7 @@ class EventStoreIT {
         jdbc.execute(new ClassPathResource("db/migration/V37__integration_event_outbox.sql")
                 .getContentAsString(StandardCharsets.UTF_8));
         jdbc.execute("CREATE TABLE loft.event_test_effect(id uuid PRIMARY KEY)");
-        var manager = new DataSourceTransactionManager(dataSource);
+        manager = new DataSourceTransactionManager(dataSource);
         tx = new TransactionTemplate(manager);
         var json = new EventJson(mapper);
         registry = new EventRegistry(new StaticApplicationContext(), json);
@@ -91,6 +100,8 @@ class EventStoreIT {
         final JdbcTemplate jdbc;
         volatile boolean fail;
         final AtomicInteger calls = new AtomicInteger();
+        final List<UUID> deliveredIds = new CopyOnWriteArrayList<>();
+        volatile Runnable beforeEffect = () -> {};
 
         Probe(JdbcTemplate jdbc) {
             this.jdbc = jdbc;
@@ -99,6 +110,8 @@ class EventStoreIT {
         @IntegrationEventListener(value = "test.fact", consumer = "test.consumer")
         public void handle(Fact fact, DeliveryContext context) {
             calls.incrementAndGet();
+            deliveredIds.add(context.eventId());
+            beforeEffect.run();
             jdbc.update("INSERT INTO loft.event_test_effect VALUES (?)", UUID.fromString(fact.id()));
             if (fail) throw new IllegalStateException("fixture");
         }
@@ -162,9 +175,265 @@ class EventStoreIT {
         jdbc.update(
                 "UPDATE loft.integration_event_delivery SET lease_until=now()-interval '1 second' WHERE event_id=?",
                 second.eventId());
-        assertThat(store.claim())
+        var recovered = new java.util.ArrayList<>(store.claim());
+        if (recovered.stream().noneMatch(claim -> claim.eventId().equals(second.eventId()))) {
+            forceDue(second.eventId());
+            recovered.addAll(store.claim());
+        }
+        assertThat(recovered)
                 .extracting(EventStore.Claim::eventId)
                 .containsExactlyInAnyOrder(first.eventId(), second.eventId());
+    }
+
+    void forceDue(UUID eventId) {
+        jdbc.update(
+                "UPDATE loft.integration_event_delivery SET next_attempt_at=now() WHERE event_id=? AND status='RETRY'",
+                eventId);
+    }
+
+    EventStore.Claim reclaim(EventStore.Claim old) {
+        jdbc.update(
+                "UPDATE loft.integration_event_delivery SET lease_until=now()-interval '1 second' WHERE event_id=? AND lease_token=?",
+                old.eventId(),
+                old.token());
+        var recovered = store.claim();
+        if (recovered.isEmpty()) {
+            forceDue(old.eventId());
+            recovered = store.claim();
+        }
+        assertThat(recovered).hasSize(1);
+        var current = recovered.getFirst();
+        assertThat(current.eventId()).isEqualTo(old.eventId());
+        assertThat(current.token()).isNotEqualTo(old.token());
+        return current;
+    }
+
+    EventStore store(PlatformTransactionManager transactionManager, EventProperties properties) {
+        return new EventStore(
+                jdbc,
+                new EventJson(mapper),
+                registry,
+                properties,
+                new EventMetrics(new SimpleMeterRegistry()),
+                transactionManager);
+    }
+
+    static void awaitLatch(CountDownLatch latch) {
+        try {
+            if (!latch.await(10, TimeUnit.SECONDS)) throw new AssertionError("Fixture latch timed out");
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(error);
+        }
+    }
+
+    @Test
+    void liveHandlerPastLeaseExpiryIsNotRecoveredOrRunConcurrently() throws Exception {
+        var first = event("live");
+        var second = event("live");
+        publish(first);
+        publish(second);
+        var properties = new EventProperties(null, Duration.ofSeconds(2), null, null, 0, 0, 0, 0, null, null);
+        var worker = store(manager, properties);
+        var claim = worker.claim(1).getFirst();
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        probe.beforeEffect = () -> {
+            entered.countDown();
+            awaitLatch(release);
+        };
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var running = pool.submit(() -> worker.deliver(claim));
+            try {
+                assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+                await().atMost(Duration.ofSeconds(5))
+                        .until(() -> jdbc.queryForObject(
+                                "SELECT clock_timestamp()>lease_until FROM loft.integration_event_delivery WHERE event_id=?",
+                                Boolean.class,
+                                first.eventId()));
+                assertThat(store.claim()).isEmpty();
+                assertThat(probe.calls).hasValue(1);
+                assertThat(jdbc.queryForObject(
+                                "SELECT attempts FROM loft.integration_event_delivery WHERE event_id=?",
+                                Integer.class,
+                                first.eventId()))
+                        .isZero();
+            } finally {
+                release.countDown();
+            }
+            running.get(5, TimeUnit.SECONDS);
+        }
+        probe.beforeEffect = () -> {};
+        store.claim().forEach(store::deliver);
+        assertThat(probe.deliveredIds).containsExactly(first.eventId(), second.eventId());
+    }
+
+    @Test
+    void staleTokenCannotCompleteOrRecordFailureAfterReclaim() {
+        var event = event("stale");
+        publish(event);
+        var old = store.claim().getFirst();
+        var current = reclaim(old);
+        var before = jdbc.queryForMap(
+                "SELECT status,attempts,lease_token,next_attempt_at,last_error_code FROM loft.integration_event_delivery WHERE event_id=?",
+                event.eventId());
+        store.deliver(old);
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(store, "fail", old, "STALE_FAILURE");
+        assertThat(jdbc.queryForMap(
+                        "SELECT status,attempts,lease_token,next_attempt_at,last_error_code FROM loft.integration_event_delivery WHERE event_id=?",
+                        event.eventId()))
+                .isEqualTo(before);
+        assertThat(probe.calls).hasValue(0);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM loft.integration_event_receipt", Long.class))
+                .isZero();
+        store.deliver(current);
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(store, "fail", old, "STALE_FAILURE");
+        assertThat(jdbc.queryForObject(
+                        "SELECT status FROM loft.integration_event_delivery WHERE event_id=?",
+                        String.class,
+                        event.eventId()))
+                .isEqualTo("COMPLETED");
+        assertThat(probe.deliveredIds).containsExactly(event.eventId());
+    }
+
+    @Test
+    void sequenceAllocationWaitsForCommitAndRollbackOfTheEarlierPublisher() throws Exception {
+        for (boolean rollback : List.of(false, true)) {
+            String key = "commit-order-" + rollback;
+            var first = event(key);
+            var second = event(key);
+            var allocated = new CountDownLatch(1);
+            var release = new CountDownLatch(1);
+            var contenderStarted = new CountDownLatch(1);
+            var contenderAllocated = new CountDownLatch(1);
+            var contenderPid = new AtomicInteger();
+            try (var pool = Executors.newFixedThreadPool(2)) {
+                var a = pool.submit(() -> tx.executeWithoutResult(status -> {
+                    publisher.publish(
+                            first,
+                            mapper.createObjectNode().put("id", first.eventId().toString()));
+                    allocated.countDown();
+                    awaitLatch(release);
+                    if (rollback) status.setRollbackOnly();
+                }));
+                assertThat(allocated.await(5, TimeUnit.SECONDS)).isTrue();
+                var b = pool.submit(() -> tx.executeWithoutResult(status -> {
+                    contenderPid.set(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                    contenderStarted.countDown();
+                    publisher.publish(
+                            second,
+                            mapper.createObjectNode().put("id", second.eventId().toString()));
+                    contenderAllocated.countDown();
+                }));
+                try {
+                    assertThat(contenderStarted.await(5, TimeUnit.SECONDS)).isTrue();
+                    await().atMost(Duration.ofSeconds(5))
+                            .until(() -> jdbc.queryForObject(
+                                    "SELECT cardinality(pg_blocking_pids(?))>0", Boolean.class, contenderPid.get()));
+                    assertThat(contenderAllocated.getCount()).isEqualTo(1);
+                    assertThat(jdbc.queryForObject(
+                                    "SELECT count(*) FROM loft.integration_event WHERE ordering_key=?",
+                                    Long.class,
+                                    key))
+                            .isZero();
+                } finally {
+                    release.countDown();
+                }
+                a.get(5, TimeUnit.SECONDS);
+                b.get(5, TimeUnit.SECONDS);
+            }
+            assertThat(jdbc.queryForObject(
+                            "SELECT key_sequence FROM loft.integration_event WHERE event_id=?",
+                            Long.class,
+                            second.eventId()))
+                    .isEqualTo(rollback ? 1L : 2L);
+            assertThat(jdbc.queryForObject(
+                            "SELECT count(*) FROM loft.integration_event WHERE event_id=?",
+                            Long.class,
+                            first.eventId()))
+                    .isEqualTo(rollback ? 0L : 1L);
+        }
+    }
+
+    @Test
+    void crashBeforeCommitRollsBackWorkAndReceiptThenRedeliversTheSameEventId() {
+        var event = event("crash");
+        publish(event);
+        var claim = store.claim().getFirst();
+        var crash = new CrashAtCommit(manager);
+        assertThatThrownBy(() -> store(crash, EventProperties.defaults()).deliver(claim))
+                .isInstanceOf(SimulatedProcessCrash.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM loft.event_test_effect", Long.class))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM loft.integration_event_receipt", Long.class))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "SELECT status FROM loft.integration_event_delivery WHERE event_id=?",
+                        String.class,
+                        event.eventId()))
+                .isEqualTo("IN_FLIGHT");
+        store.deliver(reclaim(claim));
+        assertThat(probe.deliveredIds).containsExactly(event.eventId(), event.eventId());
+        assertThat(jdbc.queryForList("SELECT id FROM loft.event_test_effect", UUID.class))
+                .containsExactly(event.eventId());
+        assertThat(jdbc.queryForList("SELECT event_id FROM loft.integration_event_receipt", UUID.class))
+                .containsExactly(event.eventId());
+        assertThat(jdbc.queryForObject(
+                        "SELECT status FROM loft.integration_event_delivery WHERE event_id=?",
+                        String.class,
+                        event.eventId()))
+                .isEqualTo("COMPLETED");
+    }
+
+    @Test
+    void committedDeliverySurvivesLostWorkerAcknowledgement() {
+        var event = event("committed");
+        publish(event);
+        var claim = store.claim().getFirst();
+        store.deliver(claim);
+        // Discard the worker's result as if it died after commit, then attempt recovery and the old task.
+        assertThat(store.claim()).isEmpty();
+        store.deliver(claim);
+        assertThat(probe.deliveredIds).containsExactly(event.eventId());
+        assertThat(jdbc.queryForList("SELECT id FROM loft.event_test_effect", UUID.class))
+                .containsExactly(event.eventId());
+        assertThat(jdbc.queryForList("SELECT event_id FROM loft.integration_event_receipt", UUID.class))
+                .containsExactly(event.eventId());
+        assertThat(jdbc.queryForObject(
+                        "SELECT completed_at IS NOT NULL FROM loft.integration_event WHERE event_id=?",
+                        Boolean.class,
+                        event.eventId()))
+                .isTrue();
+    }
+
+    static final class SimulatedProcessCrash extends Error {}
+
+    static final class CrashAtCommit implements PlatformTransactionManager {
+        final PlatformTransactionManager delegate;
+        final AtomicBoolean armed = new AtomicBoolean(true);
+
+        CrashAtCommit(PlatformTransactionManager delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public TransactionStatus getTransaction(@org.jspecify.annotations.Nullable TransactionDefinition definition) {
+            return delegate.getTransaction(definition);
+        }
+
+        @Override
+        public void rollback(TransactionStatus status) {
+            delegate.rollback(status);
+        }
+
+        @Override
+        public void commit(TransactionStatus status) {
+            if (armed.compareAndSet(true, false)) {
+                delegate.rollback(status);
+                throw new SimulatedProcessCrash();
+            }
+            delegate.commit(status);
+        }
     }
 
     @Test
