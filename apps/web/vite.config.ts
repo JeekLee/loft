@@ -56,6 +56,11 @@ export default defineConfig(({ command }) => ({
   },
   test: {
     environment: "node",
+    // Leave CPU and memory for concurrent builds instead of starting a worker per core.
+    maxWorkers: 4,
+    // Routed jsdom flows do real rendering and MSW I/O, not a performance assertion.
+    testTimeout: 30_000,
+    setupFiles: ["./test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.{ts,tsx}"],
     restoreMocks: true,
     unstubEnvs: true,

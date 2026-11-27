@@ -32,7 +32,8 @@ async function ruleIdsFor(relativePath: string, code: string): Promise<string[]>
   return result.messages.filter((m) => m.severity === 2).map((m) => m.ruleId ?? "");
 }
 
-describe("web lint boundaries", () => {
+// The first lint loads the TypeScript resolver and all ESLint plugins in-process.
+describe("web lint boundaries", { timeout: 60_000 }, () => {
   it("forbids a lower layer importing a higher layer", async () => {
     const ids = await ruleIdsFor(
       "src/shared/x.ts",
