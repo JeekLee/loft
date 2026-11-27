@@ -1,5 +1,9 @@
 package com.jeeklee.loft.api.realtime;
 
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSendOverflow;
+
 /** {@link RealtimeConnections} for unit tests. */
 final class RealtimeTestConnections {
 

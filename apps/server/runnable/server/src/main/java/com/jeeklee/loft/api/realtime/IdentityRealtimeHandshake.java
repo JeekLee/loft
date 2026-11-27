@@ -5,6 +5,7 @@ import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.shared.support.realtime.RealtimeHandshakePolicy;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -26,7 +27,6 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.WebSocketHandler;
-import org.springframework.web.socket.server.HandshakeInterceptor;
 
 /**
  * Admits a {@code /ws} handshake only for a logged-in, onboarded account and binds it to the socket session
@@ -41,7 +41,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
  */
 @Component
 @RequiredArgsConstructor
-public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
+public class IdentityRealtimeHandshake implements RealtimeHandshakePolicy {
 
     private final UserRepository userRepository;
     private final AuthenticationEntryPoint authenticationEntryPoint;
@@ -76,7 +76,7 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
                             "Onboarding required", ExceptionCreator.create(IdentityErrorCode.ONBOARDING_REQUIRED)));
             return false;
         }
-        attributes.put(RealtimeSessionAttributes.USER_ID, user.get().id());
+        attributes.put(RealtimeSessionAttributes.USER_ID, user.get().id().value());
         HttpSession session = httpRequest.getSession(false);
         if (session != null) {
             attributes.put(RealtimeSessionAttributes.HTTP_SESSION_ID, session.getId());

@@ -31,7 +31,7 @@ class RealtimeHandshakeInterceptorTest {
     private final ObjectMapper objectMapper =
             JsonMapper.builder().findAndAddModules().build();
     private final ErrorResponseWriter writer = new ErrorResponseWriter(IdentityFixtures.CLOCK, objectMapper);
-    private final RealtimeHandshakeInterceptor interceptor = new RealtimeHandshakeInterceptor(
+    private final IdentityRealtimeHandshake interceptor = new IdentityRealtimeHandshake(
             users, new ErrorResponseAuthenticationEntryPoint(writer), new ErrorResponseAccessDeniedHandler(writer));
 
     private final MockHttpServletResponse response = new MockHttpServletResponse();
@@ -107,7 +107,7 @@ class RealtimeHandshakeInterceptorTest {
 
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(attributes)
-                .containsEntry(RealtimeSessionAttributes.USER_ID, user.id())
+                .containsEntry(RealtimeSessionAttributes.USER_ID, user.id().value())
                 .containsEntry(RealtimeSessionAttributes.HTTP_SESSION_ID, "http-session-1");
     }
 

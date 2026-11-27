@@ -18,6 +18,9 @@ import com.jeeklee.loft.protocol.v1.Move;
 import com.jeeklee.loft.protocol.v1.Ping;
 import com.jeeklee.loft.protocol.v1.SendChat;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
+import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
@@ -145,7 +148,7 @@ class WorldFloodControlTest {
                 properties,
                 clock);
         RealtimeLoginCheck loginCheck = mock(RealtimeLoginCheck.class);
-        handler = new RealtimeWebSocketHandler(clock, connections, loginCheck, gateway);
+        handler = TestRealtimeBeans.handler(clock, connections, loginCheck, gateway);
     }
 
     @AfterEach
@@ -160,7 +163,7 @@ class WorldFloodControlTest {
     private static WebSocketSession socket(String id) {
         WebSocketSession socket = mock(WebSocketSession.class);
         when(socket.getId()).thenReturn(id);
-        when(socket.getAttributes()).thenReturn(Map.of(RealtimeSessionAttributes.USER_ID, LUNA));
+        when(socket.getAttributes()).thenReturn(Map.of(RealtimeSessionAttributes.USER_ID, LUNA.value()));
         return socket;
     }
 

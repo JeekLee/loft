@@ -14,6 +14,9 @@ import static org.mockito.Mockito.withSettings;
 
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSendOverflow;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -52,7 +55,7 @@ class RealtimeConnectionsTest {
         connections.register(tab2);
         connections.register(other);
 
-        connections.closeUser(ALICE);
+        connections.closeUser(ALICE.value());
 
         verify(tab1).close(RealtimeConnections.UNAUTHENTICATED);
         verify(tab2).close(RealtimeConnections.UNAUTHENTICATED);
@@ -81,11 +84,11 @@ class RealtimeConnectionsTest {
         connections.register(tab);
 
         connections.remove(tab);
-        connections.closeUser(ALICE);
+        connections.closeUser(ALICE.value());
         connections.closeHttpSession("http-a");
 
         verify(tab, never()).close(any());
-        assertThat(connections.count(ALICE)).isZero();
+        assertThat(connections.count(ALICE.value())).isZero();
     }
 
     @Test
@@ -96,7 +99,7 @@ class RealtimeConnectionsTest {
         connections.register(broken);
         connections.register(tab);
 
-        connections.closeUser(ALICE);
+        connections.closeUser(ALICE.value());
 
         verify(tab).close(RealtimeConnections.UNAUTHENTICATED);
     }
@@ -108,9 +111,9 @@ class RealtimeConnectionsTest {
         doThrow(new IOException("busy")).when(broken).close(any(CloseStatus.class));
         connections.register(broken);
 
-        connections.closeUser(ALICE);
+        connections.closeUser(ALICE.value());
 
-        assertThat(connections.count(ALICE)).isEqualTo(1);
+        assertThat(connections.count(ALICE.value())).isEqualTo(1);
         connections.closeHttpSession("http-a");
         verify(broken, times(2)).close(RealtimeConnections.UNAUTHENTICATED);
     }
@@ -120,11 +123,11 @@ class RealtimeConnectionsTest {
         WebSocketSession tab = socket("s1", ALICE, "http-a");
         connections.register(tab);
 
-        connections.closeUser(ALICE);
-        assertThat(connections.count(ALICE)).isEqualTo(1);
+        connections.closeUser(ALICE.value());
+        assertThat(connections.count(ALICE.value())).isEqualTo(1);
 
         connections.remove(tab);
-        assertThat(connections.count(ALICE)).isZero();
+        assertThat(connections.count(ALICE.value())).isZero();
     }
 
     @Test
@@ -133,7 +136,7 @@ class RealtimeConnectionsTest {
 
         connections.register(unbound);
 
-        assertThat(connections.count(ALICE)).isZero();
+        assertThat(connections.count(ALICE.value())).isZero();
     }
 
     @Test
@@ -165,7 +168,7 @@ class RealtimeConnectionsTest {
         async.register(stalled);
         try {
             assertTimeoutPreemptively(Duration.ofSeconds(1), () -> async.closeHttpSession("http-a"));
-            assertTimeoutPreemptively(Duration.ofSeconds(1), () -> async.closeUser(ALICE));
+            assertTimeoutPreemptively(Duration.ofSeconds(1), () -> async.closeUser(ALICE.value()));
 
             assertThat(async.leavingRequested(stalled)).isTrue();
             assertThat(closeEntered.await(5, TimeUnit.SECONDS)).isTrue();
@@ -246,7 +249,7 @@ class RealtimeConnectionsTest {
                 while (unsafe.sends.get() < 20 && System.nanoTime() < deadline) {
                     Thread.onSpinWait();
                 }
-                async.closeUser(ALICE);
+                async.closeUser(ALICE.value());
                 return null;
             }));
             start.countDown();
@@ -433,7 +436,7 @@ class RealtimeConnectionsTest {
         WebSocketSession session = mock(WebSocketSession.class);
         Map<String, Object> attributes = new HashMap<>();
         if (user != null) {
-            attributes.put(RealtimeSessionAttributes.USER_ID, user);
+            attributes.put(RealtimeSessionAttributes.USER_ID, user.value());
         }
         if (httpSessionId != null) {
             attributes.put(RealtimeSessionAttributes.HTTP_SESSION_ID, httpSessionId);

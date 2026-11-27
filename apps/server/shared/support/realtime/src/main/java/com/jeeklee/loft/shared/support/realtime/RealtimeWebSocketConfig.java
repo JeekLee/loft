@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.shared.support.realtime;
 
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +25,7 @@ import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;
 @Configuration(proxyBeanMethods = false)
 @EnableWebSocket
 @EnableConfigurationProperties(RealtimeProperties.class)
-@org.springframework.context.annotation.Import(RealtimeHandlerBeans.class)
+@org.springframework.context.annotation.Import({RealtimeHandlerBeans.class, RealtimeConnectionBeans.class})
 @RequiredArgsConstructor
 public class RealtimeWebSocketConfig implements WebSocketConfigurer {
 

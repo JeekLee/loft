@@ -1,6 +1,8 @@
 package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSendQueue;
 import com.jeeklee.loft.world.application.dto.AudibleSet;
 import com.jeeklee.loft.world.application.dto.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.WorldConnections;
@@ -9,11 +11,9 @@ import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
-import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.socket.WebSocketSession;
@@ -137,9 +137,7 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         if (outlet == null) {
             return 0;
         }
-        synchronized (outlet) {
-            return outlet.queue.size();
-        }
+        return outlet.queue.depth();
     }
 
     @Override
@@ -202,7 +200,7 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
             ConnectionId to, WorldReply reply, com.jeeklee.loft.world.application.dto.PerformState state) {
         Outlet outlet = outlets.get(to);
         if (outlet == null) return;
-        synchronized (outlet) {
+        synchronized (outlet.queue) {
             outlet.offer(messages.reply(reply), Kind.BASELINE);
             outlet.offer(messages.performState(state), Kind.DIRECT);
         }
@@ -283,25 +281,26 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         final WebSocketSession socket;
         final ParticipantId user;
         final ConnectionId connection;
-        final ArrayDeque<Entry> queue = new ArrayDeque<>();
+        final RealtimeSendQueue<Entry> queue;
         Mode mode = Mode.NORMAL;
         /** Floor events dropped since the snapshot was asked for; a lost request is asked again. */
         int droppedWhileAwaiting;
 
-        boolean draining;
         boolean overflowed;
 
         Outlet(WebSocketSession socket, ParticipantId user, ConnectionId connection) {
             this.socket = socket;
             this.user = user;
             this.connection = connection;
+            this.queue = new RealtimeSendQueue<>(
+                    connection.value(), io, entry -> sender.send(socket, entry.message()), this::onEmpty);
         }
 
         void offer(ServerMessage message, Kind kind) {
             boolean startDrain = false;
             boolean overflow = false;
             boolean askAgain = false;
-            synchronized (this) {
+            synchronized (queue) {
                 if (overflowed) {
                     return;
                 }
@@ -318,23 +317,20 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
                         askAgain = true;
                     }
                 } else {
-                    queue.addLast(new Entry(message, kind == Kind.FLOOR_EVENT));
-                    if (queue.size() > resyncDepth && mode == Mode.NORMAL) {
+                    queue.append(new Entry(message, kind == Kind.FLOOR_EVENT));
+                    if (queue.depth() > resyncDepth && mode == Mode.NORMAL) {
                         queue.removeIf(Entry::floorEvent);
                         mode = Mode.BEHIND;
                         log.info(
                                 "World socket {} fell behind; dropping its floor events until a fresh snapshot",
                                 connection);
                     }
-                    if (queue.size() > closeDepth) {
+                    if (queue.depth() > closeDepth) {
                         overflowed = true;
                         queue.clear();
                         overflow = true;
                     }
-                    startDrain = !overflow && !draining && !queue.isEmpty();
-                    if (startDrain) {
-                        draining = true;
-                    }
+                    startDrain = !overflow && queue.reserveDrain();
                 }
             }
             if (askAgain) {
@@ -346,42 +342,19 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
                 listener.overflow(socket);
                 return;
             }
-            if (startDrain) {
-                try {
-                    io.execute(this::drain);
-                } catch (RejectedExecutionException e) {
-                    synchronized (this) {
-                        draining = false; // shutting down
-                    }
-                }
-            }
+            if (startDrain) queue.drainAsync();
         }
 
-        private void drain() {
-            boolean askForSnapshot = false;
-            while (true) {
-                Entry next;
-                synchronized (this) {
-                    next = queue.pollFirst();
-                    if (next == null) {
-                        draining = false;
-                        if (mode == Mode.BEHIND && !overflowed) {
-                            mode = Mode.AWAITING_SNAPSHOT;
-                            droppedWhileAwaiting = 0;
-                            askForSnapshot = true;
-                        }
-                        break;
-                    }
-                }
-                try {
-                    sender.send(socket, next.message());
-                } catch (RuntimeException e) {
-                    log.debug("Could not send to world socket {}", connection, e);
-                }
+        /** Called by the transport while holding the queue lock; only world owns recovery policy. */
+        private Runnable onEmpty() {
+            if (mode == Mode.BEHIND && !overflowed) {
+                mode = Mode.AWAITING_SNAPSHOT;
+                droppedWhileAwaiting = 0;
+                return () -> {
+                    if (outlets.get(connection) == this) listener.resync(user, connection);
+                };
             }
-            if (askForSnapshot && outlets.get(connection) == this) {
-                listener.resync(user, connection);
-            }
+            return () -> {};
         }
     }
 }

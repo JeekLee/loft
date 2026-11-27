@@ -1,8 +1,7 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.shared.support.realtime;
 
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
-import com.jeeklee.loft.protocol.v1.PerformMarginReport;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import java.nio.charset.StandardCharsets;
@@ -12,8 +11,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -24,9 +21,9 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
 /**
  * Decodes {@code loft.v1.ClientMessage} binary frames. A frame that cannot be decoded, has no body,
  * or is a text frame gets {@code Error{code="COM-400"}} with {@code seq = 0}; the connection stays
- * open. Every frame first spends from the socket's inbound budget ({@link WorldGateway#admit}, Ruling R34); a frame over
- * it is dropped undecoded. {@code Ping} is answered here; every world command goes to {@link WorldGateway} (M2), which hands it to the
- * world actor. Every session is bound to
+ * open. Every frame first spends from the socket's inbound budget ({@link RealtimeLifecycle#admit}, Ruling R34); a frame over
+ * it is dropped undecoded. {@code Ping} is answered here; other envelopes go to the registered adapter.
+ * Every session is bound to
  * an onboarded account at the handshake ({@link RealtimeSessionAttributes}) and tracked in {@link
  * RealtimeConnections} while open; every reply goes through {@link RealtimeConnections#send} (serialized sends).
  */
@@ -37,43 +34,21 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
 
     private final Clock clock;
     private final RealtimeConnections connections;
-    private final RealtimeLoginCheck loginCheck;
-    private final WorldGateway world;
-    private final Consumer<WebSocketSession> playback;
-    private final BiConsumer<WebSocketSession, PerformMarginReport> margins;
+    private final RealtimeLoginValidator loginCheck;
+    private final RealtimeLifecycle lifecycle;
+    private final RealtimeRoutes routes;
 
-    RealtimeWebSocketHandler(
-            Clock clock, RealtimeConnections connections, RealtimeLoginCheck loginCheck, WorldGateway world) {
-        this(
-                clock,
-                connections,
-                loginCheck,
-                world,
-                session -> connections.send(session, ServerMessages.emptyPlayback()));
-    }
-
-    RealtimeWebSocketHandler(
+    public RealtimeWebSocketHandler(
             Clock clock,
             RealtimeConnections connections,
-            RealtimeLoginCheck loginCheck,
-            WorldGateway world,
-            Consumer<WebSocketSession> playback) {
-        this(clock, connections, loginCheck, world, playback, (socket, report) -> {});
-    }
-
-    RealtimeWebSocketHandler(
-            Clock clock,
-            RealtimeConnections connections,
-            RealtimeLoginCheck loginCheck,
-            WorldGateway world,
-            Consumer<WebSocketSession> playback,
-            BiConsumer<WebSocketSession, PerformMarginReport> margins) {
-        this.margins = margins;
-        this.playback = playback;
+            RealtimeLoginValidator loginCheck,
+            RealtimeLifecycle lifecycle,
+            RealtimeRoutes routes) {
         this.clock = clock;
         this.connections = connections;
         this.loginCheck = loginCheck;
-        this.world = world;
+        this.lifecycle = lifecycle;
+        this.routes = routes;
     }
 
     /**
@@ -90,7 +65,7 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
             connections.close(socket);
             return;
         }
-        world.opened(session);
+        lifecycle.opened(session);
     }
 
     @Override
@@ -108,13 +83,13 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
                 "Realtime socket closed code={} reason={} user={} ageSeconds={}",
                 status.getCode(),
                 reason,
-                userId == null ? "anon" : userHash(userId.value()),
+                userId == null ? "anon" : userHash(userId),
                 ageSeconds);
         boolean leaving = status.getCode() == RealtimeConnections.LEAVING.getCode();
         boolean revoked = status.getCode() == RealtimeConnections.UNAUTHENTICATED.getCode()
                 || connections.leavingRequested(session);
         connections.remove(session);
-        world.closed(session, leaving, revoked);
+        lifecycle.closed(session, leaving, revoked);
     }
 
     private static String userHash(String userId) {
@@ -127,8 +102,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
     }
 
     @Override
-    protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
-        if (!world.admit(session)) {
+    public void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
+        if (!lifecycle.admit(session)) {
             return; // over the socket's inbound budget (R34): dropped before decoding
         }
         ClientMessage clientMessage;
@@ -138,34 +113,17 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
             rejectInvalid(session, "undecodable binary frame");
             return;
         }
-        switch (clientMessage.getBodyCase()) {
-            case PING -> send(session, ServerMessages.pong(clientMessage.getPing(), clock));
-            case VISIT_FRIEND_STUDIO -> world.handle(session, clientMessage);
-            case BODY_NOT_SET -> rejectInvalid(session, "client message without a known body");
-            case JOIN_WORLD,
-                    MOVE,
-                    USE_ELEVATOR,
-                    SEND_CHAT,
-                    SEND_EMOTE,
-                    SIT,
-                    STAND,
-                    REQUEST_SNAPSHOT,
-                    LIST_FLOORS,
-                    TALKBACK_HOLD,
-                    SET_AWAY,
-                    SET_TALKBACK_ENABLED -> world.handle(session, clientMessage);
-            case ENTER_STUDIO, LEAVE_STUDIO, KICK_FROM_STUDIO, VISIT_OWN_STUDIO, VISIT_GATHERING_STUDIO ->
-                world.handle(session, clientMessage);
-            // M5 P6: the sender's channel state, or the EMPTY state (nowhere with music; Ruling R19).
-            case REQUEST_PLAYBACK -> playback.accept(session);
-            case PERFORM_MARGIN_REPORT -> margins.accept(session, clientMessage.getPerformMarginReport());
+        if (clientMessage.getBodyCase() == ClientMessage.BodyCase.PING) {
+            send(session, ServerMessages.pong(clientMessage.getPing(), clock));
+        } else if (!routes.dispatch(session, clientMessage)) {
+            rejectInvalid(session, "client message without a known body");
         }
     }
 
     /** Overrides the base class, which would close the session on a text frame. */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
-        if (!world.admit(session)) {
+        if (!lifecycle.admit(session)) {
             return;
         }
         rejectInvalid(session, "text frame");

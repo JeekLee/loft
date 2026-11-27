@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.shared.support.realtime;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;

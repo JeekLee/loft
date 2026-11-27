@@ -19,6 +19,7 @@ import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.protocol.v1.SetAway;
 import com.jeeklee.loft.protocol.v1.Sit;
 import com.jeeklee.loft.protocol.v1.UseElevator;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.world.application.dto.WorldCommand;

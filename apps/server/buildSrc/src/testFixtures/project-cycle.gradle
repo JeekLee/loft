@@ -1,0 +1,19 @@
+gradle.settingsEvaluated { settings ->
+    if (!new File(settings.settingsDir, 'buildSrc/src/testFixtures/project-cycle').isDirectory()) return
+    settings.include('cycle-a', 'cycle-b')
+    settings.project(':cycle-a').projectDir = new File(settings.settingsDir, 'buildSrc/src/testFixtures/project-cycle/a')
+    settings.project(':cycle-b').projectDir = new File(settings.settingsDir, 'buildSrc/src/testFixtures/project-cycle/b')
+}
+gradle.beforeProject { p ->
+    if (p.path in [':cycle-a', ':cycle-b']) {
+        p.configurations.create('runtimeOnly')
+        p.configurations.create('testImplementation')
+    }
+}
+gradle.projectsEvaluated {
+    if (gradle.rootProject.findProject(':cycle-a') == null) return
+    def a = gradle.rootProject.project(':cycle-a')
+    def b = gradle.rootProject.project(':cycle-b')
+    a.dependencies.add('runtimeOnly', a.dependencies.project(path: b.path))
+    b.dependencies.add('testImplementation', b.dependencies.project(path: a.path))
+}

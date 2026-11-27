@@ -2,6 +2,8 @@ package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.identity.api.session.SessionLogoutListener;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionSweep;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -32,7 +34,7 @@ public class RealtimeLoginRevocation implements SessionLogoutListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onUserDeleted(UserDeletedEvent event) {
-        realtimeConnections.closeUser(event.userId());
+        realtimeConnections.closeUser(event.userId().value());
     }
 
     @Override

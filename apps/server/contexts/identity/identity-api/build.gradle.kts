@@ -6,7 +6,6 @@ plugins {
 dependencies {
     // Application exports the shared kernel; its domain is hidden (ADR-0049).
     implementation(project(":identity:identity-app"))
-    runtimeOnly(project(":identity:identity-infra"))
 
     implementation(libs.spring.boot.starter.web)
     implementation(libs.spring.boot.starter.validation)

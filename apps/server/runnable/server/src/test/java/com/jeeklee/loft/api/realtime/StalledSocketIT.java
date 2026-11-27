@@ -15,6 +15,7 @@ import com.jeeklee.loft.protocol.v1.ListFloors;
 import com.jeeklee.loft.protocol.v1.Move;
 import com.jeeklee.loft.protocol.v1.PresenceLeftReason;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.world.application.dto.WorldCommand;

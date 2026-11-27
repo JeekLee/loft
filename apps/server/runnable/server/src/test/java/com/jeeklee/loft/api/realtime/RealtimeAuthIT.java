@@ -10,6 +10,8 @@ import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.Ping;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionSweep;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import java.nio.charset.StandardCharsets;
@@ -149,7 +151,7 @@ class RealtimeAuthIT {
         ServerMessage reply = client.nextMessage();
         assertThat(reply.getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
         assertThat(reply.getPong().getClientSentAtMs()).isEqualTo(99L);
-        assertThat(connections.count(userId("luna@example.com"))).isEqualTo(1);
+        assertThat(connections.count(userId("luna@example.com").value())).isEqualTo(1);
     }
 
     @Test

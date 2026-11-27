@@ -1,5 +1,9 @@
 package com.jeeklee.loft.api.realtime;
 
+import com.jeeklee.loft.shared.support.realtime.InboundBudget;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
+import com.jeeklee.loft.shared.support.realtime.SocketCommandThrottle;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
 import com.jeeklee.loft.world.application.port.OccupancyFeed;
 import org.springframework.context.annotation.Bean;
@@ -86,24 +90,8 @@ class WorldAudienceBeans {
         return new StudioEntryRequests(passwords, pool, pool);
     }
 
-    @Bean(destroyMethod = "")
-    RealtimeConnections.CloseThreads realtimeCloseThreads() {
-        return new RealtimeConnections.CloseThreads(RealtimeConnections.newCloseExecutor());
-    }
-
-    @Bean
-    @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean(RealtimeSendOverflow.class)
-    RealtimeSendOverflow realtimeSendOverflow() {
-        return RealtimeSendOverflow.CLOSE;
-    }
-
     @Bean
     java.time.Duration worldLookupWait() {
         return java.time.Duration.ofMillis(500);
-    }
-
-    @Bean
-    RealtimeConnections.SendLimits realtimeSendLimits(RealtimeProperties properties) {
-        return RealtimeConnections.SendLimits.from(properties);
     }
 }

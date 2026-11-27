@@ -755,7 +755,8 @@ public final class ArchitectureRules {
                         root + ".shared.setting.database..",
                         root + ".shared.support.concurrency..",
                         root + ".shared.support.security..",
-                        root + ".shared.support.event..")
+                        root + ".shared.support.event..",
+                        root + ".shared.support.realtime..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(
@@ -774,6 +775,13 @@ public final class ArchitectureRules {
                         root + ".shared.support.event..")
                 .should()
                 .dependOnClassesThat(resideInAPackage(root + "..").and(not(resideInAPackage(root + ".shared.."))));
+        ArchRule realtimeIndependent = noClasses()
+                .that()
+                .resideInAPackage(root + ".shared.support.realtime..")
+                .should()
+                .dependOnClassesThat(resideInAPackage(root + "..")
+                        .and(not(resideInAPackage(root + ".shared..")))
+                        .and(not(resideInAPackage(root + ".protocol.."))));
         ArchRule redisCallers = noClasses()
                 .that()
                 .resideInAPackage(root + "..")
@@ -797,12 +805,30 @@ public final class ArchitectureRules {
                 .that()
                 .resideInAPackage(root + "..")
                 .and()
-                .resideOutsideOfPackages(root + ".*.api..", root + ".api..", root + ".shared.support.security..")
+                .resideOutsideOfPackages(
+                        root + ".*.api..",
+                        root + ".api..",
+                        root + ".shared.support.security..",
+                        root + ".shared.support.realtime..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAPackage(root + ".shared.support.security..");
+        ArchRule realtimeCallers = noClasses()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .resideOutsideOfPackages(
+                        root + ".*.api..",
+                        root + ".*.infrastructure..",
+                        root + ".api..",
+                        root + ".shared.support.realtime..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage(root + ".shared.support.realtime..");
         return CompositeArchRule.of(callers)
                 .and(integrationEventBoundaries(root))
+                .and(realtimeCallers)
+                .and(realtimeIndependent)
                 .and(securityCallers)
                 .and(independent)
                 .and(redisCallers)
@@ -844,7 +870,8 @@ public final class ArchitectureRules {
                 .and(not(resideInAPackage(root + ".shared.setting.database..")))
                 .and(not(resideInAPackage(root + ".shared.support.concurrency..")))
                 .and(not(resideInAPackage(root + ".shared.support.security..")))
-                .and(not(resideInAPackage(root + ".shared.support.event..")));
+                .and(not(resideInAPackage(root + ".shared.support.event..")))
+                .and(not(resideInAPackage(root + ".shared.support.realtime..")));
         ArchRule noLoftOutsideShared = noClasses()
                 .that()
                 .resideInAPackage(shared)
@@ -855,7 +882,8 @@ public final class ArchitectureRules {
                         root + ".shared.setting.database..",
                         root + ".shared.support.concurrency..",
                         root + ".shared.support.security..",
-                        root + ".shared.support.event..")
+                        root + ".shared.support.event..",
+                        root + ".shared.support.realtime..")
                 .should()
                 .dependOnClassesThat(resideInAPackage(root + "..").and(not(kernel)))
                 .as("shared kernel classes should not depend on any BC, api, protocol or other package under " + root);
@@ -869,7 +897,8 @@ public final class ArchitectureRules {
                         root + ".shared.setting.database..",
                         root + ".shared.support.concurrency..",
                         root + ".shared.support.security..",
-                        root + ".shared.support.event..")
+                        root + ".shared.support.event..",
+                        root + ".shared.support.realtime..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(SHARED_KERNEL_FORBIDDEN_FRAMEWORKS);
@@ -1040,6 +1069,11 @@ public final class ArchitectureRules {
                     // Anything under root counts: another BC, shared, or a non-BC package (api, protocol)
                     // which no BC may depend on.
                     Optional<String> to = topLevelPackage(root, dependency.getTargetClass());
+                    // ADR-0043/0052: only the envelope transport may use the generated wire contract.
+                    if (from.equals(SHARED)
+                            && to.orElse("").equals("protocol")
+                            && (dependency.getOriginClass().getPackageName() + ".")
+                                    .startsWith(root + ".shared.support.realtime.")) continue;
                     if (to.isPresent() && !isAllowed(from, to.get())) {
                         events.add(SimpleConditionEvent.violated(
                                 dependency,

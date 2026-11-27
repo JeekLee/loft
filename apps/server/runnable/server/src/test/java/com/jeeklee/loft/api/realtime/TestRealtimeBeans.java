@@ -3,6 +3,12 @@ package com.jeeklee.loft.api.realtime;
 import com.jeeklee.loft.playback.application.port.PlaybackMetrics;
 import com.jeeklee.loft.playback.application.service.PerformMarginService;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
+import com.jeeklee.loft.shared.support.realtime.InboundBudget;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
+import com.jeeklee.loft.shared.support.realtime.RealtimeRoutes;
+import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
+import com.jeeklee.loft.shared.support.realtime.SocketCommandThrottle;
 import com.jeeklee.loft.social.application.port.FriendVisits;
 import com.jeeklee.loft.world.application.dto.EntryGrant;
 import com.jeeklee.loft.world.application.dto.WorldMaps;
@@ -17,6 +23,34 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.socket.WebSocketSession;
 
 final class TestRealtimeBeans {
+    static RealtimeWebSocketHandler handler(
+            Clock clock, RealtimeConnections connections, RealtimeLoginCheck login, WorldGateway world) {
+        return handler(
+                clock, connections, login, world, socket -> connections.send(socket, ServerMessages.emptyPlayback()));
+    }
+
+    static RealtimeWebSocketHandler handler(
+            Clock clock,
+            RealtimeConnections connections,
+            RealtimeLoginCheck login,
+            WorldGateway world,
+            Consumer<WebSocketSession> playback) {
+        return handler(clock, connections, login, world, playback, (socket, report) -> {});
+    }
+
+    static RealtimeWebSocketHandler handler(
+            Clock clock,
+            RealtimeConnections connections,
+            RealtimeLoginCheck login,
+            WorldGateway world,
+            Consumer<WebSocketSession> playback,
+            java.util.function.BiConsumer<WebSocketSession, com.jeeklee.loft.protocol.v1.PerformMarginReport> margins) {
+        var routes = RealtimeRoutes.builder();
+        WorldGateway.registerRoutes(routes, world::handle);
+        PlaybackRequests.registerRoutes(routes, playback, margins);
+        return new RealtimeWebSocketHandler(clock, connections, login, world, routes.build());
+    }
+
     static WorldRuntime worldRuntime(
             WorldMaps maps,
             WorldProperties properties,

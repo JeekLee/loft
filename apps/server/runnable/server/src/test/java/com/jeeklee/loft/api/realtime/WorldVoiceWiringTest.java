@@ -11,6 +11,8 @@ import com.jeeklee.loft.protocol.v1.JoinWorld;
 import com.jeeklee.loft.protocol.v1.RequestSnapshot;
 import com.jeeklee.loft.protocol.v1.SendChat;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
 import com.jeeklee.loft.social.application.event.UserBlocked;
 import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -307,7 +309,7 @@ class WorldVoiceWiringTest {
     private static WebSocketSession socket(String id, UserId user) {
         WebSocketSession socket = mock(WebSocketSession.class);
         when(socket.getId()).thenReturn(id);
-        when(socket.getAttributes()).thenReturn(Map.of(RealtimeSessionAttributes.USER_ID, user));
+        when(socket.getAttributes()).thenReturn(Map.of(RealtimeSessionAttributes.USER_ID, user.value()));
         return socket;
     }
 

@@ -81,19 +81,19 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
                 target.startsWith(":shared:setting:") || (target.startsWith(":shared:support:") && target != ":shared:support:security") ||
                 (other != null && !sameBc && otherLayer == "app" &&
                     (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty()))
-            // Controllers must not compile against JPA adapters: infra reaches an api module only at runtime.
-            "api" -> target == ":shared:support:security" || sameBc && (otherLayer in setOf("app", "domain") ||
-                (otherLayer == "infra" && configuration in setOf("runtimeOnly", "testRuntimeOnly")))
+            // API modules never carry infra; runnable owns runtime assembly.
+            "api" -> target in setOf(":shared:support:security", ":shared:support:realtime") || sameBc && otherLayer in setOf("app", "domain")
             else -> false
         }
     }
     if (self.startsWith(":runnable:")) {
         return target == ":shared:kernel" || target == ":shared:protocol" ||
             (self == ":runnable:server" &&
-                target in setOf(":shared:setting:storage", ":shared:support:concurrency", ":shared:support:security")) ||
-            (other != null && (other.groupValues[2] in setOf("api", "app") ||
+                target in setOf(":shared:setting:storage", ":shared:support:concurrency", ":shared:support:security", ":shared:support:realtime")) ||
+            (other != null && ((other.groupValues[2] == "infra" && configuration == "runtimeOnly") || other.groupValues[2] in setOf("api", "app") ||
                 (self == ":runnable:server" && other.groupValues[1] in API_DOMAIN_FREE_CONTEXTS && other.groupValues[2] == "domain")))
     }
+    if (self == ":shared:support:realtime" && target == ":shared:protocol") return true
     if (self.startsWith(":shared:setting:") || self.startsWith(":shared:support:"))
         return target == ":shared:kernel" || target.startsWith(":shared:setting:")
     // shared:* (kernel also guarded by loft.shared-kernel): no loft module dependencies.

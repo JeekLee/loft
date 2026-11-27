@@ -65,3 +65,19 @@ canonicalizing moved FQNs and generated proxy suffixes. Boot derives the propert
 this generated implementation name is not a contract (coordinator-approved). Explicit bean names and property keys stay unchanged.
 
 ADR-0048 adds Redis with a narrower rule: Redis setup may depend only on kernel; only BC infra and runnable/server may depend on Redis setup. Other setting/support modules may not consume it.
+
+
+## Realtime transport exception (ADR-0052)
+
+`:shared:support:realtime` (`shared/support/realtime`, package `shared.support.realtime`)
+owns `/ws` transport, origin checks, authentication hooks, connection registry, serialized sends,
+bounded FIFO/baseline recovery, sweep, frame budgets, throttling and protobuf envelope routing.
+It may depend on `:shared:protocol` (the Java generation of `packages/protocol`) in addition to
+kernel/setting. This is an explicit exception to the support → protocol prohibition: the single
+envelope is the transport contract, not a BC implementation. No BC or runnable dependency is allowed.
+BC API and infra modules and runnable may consume realtime; domain/app remain excluded.
+Authentication and world/playback policy adapters stay in runnable until their respective BC PRs.
+BC APIs no longer assemble their own infra at runtime: runnable declares all ten infra
+`runtimeOnly` dependencies. No existing API test needs infra, so those edges are removed from every configuration.
+The union of project dependencies across every configuration must be acyclic; only the
+automatic self test-fixture edges are excluded. `verifyProjectDependencyCycles` runs with `check`.

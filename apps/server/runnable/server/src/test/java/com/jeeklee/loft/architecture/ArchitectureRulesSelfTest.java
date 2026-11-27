@@ -392,6 +392,35 @@ class ArchitectureRulesSelfTest {
         }
     }
 
+    @Test
+    void realtimeIsIndependentButBcApiMayRegisterHandlers() {
+        for (var rule : java.util.List.of(RULES.storageIsInfrastructure(), RULES.bcSlicesRespectContextMap())) {
+            assertThat(evaluate(
+                                    rule,
+                                    com.jeeklee.loft.archfixture.shared.support.realtime.RealtimeUsesProtocol.class,
+                                    FixtureMessage.class)
+                            .hasViolation())
+                    .isFalse();
+        }
+        assertThat(evaluate(
+                                RULES.storageIsInfrastructure(),
+                                com.jeeklee.loft.archfixture.shared.support.realtime.RealtimeUsesStudio.class,
+                                StudioId.class)
+                        .hasViolation())
+                .isTrue();
+        assertThat(evaluate(
+                                RULES.storageIsInfrastructure(),
+                                com.jeeklee.loft.archfixture.studio.api.ApiUsesRealtime.class,
+                                com.jeeklee.loft.archfixture.shared.support.realtime.FixtureRealtime.class)
+                        .hasViolation())
+                .isFalse();
+        assertThat(evaluate(
+                                RULES.sharedKernelIsIndependent(),
+                                com.jeeklee.loft.archfixture.shared.support.realtime.FixtureRealtime.class)
+                        .hasViolation())
+                .isFalse();
+    }
+
     @Nested
     class DomainIsFrameworkFree {
 

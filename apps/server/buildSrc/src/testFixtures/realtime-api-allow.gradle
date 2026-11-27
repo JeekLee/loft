@@ -1,0 +1,7 @@
+gradle.beforeProject { p ->
+    if (p.path == ':world:world-api') {
+        p.plugins.withId('loft.bc-api') {
+            p.dependencies.add('implementation', p.project(':shared:support:realtime'))
+        }
+    }
+}

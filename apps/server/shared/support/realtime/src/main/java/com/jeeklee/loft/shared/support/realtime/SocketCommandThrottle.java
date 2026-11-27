@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.shared.support.realtime;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
  * a closed socket is removed with {@link #forget}.
  */
 @RequiredArgsConstructor
-final class SocketCommandThrottle {
+public final class SocketCommandThrottle {
 
     private static final Duration WINDOW = Duration.ofSeconds(1);
 
@@ -25,7 +25,7 @@ final class SocketCommandThrottle {
     private final Map<String, Deque<Instant>> windows = new ConcurrentHashMap<>();
 
     /** True when the socket may send one more {@code kind} now (and counts it); rejected attempts do not count. */
-    boolean tryAcquire(String socketId, Enum<?> kind) {
+    public boolean tryAcquire(String socketId, Enum<?> kind) {
         Instant now = clock.instant();
         Deque<Instant> window = windows.computeIfAbsent(socketId + "/" + kind.name(), k -> new ArrayDeque<>());
         synchronized (window) {
@@ -41,7 +41,7 @@ final class SocketCommandThrottle {
         }
     }
 
-    void forget(String socketId) {
+    public void forget(String socketId) {
         windows.keySet().removeIf(key -> key.startsWith(socketId + "/"));
     }
 }

@@ -13,6 +13,9 @@ import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.GoogleLoginService;
 import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
 import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionSweep;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -164,7 +167,7 @@ class RealtimeSessionSweepTest {
     private WebSocketSession register(User user, String httpSessionId) {
         WebSocketSession session = mock(WebSocketSession.class);
         Map<String, Object> attributes = new HashMap<>();
-        attributes.put(RealtimeSessionAttributes.USER_ID, user.id());
+        attributes.put(RealtimeSessionAttributes.USER_ID, user.id().value());
         attributes.put(RealtimeSessionAttributes.HTTP_SESSION_ID, httpSessionId);
         when(session.getId()).thenReturn("socket-" + httpSessionId);
         when(session.getAttributes()).thenReturn(attributes);

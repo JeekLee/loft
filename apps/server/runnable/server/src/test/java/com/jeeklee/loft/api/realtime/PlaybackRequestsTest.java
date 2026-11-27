@@ -16,6 +16,7 @@ import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.PlaybackState;
 import com.jeeklee.loft.protocol.v1.RequestPlayback;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
 import com.jeeklee.loft.world.application.dto.AudienceSpace;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -85,7 +86,7 @@ class PlaybackRequestsTest {
         when(gateway.admit(any())).thenReturn(true, false);
         @SuppressWarnings("unchecked")
         Consumer<WebSocketSession> playback = mock(Consumer.class);
-        RealtimeWebSocketHandler handler = new RealtimeWebSocketHandler(
+        RealtimeWebSocketHandler handler = TestRealtimeBeans.handler(
                 Clock.systemUTC(), RealtimeTestConnections.inline(), mock(RealtimeLoginCheck.class), gateway, playback);
         WebSocketSession socket = socket();
         BinaryMessage frame = new BinaryMessage(ClientMessage.newBuilder()
@@ -121,7 +122,7 @@ class PlaybackRequestsTest {
                         org.mockito.ArgumentMatchers.anyInt());
         WorldGateway gateway = mock(WorldGateway.class);
         when(gateway.admit(any())).thenReturn(true, false);
-        var handler = new RealtimeWebSocketHandler(
+        var handler = TestRealtimeBeans.handler(
                 Clock.systemUTC(),
                 RealtimeTestConnections.inline(),
                 mock(RealtimeLoginCheck.class),
@@ -187,7 +188,7 @@ class PlaybackRequestsTest {
     private static WebSocketSession socket() {
         WebSocketSession socket = mock(WebSocketSession.class);
         Map<String, Object> attributes = new HashMap<>();
-        attributes.put(RealtimeSessionAttributes.USER_ID, new UserId(LUNA));
+        attributes.put(RealtimeSessionAttributes.USER_ID, new UserId(LUNA).value());
         when(socket.getId()).thenReturn("s1");
         when(socket.getAttributes()).thenReturn(attributes);
         when(socket.isOpen()).thenReturn(true);

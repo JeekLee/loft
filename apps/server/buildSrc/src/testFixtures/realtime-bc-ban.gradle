@@ -1,0 +1,7 @@
+gradle.beforeProject { p ->
+    if (p.path == ':shared:support:realtime') {
+        p.plugins.withId('java-library') {
+            p.dependencies.add('implementation', p.project(':world:world-app'))
+        }
+    }
+}

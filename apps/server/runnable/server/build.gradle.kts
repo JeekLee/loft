@@ -19,10 +19,22 @@ dependencies {
     implementation(project(":shared:support:security"))
     implementation(project(":shared:support:event"))
     testImplementation(testFixtures(project(":shared:support:event")))
+    implementation(project(":shared:support:realtime"))
     implementation(project(":shared:kernel"))
     implementation(project(":shared:setting:storage"))
     implementation(project(":shared:setting:redis"))
-    // Every bounded context's entry points; each <bc>-api brings its <bc>-infra at runtime.
+    // Runnable alone assembles every BC infrastructure adapter at runtime.
+    runtimeOnly(project(":identity:identity-infra"))
+    runtimeOnly(project(":studio:studio-infra"))
+    runtimeOnly(project(":social:social-infra"))
+    runtimeOnly(project(":notification:notification-infra"))
+    runtimeOnly(project(":moderation:moderation-infra"))
+    runtimeOnly(project(":bulletin:bulletin-infra"))
+    runtimeOnly(project(":playback:playback-infra"))
+    runtimeOnly(project(":track:track-infra"))
+    runtimeOnly(project(":voice:voice-infra"))
+    runtimeOnly(project(":world:world-infra"))
+
     implementation(project(":identity:identity-api"))
     // The realtime adapter (api.realtime) re-checks the login against identity's app port and listens to its events.
     implementation(project(":identity:identity-app"))
@@ -30,19 +42,19 @@ dependencies {
     implementation(project(":world:world-app"))
     // Realtime composition root wires studio's announcement audience to the world's published audience.
     implementation(project(":studio:studio-app"))
-    // Brings world-infra (map loader, identity-backed profiles) at runtime only (ADR-0011).
+    // World entry points; its infra is assembled explicitly above.
     implementation(project(":world:world-api"))
-    // Studios and allocation (M4); studio-api brings studio-infra at runtime only (ADR-0011).
+    // Studios and allocation (M4)
     implementation(project(":studio:studio-api"))
-    // Reports and the admin report list; brings moderation-infra at runtime only.
+    // Reports and the admin report list
     implementation(project(":moderation:moderation-api"))
     // The realtime adapter adds world location to report contexts (M3 V5).
     implementation(project(":moderation:moderation-app"))
-    // Voice (M3): POST /api/voice/token; brings voice-infra (LiveKit adapters) at runtime only.
+    // Voice (M3): POST /api/voice/token
     implementation(project(":voice:voice-api"))
     // The account-delete listener (api.realtime.VoiceAccountRemoval) calls voice's use case.
     implementation(project(":voice:voice-app"))
-    // Playback (M5): queues, the hall playlist and the timeline; brings playback-infra at runtime only (ADR-0011).
+    // Playback (M5): queues, the hall playlist and the timeline
     implementation(project(":playback:playback-api"))
     // The realtime adapter (api.realtime) publishes PlaybackState and answers RequestPlayback over playback-app (M5 P6).
     implementation(project(":playback:playback-app"))

@@ -1,6 +1,5 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.shared.support.realtime;
 
-import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import java.io.IOException;
 import java.util.List;
@@ -51,7 +50,7 @@ import org.springframework.web.socket.handler.WebSocketSessionDecorator;
  * response does not wait for the client.
  *
  * <p><b>Revocation.</b> A socket is closed with {@link #UNAUTHENTICATED} when what admitted it is gone: the account
- * (deletion closes every socket of the {@link UserId}, all tabs and devices), the HTTP session (logout closes the
+ * (deletion closes every socket of the {@link String}, all tabs and devices), the HTTP session (logout closes the
  * sockets opened with that session only), or — found by {@link RealtimeSessionSweep} — an expired session.
  */
 @Slf4j
@@ -92,7 +91,7 @@ public class RealtimeConnections implements DisposableBean {
      * Tomcat's per-session blocking-send timeout (milliseconds, a {@code Long} in the native session's user
      * properties; default 20s). Read by the container on every blocking write, including the close frame.
      */
-    static final String TOMCAT_BLOCKING_SEND_TIMEOUT = "org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT";
+    public static final String TOMCAT_BLOCKING_SEND_TIMEOUT = "org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT";
 
     /**
      * Threads that run closes. A close stalled on a dead client holds one for at most the send time limit (the
@@ -115,7 +114,7 @@ public class RealtimeConnections implements DisposableBean {
      * Platform threads, not virtual: a close blocked on a stalled client may hold a monitor in the container's
      * WebSocket code and would pin (and with enough of them starve) the virtual-thread carriers.
      */
-    static ExecutorService newCloseExecutor() {
+    public static ExecutorService newCloseExecutor() {
         AtomicInteger counter = new AtomicInteger();
         ThreadPoolExecutor executor = new ThreadPoolExecutor(
                 CLOSE_THREADS, CLOSE_THREADS, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), runnable -> {
@@ -177,7 +176,7 @@ public class RealtimeConnections implements DisposableBean {
     }
 
     /** Number of open sockets of {@code userId}. */
-    public long count(UserId userId) {
+    public long count(String userId) {
         return sockets.values().stream()
                 .filter(s -> userId.equals(RealtimeSessionAttributes.userId(s.raw)))
                 .count();
@@ -208,7 +207,7 @@ public class RealtimeConnections implements DisposableBean {
         }
     }
 
-    public void closeUser(UserId userId) {
+    public void closeUser(String userId) {
         close(sockets.values().stream()
                 .filter(s -> userId.equals(RealtimeSessionAttributes.userId(s.raw)))
                 .toList());
@@ -313,10 +312,10 @@ public class RealtimeConnections implements DisposableBean {
         }
     }
 
-    record CloseThreads(Executor executor) {}
+    public record CloseThreads(Executor executor) {}
 
-    record SendLimits(int timeMillis, int bufferBytes) {
-        static SendLimits from(RealtimeProperties properties) {
+    public record SendLimits(int timeMillis, int bufferBytes) {
+        public static SendLimits from(RealtimeProperties properties) {
             return new SendLimits(
                     Math.toIntExact(properties.sendTimeLimit().toMillis()),
                     Math.toIntExact(properties.sendBufferSizeLimit().toBytes()));
