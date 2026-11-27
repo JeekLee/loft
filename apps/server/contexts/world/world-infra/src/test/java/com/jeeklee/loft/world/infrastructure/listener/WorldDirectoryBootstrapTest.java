@@ -28,7 +28,7 @@ class WorldDirectoryBootstrapTest {
     private static final String ID = "0190a3b2-0000-7000-8000-0000000000aa";
 
     @Test
-    void changesCommittedDuringTheLoadFollowTheWatermarkBeforeReadiness() throws Exception {
+    void deltasRunConcurrentlyWithTheFullLoadAsOnBase() throws Exception {
         try (var sync = Executors.newSingleThreadExecutor();
                 var lifecycle = Executors.newSingleThreadExecutor()) {
             var reading = new CountDownLatch(1);
@@ -65,7 +65,7 @@ class WorldDirectoryBootstrapTest {
                 }
             };
             var relay = new StudioEventRelay(directory, feed, threads(sync));
-            var bootstrap = new WorldDirectoryBootstrap(relay);
+            var bootstrap = new WorldDirectoryBootstrap(directory, feed);
             var ready = CompletableFuture.runAsync(bootstrap::start, lifecycle);
             try {
                 assertThat(reading.await(5, TimeUnit.SECONDS)).isTrue();
@@ -77,13 +77,16 @@ class WorldDirectoryBootstrapTest {
                         com.jeeklee.loft.studio.domain.model.studio.FloorSlot.of(2, 1),
                         new StudioName("before"),
                         new StudioName("after")));
+                sync.submit(() -> {}).get(5, TimeUnit.SECONDS);
+                assertThat(calls).containsExactly("changed after");
+                assertThat(ready.isDone()).isFalse();
             } finally {
                 release.countDown();
             }
             ready.get(5, TimeUnit.SECONDS);
-            assertThat(calls).containsExactly("load before", "changed after");
+            assertThat(calls).containsExactly("changed after", "load before");
             sync.submit(() -> {}).get(5, TimeUnit.SECONDS);
-            assertThat(calls).containsExactly("load before", "changed after");
+            assertThat(calls).containsExactly("changed after", "load before");
             assertThat(bootstrap.isRunning()).isTrue();
             assertThat(bootstrap.getPhase()).isEqualTo(Integer.MAX_VALUE - 4000);
             bootstrap.stop();
@@ -114,8 +117,10 @@ class WorldDirectoryBootstrapTest {
                     throw new AssertionError("no partial load");
                 }
             };
-            var bootstrap = new WorldDirectoryBootstrap(new StudioEventRelay(directory, feed, threads(sync)));
-            assertThatThrownBy(bootstrap::start).hasRootCauseMessage("directory unavailable");
+            var bootstrap = new WorldDirectoryBootstrap(directory, feed);
+            assertThatThrownBy(bootstrap::start)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("directory unavailable");
             assertThat(bootstrap.isRunning()).isFalse();
         }
     }
