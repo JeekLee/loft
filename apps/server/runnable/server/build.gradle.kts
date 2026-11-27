@@ -17,6 +17,8 @@ dependencies {
     testImplementation(project(":track:track-domain"))
     implementation(project(":shared:support:concurrency"))
     implementation(project(":shared:support:security"))
+    implementation(project(":shared:support:event"))
+    testImplementation(testFixtures(project(":shared:support:event")))
     implementation(project(":shared:kernel"))
     implementation(project(":shared:setting:storage"))
     implementation(project(":shared:setting:redis"))

@@ -275,7 +275,7 @@ class ArchitectureTest {
                     return "/shared/setting/storage/";
                 if (parts.length > 2
                         && parts[1].equals("support")
-                        && Set.of("concurrency", "security").contains(parts[2]))
+                        && Set.of("concurrency", "security", "event").contains(parts[2]))
                     return "/shared/support/" + parts[2] + "/";
                 return "/shared/kernel/";
             default:

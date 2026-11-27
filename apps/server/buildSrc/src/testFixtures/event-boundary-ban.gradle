@@ -1,0 +1,8 @@
+def source = gradle.startParameter.projectProperties.get('loft.eventFixtureSource') ?: ':social:social-app'
+def target = gradle.startParameter.projectProperties.get('loft.eventFixtureTarget') ?: ':shared:support:event'
+// Use the production convention and check the configuration-time failure, not a copied rule.
+gradle.beforeProject { p ->
+    if (p.path == source) p.plugins.withId('java') {
+        p.dependencies.add('implementation', p.project(target))
+    }
+}

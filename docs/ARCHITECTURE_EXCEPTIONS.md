@@ -92,3 +92,12 @@ ADR-0049: API_DOMAIN_FREE_CONTEXTS covers all ten bounded contexts: identity, st
 These four API modules have no production domain dependency; Gradle and ArchUnit enforce the explicit `API_DOMAIN_FREE_CONTEXTS` lists. Playback's `CurrentActor` and API `PlaybackIds`, and track API `UploadIds`, are resolved by application services instead. No new production exception is needed.
 
 `track-api` tests keep an explicit test-only track-domain dependency to assert aggregate state after upload writes. Playback infra tests keep test-only track/world domain dependencies for existing real adapter fixtures, and voice infra tests keep test-only world-domain fixtures. Runnable's explicit playback/world/voice domain dependencies remain under `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`; track-domain is test-only.
+# Integration events (ADR-0051)
+
+`shared/support/event` is technical infrastructure, excluded from the framework-free kernel
+rules and mapped to `:shared:support:event`. Unlike general support modules, BC API modules
+may consume it to declare inbound listeners; app/domain cannot. Its only project dependencies
+are kernel and setting/database. PostgreSQL-specific JDBC is deliberate for transactional
+sequence allocation, SKIP LOCKED, leases, receipts and cleanup; it is not a BC JDBC exception.
+The runnable owns composition and uses its test-fixtures contract checker only in tests.
+No production business producer/consumer or cross-BC event Java type dependency is introduced.

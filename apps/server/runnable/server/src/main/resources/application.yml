@@ -81,7 +81,11 @@ management:
       show-components: never
       probes:
         enabled: true
+      status:
+        order: down,out-of-service,unknown,degraded,up
       group:
+        readiness:
+          include: readinessState,integrationEventsReadiness
         liveness:
           include: livenessState
         # RedisHealthConfig excludes this unused dependency from the primary aggregate until JWT cutover.

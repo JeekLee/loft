@@ -9,6 +9,9 @@ BC API modules mix OpenAPI interfaces, controllers, wire types and configuration
 
 ## Decision
 
+ADR-0051 extends `api` to the only module a BC exposes to the outside, including inbound
+integration events. `api.event` contains consumer-defined records and named integration listeners.
+
 Under `com.jeeklee.loft.<bc>.api`, use these direct subpackages:
 
 | Package | Contents |
