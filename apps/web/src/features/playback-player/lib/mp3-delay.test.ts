@@ -18,11 +18,12 @@ it("imports immediately while the startup fetch is pending and prewarms only 48k
   const fetch = vi.fn(() => pending);
   vi.stubGlobal("fetch", fetch);
   const loading = import("./mp3-delay");
-  const ready = await Promise.race([loading.then(() => true), new Promise<boolean>(resolve => setTimeout(() => resolve(false), 100))]);
+  // Import must finish while fetch is still held; wall-clock import speed is irrelevant.
+  await loading;
+  expect(fetch).toHaveBeenCalledTimes(1);
   release(response());
   const module = await loading;
   await module.mp3DecoderDelay(48000);
-  expect(ready).toBe(true);
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 it("aborts pending fetch after 2s, returns 529 and ignores its late result after a retry", async () => {

@@ -56,10 +56,11 @@ describe("AvatarEditor", () => {
   it("has one group per manifest axis with every option, labelled from ko.json", async () => {
     renderEditor();
     for (const axis of manifest.axes) {
-      const radios = within(await group(axis)).getAllByRole("radio");
+      const axisGroup = within(await group(axis));
+      const radios = axisGroup.getAllByRole("radio");
       expect(radios.map((r) => r.getAttribute("value"))).toEqual(axis.options.map((o) => o.id));
       for (const option of axis.options) {
-        expect(within(await group(axis)).getByRole("radio", { name: label(option.nameKey) })).toBeTruthy();
+        expect(axisGroup.getByRole("radio", { name: label(option.nameKey) })).toBeTruthy();
       }
     }
     expect(screen.getAllByRole("group")).toHaveLength(manifest.axes.length);

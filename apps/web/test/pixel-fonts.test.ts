@@ -113,7 +113,8 @@ describe("pixel font split (TD-003)", () => {
         expect([...originalSet].filter(cp => !a.has(cp) && !b.has(cp))).toEqual([]);
       });
 
-      it("keeps every glyph's outline and advance unchanged", () => {
+      // fontkit lazily decompresses both subsets and walks every outline (both families).
+      it("keeps every glyph's outline and advance unchanged", { timeout: 120_000 }, () => {
         const changed: string[] = [];
         for (const [part, font] of [["primary", primary], ["secondary", secondary]] as const) {
           for (const cp of cmapOf(font)) {
