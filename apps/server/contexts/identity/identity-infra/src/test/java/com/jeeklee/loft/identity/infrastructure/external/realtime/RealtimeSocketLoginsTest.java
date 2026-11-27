@@ -31,8 +31,13 @@ class RealtimeSocketLoginsTest {
         sockets.closeUser("absent");
         verify(socket, never()).close(any());
         sockets.closeUser("user-1");
+        org.assertj.core.api.Assertions.assertThat(connections.closeCause(socket))
+                .isEqualTo(RealtimeConnections.CloseCause.SUBJECT_REMOVED);
+        connections.closeUser("user-1");
         sockets.closeUser("user-1");
         sockets.closeHttpSession("session-1");
+        org.assertj.core.api.Assertions.assertThat(connections.closeCause(socket))
+                .isEqualTo(RealtimeConnections.CloseCause.SUBJECT_REMOVED);
         verify(socket, times(1)).close(RealtimeConnections.UNAUTHENTICATED);
     }
 }

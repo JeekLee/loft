@@ -164,6 +164,17 @@ public class RealtimeConnections implements DisposableBean {
         return socket != null && socket.leaving;
     }
 
+    /** Server-owned cause, recorded before scheduling a close; never derived from peer close text. */
+    public CloseCause closeCause(WebSocketSession session) {
+        Socket socket = sockets.get(session.getId());
+        return socket == null ? CloseCause.UNSPECIFIED : socket.closeCause;
+    }
+
+    public enum CloseCause {
+        UNSPECIFIED,
+        SUBJECT_REMOVED
+    }
+
     public void remove(WebSocketSession session) {
         sockets.remove(session.getId());
     }
@@ -208,9 +219,16 @@ public class RealtimeConnections implements DisposableBean {
     }
 
     public void closeUser(String userId) {
-        close(sockets.values().stream()
+        closeUser(userId, CloseCause.UNSPECIFIED);
+    }
+
+    public void closeUser(String userId, CloseCause cause) {
+        var targets = sockets.values().stream()
                 .filter(s -> userId.equals(RealtimeSessionAttributes.userId(s.raw)))
-                .toList());
+                .toList();
+        // A later ordinary revocation must not erase an already-recorded removal cause.
+        if (cause == CloseCause.SUBJECT_REMOVED) targets.forEach(socket -> socket.closeCause = cause);
+        close(targets);
     }
 
     public void closeHttpSession(String httpSessionId) {
@@ -289,6 +307,7 @@ public class RealtimeConnections implements DisposableBean {
         final ConcurrentWebSocketSessionDecorator decorated;
         volatile boolean closeFailed;
         volatile boolean leaving;
+        volatile CloseCause closeCause = CloseCause.UNSPECIFIED;
 
         Socket(WebSocketSession raw, CloseTracking tracked, ConcurrentWebSocketSessionDecorator decorated) {
             this.raw = raw;

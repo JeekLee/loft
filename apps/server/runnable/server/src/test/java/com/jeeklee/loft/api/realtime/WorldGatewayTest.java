@@ -42,6 +42,95 @@ import org.springframework.web.socket.WebSocketSession;
 /** WorldGateway over the real runtime (actor, queues, threads), with sockets and the socket registry faked. */
 class WorldGatewayTest {
 
+    @Test
+    void deletionDeliveryBeforeLegacyCleanupPublishesRemovedExactlyOnce() throws Exception {
+        deletionOrLogoutOrder(false, true);
+    }
+
+    @Test
+    void legacyCleanupBeforeDeletionDeliveryPublishesRemovedExactlyOnce() throws Exception {
+        deletionOrLogoutOrder(true, true);
+    }
+
+    @Test
+    void logoutStillPublishesDisconnectedExactlyOnce() throws Exception {
+        deletionOrLogoutOrder(false, false);
+    }
+
+    // Based on the independent reviewer reproduction; exercise the real transport close callback too.
+    private void deletionOrLogoutOrder(boolean legacyFirst, boolean deletion) throws Exception {
+        var registry = RealtimeTestConnections.inline();
+        runtime.start();
+        WorldGateway gateway = TestRealtimeBeans.worldGateway(
+                runtime, user -> named("review"), registry, RealtimeProperties.defaults(), Clock.systemUTC());
+        WebSocketSession luna = socket("review-luna", LUNA);
+        WebSocketSession sol = socket("review-sol", SOL);
+        when(luna.getAttributes())
+                .thenReturn(Map.of(
+                        RealtimeSessionAttributes.USER_ID,
+                        LUNA.value(),
+                        RealtimeSessionAttributes.HTTP_SESSION_ID,
+                        "review-session"));
+        when(luna.isOpen()).thenReturn(true);
+        var handler = TestRealtimeBeans.handler(
+                Clock.systemUTC(),
+                registry,
+                mock(com.jeeklee.loft.identity.api.security.RealtimeLoginCheck.class),
+                gateway);
+        org.mockito.Mockito.doAnswer(call -> {
+                    handler.afterConnectionClosed(luna, call.getArgument(0));
+                    return null;
+                })
+                .when(luna)
+                .close(any());
+        registry.register(luna);
+        gateway.opened(luna);
+        gateway.handle(luna, join());
+        gateway.opened(sol);
+        gateway.handle(sol, join());
+        await().atMost(Duration.ofSeconds(2))
+                .until(() -> to("review-sol").stream().anyMatch(ServerMessage::hasSnapshot));
+        var event = new com.jeeklee.loft.identity.application.event.UserDeletedEvent(LUNA);
+        if (legacyFirst) gateway.onUserDeleted(event);
+        if (deletion) {
+            var consumer = new com.jeeklee.loft.identity.api.event.AccountDeletedListener(
+                    TestRealtimeBeans.socketLogins(registry));
+            consumer.onAccountDeleted(
+                    new com.jeeklee.loft.identity.api.event.AccountDeletedListener.AccountDeleted(LUNA.value()), null);
+            gateway.onUserDeleted(event);
+            consumer.onAccountDeleted(
+                    new com.jeeklee.loft.identity.api.event.AccountDeletedListener.AccountDeleted(LUNA.value()), null);
+            gateway.onUserDeleted(event);
+        } else {
+            var logout = new com.jeeklee.loft.identity.api.session.RealtimeLoginRevocation(
+                    TestRealtimeBeans.socketLogins(registry));
+            logout.onLogout("review-session");
+            logout.onLogout("review-session");
+        }
+        gateway.closed(luna, false, true); // A late ordinary disconnect cannot replace the published removal.
+        // A FIFO snapshot after every removal command is a barrier against a transient exactly-once assertion.
+        long snapshots =
+                to("review-sol").stream().filter(ServerMessage::hasSnapshot).count();
+        gateway.handle(
+                sol,
+                ClientMessage.newBuilder()
+                        .setRequestSnapshot(RequestSnapshot.getDefaultInstance())
+                        .build());
+        await().atMost(Duration.ofSeconds(2))
+                .until(() -> to("review-sol").stream()
+                                .filter(ServerMessage::hasSnapshot)
+                                .count()
+                        > snapshots);
+        assertThat(to("review-sol").stream()
+                        .filter(ServerMessage::hasPresenceLeft)
+                        .map(message -> message.getPresenceLeft().getReason())
+                        .toList())
+                .containsExactly(
+                        deletion
+                                ? com.jeeklee.loft.protocol.v1.PresenceLeftReason.PRESENCE_LEFT_REASON_REMOVED
+                                : com.jeeklee.loft.protocol.v1.PresenceLeftReason.PRESENCE_LEFT_REASON_DISCONNECTED);
+    }
+
     static final UserId LUNA = new UserId("0190f0f0-0000-7000-8000-000000000001");
     static final UserId SOL = new UserId("0190f0f0-0000-7000-8000-000000000002");
     static final Appearance LOOK = new Appearance("a", "b", "c", "d", "e");

@@ -118,6 +118,12 @@ public class WorldGateway
     /** Intentional page exit uses leave grace; login revocation frees membership immediately. */
     @Override
     public void closed(WebSocketSession socket, boolean leaving, boolean revoked) {
+        closed(socket, leaving, revoked, RealtimeConnections.CloseCause.UNSPECIFIED);
+    }
+
+    @Override
+    public void closed(
+            WebSocketSession socket, boolean leaving, boolean revoked, RealtimeConnections.CloseCause cause) {
         ConnectionId connection = new ConnectionId(socket.getId());
         worldRuntime.outbound().closed(connection);
         worldQueries.forget(socket.getId());
@@ -132,7 +138,8 @@ public class WorldGateway
             if (!joined.equals(connection)) {
                 return joined; // replaced by another tab: not a disconnect
             }
-            worldRuntime.tell(new WorldCommand.Disconnect(id, connection, leaving, revoked));
+            if (cause == RealtimeConnections.CloseCause.SUBJECT_REMOVED) worldRuntime.tell(new WorldCommand.Leave(id));
+            else worldRuntime.tell(new WorldCommand.Disconnect(id, connection, leaving, revoked));
             return null;
         });
     }

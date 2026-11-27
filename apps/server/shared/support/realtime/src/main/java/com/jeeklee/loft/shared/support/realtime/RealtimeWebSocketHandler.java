@@ -88,8 +88,10 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
         boolean leaving = status.getCode() == RealtimeConnections.LEAVING.getCode();
         boolean revoked = status.getCode() == RealtimeConnections.UNAUTHENTICATED.getCode()
                 || connections.leavingRequested(session);
+        var cause = connections.closeCause(session);
         connections.remove(session);
-        lifecycle.closed(session, leaving, revoked);
+        if (cause == RealtimeConnections.CloseCause.SUBJECT_REMOVED) lifecycle.closed(session, leaving, revoked, cause);
+        else lifecycle.closed(session, leaving, revoked);
     }
 
     private static String userHash(String userId) {
