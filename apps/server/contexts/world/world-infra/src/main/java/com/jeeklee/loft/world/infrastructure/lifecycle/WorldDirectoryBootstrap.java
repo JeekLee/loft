@@ -20,8 +20,9 @@ public class WorldDirectoryBootstrap implements SmartLifecycle {
     @Override
     public synchronized void start() {
         if (!running) {
+            studioFeed.beginBootstrap();
             StudioDirectory.Loaded loaded = studioDirectory.load();
-            studioFeed.reload(loaded);
+            studioFeed.completeBootstrap(loaded);
             log.info(
                     "Studio directory loaded: floors {}, {} studio(s)",
                     loaded.floors().stream().map(FloorId::value).toList(),

@@ -129,19 +129,22 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
     }
 
     private void refresh(String id) {
-        sync(() -> reread(id, 0));
+        var completion = studioFeed.trackDelta();
+        sync(() -> reread(id, 0, completion), completion);
     }
 
     /** Re-reads the studio and tells it as it is now; a failed read is retried (M1), then left to the reconcile. */
-    private void reread(String id, int attempt) {
+    private void reread(String id, int attempt, java.util.concurrent.CompletableFuture<Void> completion) {
         try {
             studioDirectory.find(id).ifPresentOrElse(studioFeed::changed, () -> studioFeed.closed(id));
+            completion.complete(null);
         } catch (RuntimeException e) {
             if (attempt < RETRY_DELAYS.size()) {
                 Duration delay = RETRY_DELAYS.get(attempt);
                 LOG.log(System.Logger.Level.WARNING, "Studio re-read failed; retrying in " + delay, e);
-                schedule(delay, () -> reread(id, attempt + 1));
+                schedule(delay, () -> reread(id, attempt + 1, completion), completion);
             } else {
+                completion.completeExceptionally(e);
                 LOG.log(
                         System.Logger.Level.ERROR,
                         "Studio re-read failed " + (attempt + 1) + " times; the reconcile (every " + RECONCILE_EVERY
@@ -152,30 +155,37 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
     }
 
     private void run(String what, Runnable task) {
-        sync(() -> {
-            try {
-                task.run();
-            } catch (RuntimeException e) {
-                LOG.log(
-                        System.Logger.Level.WARNING,
-                        "Studio sync failed (" + what + "); the reconcile repairs the directory",
-                        e);
-            }
-        });
+        var completion = studioFeed.trackDelta();
+        sync(
+                () -> {
+                    try {
+                        task.run();
+                        completion.complete(null);
+                    } catch (RuntimeException e) {
+                        completion.completeExceptionally(e);
+                        LOG.log(
+                                System.Logger.Level.WARNING,
+                                "Studio sync failed (" + what + "); the reconcile repairs the directory",
+                                e);
+                    }
+                },
+                completion);
     }
 
-    private void sync(Runnable task) {
+    private void sync(Runnable task, java.util.concurrent.CompletableFuture<Void> completion) {
         try {
             relayThreads.sync().execute(task);
         } catch (RejectedExecutionException e) {
+            completion.completeExceptionally(e);
             LOG.log(System.Logger.Level.DEBUG, "Studio sync stopped; dropped a task");
         }
     }
 
-    private void schedule(Duration delay, Runnable task) {
+    private void schedule(Duration delay, Runnable task, java.util.concurrent.CompletableFuture<Void> completion) {
         try {
             relayThreads.sync().schedule(delay, task);
         } catch (RejectedExecutionException e) {
+            completion.completeExceptionally(e);
             LOG.log(System.Logger.Level.DEBUG, "Studio sync stopped; dropped a retry");
         }
     }

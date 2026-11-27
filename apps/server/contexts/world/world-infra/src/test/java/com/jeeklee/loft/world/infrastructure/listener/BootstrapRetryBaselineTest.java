@@ -44,7 +44,7 @@ class BootstrapRetryBaselineTest {
             }
         };
         var directory = mock(StudioDirectory.class);
-        var feed = mock(StudioFeed.class);
+        var feed = mock(StudioFeed.class, CALLS_REAL_METHODS);
         var relay = new AtomicReference<StudioEventRelay>();
         var unlocked = new StudioEntry(
                 new StudioInfo(

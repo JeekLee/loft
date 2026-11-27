@@ -17,7 +17,6 @@ import com.jeeklee.loft.world.infrastructure.lifecycle.WorldDirectoryBootstrap;
 import com.jeeklee.loft.world.infrastructure.runtime.WorldRuntime;
 import java.time.Duration;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.*;
@@ -31,12 +30,12 @@ import org.springframework.context.SmartLifecycle;
 class BootstrapRetryTimingTest {
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void fullLoadDoesNotPostponeTheFirstDeltaRetryDeadline(boolean base) {
+    void fullLoadDoesNotPostponeTheFirstDeltaRetryDeadline(boolean base) throws Exception {
         String id = "0190a3b2-0000-7000-8000-0000000000aa";
         var now = new AtomicLong();
         var pending = new ArrayDeque<Runnable>();
-        var due = new ArrayList<Long>();
-        var retries = new ArrayList<Runnable>();
+        var due = new CopyOnWriteArrayList<Long>();
+        var retries = new CopyOnWriteArrayList<Runnable>();
         class Queue implements java.util.concurrent.Executor {
             boolean draining;
 
@@ -57,7 +56,7 @@ class BootstrapRetryTimingTest {
             }
         }
         var queue = new Queue();
-        var commands = new ArrayList<WorldCommand>();
+        var commands = new CopyOnWriteArrayList<WorldCommand>();
         var host = mock(WorldRuntime.class);
         doAnswer(call -> {
                     commands.add(call.getArgument(0));
@@ -119,15 +118,26 @@ class BootstrapRetryTimingTest {
             lifecycle = new WorldDirectoryBootstrap(directory, feed);
             committed.set(relay::onLockChanged);
         }
-        lifecycle.start();
-        assertThat(lifecycle.isRunning()).isTrue();
+        var startup = Executors.newSingleThreadExecutor();
+        Future<?> ready = null;
+        if (base) lifecycle.start();
+        else {
+            ready = startup.submit(lifecycle::start);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while ((retries.isEmpty() || commands.isEmpty()) && System.nanoTime() < deadline) Thread.onSpinWait();
+            assertThat(lifecycle.isRunning()).isFalse();
+        }
+        if (base) assertThat(lifecycle.isRunning()).isTrue();
         assertThat(now.get()).isEqualTo(500);
         assertThat(commands).containsExactly(new WorldCommand.LoadDirectory(snapshot.studios(), snapshot.floors()));
         assertThat(due).containsExactly(1000L);
         now.set(1000);
         if (due.getFirst() <= now.get()) retries.getFirst().run();
+        if (ready != null) ready.get(5, TimeUnit.SECONDS);
+        assertThat(lifecycle.isRunning()).isTrue();
         assertThat(commands.getLast()).isEqualTo(new WorldCommand.StudioChanged(locked));
         lifecycle.stop();
+        startup.shutdownNow();
     }
 
     @ParameterizedTest
@@ -138,6 +148,7 @@ class BootstrapRetryTimingTest {
         var release = new CountDownLatch(1);
         var retryScheduled = new CountDownLatch(1);
         var delays = new CopyOnWriteArrayList<Duration>();
+        var retries = new CopyOnWriteArrayList<Runnable>();
         var commands = new CopyOnWriteArrayList<WorldCommand>();
         var host = mock(WorldRuntime.class);
         doAnswer(call -> {
@@ -201,6 +212,7 @@ class BootstrapRetryTimingTest {
 
                                     public void schedule(Duration delay, Runnable task) {
                                         delays.add(delay);
+                                        retries.add(task);
                                         retryScheduled.countDown();
                                     }
                                 },
@@ -216,10 +228,26 @@ class BootstrapRetryTimingTest {
             } finally {
                 release.countDown();
             }
+            if (!base) {
+                assertThat(lifecycle.isRunning()).isFalse();
+                assertThat(ready.isDone()).isFalse();
+                doReturn(Optional.of(snapshot.studios().getFirst()))
+                        .when(directory)
+                        .find(id);
+                retries.getFirst().run();
+            }
             ready.get(5, TimeUnit.SECONDS);
             sync.submit(() -> {}).get(5, TimeUnit.SECONDS);
             assertThat(lifecycle.isRunning()).isTrue();
-            assertThat(commands).containsExactly(new WorldCommand.LoadDirectory(snapshot.studios(), snapshot.floors()));
+            if (base)
+                assertThat(commands)
+                        .containsExactly(new WorldCommand.LoadDirectory(snapshot.studios(), snapshot.floors()));
+            else
+                assertThat(commands)
+                        .containsExactly(
+                                new WorldCommand.LoadDirectory(snapshot.studios(), snapshot.floors()),
+                                new WorldCommand.StudioChanged(
+                                        snapshot.studios().getFirst()));
             assertThat(delays).containsExactly(Duration.ofSeconds(1));
             lifecycle.stop();
         }

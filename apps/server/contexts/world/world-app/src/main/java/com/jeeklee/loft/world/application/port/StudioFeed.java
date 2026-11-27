@@ -8,6 +8,18 @@ import com.jeeklee.loft.world.domain.model.studio.StudioEntry;
  * calls, one at a time and in order; the realtime adapter implements it by telling the world actor. Implementations must only enqueue.
  */
 public interface StudioFeed {
+    /** Start collecting changes that must follow the initial snapshot. */
+    default void beginBootstrap() {}
+
+    /** A committed delta; completion includes all of its scheduled retries. */
+    default java.util.concurrent.CompletableFuture<Void> trackDelta() {
+        return new java.util.concurrent.CompletableFuture<>();
+    }
+
+    /** Install the snapshot, then await successfully applied bootstrap-covered deltas. */
+    default void completeBootstrap(StudioDirectory.Loaded loaded) {
+        reload(loaded);
+    }
 
     /** {@code studio} is active with this state (allocated, renamed, locked or unlocked). */
     void changed(StudioEntry studio);

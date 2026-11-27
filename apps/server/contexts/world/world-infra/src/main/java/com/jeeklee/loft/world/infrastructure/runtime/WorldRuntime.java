@@ -114,6 +114,18 @@ public class WorldRuntime
         return true;
     }
 
+    /** Lifecycle-only FIFO barrier: readiness must follow application of the queued bootstrap projection. */
+    public void awaitBootstrapApplied() {
+        try {
+            mailbox.submit(() -> {}).get();
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted awaiting world bootstrap application", failure);
+        } catch (java.util.concurrent.ExecutionException failure) {
+            throw new IllegalStateException("World bootstrap application failed", failure.getCause());
+        }
+    }
+
     /** Commands waiting for the actor (tests). */
     public int queuedCommands() {
         return queue.size();
