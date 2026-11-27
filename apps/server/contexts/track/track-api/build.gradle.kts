@@ -3,8 +3,6 @@ plugins { id("loft.bc-api") }
 dependencies {
     // The application boundary exports only shared kernel types.
     implementation(project(":track:track-app"))
-    // JDBC persistence and playback adapters and track persistence (ADR-0011: infra reaches the api only at runtime).
-    runtimeOnly(project(":track:track-infra"))
 
     implementation(libs.spring.boot.starter.web)
     implementation(libs.spring.boot.starter.validation)

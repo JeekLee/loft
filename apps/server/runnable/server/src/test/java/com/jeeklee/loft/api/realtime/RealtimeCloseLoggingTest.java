@@ -9,6 +9,8 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -28,11 +30,11 @@ class RealtimeCloseLoggingTest {
         var socket = mock(WebSocketSession.class);
         var attributes = new HashMap<String, Object>();
         String rawId = "01900000-0000-7000-8000-000000000001";
-        attributes.put(RealtimeSessionAttributes.USER_ID, new UserId(rawId));
+        attributes.put(RealtimeSessionAttributes.USER_ID, new UserId(rawId).value());
         when(socket.getAttributes()).thenReturn(attributes);
         when(connections.register(socket)).thenReturn(socket);
         when(login.isStillValid(socket)).thenReturn(true);
-        var handler = new RealtimeWebSocketHandler(clock, connections, login, mock(WorldGateway.class));
+        var handler = TestRealtimeBeans.handler(clock, connections, login, mock(WorldGateway.class));
         var logger = (Logger) LoggerFactory.getLogger(RealtimeWebSocketHandler.class);
         var capture = new ListAppender<ILoggingEvent>();
         capture.start();
@@ -57,7 +59,7 @@ class RealtimeCloseLoggingTest {
     void logsAnonymousSocketAndNullReason() {
         var socket = mock(WebSocketSession.class);
         when(socket.getAttributes()).thenReturn(new HashMap<>());
-        var handler = new RealtimeWebSocketHandler(
+        var handler = TestRealtimeBeans.handler(
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
                 mock(RealtimeConnections.class),
                 mock(RealtimeLoginCheck.class),

@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.shared.support.realtime;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -17,7 +17,7 @@ import org.springframework.web.socket.WebSocketSession;
  * close their sockets at once; this catches what emits no event — Spring Session JDBC does not announce expiry.
  *
  * <p>Runs every {@code loft.realtime.session-check-interval} (default 60s) on its own thread. The judgement is
- * {@link RealtimeLoginCheck} (injected {@link java.time.Clock}); tests call {@link #sweep()} directly. A lookup that
+ * {@link RealtimeLoginValidator} (injected {@link java.time.Clock}); tests call {@link #sweep()} directly. A lookup that
  * fails (database down) closes nothing: only a positive "gone" closes a socket.
  */
 @Slf4j
@@ -26,7 +26,7 @@ import org.springframework.web.socket.WebSocketSession;
 public class RealtimeSessionSweep implements SmartLifecycle {
 
     private final RealtimeConnections realtimeConnections;
-    private final RealtimeLoginCheck realtimeLoginCheck;
+    private final RealtimeLoginValidator realtimeLoginValidator;
     private final RealtimeProperties realtimeProperties;
     private @Nullable ScheduledExecutorService scheduler;
 
@@ -35,7 +35,7 @@ public class RealtimeSessionSweep implements SmartLifecycle {
         int closed = 0;
         for (WebSocketSession socket : realtimeConnections.open()) {
             try {
-                if (!realtimeLoginCheck.isStillValid(socket)) {
+                if (!realtimeLoginValidator.isStillValid(socket)) {
                     log.info("Closing realtime session {}: its login expired or is gone", socket.getId());
                     realtimeConnections.close(socket);
                     closed++;

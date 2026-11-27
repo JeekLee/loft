@@ -7,6 +7,7 @@ include(
     "shared:support:concurrency",
     "shared:support:security",
     "shared:support:event",
+    "shared:support:realtime",
     "shared:setting:database",
     "shared:protocol",
     "identity:identity-domain",

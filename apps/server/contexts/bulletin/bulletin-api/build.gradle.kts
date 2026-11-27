@@ -3,8 +3,6 @@ plugins { id("loft.bc-api") }
 dependencies {
     // bulletin-app exposes application contracts; domain is implementation-only (ADR-0049).
     implementation(project(":bulletin:bulletin-app"))
-    // JPA adapters and the identity-backed members (ADR-0011: infra reaches the api only at runtime).
-    runtimeOnly(project(":bulletin:bulletin-infra"))
 
     implementation(libs.spring.boot.starter.web)
     implementation(libs.spring.boot.starter.validation)

@@ -13,6 +13,8 @@ import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
 import com.jeeklee.loft.identity.domain.model.user.User;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -40,7 +42,7 @@ class RealtimeAdmissionTest {
         handler(users).afterConnectionEstablished(socket);
 
         verify(socket, never()).close(any());
-        assertThat(connections.count(user.id())).isEqualTo(1);
+        assertThat(connections.count(user.id().value())).isEqualTo(1);
     }
 
     /** Delete committed after the handshake check, before the registration: the revocation saw no socket. */
@@ -135,7 +137,7 @@ class RealtimeAdmissionTest {
     }
 
     private RealtimeWebSocketHandler handler(UserRepository userRepository) {
-        return new RealtimeWebSocketHandler(
+        return TestRealtimeBeans.handler(
                 IdentityFixtures.CLOCK,
                 connections,
                 new RealtimeLoginCheck(userRepository, httpSessions, IdentityFixtures.CLOCK),
@@ -158,7 +160,7 @@ class RealtimeAdmissionTest {
     private static WebSocketSession socket(User user, String httpSessionId) {
         WebSocketSession session = mock(WebSocketSession.class);
         Map<String, Object> attributes = new HashMap<>();
-        attributes.put(RealtimeSessionAttributes.USER_ID, user.id());
+        attributes.put(RealtimeSessionAttributes.USER_ID, user.id().value());
         attributes.put(RealtimeSessionAttributes.HTTP_SESSION_ID, httpSessionId);
         when(session.getId()).thenReturn("socket-1");
         when(session.getAttributes()).thenReturn(attributes);

@@ -3,6 +3,9 @@ package com.jeeklee.loft.api.realtime;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
+import com.jeeklee.loft.shared.support.realtime.RealtimeLoginValidator;
+import com.jeeklee.loft.shared.support.realtime.RealtimeSessionSweep;
+import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
 import java.time.Clock;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
@@ -20,12 +23,13 @@ import org.springframework.web.socket.WebSocketSession;
  */
 @Component
 @RequiredArgsConstructor
-public class RealtimeLoginCheck {
+public class RealtimeLoginCheck implements RealtimeLoginValidator {
 
     private final UserRepository userRepository;
     private final SessionRepository<? extends Session> sessionRepository;
     private final Clock clock;
 
+    @Override
     public boolean isStillValid(WebSocketSession socket) {
         UserId userId = RealtimeSessionAttributes.userId(socket);
         String httpSessionId = RealtimeSessionAttributes.httpSessionId(socket);

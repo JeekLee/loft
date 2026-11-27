@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;
+import com.jeeklee.loft.shared.support.realtime.RealtimeHandshakeInterceptor;
+import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;
 import org.springframework.web.socket.config.annotation.ServletWebSocketHandlerRegistry;
@@ -17,7 +19,7 @@ class RealtimeWebSocketConfigTest {
     void originIsCheckedBeforeTheAuthInterceptor() {
         RealtimeHandshakeInterceptor auth = mock(RealtimeHandshakeInterceptor.class);
         RealtimeWebSocketConfig config = new RealtimeWebSocketConfig(
-                new RealtimeWebSocketHandler(
+                TestRealtimeBeans.handler(
                         IdentityFixtures.CLOCK,
                         RealtimeTestConnections.inline(),
                         mock(RealtimeLoginCheck.class),

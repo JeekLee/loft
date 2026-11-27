@@ -5,6 +5,13 @@ import com.jeeklee.loft.identity.application.event.NicknameChangedEvent;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
+import com.jeeklee.loft.protocol.v1.ClientMessage.BodyCase;
+import com.jeeklee.loft.shared.support.realtime.InboundBudget;
+import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
+import com.jeeklee.loft.shared.support.realtime.RealtimeLifecycle;
+import com.jeeklee.loft.shared.support.realtime.RealtimeRouteRegistrar;
+import com.jeeklee.loft.shared.support.realtime.RealtimeRoutes;
+import com.jeeklee.loft.shared.support.realtime.SocketCommandThrottle;
 import com.jeeklee.loft.social.application.port.FriendVisits;
 import com.jeeklee.loft.studio.application.service.StudioEventService;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
@@ -56,7 +63,11 @@ import org.springframework.web.socket.WebSocketSession;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class WorldGateway implements org.springframework.beans.factory.InitializingBean, DisposableBean {
+public class WorldGateway
+        implements RealtimeRouteRegistrar,
+                RealtimeLifecycle,
+                org.springframework.beans.factory.InitializingBean,
+                DisposableBean {
 
     /** RequestSnapshot and ListFloors per socket per second (M4; the client asks again only after 3 s). */
     static final int QUERIES_PER_SECOND = 2;
@@ -90,6 +101,7 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
     private final Set<ParticipantId> profileChanged = ConcurrentHashMap.newKeySet();
 
     /** A socket passed the login checks: it can receive world messages from now on. */
+    @Override
     public void opened(WebSocketSession socket) {
         ParticipantId user = participant(socket);
         if (user != null) {
@@ -103,6 +115,7 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
     }
 
     /** Intentional page exit uses leave grace; login revocation frees membership immediately. */
+    @Override
     public void closed(WebSocketSession socket, boolean leaving, boolean revoked) {
         ConnectionId connection = new ConnectionId(socket.getId());
         worldRuntime.outbound().closed(connection);
@@ -127,6 +140,7 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
      * Spends one frame of the socket's inbound budget; false when the frame must be dropped undecoded (R34). Called for
      * every frame before it is decoded, Ping and invalid frames included.
      */
+    @Override
     public boolean admit(WebSocketSession socket) {
         switch (inboundBudget.admit(socket.getId())) {
             case ACCEPT -> {
@@ -150,6 +164,38 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
             }
         }
         return false;
+    }
+
+    @Override
+    public void register(RealtimeRoutes.Builder routes) {
+        registerRoutes(routes, this::handle);
+    }
+
+    static void registerRoutes(
+            RealtimeRoutes.Builder routes, java.util.function.BiConsumer<WebSocketSession, ClientMessage> handler) {
+        for (BodyCase body : BodyCase.values()) {
+            switch (body) {
+                case PING, BODY_NOT_SET, REQUEST_PLAYBACK, PERFORM_MARGIN_REPORT -> {}
+                case JOIN_WORLD,
+                        MOVE,
+                        USE_ELEVATOR,
+                        SEND_CHAT,
+                        SEND_EMOTE,
+                        SIT,
+                        STAND,
+                        REQUEST_SNAPSHOT,
+                        LIST_FLOORS,
+                        TALKBACK_HOLD,
+                        SET_AWAY,
+                        SET_TALKBACK_ENABLED,
+                        ENTER_STUDIO,
+                        LEAVE_STUDIO,
+                        KICK_FROM_STUDIO,
+                        VISIT_OWN_STUDIO,
+                        VISIT_GATHERING_STUDIO,
+                        VISIT_FRIEND_STUDIO -> routes.register(body, handler);
+            }
+        }
     }
 
     /** A decoded client message other than Ping. */
@@ -203,7 +249,9 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
                     message.getVisitGatheringStudio().getGatheringId(),
                     gatheringService,
                     command -> send(socket, command),
-                    error -> worldRuntime.outbound().direct(connection, ServerMessages.error(error)),
+                    error -> worldRuntime
+                            .outbound()
+                            .direct(connection, com.jeeklee.loft.shared.support.realtime.ServerMessages.error(error)),
                     () -> worldRuntime
                             .outbound()
                             .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED)));
@@ -215,7 +263,9 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
                     connection,
                     ownStudios,
                     command -> send(socket, command),
-                    error -> worldRuntime.outbound().direct(connection, ServerMessages.error(error)),
+                    error -> worldRuntime
+                            .outbound()
+                            .direct(connection, com.jeeklee.loft.shared.support.realtime.ServerMessages.error(error)),
                     () -> worldRuntime
                             .outbound()
                             .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED)));
@@ -228,7 +278,9 @@ public class WorldGateway implements org.springframework.beans.factory.Initializ
                     message.getVisitFriendStudio(),
                     friendVisits,
                     command -> send(socket, command),
-                    error -> worldRuntime.outbound().direct(connection, ServerMessages.error(error)),
+                    error -> worldRuntime
+                            .outbound()
+                            .direct(connection, com.jeeklee.loft.shared.support.realtime.ServerMessages.error(error)),
                     () -> worldRuntime
                             .outbound()
                             .direct(connection, worldRuntime.messages().error(WorldErrorCode.RATE_LIMITED)));

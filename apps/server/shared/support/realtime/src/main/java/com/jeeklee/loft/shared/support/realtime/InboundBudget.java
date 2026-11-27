@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.shared.support.realtime;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -17,10 +17,10 @@ import org.jspecify.annotations.Nullable;
  * closed socket is removed with {@link #forget}.
  */
 @RequiredArgsConstructor
-final class InboundBudget {
+public final class InboundBudget {
 
     /** What to do with one frame. */
-    enum Verdict {
+    public enum Verdict {
         ACCEPT,
         DROP,
         /** Drop, and tell the socket it is over the budget (the first drop of a second). */
@@ -37,7 +37,7 @@ final class InboundBudget {
     private final Clock clock;
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
 
-    Verdict admit(String socketId) {
+    public Verdict admit(String socketId) {
         Instant now = clock.instant();
         Bucket bucket = buckets.computeIfAbsent(socketId, id -> new Bucket(burst, now));
         synchronized (bucket) {
@@ -45,7 +45,7 @@ final class InboundBudget {
         }
     }
 
-    void forget(String socketId) {
+    public void forget(String socketId) {
         buckets.remove(socketId);
     }
 
@@ -95,7 +95,7 @@ final class InboundBudget {
         }
     }
 
-    static InboundBudget create(int ratePerSecond, int burst, Duration closeAfter, Clock clock) {
+    public static InboundBudget create(int ratePerSecond, int burst, Duration closeAfter, Clock clock) {
 
         if (ratePerSecond < 1 || burst < 1) {
             throw new IllegalArgumentException("The inbound budget needs a positive rate and burst");

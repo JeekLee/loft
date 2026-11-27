@@ -7,9 +7,12 @@ import com.jeeklee.loft.playback.application.service.PlaybackEngine;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
+import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.PerformMarginReport;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.exception.AbstractException;
+import com.jeeklee.loft.shared.support.realtime.RealtimeRouteRegistrar;
+import com.jeeklee.loft.shared.support.realtime.RealtimeRoutes;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import java.util.Optional;
@@ -47,7 +50,8 @@ import org.springframework.web.socket.WebSocketSession;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class PlaybackRequests implements org.springframework.beans.factory.InitializingBean, DisposableBean {
+public class PlaybackRequests
+        implements RealtimeRouteRegistrar, org.springframework.beans.factory.InitializingBean, DisposableBean {
 
     private static final int QUEUE_CAPACITY = 4096;
 
@@ -58,6 +62,21 @@ public class PlaybackRequests implements org.springframework.beans.factory.Initi
     private final PlaybackMessages playbackMessages;
     private final ThreadPoolExecutor pushes = new ThreadPoolExecutor(
             1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY), daemon("playback-push"));
+
+    @Override
+    public void register(RealtimeRoutes.Builder routes) {
+        registerRoutes(routes, this::request, this::margin);
+    }
+
+    static void registerRoutes(
+            RealtimeRoutes.Builder routes,
+            java.util.function.Consumer<WebSocketSession> playback,
+            java.util.function.BiConsumer<WebSocketSession, PerformMarginReport> margins) {
+        routes.register(ClientMessage.BodyCase.REQUEST_PLAYBACK, (socket, message) -> playback.accept(socket))
+                .register(
+                        ClientMessage.BodyCase.PERFORM_MARGIN_REPORT,
+                        (socket, message) -> margins.accept(socket, message.getPerformMarginReport()));
+    }
 
     /** A client's {@code RequestPlayback}: the state of its current channel, or the EMPTY state. */
     public void request(WebSocketSession socket) {
