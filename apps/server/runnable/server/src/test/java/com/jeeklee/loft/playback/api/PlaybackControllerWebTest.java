@@ -13,7 +13,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.jeeklee.loft.api.LoftApplication;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
 import com.jeeklee.loft.identity.api.dev.DevLoginController;
-import com.jeeklee.loft.identity.api.security.SecurityConfig;
+import com.jeeklee.loft.identity.api.security.IdentityLoginConfig;
 import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.playback.api.controller.AdminHallPlaylistController;
@@ -63,7 +63,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
         })
 @ContextConfiguration(classes = LoftApplication.class)
 @Import({
-    SecurityConfig.class,
+    IdentityLoginConfig.class,
     IdentityTestConfig.class,
     ErrorResponseWriter.class,
     ErrorResponseAuthenticationEntryPoint.class,

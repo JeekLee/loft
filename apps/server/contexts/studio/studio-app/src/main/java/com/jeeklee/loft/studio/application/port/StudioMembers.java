@@ -35,7 +35,7 @@ public interface StudioMembers {
      * The current name and tag of each of {@code members} whose account still exists, keyed by member. A deleted
      * account is missing from the result (the admin screens then show it as deleted, ruling R23). An account
      * without a nickname would be missing too, but cannot be a member here: the onboarding guard refuses every
-     * studio call before the nickname step ({@code OnboardingGuardFilter}).
+     * studio call before the nickname step ({@code AccountStateFilter}).
      */
     Map<MemberId, MemberName> namesOf(Collection<MemberId> members);
 }

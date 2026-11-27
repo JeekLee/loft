@@ -17,7 +17,7 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
  * identify the Loft account (R4).
  *
  * <p>Authorities ({@code ROLE_USER}, plus {@code ROLE_ADMIN}) are a snapshot from login time. Onboarding and
- * existence are not cached here; {@link OnboardingGuardFilter} reads them per request (R5).
+ * existence are not cached here; {@code AccountStateFilter} reads them per request (R5).
  */
 public final class LoftOidcUser extends DefaultOidcUser
         implements com.jeeklee.loft.shared.support.security.dto.UserPrincipal {

@@ -372,6 +372,30 @@ class ArchitectureRulesSelfTest {
         }
 
         @Test
+        void flagsSecurityDependingOnABoundedContext() {
+            var result = evaluate(
+                    RULES.storageIsInfrastructure(),
+                    com.jeeklee.loft.archfixture.shared.support.security.SecurityUsesIdentity.class,
+                    StudioId.class);
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("SecurityUsesIdentity");
+        }
+
+        @Test
+        void securityChainBelongsToSupportRatherThanABoundedContext() {
+            var result = evaluate(
+                    RULES.storageIsInfrastructure(),
+                    com.jeeklee.loft.archfixture.identity.api.security.BcOwnedChain.class);
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("BcOwnedChain");
+            assertThat(evaluate(
+                                    RULES.storageIsInfrastructure(),
+                                    com.jeeklee.loft.archfixture.shared.support.security.SharedOwnedChain.class)
+                            .hasViolation())
+                    .isFalse();
+        }
+
+        @Test
         void flagsStorageDependingOnABoundedContext() {
             assertThat(evaluate(
                                     RULES.storageIsInfrastructure(),

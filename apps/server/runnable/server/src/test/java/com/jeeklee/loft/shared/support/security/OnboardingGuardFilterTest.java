@@ -1,13 +1,17 @@
-package com.jeeklee.loft.identity.api.security;
+package com.jeeklee.loft.shared.support.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.identity.api.security.IdentityAccountSecurityPolicy;
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
 import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
 import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.shared.exception.AbstractException;
+import com.jeeklee.loft.shared.exception.UnauthorizedException;
+import com.jeeklee.loft.shared.support.security.filter.AccountStateFilter;
+import com.jeeklee.loft.shared.support.security.filter.SecurityExceptionHandlerFilter;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -18,32 +22,39 @@ import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 class OnboardingGuardFilterTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
-    private @Nullable AuthenticationException commenced;
-    private @Nullable AccessDeniedException denied;
-    private final OnboardingGuardFilter filter = new OnboardingGuardFilter(
+    private @Nullable UnauthorizedException commenced;
+    private @Nullable AbstractException denied;
+    private final AccountStateFilter filter = new AccountStateFilter(new IdentityAccountSecurityPolicy(
             new com.jeeklee.loft.identity.application.service.AccountPresentationService(
                     new com.jeeklee.loft.identity.application.service.AccountService(
                             users, event -> {}, fact -> {}, java.time.Clock.systemUTC())),
-            (request, response, e) -> {
-                commenced = e;
-                response.setStatus(401);
+            new org.springframework.web.servlet.handler.HandlerMappingIntrospector()));
+    private final SecurityExceptionHandlerFilter exceptionHandler = new SecurityExceptionHandlerFilter(
+            (response, status, code, exception) -> {
+                response.setStatus(status);
+                if (exception instanceof com.jeeklee.loft.shared.exception.UnauthorizedException) {
+                    commenced = (com.jeeklee.loft.shared.exception.UnauthorizedException) exception;
+                } else {
+                    denied = (AbstractException) exception;
+                }
             },
-            (request, response, e) -> {
-                denied = e;
-                response.setStatus(403);
-            },
-            request -> false);
+            java.util.List.of((request, exception) -> {
+                if (exception
+                        instanceof com.jeeklee.loft.shared.support.security.exception.AccountUnavailableException) {
+                    var session = request.getSession(false);
+                    if (session != null) session.invalidate();
+                    SecurityContextHolder.clearContext();
+                }
+            }));
 
     @AfterEach
     void clearContext() {
@@ -59,7 +70,7 @@ class OnboardingGuardFilterTest {
 
         assertThat(chain.getRequest()).as("chain must stop").isNull();
         assertThat(denied).isNotNull();
-        assertThat(denied.getCause())
+        assertThat(denied)
                 .isInstanceOfSatisfying(
                         AbstractException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(IdentityErrorCode.ONBOARDING_REQUIRED));
@@ -127,7 +138,8 @@ class OnboardingGuardFilterTest {
         request.setSession(session);
         MockFilterChain chain = new MockFilterChain();
 
-        filter.doFilter(request, new MockHttpServletResponse(), chain);
+        exceptionHandler.doFilter(
+                request, new MockHttpServletResponse(), (req, res) -> filter.doFilter(req, res, chain));
 
         assertThat(chain.getRequest()).isNull();
         assertThat(commenced).isNotNull();
@@ -172,7 +184,10 @@ class OnboardingGuardFilterTest {
 
     private MockFilterChain run(String method, String path) throws Exception {
         MockFilterChain chain = new MockFilterChain();
-        filter.doFilter(new MockHttpServletRequest(method, path), new MockHttpServletResponse(), chain);
+        exceptionHandler.doFilter(
+                new MockHttpServletRequest(method, path),
+                new MockHttpServletResponse(),
+                (req, res) -> filter.doFilter(req, res, chain));
         return chain;
     }
 }

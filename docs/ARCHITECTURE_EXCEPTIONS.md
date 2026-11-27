@@ -9,7 +9,7 @@ boundaries rather than duplicating its dependency matrix. Effort is a rough engi
 | --- | --- | --- | --- | --- | --- |
 | PACKAGES_ARE_NULL_MARKED / productionSourcePackagesAreNullMarked | Generated `com.jeeklee.loft.protocol..`; test/test-fixtures excluded by production importer | Generated protobuf code is not handwritten; source coverage applies to production packages | Preserve generator ownership; never edit generated build output | Deliberate | [0050](adr/0050-null-marked-packages.md) |
 | Gradle test-only domain access | identity API test fixtures; connector tests with real identity/studio domain fixtures | Fixtures exercise internal use cases; no production API domain edge is allowed | Prefer primitive DTO fixtures when independently useful | Small | [0049](adr/0049-api-speaks-primitives-app-converts-to-domain.md) |
-| API_LAYOUT | `identity.api.security`, `identity.api.session`, `identity.api.dev`, `studio.api.e2e` (4 feature packages) | Identity-specific authentication/session and profile-specific adapters remain cohesive; generic security handlers and CSRF configuration move to support/security (ADR-0047) | Preserve explicit boundaries; a new feature package needs an ADR/rule update | Deliberate | [0045](adr/0045-api-layout.md) |
+| API_LAYOUT | `identity.api.security`, `identity.api.session`, `identity.api.dev`, `studio.api.e2e` (4 feature packages) | Identity-specific authentication/session and profile-specific adapters remain cohesive; generic security chain, filters, realtime authentication hooks and CSRF configuration live in support/security (ADR-0047) | Preserve explicit boundaries; a new feature package needs an ADR/rule update | Deliberate | [0045](adr/0045-api-layout.md) |
 | API_LAYOUT | Nested types, root package-info; test-only identity `api.support` excluded from production imports | Holders retain their wire names and nested types, world has no API classes, and fixtures are not production API | Promote nested types only when independently useful | Per-type small | [0045](adr/0045-api-layout.md) |
 | APPLICATION_BEANS_ARE_SERVICES | `VoiceService`: **0 remaining exceptions** | Resolved: unconditional `@Service` with `@RequiredArgsConstructor`; voice-app uses spring-context | No work left | Done | [0042](adr/0042-launched-feature-flags-removed.md) |
 | APPLICATION_LAYOUT | `world.application.actor` (1 package; only WorldActor public) | Non-Spring actor engine and tightly coupled internal state are one unit | Preserve deliberate engine boundary; extract only independently useful pure types | Large if split | [0040](adr/0040-app-layout-dto-enums-exception.md) |
@@ -83,7 +83,7 @@ adapters, and finally the conversation concurrency paths. The world actor packag
 
 Single clocks, infrastructure dependencies, collections, providers, and acronym-leading types have no named exemptions. `JPAQueryFactory` and `URI` retain their leading capitals by `Introspector.decapitalize`; this is the canonical rule, not an exception.
 
-ADR-0047: BC API → shared:support:security is the narrow caller/authority annotation exception. Domain/app remain excluded. Support depends on no BC: identity implements AuthorityVerifier, runnable implements SecurityErrorWriter. SecurityConfig stays in identity because its OIDC/onboarding/logout composition uses identity types.
+ADR-0047: BC API → shared:support:security is the narrow caller/authority annotation exception. Domain/app remain excluded. Support depends on no BC: identity implements AuthorityVerifier, AccountSecurityPolicy and SecurityChainCustomizer; runnable implements SecurityErrorWriter. Support owns mechanism and chain; BCs answer through SPIs. SecurityConfig, account-state and exception filters, handshake admission and session-liveness checks live in support/security. The only added shared-module edge is support/security → support/realtime for its hooks; Google OAuth and SessionLogout stay in identity, and IDN-004 is exposed through an identity-app exception.
 
 ADR-0049: API_DOMAIN_FREE_CONTEXTS covers all ten bounded contexts: identity, studio, social, notification, moderation, bulletin, playback, track, voice and world in both Gradle and ArchUnit. Their production APIs have no domain dependency exceptions. Social fallback application-port wiring now lives in infrastructure.config; application parsing helpers retain the old HTTP error policies.
 
@@ -106,7 +106,8 @@ Identity account deletion is the first production producer/consumer; it introduc
 ADR-0052 / ADR-0043: support/realtime may depend on the protocol Java module for the single
 protobuf envelope, and BC APIs may consume support/realtime for handler registration. This is
 the sole support → protocol exception; no BC dependency is allowed. Its authentication hooks
-are implemented by identity API adapters, while the remaining BC handlers stay in runnable `api.realtime`
+are implemented by support/security adapters. Identity API retains its message/session adapters,
+while the remaining BC handlers stay in runnable `api.realtime`
 under `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`. API → own infra edges are removed in every configuration; runnable owns production `runtimeOnly` assembly. The all-configuration SCC
 check excludes only automatic own-main/own-fixture java-test-fixtures edges.
 

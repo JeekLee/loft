@@ -23,7 +23,11 @@ public class ErrorResponseWriter implements com.jeeklee.loft.shared.support.secu
     private final ObjectMapper objectMapper;
 
     public void write(HttpServletResponse response, ErrorCode errorCode, Exception e) throws IOException {
-        int status = errorCode.getType().status();
+        write(response, errorCode.getType().status(), errorCode, e);
+    }
+
+    @Override
+    public void write(HttpServletResponse response, int status, ErrorCode errorCode, Exception e) throws IOException {
         ErrorResponse body = ErrorResponses.logAndBuild(clock, status, errorCode, e);
         response.setStatus(status);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());

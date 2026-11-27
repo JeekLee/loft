@@ -93,6 +93,7 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
             (other != null && ((other.groupValues[2] == "infra" && configuration == "runtimeOnly") || other.groupValues[2] in setOf("api", "app") ||
                 (self == ":runnable:server" && other.groupValues[1] in API_DOMAIN_FREE_CONTEXTS && other.groupValues[2] == "domain")))
     }
+    if (self == ":shared:support:security" && target == ":shared:support:realtime") return true
     if (self == ":shared:support:realtime" && target == ":shared:protocol") return true
     if (self.startsWith(":shared:setting:") || self.startsWith(":shared:support:"))
         return target == ":shared:kernel" || target.startsWith(":shared:setting:")

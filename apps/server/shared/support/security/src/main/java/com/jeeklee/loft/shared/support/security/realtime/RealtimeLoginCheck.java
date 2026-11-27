@@ -1,11 +1,10 @@
-package com.jeeklee.loft.identity.api.security;
+package com.jeeklee.loft.shared.support.security.realtime;
 
-import com.jeeklee.loft.identity.application.dto.UserData;
-import com.jeeklee.loft.identity.application.service.AccountService;
 import com.jeeklee.loft.shared.support.realtime.RealtimeLoginValidator;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionSweep;
 import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
+import com.jeeklee.loft.shared.support.security.spi.AccountSecurityPolicy;
 import java.time.Clock;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +24,7 @@ import org.springframework.web.socket.WebSocketSession;
 @RequiredArgsConstructor
 public class RealtimeLoginCheck implements RealtimeLoginValidator {
 
-    private final AccountService accountService;
+    private final AccountSecurityPolicy accountSecurityPolicy;
     private final SessionRepository<? extends Session> sessionRepository;
     private final Clock clock;
 
@@ -36,8 +35,7 @@ public class RealtimeLoginCheck implements RealtimeLoginValidator {
         if (userId == null || httpSessionId == null) {
             return false;
         }
-        boolean accountValid =
-                accountService.find(userId).map(UserData::onboarded).orElse(false);
+        boolean accountValid = accountSecurityPolicy.isRealtimeAccountValid(userId);
         return accountValid && isLive(sessionRepository.findById(httpSessionId));
     }
 

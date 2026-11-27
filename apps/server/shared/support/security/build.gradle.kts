@@ -5,6 +5,8 @@ plugins {
 
 dependencies {
     implementation(project(":shared:kernel"))
+    implementation(project(":shared:support:realtime"))
+    implementation(libs.spring.session.core)
     api(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.web)
     implementation(libs.spring.boot.starter.aop)

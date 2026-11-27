@@ -5,5 +5,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 public interface SecurityErrorWriter {
-    void write(HttpServletResponse response, ErrorCode errorCode, Exception exception) throws IOException;
+    default void write(HttpServletResponse response, ErrorCode errorCode, Exception exception) throws IOException {
+        write(response, errorCode.getType().status(), errorCode, exception);
+    }
+
+    void write(HttpServletResponse response, int status, ErrorCode errorCode, Exception exception) throws IOException;
 }

@@ -19,10 +19,6 @@ public class AccountPresentationService {
         return accountService.findUser(id);
     }
 
-    public static RuntimeException onboardingRequired() {
-        return AccountService.onboardingRequired();
-    }
-
     public UserData getUser(String rawId) {
         return UserData.of(accountService.get(new UserId(rawId)));
     }

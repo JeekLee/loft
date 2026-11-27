@@ -34,10 +34,6 @@ public class AccountService {
         return userRepository.findById(new UserId(rawId)).map(UserData::of);
     }
 
-    public static RuntimeException onboardingRequired() {
-        return ExceptionCreator.create(IdentityErrorCode.ONBOARDING_REQUIRED);
-    }
-
     private final UserRepository userRepository;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final IntegrationEvents integrationEvents;

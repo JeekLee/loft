@@ -65,6 +65,7 @@ spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boo
 spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
 # HTTP sessions in PostgreSQL (loft.spring_session, Flyway V3) so logins survive a redeploy.
 spring-session-jdbc = { module = "org.springframework.session:spring-session-jdbc" }
+spring-session-core = { module = "org.springframework.session:spring-session-core" }
 # OpenAPI description (/v3/api-docs) and Swagger UI, served only under the dev profile.
 springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }

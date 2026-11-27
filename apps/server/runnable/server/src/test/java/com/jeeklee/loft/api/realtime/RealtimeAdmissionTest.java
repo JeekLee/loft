@@ -8,7 +8,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.jeeklee.loft.identity.api.event.AccountDeletedListener;
-import com.jeeklee.loft.identity.api.security.RealtimeLoginCheck;
 import com.jeeklee.loft.identity.api.session.RealtimeLoginRevocation;
 import com.jeeklee.loft.identity.api.support.IdentityFixtures;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
@@ -18,6 +17,7 @@ import com.jeeklee.loft.identity.domain.model.user.User;
 import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
+import com.jeeklee.loft.shared.support.security.realtime.RealtimeLoginCheck;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -151,8 +151,11 @@ class RealtimeAdmissionTest {
                 IdentityFixtures.CLOCK,
                 connections,
                 new RealtimeLoginCheck(
-                        new com.jeeklee.loft.identity.application.service.AccountService(
-                                userRepository, event -> {}, fact -> {}, IdentityFixtures.CLOCK),
+                        new com.jeeklee.loft.identity.api.security.IdentityAccountSecurityPolicy(
+                                new com.jeeklee.loft.identity.application.service.AccountPresentationService(
+                                        new com.jeeklee.loft.identity.application.service.AccountService(
+                                                userRepository, event -> {}, fact -> {}, IdentityFixtures.CLOCK)),
+                                new org.springframework.web.servlet.handler.HandlerMappingIntrospector()),
                         httpSessions,
                         IdentityFixtures.CLOCK),
                 mock(WorldGateway.class));
