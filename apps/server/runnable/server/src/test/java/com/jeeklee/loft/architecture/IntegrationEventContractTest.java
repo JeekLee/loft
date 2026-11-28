@@ -30,12 +30,53 @@ class IntegrationEventContractTest {
             }
         IntegrationEventContracts.check(
                 new ObjectMapper().findAndRegisterModules(),
-                List.of(new IntegrationEventContracts.Producer(
-                        com.jeeklee.loft.identity.application.event.AccountDeleted.NAME,
-                        1,
-                        com.jeeklee.loft.identity.application.event.AccountDeleted.class,
-                        new com.jeeklee.loft.identity.application.event.AccountDeleted(
-                                "01890a5d-ac96-774b-bcce-b302099a8057", 1795737600000L))),
+                List.of(
+                        new IntegrationEventContracts.Producer(
+                                com.jeeklee.loft.identity.application.event.AccountDeleted.NAME,
+                                1,
+                                com.jeeklee.loft.identity.application.event.AccountDeleted.class,
+                                new com.jeeklee.loft.identity.application.event.AccountDeleted(
+                                        "01890a5d-ac96-774b-bcce-b302099a8057", 1795737600000L)),
+                        new IntegrationEventContracts.Producer(
+                                "identity.nickname-changed",
+                                1,
+                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                        new IntegrationEventContracts.Producer(
+                                "identity.avatar-changed",
+                                1,
+                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                        new IntegrationEventContracts.Producer(
+                                "identity.user-deleted",
+                                1,
+                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                        new IntegrationEventContracts.Producer(
+                                "social.user-blocked",
+                                1,
+                                com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block.class,
+                                new com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block("blocker", "blocked")),
+                        new IntegrationEventContracts.Producer(
+                                "social.user-unblocked",
+                                1,
+                                com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block.class,
+                                new com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block("blocker", "blocked")),
+                        new IntegrationEventContracts.Producer(
+                                "studio.directory-changed",
+                                1,
+                                com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio.class,
+                                new com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio("studio")),
+                        new IntegrationEventContracts.Producer(
+                                "studio.directory-closed",
+                                1,
+                                com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio.class,
+                                new com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio("studio")),
+                        new IntegrationEventContracts.Producer(
+                                "studio.floor-added",
+                                1,
+                                com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Floor.class,
+                                new com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Floor("3"))),
                 consumers);
     }
 

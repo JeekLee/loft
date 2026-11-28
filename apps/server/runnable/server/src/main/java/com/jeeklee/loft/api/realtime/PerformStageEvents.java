@@ -4,7 +4,7 @@ import com.jeeklee.loft.playback.application.event.PerformEnded;
 import com.jeeklee.loft.playback.application.event.PerformStarted;
 import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
-import com.jeeklee.loft.world.application.dto.StageChange;
+import com.jeeklee.loft.world.api.internal.WorldAccess;
 import java.time.Clock;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -40,7 +40,7 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
     private static final System.Logger LOG = System.getLogger(PerformStageEvents.class.getName());
 
     private final ApplicationEventPublisher applicationEventPublisher;
-    private final WorldRealtime worldRealtime;
+    private final WorldAccess worldAccess;
     private final Clock clock;
     private volatile boolean running;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(task -> {
@@ -50,7 +50,7 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
     });
 
     /** A stage began or ended in the world. Actor thread: enqueue only. */
-    void changed(StageChange change) {
+    void changed(WorldAccess.Stage change) {
         try {
             executor.execute(() -> {
                 try {
@@ -64,13 +64,13 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
         }
     }
 
-    private Object event(StageChange change) {
+    private Object event(WorldAccess.Stage change) {
         ItemId item = new ItemId(change.itemId());
         return switch (change.kind()) {
-            case BEGAN ->
-                new PerformStarted(
-                        change.studioId(), item, new MemberId(change.performer().value()), clock.instant());
-            case ENDED -> new PerformEnded(change.studioId(), item, clock.instant());
+            case "BEGAN" ->
+                new PerformStarted(change.studioId(), item, new MemberId(change.performer()), clock.instant());
+            case "ENDED" -> new PerformEnded(change.studioId(), item, clock.instant());
+            default -> throw new IllegalArgumentException("Unknown world stage kind");
         };
     }
 
@@ -123,6 +123,6 @@ class PerformStageEvents implements org.springframework.beans.factory.Initializi
 
     @Override
     public void afterPropertiesSet() {
-        worldRealtime.onStageChange(this::changed);
+        worldAccess.onStage(this::changed);
     }
 }

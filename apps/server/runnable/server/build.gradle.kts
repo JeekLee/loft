@@ -36,6 +36,7 @@ dependencies {
     runtimeOnly(project(":world:world-infra"))
     // Real host lifecycle/mailbox wiring regressions only; production depends on the app facade.
     testImplementation(project(":world:world-infra"))
+    testImplementation(project(":moderation:moderation-infra"))
 
     implementation(project(":identity:identity-api"))
     // Remaining world profile/delete bridges still consume identity app events; login policy lives in identity API.

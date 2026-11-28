@@ -29,7 +29,7 @@ class WorldAnnouncementIT {
     StudioDirectory directory;
 
     @Autowired
-    WorldRealtime world;
+    com.jeeklee.loft.world.application.port.WorldExecution world;
 
     @Autowired
     Clock clock;

@@ -21,6 +21,7 @@ import com.jeeklee.loft.support.LoftHttp;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.infrastructure.external.realtime.WorldOutbound;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.EOFException;
@@ -112,7 +113,10 @@ class StalledSocketIT {
     UserRepository users;
 
     @Autowired
-    WorldRealtime world;
+    com.jeeklee.loft.world.application.port.WorldExecution world;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    WorldOutbound worldOutbound;
 
     /** A spy only to see which close the server chose; every call goes to the real bean. */
     @MockitoSpyBean
@@ -187,7 +191,7 @@ class StalledSocketIT {
                 assertThat(System.nanoTime())
                         .as("the stalled socket closed within 60s")
                         .isLessThan(deadline);
-                maxDepth = Math.max(maxDepth, world.outbound().depth(stuckConnection));
+                maxDepth = Math.max(maxDepth, worldOutbound.depth(stuckConnection));
                 Thread.sleep(300); // one tile per 300 ms stays within the movement budget (R28)
                 int x = steps % 2 == 0 ? 208 : 176; // sol spawns at (176,144)
                 long sentAt = System.nanoTime();
@@ -204,7 +208,7 @@ class StalledSocketIT {
                                         .anyMatch(p -> p.getUserId().equals(solId) && p.getX() == x),
                         HEALTHY_BOUND);
                 worstMillis = Math.max(worstMillis, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - sentAt));
-                if (world.outbound().depth(stuckConnection) > RESYNC_DEPTH) {
+                if (worldOutbound.depth(stuckConnection) > RESYNC_DEPTH) {
                     stalledSteps++; // luna got this step while the other socket's writer was stuck
                 }
             }

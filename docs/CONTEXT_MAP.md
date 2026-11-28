@@ -33,16 +33,16 @@ Infra 내부 패키지는 ADR-0037의 기술 역할(`config`, `entity`, `mapper`
 | BC | 의존할 수 있는 BC |
 |---|---|
 | `admin` | `studio`, `identity`, `playback` |
-| `studio` | `identity`, `social` |
+| `studio` | `identity`, `social`, `world` |
 | `playback` | `studio`, `track`, `identity`, `world` |
 | `voice` | `world`, `studio` |
-| `moderation` | `identity`, `studio` |
-| `world` | `identity`, `studio` |
+| `moderation` | `identity`, `studio`, `world` |
+| `world` | `identity`, `studio`, `social` |
 | `identity` | (없음) |
 | `bulletin` | `identity` |
 | `track` | `playback`, `identity` |
-| `social` | `identity`, `studio`, `moderation` |
-| `notification` | `identity`, `studio`, `social`, `playback` |
+| `social` | `identity`, `studio`, `moderation`, `world` |
+| `notification` | `identity`, `studio`, `social`, `playback`, `world` |
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
@@ -51,14 +51,14 @@ Infra 내부 패키지는 ADR-0037의 기술 역할(`config`, `entity`, `mapper`
 
 ## Gradle 모듈 간선 (ADR-0011)
 
-BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의존은 **호출하는 BC 의 `-infra` → 호출받는 BC 의 `-app`** 하나뿐이다(호출하는 BC 의 app 에 포트, infra 에 구현). 위 표에 없는 간선은 Gradle 설정 단계에서 실패한다(`apps/server/buildSrc/src/main/kotlin/loft.module-boundaries.gradle.kts`).
+BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). 전환한 BC 간 호출은 **호출하는 app 포트 → 자기 infra adapter → 상대 `api.internal`의 primitive interface**를 따른다. 아직 전환하지 않은 기존 infra → 상대 app 간선은 각 후속 PR까지 유지한다. API → 상대 app과 API → infra는 금지한다. 위 표에 없는 간선은 Gradle 설정 단계에서 실패한다(`apps/server/buildSrc/src/main/kotlin/loft.module-boundaries.gradle.kts`).
 
 | 모듈 | 의존할 수 있는 loft 모듈 |
 |---|---|
 | `<bc>-domain` | `shared-kernel` |
 | `<bc>-app` | `shared-kernel`, 자기 `-domain` (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: `implementation`, ADR-0049) |
-| `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `support:*`, 위 표가 허용한 BC 의 `-app` |
-| `<bc>-api` | `shared-kernel`, `shared:support:security`, `shared:support:realtime`, 자기 `-app` (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), infra 의존 금지; production 조립은 runnable |
+| `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `support:*`, 위 표가 허용한 BC 의 `-api` (기존 `-app` 간선은 후속 전환까지 유지); world infra는 `shared:protocol`도 사용; infra → 자기 API 간선은 금지 |
+| `<bc>-api` | `shared-kernel`, `shared:support:security`, `shared:support:realtime`, `shared:support:event`, 자기 `-app`; world API는 `shared:protocol`도 사용 (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), infra 의존 금지; production 조립은 runnable |
 | `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:setting:redis`, `shared:support:concurrency`, `shared:support:security`, `shared:support:realtime`, `protocol`, 모든 `<bc>-infra`(`runtimeOnly`), 모든 `<bc>-api`, `<bc>-app`, identity/studio/social/notification/moderation/playback/world/voice `-domain`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `protocol` | 없음 |
 | `shared:setting:*` | `shared:kernel`, 다른 `shared:setting:*` |
@@ -79,7 +79,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 다른 BC 가 가장 먼저 기대는 BC 라 의존은 없다(`identity → (없음)`). 세부 결정은 ADR-0009.
 
 - **domain** `identity.domain`: `User`(애그리거트, `UserId` UUID v7, `GoogleAccount(subject, email, emailVerified)`, `Role`, 선택적 `Nickname`, 선택적 `AvatarAppearance`(M2 W4), 온보딩 단계 `OnboardingStep` `NICKNAME`→`AVATAR`→`COMPLETE`), `NicknameName`·`NicknameTag`·`Nickname`, `AvatarAxis`, 도메인 서비스 `NicknameTagAllocator`, `IdentityErrorCode`(`IDN-001`–`006`).
-- **application** `identity.application`: 포트 `UserRepository`(애그리거트당 하나), `RandomPort`. `UserIdGenerator`(주입한 `Clock` + `RandomPort` 로 UUID v7). 유스케이스 `GoogleLoginService.login`(가입·재로그인·관리자 부트스트랩), `NicknameService.set`(최초·변경 공통, 태그 유지 우선, 충돌 시 1회 재시도), `AvatarService.set/resolve/appearanceOf`(포트 `AvatarCatalog` 로 매니페스트 검증, 읽을 때 사라진 id 는 기본값 R11), `AccountService.get/delete`. 탈퇴는 `UserDeletedEvent(UserId)`, 닉네임 변경은 `NicknameChangedEvent`, 아바타 변경은 `AvatarChangedEvent` 를 발행하고, 소비자는 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(월드 연결은 `api.realtime.WorldGateway`).
+- **application** `identity.application`: 포트 `UserRepository`(애그리거트당 하나), `RandomPort`. `UserIdGenerator`(주입한 `Clock` + `RandomPort` 로 UUID v7). 유스케이스 `GoogleLoginService.login`(가입·재로그인·관리자 부트스트랩), `NicknameService.set`(최초·변경 공통, 태그 유지 우선, 충돌 시 1회 재시도), `AvatarService.set/resolve/appearanceOf`(포트 `AvatarCatalog` 로 매니페스트 검증, 읽을 때 사라진 id 는 기본값 R11), `AccountService.get/delete`. 탈퇴는 `UserDeletedEvent(UserId)`, 닉네임 변경은 `NicknameChangedEvent`, 아바타 변경은 `AvatarChangedEvent` 를 발행하고, 소비자는 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(producer API legacy bridge → world API event consumer → world app).
 - **infrastructure** `identity.infrastructure`: `users` 테이블(Flyway `V2`), `UserJpaEntity` + 손 매퍼 `UserEntityMapper`, Spring Data `JpaUserRepository`, `IdentityJpaConfig`, `UserRepositoryImpl`(유니크 위반 → `NicknameAlreadyTakenException`, 낙관적 잠금 → `COM-409`), Spring Session JDBC 테이블(`V3`, `loft.spring_session`), 아바타 열(`V5`), 매니페스트 카탈로그 `ManifestAvatarCatalog`(빌드가 `apps/web/public/assets/art/avatar/avatar-manifest.json` 을 클래스패스로 복사).
 - **api** `identity.api`(모듈 `identity-api`): `IdentityLoginConfig`(Google login customizer), `IdentityAccountSecurityPolicy`(account policy SPI), OIDC 로그인(`LoftOidcUserService`, `LoftOidcUser` — 주체 이름 = `UserId`), `MeApi` ← `MeController`(`/api/me` 계열), OpenAPI 보정 `IdentityApiGroupConfig`, 세션 정리 `AccountSessionsRevoker`, 개발용 로그인 `dev.DevLoginController`(`dev`/`e2e` 프로필만).
 - **다른 BC 가 사용자를 아는 방법**: `UserId` 값 객체로만 참조한다(FK 없음). 표시 이름이 필요하면 호출하는 BC 가 자기 포트(예: `world` 의 "참가자 이름 조회")를 정의하고 identity 의 유스케이스로 구현한다. 역할은 세션 스냅샷이 아니라 `UserRepository` 에서 읽는다(KI-005).
@@ -91,20 +91,21 @@ M23 네온: 기존 `playback → world` 간선에서 `playback-app.StudioSignFee
 
 M6 F2: 작업실 무대(공연자, 부스 이동·복귀, 토크백, 비대칭 듣기)는 world 액터가 소유한다. world-app 의 inbound `PerformStage.begin(studioId, itemId, ParticipantId)` / `end(studioId, itemId)` 는 `api.realtime.WorldRuntime` 이 액터 명령을 큐에 넣기만 하는 포트다(대기·I/O 없음). F3 의 playback 어댑터는 기존 `playback → world` 간선으로 호출하고, 사용자 ID 를 world 의 `ParticipantId` 로 변환한다. 곡의 수명주기·타임라인은 계속 playback 소유이며 액터는 playback 을 호출하지 않는다. 공연 기능은 항상 제공하며 방 기준점과 무대 상태를 함께 송신 큐에 넣은 뒤 다른 기준점 관찰자(playback)에 알린다.
 
-허용 방향 `world → identity`, `world → studio`(M4 S5): 사용자는 world 자신의 값 객체 `ParticipantId`(identity `UserId` 의 문자열 값, 정규 소문자 UUID)로 가리키고, 실시간 어댑터가 값으로 바꾼다. 이름·태그·외형은 `world-app` 의 포트 `ParticipantProfiles` 를 `world-infra` 의 `IdentityParticipantProfiles` 가 identity-app(`UserRepository`, `AvatarService.resolve`)으로 구현한다(M2 W5). 건물 하나 = 월드 액터 하나(ADR-0002, `loft-realtime`). 작업실 목록·층·비밀번호 확인은 `world-app` 의 포트 `StudioDirectory`·`StudioPasswords` 를 `world-infra` 의 `external.studio.StudioDirectoryAdapter` 가 studio-app(`StudioQueries`, `StudioAccessService`)으로 구현하고, studio 이벤트(AFTER_COMMIT)는 `listener.StudioEventRelay` 가 한 스레드에서 차례로 `world-app` 의 포트 `StudioFeed`(구현 `api.realtime.StudioWorldFeed`: 액터 명령·실시간 알림)로 넘긴다(M4 S5).
+허용 방향은 `world → identity`, `world → studio`, `world → social`이다. world app/domain은 자신의 ID·포트만 사용하고, world infra가 identity/studio/social의 `api.internal` primitive 계약을 호출한다. 프로필은 `ParticipantProfiles` → `WorldProfiles`, 작업실 디렉터리·입장 승인은 `StudioDirectory`/`StudioPasswords` → `WorldStudios`, 친구·모임 목적지는 `VisitTargets` → `WorldSocial`/`StudioGatherings`를 따른다. producer API의 기존 AFTER_COMMIT bridge → world API consumer record → `StudioChanges` → infra `StudioEventRelay` → `StudioFeed`/`StudioWorldFeed` → actor 순서로 디렉터리 변경을 반영한다. 건물 하나 = 월드 액터 하나(ADR-0002).
 
-- **모듈** `:world:world-domain`(→ `shared-kernel`), `:world:world-app`(→ 자기 domain, `shared-kernel`), `:world:world-infra`(→ 자기 app·domain, `identity-app`, `studio-app`: 맵 로더 `TiledFloorMaps`/`TiledMapReader`, `IdentityParticipantProfiles`, 작업실 어댑터 `StudioDirectoryAdapter`·`StudioEventRelay`), `:world:world-api`(REST 가 아직 없어 `package-info` 뿐인 얇은 모듈. `runnable:server`의 `runtimeOnly(world-infra)` 로 infra 를 실행 클래스패스에 올리는 ADR-0011 의 길. 웹 진입점은 `runnable:server` 의 `api.realtime`). `runnable:server → world-app`(실시간 어댑터가 액터를 부른다), `→ world-api`.
+- **모듈**: world-domain → kernel, world-app → 자기 domain/kernel, world-api → 자기 app 및 허용된 realtime/event/protocol 기술 모듈, world-infra → 자기 app/domain 및 identity/studio/social API. API는 infra에 의존하지 않고 infra도 자기 API에 의존하지 않는다. runnable은 world API만 사용하며 production infra는 runtimeOnly로 조립한다. 실제 world app/domain/infra 접근은 runnable production에서 금지한다.
 - **domain** `world.domain`(불변 record, `@CheckReturnValue`): 평범한 입력 모델 `FloorMap`(격자 크기, 타일 32px, **충돌 사각형 목록**(px, 반열림), 스폰, 좌석, 문, 엘리베이터 영역, 작업실 칸 수 — `.tmj` 를 읽어 만드는 일은 `world-infra` 의 `TiledMapReader`). 걷기 모델(R22, `packages/art/README.md` "Walk model"): 칸은 중심이 사각형 안이면 막힘, 4방향 한 걸음은 중심–중심 선분이 사각형과 만나면 막힘(`blockedCells`, `isStepBlocked`, `maps/conformance/*.walk.json` 과 일치를 테스트). `Presence`(`ParticipantId`, 이름·태그·외형 `Profile`, 발 위치 `WorldPoint`, 방향, 걷는 중, 좌석 id = Tiled 오브젝트 id 문자열(R25). 층은 담지 않는다: 액터의 층 소속이 유일한 출처), `ChatText`(공백 제거, 1–80 코드 포인트), 듣기 규칙 입력 `Hearer`(참가자·발 위치·방 문자열)·`HearingRange`(5/6타일, 클라이언트로 보내는 최대 음량 반경 2타일)·`BlockedPairs`(쌍 판단)·`HearingPair`(순서 없는 두 사람), 도메인 서비스 `HearingRule`(같은 층만, 순서 없는 쌍마다 한 번 판단해 **대칭**: A 가 B 를 들음 ⇔ B 가 A 를 들음 — 음성 강제가 발행자 쪽 구독 권한뿐이라 한 집합이 "내가 듣는 사람"이자 "나를 들을 수 있는 사람"이다(Ruling R18). 같은 방 = 들림, 방 안↔밖 = never, 방 밖끼리 = 거리 + 쌍별 히스테리시스, 차단 쌍·자기 자신 = never, ADR-0010 "들리는 사람 집합"), `MovementValidator` + 이동 예산 `MoveBudget`(R28 토큰 버킷: 128px/s × 1.2 로 차고 최대 0.5초 분량 ≈ 77px, 수락된 이동이 거리만큼 쓴다. 입장·재접속·엘리베이터 도착·앉기 때 비운다. 쉬어도 한 번의 버스트 이상 쌓이지 않고, 잘게 쪼갠 메시지로 여유가 늘지 않는다). 검사: 목표가 지도 안·충돌 사각형 밖·걸을 수 있는 칸, 직전 위치→새 위치 선분이 사각형과 만나지 않음, 지나는 칸 사이가 R22 걸음으로 이어짐(격자 모서리를 정확히 지나는 대각선은 두 직각 경로가 모두 열려 있어야 함). 좌석 점에서 일어설 때만 그 좌석 사각형을 좌석 칸 안에서 빠져나가는 동안 면제), 층 이벤트 `FloorEvent`(sealed), 직접 응답 `WorldReply`(sealed), `WorldErrorCode`(`WLD-001`–`011`).
-- **application** `world.application`: `actor.WorldActor`(단일 스레드 메일박스 `Executor`, 명령 = sealed `command.WorldCommand`), 포트 `port.FloorMaps`(층 맵 읽기, 부팅 때 한 번), `port.ParticipantProfiles`(이름·태그·외형, DB 조회라 액터 스레드에서 부르지 않는다), `port.WorldOutbox`(액터 스레드에서 불림: 큐에 넣기만, I/O 금지, 예외 금지. 액터는 명령 하나의 응답·방송을 상태 변경이 끝난 뒤 한꺼번에 내보낸다), `port.WorldScheduler`(20Hz 틱·주기 점검), `port.WorldConnections`(살아 있는 소켓 확인), `port.WorldMetrics`(명령마다 처리 시간, 구현 `api.realtime.MicrometerWorldMetrics` — `loft.world.command`, M2 W9), 읽기 포트 `port.RoomMembership`(`RoomId(studioId)`, 액터 상태에서 답한다. M3 는 항상 빈 값, M4 가 채운다), 출력 `port.AudibleSet`(`WorldOutbox.audibleSet`, M3 V2. 층·방을 담는다, V5), 읽기 명령 `WorldCommand.Locate` → `port.Whereabouts`(신고 맥락, V5). 액터는 층마다 연결된 쌍 집합을 히스테리시스 상태로 갖고 각 사람의 집합을 거기서 파생한다(V2b). 퇴장·유예 시작(소켓 닫힘, R19)·엘리베이터·새 연결로 재입장 때 그 사람의 쌍을 지운다. 차단 쌍은 액터가 갖는다(`Join` 에 담긴 입장자의 차단 목록, `SetBlocks`/`AddBlock`/`RemoveBlock` 명령, Ruling R4): world 는 social 에 의존하지 않고 실시간 어댑터가 넣어 준다. 시간은 주입한 `Clock`. 테스트는 같은 스레드 실행기 + 가상 시계·스케줄러.
+- **application** `world.application`: `actor.WorldActor`(단일 스레드 메일박스 `Executor`, 명령 = sealed `dto.WorldCommand`), 포트 `port.FloorMaps`(층 맵 읽기, 부팅 때 한 번), `port.ParticipantProfiles`(이름·태그·외형, DB 조회라 액터 스레드에서 부르지 않는다), `port.WorldOutbox`(액터 스레드에서 불림: 큐에 넣기만, I/O 금지, 예외 금지. 액터는 명령 하나의 응답·방송을 상태 변경이 끝난 뒤 한꺼번에 내보낸다), `port.WorldScheduler`(20Hz 틱·주기 점검), `port.WorldConnections`(살아 있는 소켓 확인), `port.WorldMetrics`(명령마다 처리 시간, 구현 `world.infrastructure.metrics.MicrometerWorldMetrics` — `loft.world.command`, M2 W9), 읽기 포트 `port.RoomMembership`(`RoomId(studioId)`, 액터 상태에서 답한다. M3 는 항상 빈 값, M4 가 채운다), 출력 `dto.AudibleSet`(`WorldOutbox.audibleSet`, M3 V2. 층·방을 담는다, V5), 읽기 명령 `WorldCommand.Locate` → `dto.Whereabouts`(신고 맥락, V5). 액터는 층마다 연결된 쌍 집합을 히스테리시스 상태로 갖고 각 사람의 집합을 거기서 파생한다(V2b). 퇴장·유예 시작(소켓 닫힘, R19)·엘리베이터·새 연결로 재입장 때 그 사람의 쌍을 지운다. 차단 쌍은 액터가 갖는다(`Join` 에 담긴 입장자의 차단 목록, `SetBlocks`/`AddBlock`/`RemoveBlock` 명령, Ruling R4): world app/domain은 social 타입을 참조하지 않고 WorldBlocks와 caller infra → social API 경계가 넣어 준다. 시간은 주입한 `Clock`. 테스트는 같은 스레드 실행기 + 가상 시계·스케줄러.
 - 상호작용 범위(R25, 웹 W7 과 같은 값): 앉기 = 좌석 점에서 1.5타일(48px) 이내, 앉으면 위치 = 좌석 점·방향 = 좌석 `facing`. 엘리베이터 = 발이 엘리베이터 영역을 32px 넓힌 안. 엘리베이터 도착 = 새 층의 빈 스폰.
 - 층 `seq` 는 층마다 단조 증가하고, 층 방송은 보낸 사람을 포함해 그 층의 모든 연결된 사람에게 간다(R16). 입장·엘리베이터는 `PresenceJoined` 를 먼저 순번 매긴 뒤 스냅샷을 찍는다. 말풍선·이모지는 방송만 하고 상태·스냅샷에 남기지 않으며, 층 seq 없이(seq 0) 보낸 사람과 차단 쌍인 사람을 빼고 보낸다(R3). 사람마다 속도 제한: 말풍선 2/s, 이모지 3/s, 앉기·일어서기 2/s, 엘리베이터 1/s(넘으면 직접 `WLD-004`).
 - **infrastructure** `world.infrastructure`: `external.map.TiledMapReader`(`.tmj` 의 `collision`·`spawn`·`seat`·`door`·`elevator` 오브젝트 층만 읽는다. 타일 층·타일 오브젝트·GID 는 읽지 않는다. 스폰 = 덮는 걸을 수 있는 칸의 중심, 좌석 id = Tiled 오브젝트 id, `slot` 1–4 문 수 = 작업실 칸 수, 깨진 맵은 부팅 실패), `external.map.TiledFloorMaps`(R2: 층 "1" = `hall-1f`, 2층 이상 = `floor-template`(층 목록은 studio 의 `studio_floor`, 2층은 마이그레이션 시드), 작업실 내부 = `studio`, 클래스패스 `maps/<map>.tmj` — Gradle 이 저장소 `maps/*.tmj` 를 복사, R8), `external.identity.IdentityParticipantProfiles`. 로더 테스트는 `maps/conformance/*.walk.json`(loft-walk-v2: 칸·걸음·스폰·문·좌석 칸)과 일치를 확인한다(형식을 아는 곳은 테스트의 `WalkVector` 하나).
 - 액터·틱·순번·이동 예산·유예·정원·속도 제한·송신 큐·4409 의 결정은 ADR-0010 에 모았다.
-- Protobuf 변환(`WorldMessages`), WebSocket 라우팅(`WorldGateway`: 소켓 하나 = 사람 하나, 4409, identity 이벤트 → `UpdateProfile`/`Leave`), 소켓별 송신 큐(`WorldOutbound`), 액터·스레드 조립(`WorldRuntime`)은 `com.jeeklee.loft.api.realtime`(W5)에서 한다.
+- WebSocket decoder/handler와 event 입력은 world API, join/profile/block/navigation 규칙은 world app, Protobuf 출력 변환·소켓 FIFO는 world infra external.realtime, actor/thread/metrics/bootstrap는 world infra runtime/lifecycle/metrics가 소유한다.
 
-M12 K2의 입장·내보내기도 기존 `world → studio` 간선을 쓴다. 실시간 조립 루트 `StudioEntryRequests`가 액터에 입장 전 상태를 먼저 확인하고, bounded 입장 실행기에서 `StudioPasswords.check` → `StudioDirectoryAdapter` → `StudioAccessService.admit`를 호출한다. 비밀번호가 빈 요청도 같은 경로로 비관리자 금지 → 주인/단골 → 열림/잠금 순서를 검사하고 액터가 위치·정원을 최종 검사한다. DB/BCrypt I/O는 액터 밖이다. `KickFromStudio`는 액터에서 주인·같은 방 대상·시간·10회/분을 확인한 뒤 world-app `StudioBans` → world-infra `StudioBanAdapter` → studio-app `StudioBanService`로 양수 금지를 비동기 커밋한다. 완료 시 같은 방문인지 다시 확인하고 문 앞으로 이동, 직접 `KickResult`, 대상에게 `StudioExited(KICKED, ban_until_ms)`·복도 스냅샷을 보낸다. 실패하면 이동하지 않고 거절한다. 관리자도 내보낼 수 있지만 금지는 입장을 막지 않는다.
+M12 K2의 입장·내보내기도 기존 `world → studio` 간선을 쓴다. world app `WorldNavigationService`가 액터에 입장 전 상태를 먼저 확인하고, bounded 입장 실행기에서 `StudioPasswords.check` → `StudioDirectoryAdapter` → studio API `WorldStudios.admit` → studio app admission를 호출한다. 비밀번호가 빈 요청도 같은 경로로 비관리자 금지 → 주인/단골 → 열림/잠금 순서를 검사하고 액터가 위치·정원을 최종 검사한다. DB/BCrypt I/O는 액터 밖이다. `KickFromStudio`는 액터에서 주인·같은 방 대상·시간·10회/분을 확인한 뒤 world-app `StudioBans` → world-infra `StudioBanAdapter` → studio API `StudioBanAccess` → studio app ban service로 양수 금지를 비동기 커밋한다. 완료 시 같은 방문인지 다시 확인하고 문 앞으로 이동, 직접 `KickResult`, 대상에게 `StudioExited(KICKED, ban_until_ms)`·복도 스냅샷을 보낸다. 실패하면 이동하지 않고 거절한다. 관리자도 내보낼 수 있지만 금지는 입장을 막지 않는다.
 
-M18 디자인 적용([ADR-0026](adr/0026-studio-designs.md)): 선택·저장·변경 권한은 studio 소유다. studio의 커밋 뒤 이벤트를 기존 AFTER_COMMIT `StudioEventRelay`가 디렉터리에서 다시 읽어 `StudioChanged`로 전달한다. world는 자기 값으로 받은 디자인에 맞는 지도를 고르고 액터에서 같은 방의 지도 교체·좌석 해제·멤버 이동·스냅샷 송신을 원자적으로 처리한다. 선택 → 커밋 뒤 디렉터리 push → world의 지도 선택·재배치 경로이며 기존 `world → studio` 어댑터를 사용하므로 새 BC 의존 간선은 없다.
+M18 디자인 적용([ADR-0026](adr/0026-studio-designs.md)): 선택·저장·변경 권한은 studio 소유다. studio의 커밋 뒤 이벤트를 producer API AFTER_COMMIT bridge와 world API `WorldDirectoryEvents`를 거쳐 infra `StudioEventRelay`가 디렉터리에서 다시 읽어 `StudioChanged`로 전달한다. world는 자기 값으로 받은 디자인에 맞는 지도를 고르고 액터에서 같은 방의 지도 교체·좌석 해제·멤버 이동·스냅샷 송신을 원자적으로 처리한다. 선택 → 커밋 뒤 디렉터리 push → world의 지도 선택·재배치 경로이며 기존 `world → studio` 어댑터를 사용하므로 새 BC 의존 간선은 없다.
+
 
 ## studio (M4 S2 에서 구현)
 
@@ -140,7 +141,7 @@ M12 K1/K2 추가:
 - **모듈** `:moderation:moderation-{domain,app,infra,api}`. infra는 자기 app·domain, `setting:database`, identity-app, studio-app을 사용하며 Runnable이 infra를 `runtimeOnly`로 조립한다. `runnable:server → moderation-api`, `→ moderation-app`은 신고 API와 조립 루트의 신고 맥락 배선이다. 사용자 간 차단은 social 소유다([ADR-0033](adr/0033-social-absorbs-message-and-blocks.md)).
 - **domain** `moderation.domain`(불변 record, `@CheckReturnValue`): `Report`(대상 `ReportSubject` = `MEMBER` / `DOOR_PHOTO` / `MESSAGE`, `ReportStudioId`, 사진 버전 또는 `ReportedMessage` 스냅샷, `ReportId` UUID v7), `ReportReason`(`HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`), `ReportContext`(상대 닉네임·시각·선택적 위치). `OTHER` 설명 필수 `MOD-005`, 설명 500 코드 포인트 상한 `MOD-006`, 자기 신고 `MOD-004`. `ModerationErrorCode`는 MOD-002와 MOD-004–009를 유지하고 MOD-001/003 번호를 재사용하지 않는다.
 - **application** `moderation.application`: `repository.ReportRepository`, 읽기 전용 `dao.ReportDao`(최신순 키셋 `ReportCursor`), `port.Members`, `port.ReportContextSource`, `port.ReportableDoorPhotos`. `ReportService.file/fileDoorPhoto/fileMessage`가 신고를 접수하며, `ReportAdminService.page`는 현재 ADMIN만 허용한다(기본 20·최대 100).
-- **infrastructure** `moderation.infrastructure`: `reports` 테이블(Flyway V7/V17/V29, BC 간 FK 없음), `entity.ReportJpaEntity`, `ModerationJpaConfig`, `ReportRepositoryImpl`·`ReportEntityMapper`(jsonb 맥락), `external.identity.IdentityMembers`, `external.context.SnapshotReportContextSource`. 운영의 `@Primary api.realtime.WorldReportContextSource`가 층·위치를 더한다. 계정이 지워져도 신고는 남긴다.
+- **infrastructure** `moderation.infrastructure`: `reports` 테이블(Flyway V7/V17/V29, BC 간 FK 없음), `entity.ReportJpaEntity`, `ModerationJpaConfig`, `ReportRepositoryImpl`·`ReportEntityMapper`(jsonb 맥락), `external.identity.IdentityMembers`, `external.context.SnapshotReportContextSource`. 운영의 `@Primary moderation.infrastructure.external.world.WorldReportContextSource`가 층·위치를 더한다. 계정이 지워져도 신고는 남긴다.
 - **api** `moderation.api`: `ReportApi` ← `ReportController`(`POST /api/reports` → 201 `{id}`), `AdminReportApi` ← `AdminReportController`(`GET /api/admin/reports?cursor=&limit=`), `ModerationApiGroupConfig`. 두 컨트롤러는 항상 등록된다(ADR-0042). 로그인·온보딩·CSRF는 다른 `/api/**`와 같고, 신고 속도 제한은 5/10분이다.
 
 M12 K5의 `V17__moderation_report_subject.sql`은 `reports.subject_kind`·`subject_studio_id`·`subject_photo_version`와 대상 조합 체크를 추가한다. 기존 nullable kind는 `MEMBER`로 읽는다. 사진 신고 요청은 `subject: {kind: "DOOR_PHOTO", studioId}`이며 주인·버전은 서버가 조회한다. `ReportSubjectView`는 신고 당시 버전과 현재 버전을 함께 반환한다. 현재 사진만 제공하며 교체된 사진의 증거 보관은 하지 않는다(TD-035). 사진 삭제는 moderation이 수행하지 않고 studio의 관리자 API가 맡는다.
@@ -149,7 +150,7 @@ M22 R26 의 `V29__message_reports.sql` 은 `reports.subject_message_id`·`subjec
 
 ## voice (M3 V4 에서 구현)
 
-허용 방향 `voice → world`(와 아직 쓰지 않는 `voice → studio`). LiveKit 입장 토큰 발급과 탈퇴한 사용자 내보내기만 한다. 듣기 집합 계산은 `world` 의 `HearingRule` 이 유일한 구현이고, 강제는 클라이언트의 발행자 쪽 구독 권한이다(Ruling R18, ADR-0014): 서버는 LiveKit 에 구독 호출을 하지 않는다. 집합은 voice 가 아니라 조립 루트(`WorldOutbound.audibleSet`, 아래 "social·voice 배선")가 듣는 사람에게 보내고, 웹의 `entities/voice` 가 받은 집합을 허용 목록과 구독에 건다. voice 빈은 항상 등록되며 LiveKit 설정은 필수다(ADR-0042, R17/R24 폐기). 끝에서 끝까지의 확인은 라이브 e2e `apps/web/e2e/live/voice.spec.ts`(진짜 LiveKit, 먼 사람 0 바이트), SFU 부하는 `corepack pnpm voice:smoke`(`docs/load-smoke.md`).
+허용 방향 `voice → world`(와 아직 쓰지 않는 `voice → studio`). LiveKit 입장 토큰 발급과 탈퇴한 사용자 내보내기만 한다. 듣기 집합 계산은 `world` 의 `HearingRule` 이 유일한 구현이고, 강제는 클라이언트의 발행자 쪽 구독 권한이다(Ruling R18, ADR-0014): 서버는 LiveKit 에 구독 호출을 하지 않는다. 집합은 voice 가 아니라 world infra(`WorldOutbound.audibleSet`, 아래 "social·voice 배선")가 듣는 사람에게 보내고, 웹의 `entities/voice` 가 받은 집합을 허용 목록과 구독에 건다. voice 빈은 항상 등록되며 LiveKit 설정은 필수다(ADR-0042, R17/R24 폐기). 끝에서 끝까지의 확인은 라이브 e2e `apps/web/e2e/live/voice.spec.ts`(진짜 LiveKit, 먼 사람 0 바이트), SFU 부하는 `corepack pnpm voice:smoke`(`docs/load-smoke.md`).
 
 - **모듈** `:voice:voice-domain`(→ `shared-kernel`), `:voice:voice-app`(→ 자기 domain, `shared-kernel`), `:voice:voice-infra`(→ 자기 app·domain, `world-app`, LiveKit JVM 서버 SDK `io.livekit:livekit-server`), `:voice:voice-api`(→ 자기 app, `runnable:server`의 `runtimeOnly(voice-infra)`). `runnable:server → voice-api`, `→ voice-app`(조립 루트의 탈퇴 리스너).
 - **domain** `voice.domain`: `VoiceRoom`(`loft-<worldId>`), `VoiceParticipant`(identity = `UserId` 문자열, name = 닉네임 이름). 에러 코드는 M3 에서 없다(`VOC-` 접두어만 확정, 토큰 실패는 `COM-401`/`403`/`404`/`429`).
@@ -216,13 +217,13 @@ BC 슬라이스는 위 **10개 BC 패키지 + `admin` + `shared`** 만 대상으
 | 패키지 | 무엇 | 이 패키지가 의존할 수 있는 것 | 이 패키지를 의존할 수 있는 것 |
 |---|---|---|---|
 | `com.jeeklee.loft.api..` | 조립 루트(composition root): 부팅(`LoftApplication`), 설정(`config`, HTTP 속도 제한 인터셉터 포함), 전역 예외 처리(`error`), WebSocket 실시간 어댑터(`realtime`) | 모든 BC, `shared`, `protocol` | 없음(어떤 BC 도, `shared` 도 의존하지 않는다) |
-| `com.jeeklee.loft.protocol..` | `packages/protocol` 에서 생성한 Protobuf Java 코드(`protocol.v1`). 손으로 고치지 않는다 | (생성 코드, protobuf 런타임만) | `com.jeeklee.loft.api..` 만(실제로는 `api.realtime` 어댑터). BC 는 생성 타입을 직접 쓰지 않는다 |
+| `com.jeeklee.loft.protocol..` | `packages/protocol` 에서 생성한 Protobuf Java 코드(`protocol.v1`). 손으로 고치지 않는다 | (생성 코드, protobuf 런타임만) | runnable, support/realtime 및 명시된 world API realtime / world infra realtime adapter 패키지 |
 
-- 실시간 어댑터(`api.realtime`)는 BC 규칙을 거치지 않고 여러 BC 를 부를 수 있다. M2 에서 다시 검토해 유지했다(판정 R24): 월드 액터와 identity 이벤트를 소켓에 잇는 곳이라 `world-app`·`identity-app` 의 포트·유스케이스를 직접 써야 한다. 조립 루트가 BC 내부 타입을 쓰는 곳은 이 패키지뿐이다(ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`).
-- **social·voice 배선(M3 V5, ADR-0033)**: world는 social을, voice는 social과 moderation을 모르므로(표) 조립 루트가 social의 차단을 잇는다(`runnable:server → social-app`). 신고 맥락은 별도로 moderation-app에 연결한다.
-  - 차단 → 액터(판정 R4): `WorldBlocks` 가 입장 때 소켓 스레드에서 `social.application.service.BlockService.blockedIdsOf`(그 사람이 한 차단, 한 방향)를 읽고 `WorldGateway` 가 그 목록을 **`Join` 명령 안에** 담는다(메일박스 한 칸: 그 사이에 유예 만료가 끼어 차단을 지울 수 없다). 못 읽으면 입장시키지 않고 소켓을 1011 로 닫는다. 다른 사람이 한 차단은 그 사람의 입장·이벤트로 이미 액터에 있다. `UserBlocked`/`UserUnblocked`(AFTER_COMMIT) → `AddBlock`/`RemoveBlock`(액터는 월드에 없는 차단자의 `AddBlock` 을 버린다: 그 사람의 다음 입장이 다시 읽는다). 입장의 읽기 뒤에 커밋된 차단은 사용자별 세대 번호로 알아채 입장 뒤 다시 읽어 `SetBlocks` 로 보낸다.
+- 남은 runnable realtime 어댑터는 14개 명시 whitelist 안에서만 아직 전환하지 않은 BC 내부 타입을 사용한다. world app/domain/infra 접근은 모든 runnable production 클래스에서 금지한다. World API/infra의 WS/event/internal 경계는 아래 PR 5 절을 따른다.
+- **social·voice 배선(M3 V5, ADR-0033)**: world app/domain은 social 타입을 모르며 world infra → social API primitive 조회와 world API event records로 차단 상태를 전달한다. voice의 LiveKit 제거 bridge는 후속 PR까지 runnable에 남는다.
+  - 차단 → 액터(판정 R4): `WorldBlocks` 가 입장 때 소켓 스레드에서 자기 Source 포트 → world infra → `social.api.internal.WorldSocial.blockedBy`(그 사람이 한 차단, 한 방향)를 읽고 `WorldSessionService` 가 그 목록을 **`Join` 명령 안에** 담는다(메일박스 한 칸: 그 사이에 유예 만료가 끼어 차단을 지울 수 없다). 못 읽으면 입장시키지 않고 소켓을 1011 로 닫는다. 다른 사람이 한 차단은 그 사람의 입장·이벤트로 이미 액터에 있다. `UserBlocked`/`UserUnblocked`(AFTER_COMMIT) → `AddBlock`/`RemoveBlock`(액터는 월드에 없는 차단자의 `AddBlock` 을 버린다: 그 사람의 다음 입장이 다시 읽는다). 입장의 읽기 뒤에 커밋된 차단은 사용자별 세대 번호로 알아채 입장 뒤 다시 읽어 `SetBlocks` 로 보낸다.
   - 듣기 집합 → 와이어: `WorldOutbound.audibleSet` 이 `ServerMessage.voice_audible_set`(seq 0, 범위 = 월드 + 듣는 사람의 층, 작업실 안이면 작업실 범위, 반경은 `WorldSettings.hearing`)을 그 사람의 소켓 큐에만 넣는다. 항상 전달한다(ADR-0042). 큐가 소켓마다 FIFO 이고 액터가 집합을 기준점(Snapshot·FloorChanged·StudioEntered)을 보낸 명령보다 뒤의 틱에서만 만들므로 와이어에서 항상 기준점 뒤에 온다.
-  - 신고 맥락(판정 R12): `@Primary` `WorldReportContextSource` 가 액터에 읽기 명령 `WorldCommand.Locate`(액터 스레드에서 `CompletableFuture` 를 채운다)를 보내고 요청 스레드에서 최대 500ms 기다린다. 둘이 같은 층(또는 같은 작업실, `studio:<id>`)에 있을 때만 층과 두 사람 위치를 담고, 상대가 월드에 없거나 다른 곳이거나 답이 늦으면 위치 없이 닉네임·시각만 담는다.
+  - 신고 맥락(판정 R12): moderation infra `@Primary WorldReportContextSource`가 `WorldAccess.locate` → world app의 `WorldCommand.Locate`(액터 스레드에서 `CompletableFuture` 를 채운다)를 보내고 요청 스레드에서 최대 500ms 기다린다. 둘이 같은 층(또는 같은 작업실, `studio:<id>`)에 있을 때만 층과 두 사람 위치를 담고, 상대가 월드에 없거나 다른 곳이거나 답이 늦으면 위치 없이 닉네임·시각만 담는다.
   - 탈퇴 → LiveKit 참가자 제거는 `VoiceAccountRemoval`(V4).
 - 최상위 패키지를 새로 만들려면 BC 로 추가(위 표 갱신)하거나 이 표에 넣는다. 어느 쪽에도 없는 최상위 패키지는 두지 않는다. `ArchitectureRules.TOP_LEVEL_PACKAGES_ARE_KNOWN` 이 강제한다.
 
@@ -357,22 +358,17 @@ mailbox/ticker/occupancy/outbound executor shutdown. `config.WorldProperties` re
 defaults; `metrics.MicrometerWorldMetrics` retains `loft.world.command` and its command tags.
 `world-app.service.WorldFacade` accepts primitive `dto.WorldInput` requests and exposes primitive
 published-copy audience/room queries and occupancy callbacks, using its own `port.WorldExecution`.
-The runnable gateway and related adapters route execution through this facade via the temporary
-`WorldRealtime` protocol adapter; no caller accesses the host or actor. `WorldDelivery`, `WorldOutbound`,
-`WorldMessages`, inbound handlers, admission checks and legacy event consumers stay in runnable for PR 5.
-The temporary adapter converts the old delivery-side domain data to/from facade DTOs; the facade itself
-exposes no domain, actor or infrastructure types. No new cross-BC caller requires an internal API here.
+World API now owns inbound WS/event/internal-call adapters and delegates to its own app. Outbound encoding and
+FIFO delivery live in world infra; the old runnable WorldRealtime production bridge is removed. Other contexts
+query primitive world.api.internal.WorldAccess through their own infra. Runnable production uses world API only.
 
-`world-infra.lifecycle.WorldDirectoryBootstrap` keeps phase `DEFAULT_PHASE - 4000`, after runtime's
-`DEFAULT_PHASE - 4096` and before the web server. Like base, it runs the full load on the lifecycle
-caller, then tells the snapshot and opens readiness. Delta rereads remain concurrent on studio-sync;
-their first attempts and retry deadlines must not queue behind a long full load. No bootstrap watermark
-or relay/retry barrier is installed in this behavior-preserving extraction. Readiness with failed deltas
-pending, and a stale snapshot overwriting a successful concurrent delta, remain pre-existing limitations
-for separate work. A failed full load fails startup. Full reads, relay reads and five-minute reconcile
-stay off the actor thread; retry policy, lifecycle phases and mailbox/output delivery semantics are unchanged.
-Published `AudienceDirectory` and `OccupancyFeed` beans now come from `world-infra.config.WorldRuntimeBeans`;
-their existing cross-BC consumers are unchanged in this PR.
+`world-infra.lifecycle.WorldDirectoryBootstrap` retains phase `DEFAULT_PHASE - 4000`, after runtime
+`DEFAULT_PHASE - 4096` and before the web server. Full loading remains on the lifecycle caller while relay attempts
+and retry deadlines run concurrently on studio-sync. The feed captures bootstrap-covered completion tickets,
+including retries, buffers successful deltas behind the snapshot, then waits for a FIFO actor acknowledgement before
+opening readiness. Exhausted covered retries or a failed full load fail startup. Full reads, retries and five-minute
+reconcile remain off the actor; live retry policy and lifecycle phases are unchanged. Published audience/occupancy
+beans remain in world infra and external callers use the primitive world API boundary.
 
 
 ## Realtime transport and runtime composition (ADR-0052)
@@ -380,8 +376,7 @@ their existing cross-BC consumers are unchanged in this PR.
 `shared/support/realtime` owns transport and the immutable BodyCase registry.
 `identity-api` owns session-based handshake/login checks, logout and the account-deleted socket consumer.
 `identity-infra` implements the app-owned socket-close and integration-event ports. Runnable
-`api.realtime` retains the other BC handlers and the legacy world/profile/delete bridges, registering
-world and playback callbacks through `RealtimeRoutes`. BC APIs may depend on support/realtime;
+`api.realtime` retains playback and other BC adapters for later PRs; world API registers world routes and consumes the independent world/profile/delete records. BC APIs may depend on support/realtime;
 support/realtime cannot depend on any BC. The narrow protocol exception is documented in ADR-0043.
 Authentication is an SPI, with primitive user/session ids at the transport boundary. The existing
 composition-root realtime exception remains until the BC-specific migration PRs.
@@ -397,3 +392,35 @@ events are deferred to the world migration. The existing `UserDeletedEvent` and 
 listeners remain unchanged. Only socket closure leaves the old event path. Approved timing change:
 delete-driven closure waits for after-commit dispatch (normally immediate wakeup, about 250 ms poll fallback);
 logout remains immediate after session invalidation, and close code/message remain 4401/unauthenticated.
+
+
+### Realtime PR 5: world inbound ownership
+
+World BodyCases are registered once by `world.api.realtime.WorldGateway`; `WorldDecoder` creates primitive
+`WorldInput` requests. `WorldSessionService` owns join/replacement/profile races, `WorldBlocks` owns block generations,
+and `WorldNavigationService` owns preflight/admission/visit orchestration. Its two-worker/32-waiter executor lives in
+world infra. Identity profiles, studio directory/admission/gathering/ban decisions and social block/friend-visit
+queries pass through caller-owned world ports, world infra and the callee API internal interfaces. No new API imports
+another BC app. Social presence, moderation report context, notification occupancy and studio announcement audience
+adapters now live in their caller infra and use primitive `world.api.internal.WorldAccess`. The existing 500 ms lookup
+bound, grace/offline mapping and room-copy semantics are retained.
+
+`WorldMessages`, `WorldOutbound` and `WorldDelivery` are outbound adapters in world infra. Keeping protobuf encoding
+there follows the binding inbound=API/outbound=infra decision and allows existing typed outbox events to remain private
+to app/domain; no API→domain edge or duplicate outbound DTO graph is added. Inbound validation is in world app.
+`WorldAccess` temporarily also exposes encoded-frame delivery and baseline/stage callbacks to the 14 runnable adapters
+waiting for PRs 6–11; these calls delegate to an app-owned wire delivery port and preserve the existing FIFO.
+
+Profile changes, legacy account removal, blocks and studio directory events keep their synchronous Spring after-commit
+path and fallback flags. Producer API bridges convert their own typed facts into name+JSON on
+`InProcessIntegrationEvents`; it invokes the same listener registry synchronously, with no outbox, transaction, retry
+or executor added. World API consumers declare independent subset records with `@IntegrationEventListener` and call
+only their own app. Legacy world consumers are removed. The durable `identity.account-deleted` socket consumer remains
+unchanged; world removal still consumes the immediate legacy `identity.user-deleted` fact. Contracts cover every new
+producer/consumer name and shape. World stage alert production and other BC adapters remain scheduled for later PRs.
+
+The directory full load remains on the lifecycle caller while relay attempts and retry deadlines run concurrently.
+`StudioWorldFeed` buffers successful deltas during that load, captures the covered-delta watermark and enqueues the full
+snapshot before buffered changes. Readiness waits for every covered delta and its retries, then flushes the buffered
+commands and waits on a FIFO actor acknowledgement before opening; exhaustion fails startup. The acknowledgement wait is on the lifecycle caller only. Live deltas retain the existing five retry delays and five-minute
+reconcile. Runtime/directory phases remain `DEFAULT_PHASE - 4096` / `DEFAULT_PHASE - 4000`.

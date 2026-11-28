@@ -36,14 +36,14 @@ class StudioDirectoryAdapterTest {
                 7,
                 Instant.EPOCH);
 
-        StudioInfo redesigned = StudioDirectoryAdapter.entry(com.jeeklee.loft.studio.application.dto.StudioData.of(
+        StudioInfo redesigned = entry(com.jeeklee.loft.studio.application.dto.StudioData.of(
                         view.withDesign(com.jeeklee.loft.studio.domain.model.studio.StudioDesign.LIVE)))
                 .info();
         assertThat(redesigned.design()).isEqualTo("live");
         assertThat(redesigned)
-                .isNotEqualTo(StudioDirectoryAdapter.entry(com.jeeklee.loft.studio.application.dto.StudioData.of(view))
+                .isNotEqualTo(entry(com.jeeklee.loft.studio.application.dto.StudioData.of(view))
                         .info());
-        StudioEntry entry = StudioDirectoryAdapter.entry(com.jeeklee.loft.studio.application.dto.StudioData.of(view));
+        StudioEntry entry = entry(com.jeeklee.loft.studio.application.dto.StudioData.of(view));
 
         assertThat(entry.lockVersion()).isEqualTo(7);
         assertThat(entry.info())
@@ -71,7 +71,7 @@ class StudioDirectoryAdapterTest {
                 0,
                 Instant.EPOCH);
 
-        StudioInfo info = StudioDirectoryAdapter.entry(com.jeeklee.loft.studio.application.dto.StudioData.of(view))
+        StudioInfo info = entry(com.jeeklee.loft.studio.application.dto.StudioData.of(view))
                 .info();
 
         assertThat(info.owner()).isNull();
@@ -81,12 +81,32 @@ class StudioDirectoryAdapterTest {
 
     @Test
     void passwordChecksBecomeEntryGrants() {
-        assertThat(StudioDirectoryAdapter.grant(new PasswordCheck.Ok(4))).isEqualTo(new EntryGrant.PasswordOk(4));
-        assertThat(StudioDirectoryAdapter.grant(new PasswordCheck.Wrong())).isEqualTo(EntryGrant.PASSWORD_WRONG);
-        assertThat(StudioDirectoryAdapter.grant(new PasswordCheck.RateLimited()))
-                .isEqualTo(EntryGrant.RATE_LIMITED);
+        assertThat(grant(new PasswordCheck.Ok(4))).isEqualTo(new EntryGrant.PasswordOk(4));
+        assertThat(grant(new PasswordCheck.Wrong())).isEqualTo(EntryGrant.PASSWORD_WRONG);
+        assertThat(grant(new PasswordCheck.RateLimited())).isEqualTo(EntryGrant.RATE_LIMITED);
         // No password needed, or no such studio: the actor answers (it lets the caller in, or says STU-005).
-        assertThat(StudioDirectoryAdapter.grant(new PasswordCheck.NotLocked())).isEqualTo(EntryGrant.NONE);
-        assertThat(StudioDirectoryAdapter.grant(new PasswordCheck.NotFound())).isEqualTo(EntryGrant.NONE);
+        assertThat(grant(new PasswordCheck.NotLocked())).isEqualTo(EntryGrant.NONE);
+        assertThat(grant(new PasswordCheck.NotFound())).isEqualTo(EntryGrant.NONE);
+    }
+
+    private static StudioEntry entry(com.jeeklee.loft.studio.application.dto.StudioData view) {
+        var queries = org.mockito.Mockito.mock(
+                com.jeeklee.loft.studio.application.service.StudioQueryPresentationService.class);
+        org.mockito.Mockito.when(queries.directoryData()).thenReturn(java.util.List.of(view));
+        var api = new com.jeeklee.loft.studio.api.internal.WorldStudiosAdapter(
+                queries,
+                org.mockito.Mockito.mock(com.jeeklee.loft.studio.application.service.StudioAccessService.class));
+        return StudioDirectoryAdapter.entry(api.directory().getFirst());
+    }
+
+    private static EntryGrant grant(PasswordCheck check) {
+        var access = org.mockito.Mockito.mock(com.jeeklee.loft.studio.application.service.StudioAccessService.class);
+        org.mockito.Mockito.when(access.admitMember("studio", "user", "password"))
+                .thenReturn(check);
+        var api = new com.jeeklee.loft.studio.api.internal.WorldStudiosAdapter(
+                org.mockito.Mockito.mock(
+                        com.jeeklee.loft.studio.application.service.StudioQueryPresentationService.class),
+                access);
+        return StudioDirectoryAdapter.grant(api.admit("studio", "user", "password"));
     }
 }

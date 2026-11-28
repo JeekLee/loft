@@ -12,4 +12,8 @@ import com.jeeklee.loft.identity.domain.model.user.UserId;
  * transaction). A listener that must stay correct if a caller ever wraps it in one uses {@code
  * @TransactionalEventListener(phase = AFTER_COMMIT, fallbackExecution = true)}.
  */
-public record AvatarChangedEvent(UserId userId, AvatarAppearance appearance) {}
+public record AvatarChangedEvent(UserId userId, AvatarAppearance appearance) {
+    public String userIdValue() {
+        return userId.value();
+    }
+}

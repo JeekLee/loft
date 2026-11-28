@@ -1,6 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    implementation(project(":world:world-api"))
     // Real domain fixtures in connector tests only (ADR-0049).
     testImplementation(project(":identity:identity-domain"))
     implementation(project(":shared:support:concurrency"))

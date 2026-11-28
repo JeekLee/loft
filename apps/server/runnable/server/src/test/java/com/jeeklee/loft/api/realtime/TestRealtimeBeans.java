@@ -18,6 +18,8 @@ import com.jeeklee.loft.world.application.port.ParticipantProfiles;
 import com.jeeklee.loft.world.application.port.StudioPasswords;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.infrastructure.config.WorldProperties;
+import com.jeeklee.loft.world.infrastructure.external.realtime.WorldDelivery;
+import com.jeeklee.loft.world.infrastructure.external.realtime.WorldOutbound;
 import java.time.Clock;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -220,12 +222,13 @@ final class TestRealtimeBeans {
         return gateway;
     }
 
-    static PlaybackRequests playbackRequests(WorldRealtime world, PlaybackEngine engine, PlaybackPushes pushes) {
+    static PlaybackRequests playbackRequests(
+            com.jeeklee.loft.world.api.internal.WorldAccess world, PlaybackEngine engine, PlaybackPushes pushes) {
         return playbackRequests(world, engine, pushes, new PerformMarginService(engine), PlaybackMetrics.NONE);
     }
 
     static PlaybackRequests playbackRequests(
-            WorldRealtime world,
+            com.jeeklee.loft.world.api.internal.WorldAccess world,
             PlaybackEngine engine,
             PlaybackPushes pushes,
             PerformMarginService margins,

@@ -9,8 +9,8 @@ boundaries rather than duplicating its dependency matrix. Effort is a rough engi
 | --- | --- | --- | --- | --- | --- |
 | PACKAGES_ARE_NULL_MARKED / productionSourcePackagesAreNullMarked | Generated `com.jeeklee.loft.protocol..`; test/test-fixtures excluded by production importer | Generated protobuf code is not handwritten; source coverage applies to production packages | Preserve generator ownership; never edit generated build output | Deliberate | [0050](adr/0050-null-marked-packages.md) |
 | Gradle test-only domain access | identity API test fixtures; connector tests with real identity/studio domain fixtures | Fixtures exercise internal use cases; no production API domain edge is allowed | Prefer primitive DTO fixtures when independently useful | Small | [0049](adr/0049-api-speaks-primitives-app-converts-to-domain.md) |
-| API_LAYOUT | `identity.api.security`, `identity.api.session`, `identity.api.dev`, `studio.api.e2e` (4 feature packages) | Identity-specific authentication/session and profile-specific adapters remain cohesive; generic security chain, filters, realtime authentication hooks and CSRF configuration live in support/security (ADR-0047) | Preserve explicit boundaries; a new feature package needs an ADR/rule update | Deliberate | [0045](adr/0045-api-layout.md) |
-| API_LAYOUT | Nested types, root package-info; test-only identity `api.support` excluded from production imports | Holders retain their wire names and nested types, world has no API classes, and fixtures are not production API | Promote nested types only when independently useful | Per-type small | [0045](adr/0045-api-layout.md) |
+| API_LAYOUT | `identity.api.security`, `identity.api.session`, `identity.api.dev`, `studio.api.e2e`; generic `api.internal` and `api.realtime` roles are now permitted | Identity-specific authentication/session and profile-specific adapters remain cohesive; generic security chain, filters, realtime authentication hooks and CSRF configuration live in support/security (ADR-0047) | Preserve explicit boundaries; a new feature package needs an ADR/rule update | Deliberate | [0045](adr/0045-api-layout.md) |
+| API_LAYOUT | Nested types, root package-info; test-only identity `api.support` excluded from production imports | Holders retain their wire names and nested types, and fixtures are not production API | Promote nested types only when independently useful | Per-type small | [0045](adr/0045-api-layout.md) |
 | APPLICATION_BEANS_ARE_SERVICES | `VoiceService`: **0 remaining exceptions** | Resolved: unconditional `@Service` with `@RequiredArgsConstructor`; voice-app uses spring-context | No work left | Done | [0042](adr/0042-launched-feature-flags-removed.md) |
 | APPLICATION_LAYOUT | `world.application.actor` (1 package; only WorldActor public) | Non-Spring actor engine and tightly coupled internal state are one unit | Preserve deliberate engine boundary; extract only independently useful pure types | Large if split | [0040](adr/0040-app-layout-dto-enums-exception.md) |
 | APPLICATION_LAYOUT | Root `*Feature` constants: **0 remaining classes** | Resolved: launched flags removed; allowance removed | No work left | Done | [0042](adr/0042-launched-feature-flags-removed.md) |
@@ -34,7 +34,7 @@ boundaries rather than duplicating its dependency matrix. Effort is a rough engi
 | Native SQL custom-fragment convention | `social.infrastructure.repository.jpa.custom.impl.JpaSocialFriendshipRepositoryCustomImpl` (1 file) | PostgreSQL friendship/request ON CONFLICT operations | Retain isolated fragment with concurrency tests | Medium research | [0037](adr/0037-infra-layout-by-technical-role.md) |
 | Advisory SQL placement | `shared.support.concurrency.PgAdvisoryLocks` (1 allowed class) | One technical component owns PostgreSQL advisory-lock SQL | Keep central owner; change only with locking architecture | Large | [0038](adr/0038-declarative-transactions-and-advisory-locks.md) |
 | BC_SLICES_RESPECT_CONTEXT_MAP / TOP_LEVEL_PACKAGES_ARE_KNOWN / Gradle module boundaries | `api`, generated `protocol` (2 non-BC package roots); self test-fixture dependencies | Composition root assembles BCs; generated protocol is not a BC; fixture module depends on itself | Keep deliberate boundaries; new roots require table/rule changes | Small review | [0011](adr/0011-per-bc-modules-connectors-pattern.md) |
-| COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME / Gradle runnable dependencies | 24 explicitly enumerated remaining `api.realtime` classes (26 before world runtime extraction); runnable → BC app modules and explicit identity/studio/social/notification/moderation/playback/world/voice domain modules | Realtime adapter joins actors, sockets and app ports | Extract a separate realtime assembly module if needed | Large | [0011](adr/0011-per-bc-modules-connectors-pattern.md) |
+| COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME / Gradle runnable dependencies | 14 explicitly enumerated remaining `api.realtime` classes (24 before world inbound extraction); runnable → BC app modules and explicit identity/studio/social/notification/moderation/playback/world/voice domain modules | Realtime adapter joins actors, sockets and app ports | Move each remaining adapter into its owning BC in PRs 6–11 | Large | [0011](adr/0011-per-bc-modules-connectors-pattern.md) |
 | SHARED_KERNEL_IS_INDEPENDENT / STORAGE_IS_INFRASTRUCTURE / module and classpath rules | `shared.setting.storage..`, `shared.setting.database..`, `shared.setting.redis..`, `shared.support.concurrency..`, `shared.support.security..`, `shared.support.event..`, `shared.support.realtime..` (7 technical package trees) | Technical shared modules deliberately use frameworks; kernel stays JDK/Lombok/JSpecify only | Preserve independent module checks; do not widen kernel | Medium if reorganized | [0038](adr/0038-declarative-transactions-and-advisory-locks.md) |
 | DOMAIN_IS_FRAMEWORK_FREE / domain classpath | Stateless domain `@Service` beans (stereotype only) | Domain services may be Spring-registered without framework behavior | Keep documented exception or explicitly assemble pure services | Small | [0001](adr/0001-modular-monolith-layer-modules.md) |
 | NullAway initialization (`lifecycle-state`) | world-infra runtime.WorldRuntime and MicrometerPlaybackMetrics (2 generated constructors) | Owned actor/listener state and meter handles initialize in afterPropertiesSet before bean publication; only `NullAway.Init` is suppressed | Extract immutable prebuilt resource holders if lifecycle complexity grows | Medium | [0041](adr/0041-bean-style-service-lombok-constructor-injection.md) |
@@ -73,9 +73,9 @@ adapters, and finally the conversation concurrency paths. The world actor packag
 | `com.jeeklee.loft.api.realtime.PlaybackMessages` | `worldId`, `hallFloor` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
 | `com.jeeklee.loft.api.realtime.RealtimeWebSocketConfig` | `allowedOrigins` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
 | `com.jeeklee.loft.api.realtime.SocketCommandThrottle` | `limit` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
-| `com.jeeklee.loft.api.realtime.WorldFriendPresence` | `wait` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
-| `com.jeeklee.loft.api.realtime.WorldGateway` | `worldQueries`, `worldJoins` | Same raw type and canonical name; qualifier bean name or descriptive prefix + type |
-| `com.jeeklee.loft.api.realtime.WorldReportContextSource` | `wait` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.social.infrastructure.external.world.WorldFriendPresence` | `wait` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
+| `com.jeeklee.loft.world.api.realtime.WorldGateway` | `worldQueries`, `worldJoins` | Same raw type and canonical name; qualifier bean name or descriptive prefix + type |
+| `com.jeeklee.loft.moderation.infrastructure.external.world.WorldReportContextSource` | `wait` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
 | `com.jeeklee.loft.shared.setting.storage.local.LocalObjectStore` | `root` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
 | `com.jeeklee.loft.shared.setting.storage.oci.SdkOciStorageClient` | `namespace`, `bucket` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
 | `com.jeeklee.loft.shared.setting.storage.scheduler.ObjectRemovalSweeper` | `interval` | Non-bean value/configuration (`@Value` or primitive/boxed/String/Duration/Path) |
@@ -112,7 +112,7 @@ under `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`. API → own infra e
 check excludes only automatic own-main/own-fixture java-test-fixtures edges.
 
 Identity realtime extraction narrows `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME` to
-`RUNNABLE_REALTIME_ADAPTERS`, an explicit 24-class list (including their nested classes), rather than
+`RUNNABLE_REALTIME_ADAPTERS`, now an explicit 14-class list (including their nested classes), rather than
 a package-wide exemption. The production test requires a non-empty exact match, so adding a new adapter
 or restoring `IdentityRealtimeHandshake`, `RealtimeLoginCheck`, `RealtimeLoginRevocation` or the typed
 `RealtimeSessionAttributes` facade fails. Primitive attributes stay in support/realtime; remaining BC
@@ -120,23 +120,32 @@ handlers convert their own ids. Identity API depends on support/realtime and sup
 implements app-owned outbound ports using those modules. App/domain have no support dependencies.
 See ADR-0051 for the first producer and accepted deletion-close dispatch latency.
 
-World runtime extraction removes `WorldRuntime`, `WorldProperties`, `MicrometerWorldMetrics` and
-`StudioWorldFeed` from that whitelist. The temporary `WorldRealtime` and `WorldDelivery` adapters
-retain protocol conversion/delivery until PR 5, yielding 24 classes. The exact non-empty production
-match remains enforced; restoring the world host in runnable is a negative fixture. A separate
-rule forbids runnable from reaching world infrastructure, the actor package or `WorldExecution`,
-even from a whitelisted adapter. `WorldFacade` methods and `WorldInput` components are checked for
-domain/actor/infra-free signatures.
+World inbound extraction removes `WorldGateway`, `StudioEntryRequests`, `WorldBlocks`, `WorldMessages`,
+`WorldOutbound`, `WorldDelivery`, `WorldRealtime`, `WorldFriendPresence`, `WorldReportContextSource` and
+`WorldStudioOccupancy` from the previous 24-class list. The exact, non-empty 14-class production whitelist remains
+checked; restored world gateway/host and identity adapters are negative fixtures, and retained playback is the
+positive fixture. The remaining names are MicrometerPlaybackMetrics, PerformFriendPresence, PerformStageEvents,
+PlaybackMessages, PlaybackPushes, PlaybackRequests, ServerMessages, VoiceAccountRemoval, WorldAnnouncementPusher,
+WorldAudienceBeans, WorldFriendNotifier, WorldMessagePusher, WorldNotificationPusher and WorldStudioEventPusher.
+Runnable production cannot reach any world app, domain or infrastructure type; it uses world API only. Primitive internal
+interfaces and their nested records are checked for app/domain/infra-free signatures; API→other-BC-app and
+API→infra remain forbidden by Gradle in every configuration.
 
-World infrastructure adds the technical roles `runtime`, `lifecycle` and `metrics` alongside the
-existing infrastructure roles (ADR-0037). Runtime owns mailbox/ticker/occupancy/outbound executors,
-properties and metric creation; protocol delivery implements app outbox/connection ports in runnable.
-The app facade uses primitive request/query DTOs and an app-owned execution port. No new cross-BC
-dependency or `api.internal` interface is needed for this PR; existing published audience/occupancy
-ports and callers remain until their owning migrations.
+World API owns protobuf inbound decoding and named consumers; world app owns join/block/navigation policy.
+World infra owns protobuf encoding, FIFO delivery, runtime, lifecycle, metrics and the bounded admission executor.
+Only `world.api.realtime` and `world.infrastructure.external.realtime` gain a BC→protocol package allowance;
+Gradle restricts the project edge to world API/infra. Shared support/realtime retains its existing protocol edge.
+Infra may call mapped BC API internal boundaries; legacy infra→app edges stay until their owning PRs.
+Socket registration uses the primitive app delivery port and a generic transport connection lookup; infra→own API and API→infra remain forbidden.
 
-The Gradle runnable rule permits exactly `:runnable:server` → `:world:world-infra` on
-`testImplementation` so existing real-host gateway/resync/flood/removal regressions retain their
-assertions. Main compile dependencies remain infra-free, production assembly remains `runtimeOnly`,
-and API → infra remains forbidden on every configuration. This test-only exception expires when
-the world realtime tests move with their adapters in PR 5. The all-configuration SCC check is unchanged.
+Producer API legacy bridges plus the synchronous name/JSON registry path preserve all existing event durability,
+after-commit ordering and fallback flags. Consumer records live in world API, with one active route per fact.
+No world consumer is added to the durable identity account-deleted stream. The existing identity socket deletion
+consumer and its accepted dispatch latency remain unchanged.
+
+The root test compile edges to world infra and moderation infra serve full actor/socket/removal/resync/report
+composition regressions. Encoder/FIFO, decoder, social presence and notification occupancy unit tests moved to
+owning modules; API tests never depend on infra. The remaining root tests use test-only typed fixture adapters
+which delegate to the actual world API/app implementations, without retaining production handlers. Root main
+compilation remains infra-free and production assembly stays runtimeOnly. These explicit composition-test edges
+and all configurations participate in the unchanged SCC task.

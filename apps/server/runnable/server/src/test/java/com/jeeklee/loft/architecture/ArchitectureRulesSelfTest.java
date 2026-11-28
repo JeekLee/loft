@@ -605,6 +605,14 @@ class ArchitectureRulesSelfTest {
     class CompositionRootUsesBcInternalsOnlyInRealtime {
 
         @Test
+        void flagsAWorldGatewayRestoredInRunnableRealtime() {
+            EvaluationResult result = evaluate(
+                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(), WorldGateway.class, AdminReport.class);
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("WorldGateway");
+        }
+
+        @Test
         void flagsAWorldHostRestoredInRunnableRealtime() {
             EvaluationResult result = evaluate(
                     RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
@@ -627,7 +635,9 @@ class ArchitectureRulesSelfTest {
         @Test
         void allowsTheRealtimeAdapterToUseApplicationTypes() {
             EvaluationResult result = evaluate(
-                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(), WorldGateway.class, AdminReport.class);
+                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                    com.jeeklee.loft.archfixture.api.realtime.PlaybackRequests.class,
+                    AdminReport.class);
 
             assertThat(result.hasViolation()).isFalse();
         }

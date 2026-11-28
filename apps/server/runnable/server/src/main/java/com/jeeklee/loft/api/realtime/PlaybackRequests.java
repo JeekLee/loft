@@ -14,8 +14,7 @@ import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.support.realtime.RealtimeRouteRegistrar;
 import com.jeeklee.loft.shared.support.realtime.RealtimeRoutes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
-import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.api.internal.WorldAccess;
 import java.util.Optional;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
@@ -56,7 +55,7 @@ public class PlaybackRequests
 
     private static final int QUEUE_CAPACITY = 4096;
 
-    private final WorldRealtime worldRealtime;
+    private final WorldAccess worldAccess;
     private final PlaybackEngine playbackEngine;
     private final PerformMarginService performMarginService;
     private final PlaybackMetrics playbackMetrics;
@@ -81,21 +80,21 @@ public class PlaybackRequests
 
     /** A client's {@code RequestPlayback}: the state of its current channel, or the EMPTY state. */
     public void request(WebSocketSession socket) {
-        ConnectionId connection = new ConnectionId(socket.getId());
+        String connection = socket.getId();
         String rawUserId = RealtimeSessionAttributes.userId(socket);
         UserId userId = rawUserId == null ? null : new UserId(rawUserId);
         if (userId == null) {
-            worldRealtime.outbound().direct(connection, ServerMessages.emptyPlayback());
+            worldAccess.direct(connection, ServerMessages.emptyPlayback().toByteArray());
             return;
         }
-        ParticipantId user = new ParticipantId(userId.value());
+        String user = userId.value();
         submit(connection, () -> {
-            Optional<ChannelId> channel = worldRealtime.audience().spaceOf(user).map(PlaybackPushes::channelOf);
+            Optional<ChannelId> channel = worldAccess.spaceOf(user).map(PlaybackPushes::channelOf);
             ServerMessage state = channel.map(c -> stateOrEmpty(c, connection)).orElse(null);
             if (state == null) {
                 log.debug("RequestPlayback from {} where no music plays; replying with the empty state", connection);
             }
-            worldRealtime.outbound().direct(connection, state != null ? state : ServerMessages.emptyPlayback());
+            worldAccess.direct(connection, (state != null ? state : ServerMessages.emptyPlayback()).toByteArray());
         });
     }
 
@@ -106,12 +105,12 @@ public class PlaybackRequests
         if (userId == null) {
             return;
         }
-        ParticipantId user = new ParticipantId(userId.value());
-        ConnectionId connection = new ConnectionId(socket.getId());
+        String user = userId.value();
+        String connection = socket.getId();
         submit(
                 connection,
-                () -> worldRealtime.audience().spaceOf(user).ifPresent(space -> {
-                    if (!worldRealtime.audience().connections(space).contains(connection)) {
+                () -> worldAccess.spaceOf(user).ifPresent(space -> {
+                    if (!worldAccess.connections(space).contains(connection)) {
                         return;
                     }
                     ChannelId channel = PlaybackPushes.channelOf(space);
@@ -127,15 +126,14 @@ public class PlaybackRequests
     }
 
     /** On the actor thread: resolve the channel now (cheap), fetch and queue its state on {@code playback-push}. */
-    private void afterBaseline(ParticipantId user, ConnectionId connection) {
-        worldRealtime
-                .audience()
+    private void afterBaseline(String user, String connection) {
+        worldAccess
                 .spaceOf(user)
                 .map(PlaybackPushes::channelOf)
                 .ifPresent(channel -> submit(connection, () -> {
                     ServerMessage state = stateOrEmpty(channel, connection);
                     if (state != null) {
-                        worldRealtime.outbound().direct(connection, state);
+                        worldAccess.direct(connection, state.toByteArray());
                     }
                 }));
     }
@@ -156,7 +154,7 @@ public class PlaybackRequests
      * {@link #stateOf}, or the EMPTY state when it cannot be read (Ruling R37: never silence); null for a closed
      * channel.
      */
-    private @Nullable ServerMessage stateOrEmpty(ChannelId channel, ConnectionId connection) {
+    private @Nullable ServerMessage stateOrEmpty(ChannelId channel, String connection) {
         try {
             return stateOf(channel);
         } catch (RuntimeException e) {
@@ -165,7 +163,7 @@ public class PlaybackRequests
         }
     }
 
-    private void submit(ConnectionId connection, Runnable task) {
+    private void submit(String connection, Runnable task) {
         try {
             pushes.execute(() -> {
                 try {
@@ -198,6 +196,6 @@ public class PlaybackRequests
     @Override
     public void afterPropertiesSet() {
         playbackMetrics.pushQueue(() -> pushes.getQueue().size());
-        worldRealtime.onBaseline(this::afterBaseline);
+        worldAccess.onBaseline(this::afterBaseline);
     }
 }

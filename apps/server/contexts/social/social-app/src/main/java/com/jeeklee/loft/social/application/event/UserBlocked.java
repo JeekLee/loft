@@ -7,4 +7,12 @@ import com.jeeklee.loft.social.domain.model.common.UserId;
  * the use case's transaction: consumers (the world actor, M3 V5) use {@code
  * @TransactionalEventListener(phase = AFTER_COMMIT)} so a rolled-back block changes nothing.
  */
-public record UserBlocked(UserId blocker, UserId blocked) {}
+public record UserBlocked(UserId blocker, UserId blocked) {
+    public String blockerValue() {
+        return blocker.toString();
+    }
+
+    public String blockedValue() {
+        return blocked.toString();
+    }
+}

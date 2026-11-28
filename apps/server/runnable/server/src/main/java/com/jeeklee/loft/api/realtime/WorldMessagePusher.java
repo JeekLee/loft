@@ -7,7 +7,7 @@ import com.jeeklee.loft.social.application.dto.MessagesChange;
 import com.jeeklee.loft.social.application.port.MessagePusher;
 import com.jeeklee.loft.social.application.service.*;
 import com.jeeklee.loft.social.domain.model.common.UserId;
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.api.internal.WorldAccess;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -21,19 +21,18 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class WorldMessagePusher implements MessagePusher {
-    private final WorldRealtime worldRealtime;
+    private final WorldAccess worldAccess;
 
     @Override
     public void changed(UserId user, MessagesChange change) {
 
         try {
-            worldRealtime
-                    .outbound()
-                    .toUser(
-                            new ParticipantId(user.toString()),
-                            ServerMessage.newBuilder()
-                                    .setMessagesChanged(proto(change))
-                                    .build());
+            worldAccess.toUser(
+                    user.toString(),
+                    ServerMessage.newBuilder()
+                            .setMessagesChanged(proto(change))
+                            .build()
+                            .toByteArray());
         } catch (RuntimeException e) {
             log.warn("Messages change could not be queued; the next REST fetch restores it", e);
         }

@@ -41,3 +41,14 @@ Existing feature packages are deliberate exceptions:
 `ArchitectureRules.API_LAYOUT` checks direct role/feature packages, interface/controller/request/response naming, `@RestController`, configuration and configuration properties. Self-tests cover compliant types, each violation and exact feature exceptions outside the application's component scan. Nested types and package metadata are excluded.
 
 This is a package move: simple names, routes, security matchers, Spring component scan root and wire annotations stay unchanged. Only request/response factories and conversion methods called across the new package boundary gain public visibility; controller helpers and holder-internal factories retain their existing access. Slice tests import the moved controllers. There are currently no `packagesToScan`/`pathsToMatch` declarations in API group configurations; future scans must target the new controller/API packages. The generated OpenAPI document (including tag order) and web `schema.d.ts` must remain byte-identical.
+
+
+## Realtime PR 5 extension
+
+`api` is the BC exposed boundary for REST, WS, integration event and internal-call inbound adapters.
+The generic role packages `api.realtime` (BodyCase decoder/handler) and `api.internal` (primitive synchronous
+interfaces and implementations) join `api.event`; technical bean factories stay in `api.config`.
+World is the first BC with the realtime role. Identity, social, studio and world internal interfaces are added
+only for current callers. API domain isolation and API→other-BC-app/infra bans still apply. Outbound protobuf
+encoding and socket queue adapters live in world infrastructure. See CONTEXT_MAP and the exception register for
+the shrinking runnable allowance and exact protocol edges.

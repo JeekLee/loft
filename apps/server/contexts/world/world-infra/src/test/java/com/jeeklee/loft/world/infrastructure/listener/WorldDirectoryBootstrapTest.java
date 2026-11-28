@@ -3,9 +3,6 @@ package com.jeeklee.loft.world.infrastructure.listener;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.studio.application.event.StudioRenamed;
-import com.jeeklee.loft.studio.domain.model.common.StudioName;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
@@ -72,11 +69,7 @@ class WorldDirectoryBootstrapTest {
                 assertThat(bootstrap.isRunning()).isFalse();
                 assertThat(ready.isDone()).isFalse();
                 current.set(entry("after"));
-                relay.onRenamed(new StudioRenamed(
-                        new StudioId(ID),
-                        com.jeeklee.loft.studio.domain.model.studio.FloorSlot.of(2, 1),
-                        new StudioName("before"),
-                        new StudioName("after")));
+                relay.refresh(ID);
                 sync.submit(() -> {}).get(5, TimeUnit.SECONDS);
                 assertThat(calls).containsExactly("changed after");
                 assertThat(ready.isDone()).isFalse();

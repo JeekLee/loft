@@ -1,6 +1,7 @@
 package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.world.application.service.WorldFacade;
+import com.jeeklee.loft.world.infrastructure.external.realtime.WorldDelivery;
 
 final class TestWorldRealtime extends WorldRealtime {
     private final com.jeeklee.loft.world.infrastructure.runtime.WorldRuntime host;

@@ -1,6 +1,10 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    implementation(project(":social:social-api"))
+    implementation(project(":shared:support:realtime"))
+    implementation(project(":shared:protocol"))
+    implementation(libs.spring.boot.starter.websocket)
     testImplementation(libs.spring.boot.starter.test)
     implementation(libs.slf4j.api)
     implementation(libs.spring.boot.autoconfigure)
@@ -13,10 +17,13 @@ dependencies {
     implementation(project(":world:world-app"))
     implementation(project(":world:world-domain"))
     // ParticipantProfiles reads names and tags through identity's application layer (CONTEXT_MAP: world -> identity).
-    implementation(project(":identity:identity-app"))
+    implementation(project(":identity:identity-api"))
+    testImplementation(project(":identity:identity-app"))
     // The studio directory, studio events and password checks come from studio's application layer
     // (CONTEXT_MAP: world -> studio, M4 S5).
-    implementation(project(":studio:studio-app"))
+    implementation(project(":studio:studio-api"))
+    testImplementation(project(":studio:studio-app"))
+    testImplementation(project(":social:social-app"))
     implementation(libs.spring.context)
     // @TransactionalEventListener for the studio events (AFTER_COMMIT).
     implementation(libs.spring.tx)

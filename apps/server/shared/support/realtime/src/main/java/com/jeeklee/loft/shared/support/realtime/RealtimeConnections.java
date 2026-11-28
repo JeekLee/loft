@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.BinaryMessage;
@@ -184,6 +185,12 @@ public class RealtimeConnections implements DisposableBean {
         return sockets.values().stream()
                 .map(s -> (WebSocketSession) s.decorated)
                 .toList();
+    }
+
+    /** The registered decorated session for a transport connection ID, or null after removal. */
+    public @Nullable WebSocketSession session(String connection) {
+        Socket socket = sockets.get(connection);
+        return socket == null ? null : socket.decorated;
     }
 
     /** Number of open sockets of {@code userId}. */

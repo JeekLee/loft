@@ -7,6 +7,7 @@ import com.jeeklee.loft.moderation.application.dto.MemberNickname;
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
 import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
+import com.jeeklee.loft.moderation.infrastructure.external.world.WorldReportContextSource;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.dto.WorldMaps;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;

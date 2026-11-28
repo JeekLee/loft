@@ -2,18 +2,6 @@ package com.jeeklee.loft.world.infrastructure.listener;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.studio.application.event.FloorAdded;
-import com.jeeklee.loft.studio.application.event.StudioAllocated;
-import com.jeeklee.loft.studio.application.event.StudioLockChanged;
-import com.jeeklee.loft.studio.application.event.StudioRenamed;
-import com.jeeklee.loft.studio.application.event.StudioReturned;
-import com.jeeklee.loft.studio.application.event.StudioRevoked;
-import com.jeeklee.loft.studio.domain.model.common.MemberId;
-import com.jeeklee.loft.studio.domain.model.common.Reason;
-import com.jeeklee.loft.studio.domain.model.common.StudioName;
-import com.jeeklee.loft.studio.domain.model.studio.FloorNumber;
-import com.jeeklee.loft.studio.domain.model.studio.FloorSlot;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -100,8 +88,7 @@ class StudioEventRelayTest {
 
     @Test
     void anAnnouncementChangeUsesTheQueuedDirectoryReread() {
-        relay.onAnnouncementsChanged(
-                new com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged(new StudioId(STUDIO)));
+        relay.refresh(STUDIO);
         assertThat(fed).isEmpty();
         active.put(STUDIO, entry("공지방", false, 0));
         runQueued();
@@ -110,7 +97,7 @@ class StudioEventRelayTest {
 
     @Test
     void aDesignChangeUsesTheSameQueuedDirectoryPush() {
-        relay.onDesignChanged(new com.jeeklee.loft.studio.application.event.StudioDesignChanged(new StudioId(STUDIO)));
+        relay.refresh(STUDIO);
         assertThat(fed).isEmpty();
         active.put(STUDIO, entry("디자인방", false, 0));
         runQueued();
@@ -119,11 +106,9 @@ class StudioEventRelayTest {
 
     @Test
     void anAllocationRenameOrLockChangeTellsTheStudioAsItIsWhenTheTaskRuns() {
-        relay.onAllocated(new StudioAllocated(
-                new StudioId(STUDIO), new MemberId(OWNER), FloorSlot.of(2, 1), StudioName.of("첫 이름")));
-        relay.onRenamed(new StudioRenamed(
-                new StudioId(STUDIO), FloorSlot.of(2, 1), StudioName.of("첫 이름"), StudioName.of("새 이름")));
-        relay.onLockChanged(new StudioLockChanged(new StudioId(STUDIO), true, 1));
+        relay.refresh(STUDIO);
+        relay.refresh(STUDIO);
+        relay.refresh(STUDIO);
         assertThat(fed).isEmpty(); // nothing on the committing thread
 
         active.put(STUDIO, entry("새 이름", true, 1)); // the newest committed state
@@ -136,8 +121,7 @@ class StudioEventRelayTest {
 
     @Test
     void aChangeOfAStudioThatHasEndedMeanwhileClosesIt() {
-        relay.onRenamed(new StudioRenamed(
-                new StudioId(STUDIO), FloorSlot.of(2, 1), StudioName.of("첫 이름"), StudioName.of("새 이름")));
+        relay.refresh(STUDIO);
         runQueued(); // revoked before the task ran: no longer active
 
         assertThat(fed).containsExactly("closed " + STUDIO);
@@ -145,12 +129,7 @@ class StudioEventRelayTest {
 
     @Test
     void aRevokeClosesTheStudio() {
-        relay.onRevoked(new StudioRevoked(
-                new StudioId(STUDIO),
-                new MemberId(OWNER),
-                FloorSlot.of(3, 4),
-                StudioName.of("루나의 방"),
-                Reason.of("규칙 위반")));
+        relay.closed(STUDIO);
         runQueued();
 
         assertThat(fed).containsExactly("closed " + STUDIO);
@@ -158,8 +137,7 @@ class StudioEventRelayTest {
 
     @Test
     void aReturnClosesTheStudio() {
-        relay.onReturned(new StudioReturned(
-                new StudioId(STUDIO), new MemberId(OWNER), FloorSlot.of(2, 1), StudioName.of("루나의 방")));
+        relay.closed(STUDIO);
         runQueued();
 
         assertThat(fed).containsExactly("closed " + STUDIO);
@@ -167,7 +145,7 @@ class StudioEventRelayTest {
 
     @Test
     void aNewFloorIsAdded() {
-        relay.onFloorAdded(new FloorAdded(new FloorNumber(3)));
+        relay.floorAdded("3");
         runQueued();
 
         assertThat(fed).containsExactly("floor 3");
@@ -189,9 +167,8 @@ class StudioEventRelayTest {
                 },
                 feed,
                 new StudioEventRelay.RelayThreads(queue, null));
-        failing.onAllocated(new StudioAllocated(
-                new StudioId(STUDIO), new MemberId(OWNER), FloorSlot.of(2, 1), StudioName.of("첫 이름")));
-        failing.onFloorAdded(new FloorAdded(new FloorNumber(3)));
+        failing.refresh(STUDIO);
+        failing.floorAdded("3");
         runQueued();
 
         assertThat(fed).containsExactly("floor 3");
@@ -218,7 +195,7 @@ class StudioEventRelayTest {
                 feed,
                 new StudioEventRelay.RelayThreads(queue, null));
         active.put(STUDIO, entry("루나의 방", true, 1));
-        flaky.onLockChanged(new StudioLockChanged(new StudioId(STUDIO), true, 1));
+        flaky.refresh(STUDIO);
 
         runQueued(); // first read fails
         assertThat(fed).isEmpty();
@@ -247,7 +224,7 @@ class StudioEventRelayTest {
                 },
                 feed,
                 new StudioEventRelay.RelayThreads(queue, null));
-        down.onLockChanged(new StudioLockChanged(new StudioId(STUDIO), true, 1));
+        down.refresh(STUDIO);
         runQueued();
         List<Duration> delays = new ArrayList<>();
         while (!later.isEmpty()) {
@@ -282,7 +259,7 @@ class StudioEventRelayTest {
         // An event published outside a transaction would otherwise be dropped silently (S5 M6); the relay re-reads,
         // so running it at once is safe.
         List<Method> listeners = new ArrayList<>();
-        for (Method method : StudioEventRelay.class.getMethods()) {
+        for (Method method : com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.class.getMethods()) {
             TransactionalEventListener listener = method.getAnnotation(TransactionalEventListener.class);
             if (listener != null) {
                 listeners.add(method);
