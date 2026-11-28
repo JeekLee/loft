@@ -75,7 +75,7 @@ class WorldRealtimeIT {
     private final List<Client> clients = new ArrayList<>();
 
     @Autowired
-    WorldRealtime world;
+    com.jeeklee.loft.world.application.port.WorldExecution world;
 
     /** Everyone who joined in this test (Snapshot.self_user_id). */
     private final Set<String> joined = ConcurrentHashMap.newKeySet();

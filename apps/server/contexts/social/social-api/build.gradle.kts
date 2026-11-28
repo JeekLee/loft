@@ -1,6 +1,8 @@
 plugins { id("loft.bc-api") }
 
 dependencies {
+    implementation(libs.spring.tx)
+    implementation(project(":shared:support:event"))
     // social-app exposes application contracts; domain is implementation-only (ADR-0049).
     implementation(project(":social:social-app"))
 

@@ -4,8 +4,8 @@
 //
 //   <bc>-domain -> shared:kernel
 //   <bc>-app    -> shared:kernel, own domain
-//   <bc>-infra  -> shared:kernel, own app/domain, shared:setting:*, shared:support:*, and allowed BC apps
-//   <bc>-api    -> shared:kernel, own app/domain; own infra only as runtimeOnly/testRuntimeOnly
+//   <bc>-infra  -> shared:kernel, own app/domain, shared:setting:*, shared:support:*, and allowed BC APIs (legacy apps retained)
+//   <bc>-api    -> shared:kernel, own app; no production domain or infra; support inbound APIs
 //   runnable:*  -> shared:kernel, shared:protocol, every <bc>-api, <bc>-app (the realtime adapter)
 //   shared:setting:* -> shared:kernel, shared:setting:*
 //   shared:support:* -> shared:kernel, shared:setting:* (only BC infra and runnable:server may use these)
@@ -13,7 +13,7 @@
 //
 // studio-infra -> social-app (event friends and invitation delivery/redaction); social-infra -> studio-app.
 // track-infra -> playback-app, identity-app; playback-infra -> track-app (the CONTEXT_MAP allow-list below is authoritative).
-// Cross-BC calls go through a port in the caller's app, implemented in the caller's infra against the callee's app.
+// Cross-BC calls go through a port in the caller's app, implemented in the caller's infra against callee api.internal; legacy app edges remain until migrated.
 
 val API_DOMAIN_FREE_CONTEXTS = setOf("identity", "studio", "social", "notification", "moderation", "bulletin", "playback", "track", "voice", "world")
 
@@ -78,17 +78,17 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
             "app" -> sameBc && otherLayer == "domain"
             "infra" -> (configuration == "testImplementation" && other != null && otherLayer == "domain" &&
                 (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty())) || (sameBc && otherLayer in setOf("app", "domain")) ||
-                target.startsWith(":shared:setting:") || (target.startsWith(":shared:support:") && target != ":shared:support:security") ||
-                (other != null && !sameBc && otherLayer == "app" &&
+                target == ":shared:protocol" && bc == "world" || target.startsWith(":shared:setting:") || (target.startsWith(":shared:support:") && target != ":shared:support:security") ||
+                (other != null && !sameBc && otherLayer in setOf("app", "api") &&
                     (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty()))
             // API modules never carry infra; runnable owns runtime assembly.
-            "api" -> target in setOf(":shared:support:security", ":shared:support:realtime") || sameBc && otherLayer in setOf("app", "domain")
+            "api" -> (target == ":shared:protocol" && bc == "world") || target in setOf(":shared:support:security", ":shared:support:realtime") || sameBc && otherLayer in setOf("app", "domain")
             else -> false
         }
     }
     if (self.startsWith(":runnable:")) {
         // Realtime wiring regressions construct the real extracted host; production still uses runtimeOnly.
-        if (self == ":runnable:server" && target == ":world:world-infra" && configuration == "testImplementation") return true
+        if (self == ":runnable:server" && target in setOf(":world:world-infra", ":moderation:moderation-infra") && configuration == "testImplementation") return true
         return target == ":shared:kernel" || target == ":shared:protocol" ||
             (self == ":runnable:server" &&
                 target in setOf(":shared:setting:storage", ":shared:support:concurrency", ":shared:support:security", ":shared:support:realtime")) ||

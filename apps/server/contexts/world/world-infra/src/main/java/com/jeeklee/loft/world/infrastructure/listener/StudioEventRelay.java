@@ -1,12 +1,5 @@
 package com.jeeklee.loft.world.infrastructure.listener;
 
-import com.jeeklee.loft.studio.application.event.FloorAdded;
-import com.jeeklee.loft.studio.application.event.StudioAllocated;
-import com.jeeklee.loft.studio.application.event.StudioDoorChanged;
-import com.jeeklee.loft.studio.application.event.StudioLockChanged;
-import com.jeeklee.loft.studio.application.event.StudioRenamed;
-import com.jeeklee.loft.studio.application.event.StudioReturned;
-import com.jeeklee.loft.studio.application.event.StudioRevoked;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
@@ -20,8 +13,6 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * The studio BC's committed events → the world's {@link StudioFeed} (M4 S5, ADR-0003: AFTER_COMMIT, no outbox).
@@ -44,7 +35,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
  */
 @Component
 @RequiredArgsConstructor
-public class StudioEventRelay implements org.springframework.beans.factory.InitializingBean, DisposableBean {
+public class StudioEventRelay
+        implements com.jeeklee.loft.world.application.port.StudioChanges,
+                org.springframework.beans.factory.InitializingBean,
+                DisposableBean {
 
     private static final System.Logger LOG = System.getLogger(StudioEventRelay.class.getName());
 
@@ -70,49 +64,14 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
     private final StudioFeed studioFeed;
     private final RelayThreads relayThreads;
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onAllocated(StudioAllocated event) {
-        refresh(event.studioIdValue());
+    @Override
+    public void closed(String id) {
+        run("closed", () -> studioFeed.closed(id));
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onAnnouncementsChanged(com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged event) {
-        refresh(event.studioIdValue());
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onDesignChanged(com.jeeklee.loft.studio.application.event.StudioDesignChanged event) {
-        refresh(event.studioIdValue());
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onDoorChanged(StudioDoorChanged event) {
-        refresh(event.studioIdValue());
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onRenamed(StudioRenamed event) {
-        refresh(event.studioIdValue());
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onLockChanged(StudioLockChanged event) {
-        refresh(event.studioIdValue());
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onRevoked(StudioRevoked event) {
-        run("revoked", () -> studioFeed.closed(event.studioIdValue()));
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onReturned(StudioReturned event) {
-        run("returned", () -> studioFeed.closed(event.studioIdValue()));
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onFloorAdded(FloorAdded event) {
-        run("floor added", () -> studioFeed.floorAdded(new FloorId(String.valueOf(event.floorValue()))));
+    @Override
+    public void floorAdded(String floor) {
+        run("floor added", () -> studioFeed.floorAdded(new FloorId(floor)));
     }
 
     /** Queues a re-read of the whole directory behind the changes already queued (the periodic reconcile). */
@@ -128,7 +87,8 @@ public class StudioEventRelay implements org.springframework.beans.factory.Initi
         }
     }
 
-    private void refresh(String id) {
+    @Override
+    public void refresh(String id) {
         var completion = studioFeed.trackDelta();
         sync(() -> reread(id, 0, completion), completion);
     }

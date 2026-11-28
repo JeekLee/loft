@@ -1,9 +1,6 @@
 package com.jeeklee.loft.world.infrastructure.external.studio;
 
-import com.jeeklee.loft.studio.application.dto.PasswordCheck;
-import com.jeeklee.loft.studio.application.dto.StudioData;
-import com.jeeklee.loft.studio.application.service.StudioAccessService;
-import com.jeeklee.loft.studio.application.service.StudioQueryPresentationService;
+import com.jeeklee.loft.studio.api.internal.WorldStudios;
 import com.jeeklee.loft.world.application.dto.EntryGrant;
 import com.jeeklee.loft.world.application.port.OwnStudios;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
@@ -27,23 +24,22 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords, OwnStudios {
 
-    private final StudioQueryPresentationService studioQueryPresentationService;
-    private final StudioAccessService studioAccessService;
+    private final WorldStudios worldStudios;
 
     @Override
     public Loaded load() {
         return new Loaded(
-                studioQueryPresentationService.directoryData().stream()
+                worldStudios.directory().stream()
                         .map(StudioDirectoryAdapter::entry)
                         .toList(),
-                studioQueryPresentationService.floorNumbers().stream()
+                worldStudios.floors().stream()
                         .map(floor -> new FloorId(String.valueOf(floor)))
                         .toList());
     }
 
     @Override
     public Optional<StudioEntry> find(String studioId) {
-        return studioQueryPresentationService.directoryData().stream()
+        return worldStudios.directory().stream()
                 .filter(view -> view.studioId().equals(studioId))
                 .findFirst()
                 .map(StudioDirectoryAdapter::entry);
@@ -51,19 +47,19 @@ public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords,
 
     @Override
     public Optional<String> allocatedTo(ParticipantId owner) {
-        return studioQueryPresentationService
-                .ownedActiveData(owner.value())
+        return worldStudios
+                .owned(owner.value())
                 .filter(view -> "ALLOCATED".equals(view.kind()))
                 .map(view -> view.studioId());
     }
 
     @Override
     public EntryGrant check(String studioId, ParticipantId participant, String password) {
-        return grant(studioAccessService.admitMember(studioId, participant.value(), password));
+        return grant(worldStudios.admit(studioId, participant.value(), password));
     }
 
     /** A studio as the world shows it; a public studio's door is on the hall (floor 1). */
-    static StudioEntry entry(StudioData view) {
+    static StudioEntry entry(WorldStudios.Studio view) {
         String owner = view.ownerId();
         return new StudioEntry(
                 new StudioInfo(
@@ -83,16 +79,15 @@ public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords,
     }
 
     /** No password needed, or no such studio: {@code NONE}, and the actor gives the answer (in, or STU-005). */
-    static EntryGrant grant(PasswordCheck check) {
-        return switch (check) {
-            case PasswordCheck.Banned ban -> new EntryGrant.Banned(ban.retryAfterMinutes());
-            case PasswordCheck.Privileged regular -> new EntryGrant.Privileged();
-            case PasswordCheck.Required required -> EntryGrant.NONE;
-            case PasswordCheck.Ok ok -> new EntryGrant.PasswordOk(ok.lockVersion());
-            case PasswordCheck.Wrong wrong -> EntryGrant.PASSWORD_WRONG;
-            case PasswordCheck.RateLimited limited -> EntryGrant.RATE_LIMITED;
-            case PasswordCheck.NotLocked open -> EntryGrant.NONE;
-            case PasswordCheck.NotFound missing -> EntryGrant.NONE;
+    static EntryGrant grant(WorldStudios.Admission check) {
+        return switch (check.kind()) {
+            case "BANNED" -> new EntryGrant.Banned(check.retryAfterMinutes());
+            case "PRIVILEGED" -> new EntryGrant.Privileged();
+            case "OK" -> new EntryGrant.PasswordOk(check.lockVersion());
+            case "WRONG" -> EntryGrant.PASSWORD_WRONG;
+            case "RATE_LIMITED" -> EntryGrant.RATE_LIMITED;
+            case "NONE" -> EntryGrant.NONE;
+            default -> throw new IllegalArgumentException("Unknown studio admission result");
         };
     }
 

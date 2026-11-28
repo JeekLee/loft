@@ -39,7 +39,7 @@ class StudioDesignRealtimeIT {
     int port;
 
     @Autowired
-    WorldRealtime world;
+    com.jeeklee.loft.world.application.port.WorldExecution world;
 
     @Autowired
     StudioDirectory directory;

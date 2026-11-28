@@ -3,7 +3,7 @@ package com.jeeklee.loft.api.realtime;
 import com.jeeklee.loft.notification.application.dto.NotificationItem;
 import com.jeeklee.loft.notification.application.port.NotificationPusher;
 import com.jeeklee.loft.protocol.v1.*;
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.api.internal.WorldAccess;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -11,19 +11,18 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class WorldNotificationPusher implements NotificationPusher {
-    private final WorldRealtime worldRealtime;
+    private final WorldAccess worldAccess;
 
     @Override
     public void changed(UUID recipient, List<NotificationItem> items, long unreadCount) {
         var changed = NotificationsChanged.newBuilder().setUnreadCount((int) Math.min(0xffff_ffffL, unreadCount));
         items.forEach(item -> changed.addUpserted(proto(item)));
-        worldRealtime
-                .outbound()
-                .toUser(
-                        new ParticipantId(recipient.toString()),
-                        ServerMessage.newBuilder()
-                                .setNotificationsChanged(changed)
-                                .build());
+        worldAccess.toUser(
+                recipient.toString(),
+                ServerMessage.newBuilder()
+                        .setNotificationsChanged(changed)
+                        .build()
+                        .toByteArray());
     }
 
     static com.jeeklee.loft.protocol.v1.NotificationItem proto(NotificationItem item) {

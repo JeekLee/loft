@@ -24,6 +24,7 @@ import com.jeeklee.loft.world.domain.model.floor.FloorMap;
 import com.jeeklee.loft.world.domain.model.presence.Appearance;
 import com.jeeklee.loft.world.domain.model.presence.Profile;
 import com.jeeklee.loft.world.infrastructure.config.WorldProperties;
+import com.jeeklee.loft.world.infrastructure.external.realtime.WorldOutbound;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;

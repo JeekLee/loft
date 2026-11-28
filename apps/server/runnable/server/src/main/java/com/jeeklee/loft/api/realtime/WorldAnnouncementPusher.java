@@ -2,6 +2,7 @@ package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged;
+import com.jeeklee.loft.world.api.internal.WorldAccess;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -18,7 +19,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @RequiredArgsConstructor
 public class WorldAnnouncementPusher {
-    private final WorldRealtime worldRealtime;
+    private final WorldAccess worldAccess;
     private final Clock clock;
     private final Set<String> dirty = new LinkedHashSet<>();
     private Instant last = Instant.MIN;
@@ -37,12 +38,10 @@ public class WorldAnnouncementPusher {
         // Reserve the window and clear only this batch before delivery: a reentrant change survives.
         dirty.clear();
         last = now;
-        worldRealtime
-                .outbound()
-                .toAll(ServerMessage.newBuilder()
-                        .setStudioAnnouncementsChanged(
-                                com.jeeklee.loft.protocol.v1.StudioAnnouncementsChanged.newBuilder()
-                                        .addAllStudioIds(ids))
-                        .build());
+        worldAccess.toAll(ServerMessage.newBuilder()
+                .setStudioAnnouncementsChanged(com.jeeklee.loft.protocol.v1.StudioAnnouncementsChanged.newBuilder()
+                        .addAllStudioIds(ids))
+                .build()
+                .toByteArray());
     }
 }

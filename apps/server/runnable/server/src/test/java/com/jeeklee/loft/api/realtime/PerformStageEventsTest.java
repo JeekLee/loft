@@ -6,8 +6,6 @@ import com.jeeklee.loft.playback.application.event.PerformEnded;
 import com.jeeklee.loft.playback.application.event.PerformStarted;
 import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
-import com.jeeklee.loft.world.application.dto.StageChange;
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -25,10 +23,10 @@ class PerformStageEventsTest {
     private static final ItemId ITEM = new ItemId("0190a000-0000-7000-8000-0000000000dd");
     private static final MemberId SINGER = new MemberId("0190a000-0000-7000-8000-0000000000ee");
     private static final Instant NOW = Instant.parse("2026-11-16T10:00:00Z");
-    private static final StageChange BEGAN =
-            new StageChange(StageChange.Kind.BEGAN, STUDIO, ITEM.value(), new ParticipantId(SINGER.value()));
-    private static final StageChange ENDED =
-            new StageChange(StageChange.Kind.ENDED, STUDIO, ITEM.value(), new ParticipantId(SINGER.value()));
+    private static final com.jeeklee.loft.world.api.internal.WorldAccess.Stage BEGAN =
+            new com.jeeklee.loft.world.api.internal.WorldAccess.Stage("BEGAN", STUDIO, ITEM.value(), SINGER.value());
+    private static final com.jeeklee.loft.world.api.internal.WorldAccess.Stage ENDED =
+            new com.jeeklee.loft.world.api.internal.WorldAccess.Stage("ENDED", STUDIO, ITEM.value(), SINGER.value());
 
     private final List<Object> published = new CopyOnWriteArrayList<>();
     private final List<String> threads = new CopyOnWriteArrayList<>();

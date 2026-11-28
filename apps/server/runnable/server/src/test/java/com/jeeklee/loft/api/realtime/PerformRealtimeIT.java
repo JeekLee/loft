@@ -26,7 +26,7 @@ class PerformRealtimeIT {
     int port;
 
     @Autowired
-    WorldRealtime world;
+    com.jeeklee.loft.world.application.port.WorldExecution world;
 
     @Autowired
     PerformStage stage;

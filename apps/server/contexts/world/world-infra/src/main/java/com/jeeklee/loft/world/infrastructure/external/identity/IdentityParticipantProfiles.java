@@ -1,9 +1,5 @@
 package com.jeeklee.loft.world.infrastructure.external.identity;
 
-import com.jeeklee.loft.identity.application.dto.UserData;
-import com.jeeklee.loft.identity.application.dto.UserData.AvatarData;
-import com.jeeklee.loft.identity.application.service.AvatarService;
-import com.jeeklee.loft.identity.application.service.UserQueries;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
 import com.jeeklee.loft.world.domain.model.presence.Appearance;
@@ -21,28 +17,15 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class IdentityParticipantProfiles implements ParticipantProfiles {
 
-    private final UserQueries userQueries;
-    private final AvatarService avatarService;
+    private final com.jeeklee.loft.identity.api.internal.WorldProfiles worldProfiles;
 
     @Override
     public Optional<Profile> find(ParticipantId participant) {
-        return userQueries.findById(participant.value()).flatMap(this::profile);
-    }
-
-    /** The world's view of an avatar look (identity's type never crosses into the world model). */
-    private Appearance appearance(AvatarData look) {
-        AvatarData resolved = avatarService.resolveAvatar(look);
-        return new Appearance(
-                resolved.skin(), resolved.hairStyle(), resolved.hairColor(), resolved.outfit(), resolved.accessory());
-    }
-
-    private Optional<Profile> profile(UserData user) {
-        if (user.nicknameIfSet().isEmpty() || user.avatarIfSet().isEmpty()) {
-            return Optional.empty(); // not onboarded: never in the world (the /ws gate requires both steps)
-        }
-        return Optional.of(new Profile(
-                user.nicknameIfSet().get().name(),
-                user.nicknameIfSet().get().tag(),
-                appearance(user.avatarIfSet().get())));
+        return worldProfiles
+                .find(participant.value())
+                .map(p -> new Profile(
+                        p.name(),
+                        p.tag(),
+                        new Appearance(p.skin(), p.hairStyle(), p.hairColor(), p.outfit(), p.accessory())));
     }
 }

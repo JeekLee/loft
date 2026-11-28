@@ -1,6 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    implementation(project(":world:world-api"))
     implementation(project(":shared:kernel"))
     implementation(project(":notification:notification-app"))
     implementation(project(":notification:notification-domain"))

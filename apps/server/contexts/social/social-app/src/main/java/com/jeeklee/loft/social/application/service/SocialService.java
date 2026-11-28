@@ -96,6 +96,10 @@ public class SocialService implements FriendVisits {
         socialTransactions.performEnded(studioId);
     }
 
+    public FriendVisits.Result studioToVisitForWorld(String me, String friend) {
+        return studioToVisit(UserId.of(me), UserId.of(friend));
+    }
+
     public FriendVisits.Result studioToVisit(UserId me, UserId friendId) {
         return socialTransactions.studioToVisit(me, friendId);
     }

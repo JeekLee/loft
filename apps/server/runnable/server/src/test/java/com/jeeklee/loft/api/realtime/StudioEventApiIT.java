@@ -73,7 +73,7 @@ class StudioEventApiIT {
     AccountService accounts;
 
     @Autowired
-    WorldRealtime world;
+    com.jeeklee.loft.world.application.port.WorldExecution world;
 
     @Autowired
     StudioDirectory directory;

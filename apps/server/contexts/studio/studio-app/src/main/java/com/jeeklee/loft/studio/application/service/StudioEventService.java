@@ -202,6 +202,12 @@ public class StudioEventService {
         }
     }
 
+    public static com.jeeklee.loft.studio.application.dto.StudioVisitRefusal unavailableVisit() {
+        var error = com.jeeklee.loft.studio.domain.exception.StudioEventErrorCode.NOT_VISITABLE;
+        return new com.jeeklee.loft.studio.application.dto.StudioVisitRefusal(
+                error.getCode(), error.getMessage(), error.getType().name());
+    }
+
     @Transactional(readOnly = true)
     public Optional<String> studioToVisit(String id) {
         return studioEventRepository

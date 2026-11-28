@@ -3,6 +3,8 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -19,11 +21,12 @@ import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeWebSocketHandler;
 import com.jeeklee.loft.shared.support.security.realtime.RealtimeLoginCheck;
+import com.jeeklee.loft.world.api.internal.WorldAccess;
 import com.jeeklee.loft.world.application.dto.AudienceSpace;
-import com.jeeklee.loft.world.application.port.AudienceDirectory;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
-import com.jeeklee.loft.world.domain.model.floor.FloorId;
 import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.infrastructure.external.realtime.WorldMessages;
+import com.jeeklee.loft.world.infrastructure.external.realtime.WorldOutbound;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
@@ -159,29 +162,18 @@ class PlaybackRequestsTest {
     }
 
     private PlaybackRequests requests(Optional<AudienceSpace> space) {
-        WorldRealtime world = mock(WorldRealtime.class);
-        when(world.outbound()).thenReturn(outbound);
-        when(world.audience()).thenReturn(new AudienceDirectory() {
-            @Override
-            public Optional<AudienceSpace> spaceOf(ParticipantId participant) {
-                return space;
-            }
-
-            @Override
-            public Set<ParticipantId> members(AudienceSpace s) {
-                return Set.of();
-            }
-
-            @Override
-            public FloorId hallFloor() {
-                return new FloorId("1");
-            }
-
-            @Override
-            public Set<ConnectionId> connections(AudienceSpace s) {
-                return Set.of(new ConnectionId("s1"));
-            }
-        });
+        WorldAccess world = mock(WorldAccess.class);
+        when(world.spaceOf(anyString()))
+                .thenReturn(space.map(at -> new WorldAccess.Space(
+                        at instanceof AudienceSpace.Room room ? room.room().studioId() : null)));
+        when(world.connections(any())).thenReturn(Set.of("s1"));
+        doAnswer(call -> {
+                    outbound.direct(
+                            new ConnectionId(call.getArgument(0)), TestRealtimeFrames.decode(call.getArgument(1)));
+                    return null;
+                })
+                .when(world)
+                .direct(anyString(), any());
         PlaybackPushes pushes = mock(PlaybackPushes.class);
         when(pushes.messages()).thenReturn(new PlaybackMessages("loft", "1"));
         return TestRealtimeBeans.playbackRequests(world, engine, pushes);

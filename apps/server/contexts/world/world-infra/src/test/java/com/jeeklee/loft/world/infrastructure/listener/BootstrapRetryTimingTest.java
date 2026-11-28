@@ -116,7 +116,7 @@ class BootstrapRetryTimingTest {
                             },
                             null));
             lifecycle = new WorldDirectoryBootstrap(directory, feed);
-            committed.set(relay::onLockChanged);
+            committed.set(event -> relay.refresh(event.studioIdValue()));
         }
         var startup = Executors.newSingleThreadExecutor();
         Future<?> ready = null;
@@ -133,8 +133,10 @@ class BootstrapRetryTimingTest {
         assertThat(due).containsExactly(1000L);
         now.set(1000);
         if (due.getFirst() <= now.get()) retries.getFirst().run();
-        if (ready != null) ready.get(5, TimeUnit.SECONDS);
-        assertThat(lifecycle.isRunning()).isTrue();
+        if (ready != null) {
+            ready.get(5, TimeUnit.SECONDS);
+            assertThat(lifecycle.isRunning()).isTrue();
+        }
         assertThat(commands.getLast()).isEqualTo(new WorldCommand.StudioChanged(locked));
         lifecycle.stop();
         startup.shutdownNow();
@@ -169,6 +171,16 @@ class BootstrapRetryTimingTest {
                                 StudioKind.ALLOCATED),
                         0)),
                 List.of(new FloorId("2")));
+        var locked = new StudioEntry(
+                new StudioInfo(
+                        id,
+                        "locked",
+                        snapshot.studios().getFirst().info().owner(),
+                        true,
+                        new FloorId("2"),
+                        1,
+                        StudioKind.ALLOCATED),
+                1);
         var directory = mock(StudioDirectory.class);
         when(directory.load()).thenAnswer(call -> {
             reading.countDown();
@@ -218,7 +230,7 @@ class BootstrapRetryTimingTest {
                                 },
                                 null));
                 lifecycle = new WorldDirectoryBootstrap(directory, feed);
-                committed = relay::onLockChanged;
+                committed = event -> relay.refresh(event.studioIdValue());
             }
             var ready = lifecycleThread.submit(lifecycle::start);
             try {
@@ -231,9 +243,7 @@ class BootstrapRetryTimingTest {
             if (!base) {
                 assertThat(lifecycle.isRunning()).isFalse();
                 assertThat(ready.isDone()).isFalse();
-                doReturn(Optional.of(snapshot.studios().getFirst()))
-                        .when(directory)
-                        .find(id);
+                doReturn(Optional.of(locked)).when(directory).find(id);
                 retries.getFirst().run();
             }
             ready.get(5, TimeUnit.SECONDS);
@@ -246,8 +256,7 @@ class BootstrapRetryTimingTest {
                 assertThat(commands)
                         .containsExactly(
                                 new WorldCommand.LoadDirectory(snapshot.studios(), snapshot.floors()),
-                                new WorldCommand.StudioChanged(
-                                        snapshot.studios().getFirst()));
+                                new WorldCommand.StudioChanged(locked));
             assertThat(delays).containsExactly(Duration.ofSeconds(1));
             lifecycle.stop();
         }

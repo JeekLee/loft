@@ -317,7 +317,9 @@ class ArchitectureTest {
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(
-                        "com.jeeklee.loft.world.infrastructure..", "com.jeeklee.loft.world.application.actor..")
+                        "com.jeeklee.loft.world.infrastructure..",
+                        "com.jeeklee.loft.world.application..",
+                        "com.jeeklee.loft.world.domain..")
                 .check(PRODUCTION_CLASSES);
         com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses()
                 .that()
@@ -326,6 +328,45 @@ class ArchitectureTest {
                 .dependOnClassesThat()
                 .haveFullyQualifiedName("com.jeeklee.loft.world.application.port.WorldExecution")
                 .check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void infrastructureCallsOtherContextsOnlyThroughInternalApiContracts() {
+        String root = "com.jeeklee.loft.";
+        for (var type : PRODUCTION_CLASSES) {
+            if (!type.getPackageName().contains(".infrastructure.")) continue;
+            String from = type.getPackageName().substring(root.length()).split("\\.")[0];
+            for (var dependency : type.getDirectDependenciesFromSelf()) {
+                var target = dependency.getTargetClass();
+                String pkg = target.getPackageName();
+                if (!pkg.startsWith(root) || !pkg.contains(".api.")) continue;
+                String to = pkg.substring(root.length()).split("\\.")[0];
+                if (from.equals(to)) continue;
+                assertThat(pkg).as(dependency.getDescription()).startsWith(root + to + ".api.internal");
+                assertThat(target.isInterface() || target.isRecord() || target.isEnum())
+                        .as(dependency.getDescription())
+                        .isTrue();
+            }
+        }
+    }
+
+    @Test
+    void internalWorldBoundariesExposeOnlyPrimitiveContracts() {
+        for (Class<?> type : java.util.List.of(
+                com.jeeklee.loft.world.api.internal.WorldAccess.class,
+                com.jeeklee.loft.identity.api.internal.WorldProfiles.class,
+                com.jeeklee.loft.social.api.internal.WorldSocial.class,
+                com.jeeklee.loft.studio.api.internal.WorldStudios.class,
+                com.jeeklee.loft.studio.api.internal.StudioGatherings.class,
+                com.jeeklee.loft.studio.api.internal.StudioBanAccess.class)) {
+            for (var method : type.getMethods())
+                assertThat(method.toGenericString()).doesNotContain(".application.", ".domain.", ".infrastructure.");
+            for (var nested : type.getDeclaredClasses())
+                if (nested.isRecord())
+                    for (var component : nested.getRecordComponents())
+                        assertThat(component.getGenericType().getTypeName())
+                                .doesNotContain(".application.", ".domain.", ".infrastructure.");
+        }
     }
 
     @Test

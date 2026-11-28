@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.jeeklee.loft.studio.application.event.StudioLockChanged;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -58,7 +56,7 @@ class BootstrapRetryBaselineTest {
                 0);
         var snapshot = new StudioDirectory.Loaded(List.of(unlocked), List.of(new FloorId("2")));
         when(directory.load()).thenAnswer(invocation -> {
-            relay.get().onLockChanged(new StudioLockChanged(new StudioId(id), true, 1));
+            relay.get().refresh(id);
             return snapshot;
         });
         when(directory.find(id)).thenThrow(new IllegalStateException("transient database failure"));

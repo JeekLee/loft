@@ -3,8 +3,6 @@ package com.jeeklee.loft.world.infrastructure.listener;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.jeeklee.loft.studio.application.event.StudioLockChanged;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
 import com.jeeklee.loft.world.application.dto.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.domain.model.floor.FloorId;
@@ -18,6 +16,48 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class BootstrapReadinessTest {
+    @org.junit.jupiter.api.Test
+    void aDeltaThatSucceedsDuringLoadIsAppliedAfterTheSnapshot() {
+        String id = "0190a3b2-0000-7000-8000-0000000000aa";
+        var unlocked = new StudioEntry(
+                new StudioInfo(id, "studio", null, false, new FloorId("2"), 1, StudioKind.ALLOCATED), 0);
+        var locked =
+                new StudioEntry(new StudioInfo(id, "studio", null, true, new FloorId("2"), 1, StudioKind.ALLOCATED), 1);
+        var directory = mock(StudioDirectory.class);
+        var host = mock(WorldRuntime.class);
+        var feed = new StudioWorldFeed(host);
+        var relay = new StudioEventRelay(
+                directory,
+                feed,
+                new StudioEventRelay.RelayThreads(
+                        new StudioEventRelay.Sync() {
+                            @Override
+                            public void execute(Runnable task) {
+                                task.run();
+                            }
+
+                            @Override
+                            public void schedule(Duration delay, Runnable task) {
+                                throw new AssertionError("No retry needed");
+                            }
+                        },
+                        null));
+        when(directory.find(id)).thenReturn(Optional.of(locked));
+        when(directory.load()).thenAnswer(call -> {
+            relay.refresh(id);
+            verifyNoInteractions(host);
+            return new StudioDirectory.Loaded(List.of(unlocked), List.of(new FloorId("2")));
+        });
+        var bootstrap = new WorldDirectoryBootstrap(directory, feed);
+        bootstrap.start();
+        assertThat(bootstrap.isRunning()).isTrue();
+        var order = inOrder(host);
+        order.verify(host).tell(new WorldCommand.LoadDirectory(List.of(unlocked), List.of(new FloorId("2"))));
+        order.verify(host).tell(new WorldCommand.StudioChanged(locked));
+        order.verify(host).awaitBootstrapApplied();
+        order.verifyNoMoreInteractions();
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void coveredRetryMustSucceedBeforeReadiness(boolean exhaust) throws Exception {
@@ -57,7 +97,7 @@ class BootstrapReadinessTest {
                         },
                         null));
         when(directory.load()).thenAnswer(call -> {
-            relay.onLockChanged(new StudioLockChanged(new StudioId(id), true, 1));
+            relay.refresh(id);
             return new StudioDirectory.Loaded(List.of(unlocked), List.of(new FloorId("2")));
         });
         when(directory.find(id)).thenThrow(new IllegalStateException("reread unavailable"));

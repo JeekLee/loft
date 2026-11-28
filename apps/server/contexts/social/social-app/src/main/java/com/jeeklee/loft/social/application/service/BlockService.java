@@ -37,6 +37,12 @@ public class BlockService {
         return blockTransactions.blockedBy(blocker);
     }
 
+    public Set<String> blockedUserIds(String blocker) {
+        return blockedIdsOf(UserId.of(blocker)).stream()
+                .map(Object::toString)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
     public Set<UserId> blockedIdsOf(UserId blocker) {
         return blockTransactions.blockedIdsOf(blocker);
     }

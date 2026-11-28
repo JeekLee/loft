@@ -3,6 +3,7 @@ package com.jeeklee.loft.api.realtime;
 import com.jeeklee.loft.protocol.v1.GatheringsChanged;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.studio.application.port.StudioEventPusher;
+import com.jeeklee.loft.world.api.internal.WorldAccess;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class WorldStudioEventPusher implements StudioEventPusher {
-    private final WorldRealtime worldRealtime;
+    private final WorldAccess worldAccess;
     private final Clock clock;
     private boolean dirty;
     private long revision;
@@ -29,11 +30,10 @@ public class WorldStudioEventPusher implements StudioEventPusher {
     public synchronized void flush() {
         var now = clock.instant();
         if (!dirty || now.isBefore(last.plus(Duration.ofSeconds(1)))) return;
-        worldRealtime
-                .outbound()
-                .toAll(ServerMessage.newBuilder()
-                        .setGatheringsChanged(GatheringsChanged.newBuilder().setRevision(++revision))
-                        .build());
+        worldAccess.toAll(ServerMessage.newBuilder()
+                .setGatheringsChanged(GatheringsChanged.newBuilder().setRevision(++revision))
+                .build()
+                .toByteArray());
         last = now;
         dirty = false;
     }

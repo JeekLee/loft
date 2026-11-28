@@ -47,7 +47,7 @@ class VoiceRealtimeIT {
     UserRepository users;
 
     @Autowired
-    WorldRealtime world;
+    com.jeeklee.loft.world.application.port.WorldExecution world;
 
     private final List<WorldSocketTestClient> clients = new ArrayList<>();
     private final Set<String> joined = ConcurrentHashMap.newKeySet();

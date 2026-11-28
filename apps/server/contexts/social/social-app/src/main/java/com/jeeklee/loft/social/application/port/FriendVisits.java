@@ -18,6 +18,18 @@ public interface FriendVisits {
             this.errorCode = errorCode;
         }
 
+        public String type() {
+            return errorCode.getType().name();
+        }
+
+        public String code() {
+            return errorCode.getCode();
+        }
+
+        public String message() {
+            return errorCode.getMessage();
+        }
+
         public com.jeeklee.loft.social.domain.exception.SocialErrorCode errorCode() {
             return errorCode;
         }

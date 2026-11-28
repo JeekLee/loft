@@ -115,15 +115,15 @@ public final class ArchitectureRules {
      */
     static final Map<String, Set<String>> ALLOWED_BC_DEPENDENCIES = Map.ofEntries(
             Map.entry("admin", Set.of("studio", "identity", "playback")),
-            Map.entry("studio", Set.of("identity", "social")),
+            Map.entry("studio", Set.of("identity", "social", "world")),
             Map.entry("playback", Set.of("studio", "track", "identity", "world")),
             Map.entry("voice", Set.of("world", "studio")),
-            Map.entry("moderation", Set.of("identity", "studio")),
-            Map.entry("world", Set.of("identity", "studio")),
+            Map.entry("moderation", Set.of("identity", "studio", "world")),
+            Map.entry("world", Set.of("identity", "studio", "social")),
             Map.entry("bulletin", Set.of("identity")),
             Map.entry("track", Set.of("playback", "identity")),
-            Map.entry("notification", Set.of("identity", "studio", "social", "playback")),
-            Map.entry("social", Set.of("identity", "studio", "moderation")),
+            Map.entry("notification", Set.of("identity", "studio", "social", "playback", "world")),
+            Map.entry("social", Set.of("identity", "studio", "moderation", "world")),
             Map.entry("identity", Set.of()));
 
     private static final RuleSet PRODUCTION = forRoot(ROOT_PACKAGE);
@@ -427,7 +427,15 @@ public final class ArchitectureRules {
                                         && Set.of(".security", ".session", ".dev")
                                                 .contains(role))
                                 || (bc.equals("studio") && role.equals(".e2e"));
-                        boolean valid = Set.of(".api", ".controller", ".request", ".response", ".config", ".event")
+                        boolean valid = Set.of(
+                                                ".api",
+                                                ".controller",
+                                                ".request",
+                                                ".response",
+                                                ".config",
+                                                ".event",
+                                                ".internal",
+                                                ".realtime")
                                         .contains(role)
                                 || feature;
                         if (name.endsWith("Api")) valid &= type.isInterface() && role.equals(".api");
@@ -732,23 +740,13 @@ public final class ArchitectureRules {
             "PlaybackPushes",
             "PlaybackRequests",
             "ServerMessages",
-            "StudioEntryRequests",
             "VoiceAccountRemoval",
             "WorldAnnouncementPusher",
             "WorldAudienceBeans",
-            "WorldBlocks",
             "WorldFriendNotifier",
-            "WorldFriendPresence",
-            "WorldGateway",
             "WorldMessagePusher",
-            "WorldMessages",
             "WorldNotificationPusher",
-            "WorldOutbound",
-            "WorldRealtime",
-            "WorldDelivery",
-            "WorldReportContextSource",
-            "WorldStudioEventPusher",
-            "WorldStudioOccupancy");
+            "WorldStudioEventPusher");
 
     private static ArchRule compositionRootUsesBcInternalsOnlyInRealtime(String root) {
         return noClasses()
@@ -1122,6 +1120,13 @@ public final class ArchitectureRules {
                             && to.orElse("").equals("protocol")
                             && (dependency.getOriginClass().getPackageName() + ".")
                                     .startsWith(root + ".shared.support.realtime.")) continue;
+                    if (from.equals("world")
+                            && to.orElse("").equals("protocol")
+                            && (dependency.getOriginClass().getPackageName().equals(root + ".world.api.realtime")
+                                    || dependency
+                                            .getOriginClass()
+                                            .getPackageName()
+                                            .equals(root + ".world.infrastructure.external.realtime"))) continue;
                     if (to.isPresent() && !isAllowed(from, to.get())) {
                         events.add(SimpleConditionEvent.violated(
                                 dependency,
