@@ -10,7 +10,7 @@ dependencies {
     implementation(project(":notification:notification-domain"))
     implementation(project(":shared:setting:database"))
     // Cross-BC adapters follow CONTEXT_MAP: notification -> identity, studio, social (friends/message events).
-    implementation(project(":identity:identity-app"))
+    implementation(project(":identity:identity-api"))
     implementation(project(":studio:studio-app"))
     implementation(project(":social:social-app"))
     testImplementation(libs.spring.boot.starter.test)

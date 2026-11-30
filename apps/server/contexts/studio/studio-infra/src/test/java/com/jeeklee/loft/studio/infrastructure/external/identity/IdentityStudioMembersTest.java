@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.infrastructure.external.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
@@ -35,7 +36,10 @@ class IdentityStudioMembersTest {
 
     private final FakeUsers users = new FakeUsers();
     private final IdentityStudioMembers members =
-            new IdentityStudioMembers(new com.jeeklee.loft.identity.application.service.UserQueries(users));
+            new IdentityStudioMembers(new com.jeeklee.loft.identity.api.internal.MemberDirectoryAdapter(
+                    new com.jeeklee.loft.identity.application.service.UserQueries(users),
+                    mock(com.jeeklee.loft.identity.application.service.AvatarService.class),
+                    mock(com.jeeklee.loft.identity.application.dao.UserLookupDao.class)));
 
     @Test
     void returnsTheCurrentNicknameOfEveryExistingMemberInOneBatchedRead() {

@@ -1,0 +1,9 @@
+gradle.beforeProject { project ->
+    def context = gradle.startParameter.projectProperties.get('deletionBoundaryContext')
+    if (project.path == ":${context}:${context}-infra") {
+        project.plugins.withId('loft.infra') {
+            def configuration = gradle.startParameter.projectProperties.get('deletionBoundaryConfiguration')
+            project.dependencies.add(configuration, project.project(':identity:identity-app'))
+        }
+    }
+}

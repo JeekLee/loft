@@ -1,11 +1,7 @@
-package com.jeeklee.loft.track.infrastructure.listener;
+package com.jeeklee.loft.track.application.service;
 
 import static org.mockito.Mockito.*;
 
-import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
-import com.jeeklee.loft.identity.domain.model.user.UserId;
-import com.jeeklee.loft.track.application.service.TrackAccountDeletion;
-import com.jeeklee.loft.track.application.service.TrackService;
 import com.jeeklee.loft.track.domain.model.common.MemberId;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -15,7 +11,7 @@ class TrackAccountDeletionCleanupTest {
     private final TrackAccountDeletion library = mock(TrackAccountDeletion.class);
     private final TrackAccountDeletionCleanup cleanup = new TrackAccountDeletionCleanup(uploads, library);
     private final UUID owner = UUID.randomUUID();
-    private final UserDeletedEvent event = new UserDeletedEvent(new UserId(owner.toString()));
+    private final String event = owner.toString();
 
     @Test
     void commitsUploadCleanupBeforeCollectionCleanup() {

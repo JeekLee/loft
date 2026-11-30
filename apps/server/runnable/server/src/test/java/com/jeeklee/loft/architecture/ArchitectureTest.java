@@ -365,6 +365,7 @@ class ArchitectureTest {
                 com.jeeklee.loft.world.api.internal.WorldAccess.class,
                 com.jeeklee.loft.world.api.internal.WorldPlaybackAccess.class,
                 com.jeeklee.loft.identity.api.internal.WorldProfiles.class,
+                com.jeeklee.loft.identity.api.internal.MemberDirectory.class,
                 com.jeeklee.loft.social.api.internal.WorldSocial.class,
                 com.jeeklee.loft.social.api.internal.NotificationSocial.class,
                 com.jeeklee.loft.studio.api.internal.WorldStudios.class,

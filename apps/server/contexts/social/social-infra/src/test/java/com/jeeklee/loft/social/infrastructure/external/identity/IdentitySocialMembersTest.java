@@ -16,8 +16,9 @@ class IdentitySocialMembersTest {
     final UserRepository users = mock(UserRepository.class);
     final AvatarService avatars = mock(AvatarService.class);
     final UserLookupDao lookup = mock(UserLookupDao.class, CALLS_REAL_METHODS);
-    final IdentitySocialMembers members = new IdentitySocialMembers(
-            new com.jeeklee.loft.identity.application.service.UserQueries(users), avatars, lookup);
+    final IdentitySocialMembers members =
+            new IdentitySocialMembers(new com.jeeklee.loft.identity.api.internal.MemberDirectoryAdapter(
+                    new com.jeeklee.loft.identity.application.service.UserQueries(users), avatars, lookup));
     final UserId identityId = new UserId(UUID.randomUUID().toString());
     final com.jeeklee.loft.social.domain.model.common.UserId id =
             com.jeeklee.loft.social.domain.model.common.UserId.of(identityId.value());

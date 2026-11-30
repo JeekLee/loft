@@ -14,6 +14,60 @@ import org.junit.jupiter.api.Test;
 /** Discovers every production consumer against producer schemas. Adding a listener without adding a test-only producer manifest fails here. */
 class IntegrationEventContractTest {
     @Test
+    void legacyDeletionConsumerManifestAndNoInfrastructureIdentityEvents() {
+        var classes = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .withImportOption(
+                        location -> !location.contains("/testFixtures/") && !location.contains("-test-fixtures.jar"))
+                .importPackages("com.jeeklee.loft");
+        var manifest = new java.util.TreeMap<String, String>();
+        for (var type : classes) {
+            for (var method : type.getMethods()) {
+                if (!method.isAnnotatedWith(IntegrationEventListener.class)) continue;
+                var annotation = method.getAnnotationOfType(IntegrationEventListener.class);
+                if (!annotation.value().equals("identity.user-deleted-before-sessions")
+                        && !annotation.value().equals("identity.user-deleting")
+                        && !annotation.value().equals("identity.user-deleted-cleanup")) continue;
+                assertThat(manifest.put(annotation.consumer(), annotation.value()))
+                        .isNull();
+            }
+        }
+        assertThat(manifest)
+                .containsExactlyInAnyOrderEntriesOf(java.util.Map.ofEntries(
+                        java.util.Map.entry("studio.owner-deleting", "identity.user-deleting"),
+                        java.util.Map.entry("studio.application-deleted", "identity.user-deleted-cleanup"),
+                        java.util.Map.entry("studio.events-owner-deleted", "identity.user-deleted-cleanup"),
+                        java.util.Map.entry("studio.member-deleted", "identity.user-deleted-cleanup"),
+                        java.util.Map.entry("social.blocks-deleted", "identity.user-deleted-cleanup"),
+                        java.util.Map.entry("social.messages-deleted", "identity.user-deleted-cleanup"),
+                        java.util.Map.entry("social.account-deleted", "identity.user-deleted-cleanup"),
+                        java.util.Map.entry("notification.user-deleted", "identity.user-deleted-cleanup"),
+                        java.util.Map.entry("bulletin.user-deleted", "identity.user-deleted-before-sessions"),
+                        java.util.Map.entry("track.user-deleted", "identity.user-deleted-cleanup")));
+        com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses()
+                .that()
+                .resideInAPackage("..infrastructure..")
+                .and()
+                .resideOutsideOfPackage("..identity.infrastructure..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("..identity.application.event..")
+                .check(classes);
+        com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses()
+                .that()
+                .resideInAnyPackage(
+                        "..studio.infrastructure..",
+                        "..social.infrastructure..",
+                        "..notification.infrastructure..",
+                        "..bulletin.infrastructure..",
+                        "..track.infrastructure..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("..identity.application..")
+                .check(classes);
+    }
+
+    @Test
     void productionContracts() throws Exception {
         var classes = new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
@@ -130,6 +184,21 @@ class IntegrationEventContractTest {
                                 new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
                         new IntegrationEventContracts.Producer(
                                 "identity.avatar-changed",
+                                1,
+                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                        new IntegrationEventContracts.Producer(
+                                "identity.user-deleted-before-sessions",
+                                1,
+                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                        new IntegrationEventContracts.Producer(
+                                "identity.user-deleting",
+                                1,
+                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                        new IntegrationEventContracts.Producer(
+                                "identity.user-deleted-cleanup",
                                 1,
                                 com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
                                 new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),

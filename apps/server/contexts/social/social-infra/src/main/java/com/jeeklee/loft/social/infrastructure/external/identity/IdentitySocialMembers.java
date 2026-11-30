@@ -1,9 +1,7 @@
 package com.jeeklee.loft.social.infrastructure.external.identity;
 
-import com.jeeklee.loft.identity.application.dao.UserLookupDao;
-import com.jeeklee.loft.identity.application.dto.UserData;
-import com.jeeklee.loft.identity.application.service.AvatarService;
-import com.jeeklee.loft.identity.application.service.UserQueries;
+import com.jeeklee.loft.identity.api.internal.MemberDirectory;
+import com.jeeklee.loft.identity.api.internal.MemberDirectory.MemberData;
 import com.jeeklee.loft.shared.exception.*;
 import com.jeeklee.loft.social.application.port.SocialMembers;
 import com.jeeklee.loft.social.domain.model.common.UserId;
@@ -15,32 +13,33 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class IdentitySocialMembers implements SocialMembers {
-    private final UserQueries userQueries;
-    private final AvatarService avatarService;
-    private final UserLookupDao userLookupDao;
+    private final MemberDirectory memberDirectory;
 
     public Optional<Member> find(UserId id) {
-        return userQueries.findById(id.toString()).filter(UserData::onboarded).map(this::member);
+        return memberDirectory
+                .findById(id.toString())
+                .filter(MemberData::onboarded)
+                .map(this::member);
     }
 
     @Override
     public Optional<Nickname> onboardedNickname(UserId id) {
-        return userQueries
+        return memberDirectory
                 .findById(id.toString())
-                .filter(UserData::onboarded)
-                .flatMap(UserData::nicknameIfSet)
+                .filter(MemberData::onboarded)
+                .flatMap(MemberData::nicknameIfSet)
                 .map(n -> new Nickname(n.name(), n.tag()));
     }
 
     @Override
     public Optional<UserId> account(UserId id) {
-        return userQueries.findById(id.toString()).map(user -> UserId.of(user.id()));
+        return memberDirectory.findById(id.toString()).map(user -> UserId.of(user.id()));
     }
 
     @Override
     public java.util.Map<UserId, Nickname> nicknames(java.util.Collection<UserId> ids) {
-        var found =
-                userQueries.findAllById(ids.stream().map(id -> id.toString()).toList());
+        var found = memberDirectory.findAllById(
+                ids.stream().map(id -> id.toString()).toList());
         java.util.Map<UserId, Nickname> result = new java.util.HashMap<>();
         found.forEach(user ->
                 user.nicknameIfSet().ifPresent(n -> result.put(UserId.of(user.id()), new Nickname(n.name(), n.tag()))));
@@ -49,22 +48,22 @@ class IdentitySocialMembers implements SocialMembers {
 
     @Override
     public Optional<UserId> resolve(@Nullable UserId id, @Nullable String handle) {
-        if (id != null) return userLookupDao.onboardedUserId(id.toString()).map(found -> UserId.of(found));
+        if (id != null) return memberDirectory.onboardedUserId(id.toString()).map(found -> UserId.of(found));
         String[] parts = java.util.Objects.requireNonNull(handle).split("#", -1);
         if (parts.length != 2) throw new InvalidHandle();
         String name, tag;
         try {
-            name = UserQueries.nicknameName(parts[0]);
-            tag = UserQueries.nicknameTag(parts[1]);
+            name = memberDirectory.nicknameName(parts[0]);
+            tag = memberDirectory.nicknameTag(parts[1]);
         } catch (AbstractException | IllegalArgumentException e) {
             throw new InvalidHandle();
         }
-        return userLookupDao.exactOnboardedUserId(name, tag).map(found -> UserId.of(found));
+        return memberDirectory.exactOnboardedUserId(name, tag).map(found -> UserId.of(found));
     }
 
-    private Member member(UserData u) {
+    private Member member(MemberData u) {
         var n = u.nicknameIfSet().orElseThrow();
-        var a = avatarService.resolveAvatar(u.avatarIfSet().orElseThrow());
+        var a = memberDirectory.resolveAvatar(u.avatarIfSet().orElseThrow());
         return new Member(
                 u.id(),
                 n.name(),

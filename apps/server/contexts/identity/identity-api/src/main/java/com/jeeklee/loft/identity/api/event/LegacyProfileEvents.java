@@ -30,4 +30,22 @@ public class LegacyProfileEvents {
     public void deleted(UserDeletedEvent event) {
         inProcessIntegrationEvents.publishAfterCompletion("identity.user-deleted", new User(event.userIdValue()));
     }
+
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void deleting(UserDeletedEvent event) {
+        inProcessIntegrationEvents.publishLegacy("identity.user-deleting", new User(event.userIdValue()));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Order(org.springframework.core.Ordered.LOWEST_PRECEDENCE - 2)
+    public void beforeSessions(UserDeletedEvent event) {
+        inProcessIntegrationEvents.publishLegacyAfterCompletion(
+                "identity.user-deleted-before-sessions", new User(event.userIdValue()));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void cleanup(UserDeletedEvent event) {
+        inProcessIntegrationEvents.publishLegacyAfterCompletion(
+                "identity.user-deleted-cleanup", new User(event.userIdValue()));
+    }
 }

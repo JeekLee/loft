@@ -194,3 +194,8 @@ exception above. The worldLookupWait bean moves to moderation infra, with the sa
 property key added. No new dependency exception is required; existing moderation-infra → world-api and
 all-configuration SCC checks remain, including moderation/world runtime and test configurations.
 New types use already @NullMarked app service/port and infra config/external.world packages.
+
+
+Realtime PR 12 removes all ten infra → identity-app deletion listener class edges. Each context owns its API event record and application cleanup orchestration; studio owner cleanup stays BEFORE_COMMIT in identity deletion, and the nine completion consumers keep base ordering, transactions, catches and log categories. Identity owns separate synchronous before-commit, before-session-completion and cleanup-completion bridges, with no fallback. Existing world/voice identity.user-deleted and durable identity.account-deleted paths remain unchanged.
+
+The five affected infrastructure modules also move their existing identity query adapters to identity-api internal.MemberDirectory, so production infra → identity-app Gradle edges can be removed entirely. Gradle forbids restoration in every production configuration; ArchUnit forbids all identity application dependencies from those five production infrastructure packages, and all non-identity infrastructure dependencies on identity application events. Social/studio retain testImplementation(identity-app/domain) for existing connector fixture assertions. Event adapters depend only on their own application plus support/event; new packages are NullMarked. All-configuration SCC checking stays enabled.

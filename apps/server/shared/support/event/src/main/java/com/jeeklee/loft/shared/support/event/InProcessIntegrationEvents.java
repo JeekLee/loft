@@ -17,7 +17,7 @@ public class InProcessIntegrationEvents {
     private final java.time.Clock clock;
 
     public void publish(String name, Object fact) {
-        publish(name, fact, false);
+        publish(name, fact, false, false);
     }
 
     /**
@@ -26,16 +26,26 @@ public class InProcessIntegrationEvents {
      * Ordinary publication (including publication inside a transaction) remains fail-fast.
      */
     public void publishAfterCompletion(String name, Object fact) {
-        publish(name, fact, true);
+        publish(name, fact, true, false);
     }
 
-    private void publish(String name, Object fact, boolean isolateAfterCompletion) {
+    /** Synchronous fail-fast bridge, retaining the original legacy listener exception. */
+    public void publishLegacy(String name, Object fact) {
+        publish(name, fact, false, true);
+    }
+
+    /** Independent legacy completion callbacks, retaining their original exceptions and Spring logging. */
+    public void publishLegacyAfterCompletion(String name, Object fact) {
+        publish(name, fact, true, true);
+    }
+
+    private void publish(String name, Object fact, boolean isolateAfterCompletion, boolean legacy) {
         var envelope = new EventEnvelope(UUID.randomUUID(), name, 1, clock.instant(), null, null);
         var payload = objectMapper.valueToTree(fact);
         var context = new DeliveryContext(envelope, 1);
         var listeners = eventRegistry.forEvent(envelope);
         if (!isolateAfterCompletion) {
-            for (var listener : listeners) eventRegistry.invoke(listener, payload, context);
+            for (var listener : listeners) invoke(listener, payload, context, legacy);
             return;
         }
         var callbacks = new ArrayList<TransactionSynchronization>();
@@ -43,10 +53,19 @@ public class InProcessIntegrationEvents {
             callbacks.add(new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int status) {
-                    eventRegistry.invoke(listener, payload, context);
+                    invoke(listener, payload, context, legacy);
                 }
             });
         }
         TransactionSynchronizationUtils.invokeAfterCompletion(callbacks, TransactionSynchronization.STATUS_COMMITTED);
+    }
+
+    private void invoke(
+            EventRegistry.Listener listener,
+            com.fasterxml.jackson.databind.JsonNode payload,
+            DeliveryContext context,
+            boolean legacy) {
+        if (legacy) eventRegistry.invokeLegacy(listener, payload, context);
+        else eventRegistry.invoke(listener, payload, context);
     }
 }

@@ -22,6 +22,7 @@ public class AccountSessionsRevoker {
     private final FindByIndexNameSessionRepository<?> findByIndexNameSessionRepository;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @org.springframework.core.annotation.Order(org.springframework.core.Ordered.LOWEST_PRECEDENCE - 1)
     public void revoke(UserDeletedEvent event) {
         try {
             var ids = findByIndexNameSessionRepository

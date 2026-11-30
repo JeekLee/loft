@@ -29,6 +29,18 @@ for configuration in implementation runtimeOnly; do
     rg -F ":voice:voice-api must not depend on :identity:identity-app ('$configuration')" "$log" || { cat "$log"; exit 1; }
     echo "PASS: voice API rejects identity application in $configuration"
 done
+for context in studio social notification bulletin track; do
+    for configuration in implementation runtimeOnly; do
+        if ./gradlew --console=plain --init-script buildSrc/src/testFixtures/user-deleted-identity-ban.gradle \
+            -PdeletionBoundaryContext="$context" -PdeletionBoundaryConfiguration="$configuration" help >"$log" 2>&1; then
+            cat "$log"
+            echo "FAIL: $context infrastructure accepted identity application in $configuration" >&2
+            exit 1
+        fi
+        rg -F ":$context:$context-infra must not depend on :identity:identity-app ('$configuration')" "$log" || { cat "$log"; exit 1; }
+        echo "PASS: $context infrastructure rejects identity application in $configuration"
+    done
+done
 if ./gradlew --console=plain --init-script buildSrc/src/testFixtures/project-cycle.gradle verifyProjectDependencyCycles >"$log" 2>&1; then
     cat "$log"
     echo 'FAIL: project SCC accepted' >&2

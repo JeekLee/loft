@@ -1,6 +1,8 @@
 plugins { id("loft.app") }
 
 dependencies {
+    testImplementation(libs.spring.boot.starter.test)
+    implementation(libs.slf4j.api)
     api(project(":shared:kernel"))
     implementation(project(":social:social-domain"))
     testImplementation("org.mockito:mockito-core")

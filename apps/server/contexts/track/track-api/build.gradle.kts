@@ -1,6 +1,7 @@
 plugins { id("loft.bc-api") }
 
 dependencies {
+    implementation(project(":shared:support:event"))
     // The application boundary exports only shared kernel types.
     implementation(project(":track:track-app"))
 

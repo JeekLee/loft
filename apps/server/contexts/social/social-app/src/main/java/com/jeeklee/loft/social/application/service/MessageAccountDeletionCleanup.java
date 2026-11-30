@@ -1,30 +1,26 @@
-package com.jeeklee.loft.social.infrastructure.listener;
+package com.jeeklee.loft.social.application.service;
 
-import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
-import com.jeeklee.loft.social.application.service.MessageAccountDeletion;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.PessimisticLockingFailureException;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.*;
+import org.springframework.stereotype.Service;
 
 /**
  * Ruling R13, after the account delete committed (like the other BCs' cleanups). Every path follows ADR-0030's one
  * lock order, so no deadlock is expected; still, a lost lock race (deadlock victim, lock timeout) is retried in a fresh
  * transaction a bounded number of times, and a final failure is logged as an error — never silently dropped.
  */
-@Slf4j
-@Component
+@Slf4j(topic = "com.jeeklee.loft.social.infrastructure.listener.MessageAccountDeletionCleanup")
+@Service
 @RequiredArgsConstructor
-class MessageAccountDeletionCleanup {
+public class MessageAccountDeletionCleanup {
     static final int ATTEMPTS = 3;
     private final MessageAccountDeletion messageAccountDeletion;
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void deleted(UserDeletedEvent event) {
-        UserId user = new UserId(UUID.fromString(event.userIdValue()));
+    public void deleted(String userId) {
+        UserId user = new UserId(UUID.fromString(userId));
         for (int attempt = 1; ; attempt++) {
             try {
                 messageAccountDeletion.delete(user);

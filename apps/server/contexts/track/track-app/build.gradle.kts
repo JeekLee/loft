@@ -4,6 +4,8 @@ plugins {
 }
 
 dependencies {
+    testImplementation(libs.spring.boot.starter.test)
+    implementation(libs.slf4j.api)
     // Boundary tests mock existing use cases to prove parsing precedes invocation.
     testImplementation("org.mockito:mockito-core")
     api(project(":shared:kernel"))

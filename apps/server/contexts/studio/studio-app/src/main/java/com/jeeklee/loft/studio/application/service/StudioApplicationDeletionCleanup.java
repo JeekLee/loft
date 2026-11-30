@@ -1,30 +1,25 @@
-package com.jeeklee.loft.studio.infrastructure.listener;
+package com.jeeklee.loft.studio.application.service;
 
-import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
-import com.jeeklee.loft.studio.application.service.StudioApplicationService;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.stereotype.Service;
 
 /**
  * A deleted account's pending studio application goes with it (TD-015, ruling R1); approved and rejected rows stay.
  * Runs after the delete commits; {@link StudioApplicationService#deletePendingOf} writes in its own transaction. A
  * missed run leaves a pending row that {@code approve} refuses with {@code STU-040}.
  */
-@Slf4j
-@Component
+@Slf4j(topic = "com.jeeklee.loft.studio.infrastructure.listener.StudioApplicationDeletionCleanup")
+@Service
 @RequiredArgsConstructor
-class StudioApplicationDeletionCleanup {
+public class StudioApplicationDeletionCleanup {
 
     private final StudioApplicationService studioApplicationService;
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    void onUserDeleted(UserDeletedEvent event) {
+    public void onUserDeleted(String userId) {
         try {
-            int removed = studioApplicationService.deletePendingOf(new MemberId(event.userIdValue()));
+            int removed = studioApplicationService.deletePendingOf(new MemberId(userId));
             if (removed > 0) {
                 log.info("Account deleted, its pending studio application removed");
             }

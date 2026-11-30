@@ -7,5 +7,5 @@ dependencies {
     implementation(project(":shared:setting:database"))
     // Members and the account-deletion cleanup go through identity's application layer (CONTEXT_MAP:
     // bulletin -> identity).
-    implementation(project(":identity:identity-app"))
+    implementation(project(":identity:identity-api"))
 }

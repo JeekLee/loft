@@ -1,6 +1,8 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    testImplementation("org.mockito:mockito-core")
+    testImplementation(project(":identity:identity-app"))
     implementation(project(":shared:support:event"))
     implementation(project(":shared:support:realtime"))
     implementation(project(":world:world-api"))
@@ -13,8 +15,8 @@ dependencies {
     implementation(project(":shared:setting:database"))
     // BCryptPasswordHasher (port PasswordHasher): lock passwords are stored as BCrypt hashes only.
     implementation(libs.spring.security.crypto)
-    // StudioMembers reads names and tags through identity's application layer (CONTEXT_MAP: studio -> identity).
-    implementation(project(":identity:identity-app"))
+    // StudioMembers reads names and tags through identity's internal API (CONTEXT_MAP: studio -> identity).
+    implementation(project(":identity:identity-api"))
     implementation(project(":shared:setting:storage"))
     implementation(project(":social:social-app"))
     implementation(libs.jackson.databind)

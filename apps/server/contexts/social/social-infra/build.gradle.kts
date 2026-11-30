@@ -1,6 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    testImplementation(project(":identity:identity-app"))
     implementation(project(":shared:support:event"))
     implementation(project(":shared:support:realtime"))
     implementation(project(":world:world-api"))
@@ -12,7 +13,7 @@ dependencies {
     implementation(project(":social:social-domain"))
     implementation(project(":shared:setting:database"))
     // Cross-BC adapters follow CONTEXT_MAP: social -> identity, studio, moderation (message reports).
-    implementation(project(":identity:identity-app"))
+    implementation(project(":identity:identity-api"))
     implementation(project(":studio:studio-app"))
     implementation(project(":moderation:moderation-app"))
     implementation(libs.spring.boot.autoconfigure)
