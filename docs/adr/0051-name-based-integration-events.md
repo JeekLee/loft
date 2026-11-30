@@ -118,8 +118,7 @@ The first and only new consumer is `identity.socket-account-deleted` in identity
 package, with its own `AccountDeleted(String userId)` subset record. It revokes sockets through
 identity's app-owned `SocketLogins` port, implemented in identity infra with support/realtime.
 Repeated delivery and missing/already-closed sockets are harmless. The old deletion socket
-listener is removed; the old `UserDeletedEvent` and its existing infrastructure cleanup listeners
-remain unchanged. No cleanup consumes both paths.
+listener is removed; the old `UserDeletedEvent` remains producer-internal. PR 12 below migrates its ten infrastructure cleanup consumers to synchronous name/JSON API adapters, preserving their base phases and behavior. No cleanup consumes both legacy and durable paths.
 
 The supervisor explicitly accepted one timing change: deletion-driven socket closure now waits
 for outbox dispatch after commit (normally immediate wakeup, roughly 250 ms poll fallback).
@@ -184,3 +183,15 @@ Schema version 1, independent consumer record in notification.api.event. This hi
 read full DTO snapshot and count, preserving the base read/enqueue ordering; it does not reread the DB
 or add a revision/outbox. The common registry delivers to all open recipient tabs, including unjoined
 tabs. BEFORE_COMMIT business writers, stage prerequisites, boot sweep and grace stay unchanged.
+
+
+## Realtime PR 12 — synchronous legacy deletion catalog
+
+| Fact | Producer bridge / phase | Consumers |
+|---|---|---|
+| identity.user-deleting v1 `{userId:string}` | identity-api LegacyProfileEvents.deleting; BEFORE_COMMIT, default order, no fallback | studio.owner-deleting |
+| identity.user-deleted v1 `{userId:string}` | unchanged LegacyProfileEvents.deleted; AFTER_COMMIT, order 0, no fallback | unchanged world.user-deleted → voice.user-deleted |
+| identity.user-deleted-before-sessions v1 `{userId:string}` | LegacyProfileEvents.beforeSessions; AFTER_COMMIT, MAX-2, no fallback | bulletin.user-deleted |
+| identity.user-deleted-cleanup v1 `{userId:string}` | LegacyProfileEvents.cleanup; AFTER_COMMIT, default order, no fallback | notification.user-deleted → social.blocks-deleted → social.messages-deleted → social.account-deleted → studio.application-deleted → studio.events-owner-deleted → studio.member-deleted → track.user-deleted |
+
+These are synchronous name/JSON bridges, not outbox subscriptions. The pre-session completion bridge (MAX-2) preserves bulletin before session revocation (MAX-1), followed by the other eight cleanups (MAX). The before-commit consumer propagates its original failure and rolls back identity deletion; after-completion consumers are invoked independently through Spring completion isolation, preserving original exceptions and Spring logging. Application cleanup code retains transaction boundaries and catches/log categories; no new retry/idempotency policy is introduced. Runnable contract discovery covers all consumer records and an exact ten-entry manifest prevents silent inventory changes. This baseline behavior supersedes the historical 43-listener count and any durable-cleanup interpretation of the migration plan.

@@ -1,6 +1,7 @@
 plugins { id("loft.bc-api") }
 
 dependencies {
+    implementation(project(":shared:support:event"))
     // bulletin-app exposes application contracts; domain is implementation-only (ADR-0049).
     implementation(project(":bulletin:bulletin-app"))
 

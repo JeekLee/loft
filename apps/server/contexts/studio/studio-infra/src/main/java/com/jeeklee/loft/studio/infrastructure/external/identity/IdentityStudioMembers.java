@@ -1,8 +1,8 @@
 package com.jeeklee.loft.studio.infrastructure.external.identity;
 
-import com.jeeklee.loft.identity.application.dto.UserData;
-import com.jeeklee.loft.identity.application.dto.UserData.NicknameData;
-import com.jeeklee.loft.identity.application.service.UserQueries;
+import com.jeeklee.loft.identity.api.internal.MemberDirectory;
+import com.jeeklee.loft.identity.api.internal.MemberDirectory.MemberData;
+import com.jeeklee.loft.identity.api.internal.MemberDirectory.MemberNickname;
 import com.jeeklee.loft.studio.application.dto.MemberName;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
 import com.jeeklee.loft.studio.domain.model.common.MemberId;
@@ -17,22 +17,22 @@ import org.springframework.stereotype.Component;
 /**
  * {@link StudioMembers} from identity (CONTEXT_MAP {@code studio → identity}): a member's id is the identity
  * {@code UserId} value; the name and tag are the user's current nickname. One batched read for the whole list
- * ({@link UserQueries#findAllById}), so an admin page costs one query however many studios there are.
+ * ({@link MemberDirectory#findAllById}), so an admin page costs one query however many studios there are.
  */
 @Component
 @RequiredArgsConstructor
 public class IdentityStudioMembers implements StudioMembers {
 
-    private final UserQueries userQueries;
+    private final MemberDirectory memberDirectory;
 
     @Override
     public java.util.Optional<MemberId> findExactNickname(String name, String tag) {
-        return userQueries.findExactNickname(name, tag).map(user -> new MemberId(user.id()));
+        return memberDirectory.findExactNickname(name, tag).map(user -> new MemberId(user.id()));
     }
 
     @Override
     public boolean isAdmin(MemberId member) {
-        return userQueries
+        return memberDirectory
                 .findById(member.value())
                 .map(user -> "ADMIN".equals(user.role()))
                 .orElse(false);
@@ -40,12 +40,15 @@ public class IdentityStudioMembers implements StudioMembers {
 
     @Override
     public boolean onboarded(MemberId member) {
-        return userQueries.findById(member.value()).filter(UserData::onboarded).isPresent();
+        return memberDirectory
+                .findById(member.value())
+                .filter(MemberData::onboarded)
+                .isPresent();
     }
 
     @Override
     public boolean exists(MemberId member) {
-        return userQueries.findById(member.value()).isPresent();
+        return memberDirectory.findById(member.value()).isPresent();
     }
 
     @Override
@@ -56,13 +59,13 @@ public class IdentityStudioMembers implements StudioMembers {
         List<String> ids = new LinkedHashSet<>(members)
                 .stream().map(member -> member.value()).toList();
         Map<MemberId, MemberName> names = new HashMap<>();
-        for (UserData user : userQueries.findAllById(ids)) {
+        for (MemberData user : memberDirectory.findAllById(ids)) {
             user.nicknameIfSet().ifPresent(nickname -> names.put(new MemberId(user.id()), name(nickname)));
         }
         return names;
     }
 
-    private static MemberName name(NicknameData nickname) {
+    private static MemberName name(MemberNickname nickname) {
         return new MemberName(nickname.name(), nickname.tag());
     }
 }

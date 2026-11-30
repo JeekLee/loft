@@ -1,34 +1,28 @@
-package com.jeeklee.loft.track.infrastructure.listener;
+package com.jeeklee.loft.track.application.service;
 
-import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
-import com.jeeklee.loft.track.application.service.TrackAccountDeletion;
-import com.jeeklee.loft.track.application.service.TrackService;
 import com.jeeklee.loft.track.domain.model.common.MemberId;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.stereotype.Service;
 
 /**
  * Deletes uploads first (objects, removal queue and playback events), then the remaining library data.
  * Both use cases commit independently after identity commits. Collection cleanup never acquires an upload lock;
  * replay safely retries either phase after failure (ADR-0036).
  */
-@Slf4j
-@Component
+@Slf4j(topic = "com.jeeklee.loft.track.infrastructure.listener.TrackAccountDeletionCleanup")
+@Service
 @RequiredArgsConstructor
-class TrackAccountDeletionCleanup {
+public class TrackAccountDeletionCleanup {
 
     private final TrackService trackService;
 
     private final TrackAccountDeletion trackAccountDeletion;
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    void onUserDeleted(UserDeletedEvent event) {
+    public void onUserDeleted(String userId) {
         try {
-            int removed = trackService.deleteAllOf(new MemberId(event.userIdValue()));
-            trackAccountDeletion.delete(java.util.UUID.fromString(event.userIdValue()));
+            int removed = trackService.deleteAllOf(new MemberId(userId));
+            trackAccountDeletion.delete(java.util.UUID.fromString(userId));
             if (removed > 0) {
                 log.info("Account deleted, {} upload(s) removed", removed);
             }
