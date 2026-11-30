@@ -58,7 +58,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). 전환한 
 | `<bc>-domain` | `shared-kernel` |
 | `<bc>-app` | `shared-kernel`, 자기 `-domain` (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: `implementation`, ADR-0049) |
 | `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `support:*`, 위 표가 허용한 BC 의 `-api` (기존 `-app` 간선은 후속 전환까지 유지); world infra는 `shared:protocol`도 사용; infra → 자기 API 간선은 금지 |
-| `<bc>-api` | `shared-kernel`, `shared:support:security`, `shared:support:realtime`, `shared:support:event`, 자기 `-app`; world/playback/social API는 `shared:protocol`도 사용 (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), infra 의존 금지; production 조립은 runnable |
+| `<bc>-api` | `shared-kernel`, `shared:support:security`, `shared:support:realtime`, `shared:support:event`, 자기 `-app`; world/playback/social/studio/notification API는 `shared:protocol`도 사용 (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), infra 의존 금지; production 조립은 runnable |
 | `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:setting:redis`, `shared:support:concurrency`, `shared:support:security`, `shared:support:realtime`, `protocol`, 모든 `<bc>-infra`(`runtimeOnly`), 모든 `<bc>-api`, `<bc>-app`, identity/studio/social/notification/moderation/playback/world/voice `-domain`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `protocol` | 없음 |
 | `shared:setting:*` | `shared:kernel`, 다른 `shared:setting:*` |
@@ -304,9 +304,9 @@ social의 호출 간선은 `social → identity, studio, moderation`이며 notif
 
 ## notification (M20)
 
-[ADR-0028](adr/0028-notification-bc.md): four `notification-{domain,app,api,infra}` modules own inbox items, read state, dedupe, push and 30-day retention. Event flow is studio → notification and social → notification; compile dependencies point from notification-infra to producer app modules. Producers only publish and never call notification. Notification → identity resolves current actor names in one batch and consumes account deletion. Social emits FriendRequestSent/Accepted/Closed (social → notification); its consumer stores received/accepted items and closes only the addressee’s matching pending item. Studio and social events are consumed BEFORE_COMMIT in the producer transaction; push is after commit through the realtime composition root. Studio result delivery uses notification exclusively (ADR-0029).
+[ADR-0028](adr/0028-notification-bc.md): four `notification-{domain,app,api,infra}` modules own inbox items, read state, dedupe, push and 30-day retention. Event flow is studio → notification and social → notification; compile dependencies point from notification-infra to producer app modules. Producers only publish and never call notification. Notification → identity resolves current actor names in one batch and consumes account deletion. Social emits FriendRequestSent/Accepted/Closed (social → notification); its consumer stores received/accepted items and closes only the addressee’s matching pending item. Studio and social events are consumed BEFORE_COMMIT in the producer transaction; push is after commit through notification API/infra and the common outbound registry. Studio result delivery uses notification exclusively (ADR-0029).
 
-M22 (ADR-0031): `notification → playback` consumes `PerformStarted`/`PerformEnded` (published by playback-infra off the channel lock, from one dedicated thread) for friend perform alerts; playback never calls notification. Friends come from social's public query `FriendQueries` (`friendsOf`, `blockedEitherWay`, existing `notification → social` edge, no social tables); social also publishes `FriendshipEnded(a, b)` on unfriend and on a block between friends. The performer's own allocated studio is read through studio's `StudioQueries` (existing `notification → studio`). "Is the friend inside that studio" is notification's `StudioOccupancy` port, implemented in the composition root `api.realtime` from the world's room-membership copy (no new BC edge).
+M22 (ADR-0031): `notification → playback` consumes `PerformStarted`/`PerformEnded` (published by playback-infra off the channel lock, from one dedicated thread) for friend perform alerts; playback never calls notification. Friends come from social's internal API query `social.api.internal.NotificationSocial` (`friendsOf`, `blockedEitherWay`, existing `notification → social` edge, no social tables); social also publishes `FriendshipEnded(a, b)` on unfriend and on a block between friends. The performer's own allocated studio is read through studio's `StudioQueries` (existing `notification → studio`). "Is the friend inside that studio" is notification's `StudioOccupancy` port, implemented in notification infra through `world.api.internal.WorldAccess` from the world's room-membership copy (including disconnect grace).
 
 M22 N (ADR-0030 "알림"): `notification → social` consumes `MessageSent`/`ConversationRead` (social-app `application.event`, published inside the send/read transaction) BEFORE_COMMIT in `notification.infrastructure.listener.MessageNotificationSource`; social never calls notification. Unread messages from one sender collapse into one `MESSAGE_RECEIVED` item; a read to the latest message marks it read. The consumer is unconditional (ADR-0042).
 
@@ -478,4 +478,25 @@ world api.internal WorldAccess for membership. Announcement push does not filter
 
 Only studio.api.realtime gains the protocol exception. API → infra and API → another BC app remain forbidden,
 and no API runtimeOnly edge is added; the all-configuration SCC gate continues to cover studio ↔ world.
-Runnable retains exactly VoiceAccountRemoval, WorldAudienceBeans and WorldNotificationPusher for PR 9+.
+Runnable retains exactly VoiceAccountRemoval and WorldAudienceBeans for PR 10+.
+
+## Notification realtime (PR 9)
+
+NotificationPusher is implemented by notification infra NotificationChangePushes, which publishes the
+full existing item snapshot and unread count synchronously as notification.view-changed. The sole
+notification.view-push consumer lives in notification.api.event; notification.api.realtime maps the same
+protobuf bytes and calls its app NotificationPushDelivery port. Notification infra implements that port
+through RealtimeOutbound, preserving every authenticated recipient tab, existing FIFO and seq=0.
+NotificationChanges still reads and enqueues under its recipient delivery lock after commit; no outbox,
+executor, retry or durability change is introduced. All BEFORE_COMMIT business listeners, stage presence
+prerequisites, reverse-order repair and boot sweep remain unchanged for PR 13.
+
+Notification queries use app ports: StudioOccupancy → notification infra WorldStudioOccupancy → world
+api.internal.WorldAccess (unchanged membership copy/grace), and NotificationFriends → notification
+infra SocialNotificationFriends → social api.internal.NotificationSocial → existing FriendQueries.
+The notification → world and notification → social relations remain explicit; all-configuration SCC
+verification includes these edges. Social app remains a dependency solely for the retained business
+event consumers; this PR does not migrate their transaction contracts. No other notification push/query
+adapter remains in runnable, world or social. WorldAudienceBeans already contains only the moderation
+500 ms setting for PR 10; VoiceAccountRemoval stays for PR 11. The exact nonempty runnable allowlist
+is two classes, with VoiceAccountRemoval as the positive fixture and restored notification push rejected.

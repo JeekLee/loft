@@ -6,11 +6,9 @@ import com.jeeklee.loft.protocol.v1.*;
 import com.jeeklee.loft.world.api.internal.WorldAccess;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
-@Component
 @RequiredArgsConstructor
-public class WorldNotificationPusher implements NotificationPusher {
+class BaseWorldNotificationPusher implements NotificationPusher {
     private final WorldAccess worldAccess;
 
     @Override

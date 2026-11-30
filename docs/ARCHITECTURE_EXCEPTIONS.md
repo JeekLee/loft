@@ -122,10 +122,10 @@ See ADR-0051 for the first producer and accepted deletion-close dispatch latency
 
 World inbound extraction removes `WorldGateway`, `StudioEntryRequests`, `WorldBlocks`, `WorldMessages`,
 `WorldOutbound`, `WorldDelivery`, `WorldRealtime`, `WorldFriendPresence`, `WorldReportContextSource` and
-`WorldStudioOccupancy` from the previous 24-class list. The exact, non-empty 3-class production whitelist remains
-checked; restored world gateway/host and identity adapters are negative fixtures, and retained WorldNotificationPusher is the
-positive fixture. PR 8 shrinks the exact nonempty allowlist from five to three: VoiceAccountRemoval,
-WorldAudienceBeans and WorldNotificationPusher. Restored studio pushers fail the rule.
+`WorldStudioOccupancy` from the previous 24-class list. The exact, non-empty 2-class production whitelist remains
+checked; restored world gateway/host and identity adapters are negative fixtures, and retained VoiceAccountRemoval is the
+positive fixture. PR 9 shrinks the exact nonempty allowlist from three to two: VoiceAccountRemoval
+and WorldAudienceBeans. Restored notification and studio pushers fail the rule.
 PerformFriendPresence, PerformStageEvents and the social pushers are forbidden in runnable production;
 legacy stage classes remain test-only base fixtures with their original assertions, alongside tests of the real new path.
 Runnable production cannot reach any world app, domain or infrastructure type; it uses world API only. Primitive internal
@@ -162,3 +162,13 @@ common outbound registry and the same per-connection FIFO, including unjoined ta
 LegacyDirectoryEvents bridge remains in studio API; world StudioEventRelay remains the projection consumer
 with its existing retry/reconcile/readiness protocol. Runnable gains a test-only studio-infra edge for the
 actual producer/consumer/delivery composition and base encoder comparison; production retains runtimeOnly.
+
+Realtime PR 9: notification.api.event.NotificationPushEvents consumes notification.view-changed;
+notification.api.realtime owns the unchanged full DTO/unread protobuf mapper. Only that notification
+package gains protocol access. NotificationChangePushes retains synchronous after-commit dispatch under
+the existing delivery lock; NotificationPushDeliveryAdapter uses the common outbound registry and
+existing socket FIFO, including unjoined tabs. No business writer, boot sweep or stage prerequisite changes.
+NotificationSocial is a JDK-only social.api.internal query contract; notification occupancy continues
+through WorldAccess. Runnable adds only a testImplementation notification-infra fixture edge. API-to-infra
+and cross-BC API-to-app restrictions remain; SCC verification includes every configuration.
+WorldAudienceBeans already contains only the moderation 500 ms setting and stays for PR 10.

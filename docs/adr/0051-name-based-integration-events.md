@@ -173,3 +173,14 @@ transaction boundary changes. Existing directory producer and world consumer con
 Both client hints retain the one-second coalescing and all-open-tab audience, including unjoined tabs.
 Announcement ids retain insertion order; gathering revisions restart from zero. World projection rereads,
 retry/reconcile and startup readiness remain world-owned with the PR 5 behavior.
+
+## Realtime PR 9 catalog
+
+| Name | Producer JSON fields | Existing dispatch | Consumer |
+| --- | --- | --- | --- |
+| notification.view-changed | recipient:string, items:NotificationItem[], unreadCount:long | synchronous after-commit under recipient delivery lock | notification.view-push |
+
+Schema version 1, independent consumer record in notification.api.event. This hint carries the already
+read full DTO snapshot and count, preserving the base read/enqueue ordering; it does not reread the DB
+or add a revision/outbox. The common registry delivers to all open recipient tabs, including unjoined
+tabs. BEFORE_COMMIT business writers, stage prerequisites, boot sweep and grace stay unchanged.

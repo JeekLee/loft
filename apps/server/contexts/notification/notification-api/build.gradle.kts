@@ -1,6 +1,7 @@
 plugins { id("loft.bc-api") }
 
 dependencies {
+    implementation(project(":shared:protocol"))
     testImplementation(libs.spring.boot.starter.test)
     implementation(project(":shared:support:event"))
     // notification-app exposes application contracts; domain is implementation-only (ADR-0049).
