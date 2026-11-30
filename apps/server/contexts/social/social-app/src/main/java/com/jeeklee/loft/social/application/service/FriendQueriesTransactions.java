@@ -22,6 +22,11 @@ public class FriendQueriesTransactions {
         return Set.copyOf(socialDao.friends(user));
     }
 
+    @Transactional(readOnly = true)
+    public java.util.Optional<java.time.Instant> friendshipStartedAt(UserId a, UserId b) {
+        return socialDao.friendshipStartedAt(a, b);
+    }
+
     /** Whether either of them blocked the other. */
     public boolean blockedEitherWay(UserId a, UserId b) {
         return blockDao.existsEitherWay(a, b);

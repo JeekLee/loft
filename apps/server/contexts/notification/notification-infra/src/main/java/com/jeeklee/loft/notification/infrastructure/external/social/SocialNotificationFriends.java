@@ -22,4 +22,9 @@ class SocialNotificationFriends implements NotificationFriends {
     public boolean blockedEitherWay(UUID a, UUID b) {
         return notificationSocial.blockedEitherWay(a, b);
     }
+
+    @Override
+    public java.util.Optional<java.time.Instant> friendshipStartedAt(UUID a, UUID b) {
+        return notificationSocial.friendshipStartedAt(a, b);
+    }
 }

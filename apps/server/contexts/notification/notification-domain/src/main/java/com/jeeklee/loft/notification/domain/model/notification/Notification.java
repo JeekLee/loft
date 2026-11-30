@@ -40,9 +40,15 @@ public record Notification(
     public Notification addMessage(String messageId, String conversationId, String preview, Instant sentAt) {
         if (kind != NotificationKind.MESSAGE_RECEIVED || readAt != null)
             throw new IllegalStateException("only an unread message item collapses");
+        return mergeMessage(messageId, conversationId, preview, sentAt);
+    }
+
+    /** A delayed fact before this aggregate's read boundary updates its contents while retaining the read. */
+    public Notification mergeMessage(String messageId, String conversationId, String preview, Instant sentAt) {
+        if (kind != NotificationKind.MESSAGE_RECEIVED) throw new IllegalStateException("only a message item collapses");
         var current = (NotificationPayload.Message) payload;
         Instant at = current.isNewer(messageId) ? sentAt : createdAt;
         return new Notification(
-                id, recipient, kind, actor, current.plus(messageId, conversationId, preview), dedupeKey, at, null);
+                id, recipient, kind, actor, current.plus(messageId, conversationId, preview), dedupeKey, at, readAt);
     }
 }

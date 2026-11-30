@@ -5,7 +5,6 @@ import com.jeeklee.loft.notification.application.port.PerformStudios;
 import com.jeeklee.loft.notification.application.port.StudioOccupancy;
 import com.jeeklee.loft.notification.application.repository.NotificationPreferenceRepository;
 import com.jeeklee.loft.notification.application.repository.NotificationRepository;
-import com.jeeklee.loft.notification.domain.model.notification.NotificationKind;
 import com.jeeklee.loft.notification.domain.model.notification.NotificationPayload;
 import java.time.Clock;
 import java.time.Duration;
@@ -35,6 +34,7 @@ public class FriendPerformAlerts {
     private final PerformStudios performStudios;
     private final NotificationFriends notificationFriends;
     private final StudioOccupancy studioOccupancy;
+    private final com.jeeklee.loft.notification.application.port.NotificationDeliveryState notificationDeliveryState;
     private final Clock clock;
 
     @Transactional
@@ -43,24 +43,26 @@ public class FriendPerformAlerts {
         if (place == null) return;
         var payload = new NotificationPayload.Perform(studioId, place.floor(), place.slot(), itemId, true);
         Instant windowStart = clock.instant().minus(THROTTLE);
-        for (UUID friend : notificationFriends.friendsOf(performer)) {
+        var friends = notificationFriends.friendsOf(performer);
+        notificationDeliveryState.lockUsers(
+                java.util.stream.Stream.concat(java.util.stream.Stream.of(performer), friends.stream())
+                        .toList());
+        for (UUID friend : friends) {
             if (friend.equals(performer)
                     || !notificationPreferenceRepository.friendPerform(friend)
                     || notificationFriends.blockedEitherWay(friend, performer)
                     || studioOccupancy.inside(friend, studioId)) continue;
+            var friendship =
+                    notificationFriends.friendshipStartedAt(performer, friend).orElse(null);
+            if (friendship == null) continue;
             var recent = notificationRepository
                     .latestPerform(friend, performer)
                     .filter(item -> item.createdAt().isAfter(windowStart))
                     .orElse(null);
             if (recent == null) {
-                notificationWriter.create(
-                        friend,
-                        NotificationKind.FRIEND_PERFORM_STARTED,
-                        performer,
-                        payload,
-                        "perform:" + itemId + ":" + friend);
-            } else if (!recent.payload().equals(payload)
-                    && notificationRepository.repointPerform(recent.id().value(), payload)) {
+                notificationWriter.createPerform(
+                        friend, performer, payload, "perform:" + itemId + ":" + friend, friendship);
+            } else if (notificationRepository.repointPerform(recent.id().value(), payload, friendship)) {
                 notificationChanges.changed(friend, List.of(recent.id().value()));
             }
         }
@@ -77,9 +79,14 @@ public class FriendPerformAlerts {
         push(notificationRepository.endPerformsBetween(a, b));
     }
 
+    /** Resolve relationship identity under the caller's fences; publication time does not identify an alert generation. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void friendshipEndedAt(UUID a, UUID b, Instant at) {
-        push(notificationRepository.endPerformsBetweenBefore(a, b, at));
+        var current = notificationFriends.friendshipStartedAt(a, b);
+        push(
+                current.isEmpty()
+                        ? notificationRepository.endPerformsBetween(a, b)
+                        : notificationRepository.endPerformsOutsideFriendship(a, b, current.get()));
     }
 
     /** Boot sweep: stages are in memory, so nothing stored can still be live after a restart. */

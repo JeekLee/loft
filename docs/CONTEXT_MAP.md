@@ -544,9 +544,13 @@ Cross-name group FIFO covers send/read by conversation; redaction markers handle
 global-social order, and studio results by owner. Receipts prevent message-count duplication; permanent
 notification deletion fences and shared NOTIFICATION_USER locks prevent late inbox/preview resurrection.
 Publication timestamps preserve inbox chronology despite delivery lag. Stage events remain best effort;
-internal generation timestamps protect renewed-stage alerts against delayed friendship-end facts.
+persisted friendship-generation tags protect renewed-stage alerts against delayed friendship-end facts.
+Stage creation and ending share notification-user fences; an absent current friendship ends all live
+pair alerts, including alerts created against the old MVCC relationship during uncommitted unfriend.
+Explicit notification-ID reads share the recipient fence, and persisted aggregate start/first-read
+boundaries merge pre-read delayed sends into the original read row without a new unread item.
 
-The exact catalog, additive V39/V40 migrations, cutover quiescence and mandatory backlog drain before
+The exact catalog, additive V39/V40/V41 migrations, cutover quiescence and mandatory backlog drain before
 rollback are in [ADR-0051](adr/0051-name-based-integration-events.md). Notification-infra → social-app is
 forbidden by Gradle across all configurations and by ArchUnit; studio-app remains a read-query dependency.
 No protobuf, HTTP response or frontend schema changes are involved.

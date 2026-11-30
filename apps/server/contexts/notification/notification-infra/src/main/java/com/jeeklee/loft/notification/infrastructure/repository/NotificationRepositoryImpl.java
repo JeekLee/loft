@@ -22,9 +22,18 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     @Override
     public boolean insertIfAbsent(Notification n) {
+        return insert(n, null);
+    }
+
+    @Override
+    public boolean insertPerformIfAbsent(Notification n, Instant friendshipStartedAt) {
+        return insert(n, friendshipStartedAt);
+    }
+
+    private boolean insert(Notification n, @org.jspecify.annotations.Nullable Instant friendshipStartedAt) {
         return entityManager
                         .createNativeQuery(
-                                "insert into loft.notification(id,recipient_id,kind,actor_id,payload,dedupe_key,created_at,read_at) values (:id,:recipient,:kind,:actor,cast(:payload as jsonb),:dedupe,:created,:read) on conflict (dedupe_key) do nothing")
+                                "insert into loft.notification(id,recipient_id,kind,actor_id,payload,dedupe_key,created_at,read_at,perform_friendship_started_at) values (:id,:recipient,:kind,:actor,cast(:payload as jsonb),:dedupe,:created,:read,:friendship) on conflict (dedupe_key) do nothing")
                         .setParameter("id", n.id().value())
                         .setParameter("recipient", n.recipient().value())
                         .setParameter("kind", n.kind().name())
@@ -34,6 +43,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
                         .setParameter("dedupe", n.dedupeKey())
                         .setParameter("created", n.createdAt())
                         .setParameter("read", n.readAt())
+                        .setParameter("friendship", friendshipStartedAt)
                         .executeUpdate()
                 == 1;
     }
@@ -100,11 +110,24 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     @Override
     public boolean repointPerform(String id, NotificationPayload.Perform payload) {
+        return repoint(id, payload, null);
+    }
+
+    @Override
+    public boolean repointPerform(String id, NotificationPayload.Perform payload, Instant friendshipStartedAt) {
+        return repoint(id, payload, friendshipStartedAt);
+    }
+
+    private boolean repoint(
+            String id,
+            NotificationPayload.Perform payload,
+            @org.jspecify.annotations.Nullable Instant friendshipStartedAt) {
         entityManager.flush();
         int changed = entityManager
                 .createNativeQuery(
-                        "update loft.notification set payload=cast(:payload as jsonb),perform_changed_at=clock_timestamp() where id=:id and kind='FRIEND_PERFORM_STARTED'")
+                        "update loft.notification set payload=cast(:payload as jsonb),perform_friendship_started_at=:friendship where id=:id and kind='FRIEND_PERFORM_STARTED' and (payload is distinct from cast(:payload as jsonb) or perform_friendship_started_at is distinct from :friendship)")
                 .setParameter("payload", notificationEntityMapper.payload(payload))
+                .setParameter("friendship", friendshipStartedAt)
                 .setParameter("id", id)
                 .executeUpdate();
         entityManager.clear();
@@ -129,10 +152,10 @@ class NotificationRepositoryImpl implements NotificationRepository {
     }
 
     @Override
-    public List<PerformChange> endPerformsBetweenBefore(UUID a, UUID b, Instant at) {
+    public List<PerformChange> endPerformsOutsideFriendship(UUID a, UUID b, Instant currentFriendship) {
         return end(
-                " and perform_changed_at<=:at and ((recipient_id=:a and actor_id=:b) or (recipient_id=:b and actor_id=:a))",
-                q -> q.setParameter("a", a).setParameter("b", b).setParameter("at", at));
+                " and perform_friendship_started_at is distinct from :friendship and ((recipient_id=:a and actor_id=:b) or (recipient_id=:b and actor_id=:a))",
+                q -> q.setParameter("a", a).setParameter("b", b).setParameter("friendship", currentFriendship));
     }
 
     private List<PerformChange> end(String filter, java.util.function.Consumer<jakarta.persistence.Query> params) {
@@ -171,18 +194,42 @@ class NotificationRepositoryImpl implements NotificationRepository {
     }
 
     @Override
+    public Optional<Notification> lockMessageReadAfter(UUID recipient, UUID actor, Instant occurredAt) {
+        entityManager.flush();
+        @SuppressWarnings("unchecked")
+        List<NotificationJpaEntity> rows = entityManager
+                .createNativeQuery(
+                        "select * from loft.notification where recipient_id=:recipient and actor_id=:actor and kind='MESSAGE_RECEIVED' and read_at>=:at and coalesce(message_started_at,created_at)<=:at and created_at>:cutoff order by read_at,id limit 1 for update",
+                        NotificationJpaEntity.class)
+                .setParameter("recipient", recipient)
+                .setParameter("actor", actor)
+                .setParameter("at", occurredAt)
+                .setParameter("cutoff", occurredAt.minus(java.time.Duration.ofDays(30)))
+                .getResultList();
+        var found = rows.stream().findFirst().map(notificationEntityMapper::domain);
+        entityManager.clear();
+        return found;
+    }
+
+    @Override
     public boolean insertUnreadMessage(Notification n) {
+        return insertUnreadMessage(n, n.createdAt());
+    }
+
+    @Override
+    public boolean insertUnreadMessage(Notification n, Instant occurredAt) {
         // A concurrent insert of the same (recipient, actor) makes this wait for that transaction; if it commits, this
         // inserts nothing and the caller locks and collapses into that row instead.
         return entityManager
                         .createNativeQuery(
-                                "insert into loft.notification(id,recipient_id,kind,actor_id,payload,dedupe_key,created_at,read_at) values (:id,:recipient,'MESSAGE_RECEIVED',:actor,cast(:payload as jsonb),:dedupe,:created,null) on conflict (recipient_id,actor_id) where kind='MESSAGE_RECEIVED' and read_at is null do nothing")
+                                "insert into loft.notification(id,recipient_id,kind,actor_id,payload,dedupe_key,created_at,read_at,message_started_at) values (:id,:recipient,'MESSAGE_RECEIVED',:actor,cast(:payload as jsonb),:dedupe,:created,null,:started) on conflict (recipient_id,actor_id) where kind='MESSAGE_RECEIVED' and read_at is null do nothing")
                         .setParameter("id", n.id().value())
                         .setParameter("recipient", n.recipient().value())
                         .setParameter("actor", Objects.requireNonNull(n.actor()).value())
                         .setParameter("payload", notificationEntityMapper.payload(n.payload()))
                         .setParameter("dedupe", n.dedupeKey())
                         .setParameter("created", n.createdAt())
+                        .setParameter("started", occurredAt)
                         .executeUpdate()
                 == 1;
     }
@@ -191,9 +238,10 @@ class NotificationRepositoryImpl implements NotificationRepository {
     public void updateMessage(Notification n) {
         int changed = entityManager
                 .createNativeQuery(
-                        "update loft.notification set payload=cast(:payload as jsonb),created_at=:created where id=:id and kind='MESSAGE_RECEIVED' and read_at is null")
+                        "update loft.notification set payload=cast(:payload as jsonb),created_at=:created where id=:id and kind='MESSAGE_RECEIVED' and read_at is not distinct from :read")
                 .setParameter("payload", notificationEntityMapper.payload(n.payload()))
                 .setParameter("created", n.createdAt())
+                .setParameter("read", n.readAt())
                 .setParameter("id", n.id().value())
                 .executeUpdate();
         if (changed != 1) throw new IllegalStateException("locked message item disappeared");
@@ -205,7 +253,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
         @SuppressWarnings("unchecked")
         List<String> changed = entityManager
                 .createNativeQuery(
-                        "update loft.notification set read_at=:now where " + UNREAD_MESSAGE + " returning id",
+                        "update loft.notification set read_at=:now where recipient_id=:recipient and actor_id=:actor and kind='MESSAGE_RECEIVED' and (read_at is null or read_at>:now) and coalesce(message_started_at,created_at)<=:now returning id",
                         String.class)
                 .setParameter("now", now)
                 .setParameter("recipient", recipient)

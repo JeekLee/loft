@@ -48,6 +48,14 @@ public class MessageNotifications {
             Instant sentAt,
             Instant now) {
         Instant inboxStart = now.minus(Duration.ofDays(30));
+        var read = notificationRepository
+                .lockMessageReadAfter(recipient, sender, now)
+                .orElse(null);
+        if (read != null) {
+            notificationRepository.updateMessage(read.mergeMessage(messageId, conversationId, preview, sentAt));
+            notificationChanges.changed(recipient, List.of(read.id().value()));
+            return;
+        }
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
             Notification unread =
                     notificationRepository.lockUnreadMessage(recipient, sender).orElse(null);
@@ -71,7 +79,7 @@ public class MessageNotifications {
                     "message:" + messageId,
                     sentAt,
                     null);
-            if (notificationRepository.insertUnreadMessage(item)) {
+            if (notificationRepository.insertUnreadMessage(item, now)) {
                 notificationChanges.changed(recipient, List.of(item.id().value()));
                 return;
             }

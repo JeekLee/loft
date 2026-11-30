@@ -165,15 +165,33 @@ with the `NOTIFICATION_USER` namespace and computed-key ordering; deletion and d
 the same locks. Late facts cannot recreate a deleted recipient's inbox or restore a deleted actor's
 message preview. Redaction also takes actor locks and excludes deleted actors.
 
+Explicit notification-ID reads take the recipient fence too. V41 preserves an aggregate's immutable
+`message_started_at` separately from its advancing `created_at`; the existing first `read_at` is its
+durable read boundary. A delayed send whose envelope occurredAt lies in that aggregate's interval
+merges into the row even if it has already been read, preserving its ID, read_at and zero unread effect.
+The earliest matching read boundary takes priority over a later unread aggregate. A send after that
+first read starts a new unread aggregate; reading an already-read old ID does not advance the boundary.
+An earlier durable conversation-read fact can restore the earlier logical boundary if an explicit
+read overtook its delivery, so the next send is still separated correctly. The row update retains its
+locked read state, and the existing delivery receipt prevents duplicate increments. No delivery-time clock, sleep, timeout or eventual-refetch assumption determines the merge.
+
 Decision 11's stage best-effort transport, social prerequisite, epoch checks, boot sweep, suppression,
-throttle and pushes stay in place. An internal `perform_changed_at` column tracks insert/repoint time
-so a delayed durable friendship-end fact cannot end a later stage generation after re-friending, even
-when throttling reused the same notification ID. It changes no public payload. NotificationChanges
+throttle and pushes stay in place. Stage start/repoint records the current friendship's persisted
+createdAt as `perform_friendship_started_at` (V41), through the social internal query contract. The
+stage transaction takes notification-user fences for its audience, then checks current friendship
+membership/generation before inserting/repointing. Ending delivery takes the same fences: no current
+friendship means end every live item between the pair; a renewed friendship preserves only alerts
+tagged with its generation and ends old/unknown generations. This also ends a stage that saw the old
+MVCC friendship during an uncommitted unfriend, regardless of when its alert was inserted. Repointing
+updates the relationship generation even when throttling retains the notification ID. The old V40
+`perform_changed_at` column is retained for schema compatibility but is no longer consulted or updated.
+No publication-time-versus-alert-time predicate is used. These fields change no public payload. NotificationChanges
 still coalesces within its own transaction and emits the same full DTO/unread push after its commit.
 
 ### PR 13 cutover and rollback
 
-Deploy producers and consumers together. Quiesce social/studio mutations, finish old-image producer
+Deploy producers and consumers together. Quiesce every producer of these mutations, including
+identity-deletion cleanup and studio invitation takedown as well as direct social/studio routes, finish old-image producer
 transactions, then route those mutations to the new image with its registered group consumers; do not
 mix legacy in-transaction readers/writers with pending new durable facts. Outbox publication and business
 work commit together, so an accepted new request always has retained delivery work. Resume admission
@@ -193,7 +211,7 @@ GROUP BY d.consumer_id, d.status;
 Any result blocks rollback. Repair failures while compatible consumers still run; use the existing
 audited `EventStore.redeliver(eventId, consumerId, actor, reason)` for retained FAILED heads. Never skip,
 mark complete by hand, TRUNCATE, or delete unprocessed rows. Recheck the empty backlog under quiescence,
-then start the older image and resume its legacy writers. Retain V39/V40, registrations, receipts,
+then start the older image and resume its legacy writers. Retain V39/V40/V41, registrations, receipts,
 tombstones, redaction markers and sequence rows: both migrations are additive and old SQL remains valid. The older image
 does not know the new handlers and would mark retained unfinished deliveries UNRESOLVED_CONSUMER;
 therefore an emergency rollback with pending work requires a compatible consumer image to drain it,

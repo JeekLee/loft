@@ -28,6 +28,7 @@ class NotificationServiceTest {
             dao,
             new com.jeeklee.loft.notification.application.service.NotificationViews(members),
             changes,
+            mock(com.jeeklee.loft.notification.application.port.NotificationDeliveryState.class),
             clock));
     private final UUID user = UUID.randomUUID();
 

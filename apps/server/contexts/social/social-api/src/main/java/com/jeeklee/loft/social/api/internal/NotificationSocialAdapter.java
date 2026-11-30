@@ -20,4 +20,9 @@ public class NotificationSocialAdapter implements NotificationSocial {
     public boolean blockedEitherWay(UUID a, UUID b) {
         return friendQueries.blockedEitherWayUsers(a, b);
     }
+
+    @Override
+    public java.util.Optional<java.time.Instant> friendshipStartedAt(UUID a, UUID b) {
+        return friendQueries.friendshipStartedAt(a, b);
+    }
 }

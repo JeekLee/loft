@@ -60,6 +60,28 @@ public class NotificationWriter {
         if (notificationRepository.insertIfAbsent(item)) notificationChanges.changed(recipient, List.of(id));
     }
 
+    /** Stage inserts persist the friendship generation atomically with the unchanged public payload. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void createPerform(
+            UUID recipient,
+            UUID actor,
+            NotificationPayload.Perform payload,
+            String dedupeKey,
+            java.time.Instant friendshipStartedAt) {
+        String id = newId(clock);
+        var item = new Notification(
+                new NotificationId(id),
+                new UserId(recipient),
+                NotificationKind.FRIEND_PERFORM_STARTED,
+                new UserId(actor),
+                payload,
+                dedupeKey,
+                clock.instant(),
+                null);
+        if (notificationRepository.insertPerformIfAbsent(item, friendshipStartedAt))
+            notificationChanges.changed(recipient, List.of(id));
+    }
+
     /** A UUIDv7 string from {@code clock}: ids compare in creation order. */
     static String newId(Clock clock) {
         UUID random = UUID.randomUUID();

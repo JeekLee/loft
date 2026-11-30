@@ -51,6 +51,11 @@ class FriendPerformAlertsTest {
                 : Optional.empty();
         NotificationFriends social = new NotificationFriends() {
             @Override
+            public Optional<Instant> friendshipStartedAt(UUID a, UUID b) {
+                return friends.contains(a.equals(SINGER) ? b : a) ? Optional.of(Instant.EPOCH) : Optional.empty();
+            }
+
+            @Override
             public Set<UUID> friendsOf(UUID user) {
                 return user.equals(SINGER) ? Set.copyOf(friends) : Set.of();
             }
@@ -85,6 +90,7 @@ class FriendPerformAlertsTest {
                 studios,
                 social,
                 occupancy,
+                mock(com.jeeklee.loft.notification.application.port.NotificationDeliveryState.class),
                 clock);
     }
 
@@ -264,9 +270,59 @@ class FriendPerformAlertsTest {
     /** The perform queries of the JPA adapter, in memory. */
     static class Memory implements NotificationRepository {
         final List<Notification> rows = new ArrayList<>();
+        final Map<String, Instant> messageStarts = new HashMap<>();
+        final Map<String, Instant> performFriendships = new HashMap<>();
         // Simulates a concurrent transaction committing its insert just before ours (the partial unique index race).
         @Nullable
         Runnable beforeNextMessageInsert;
+
+        @Override
+        public Optional<Notification> lockMessageReadAfter(UUID recipient, UUID actor, Instant occurredAt) {
+            return rows.stream()
+                    .filter(n -> n.kind() == NotificationKind.MESSAGE_RECEIVED
+                            && n.recipient().value().equals(recipient)
+                            && Objects.equals(n.actor(), new UserId(actor))
+                            && n.readAt() != null
+                            && !n.readAt().isBefore(occurredAt)
+                            && !messageStarts
+                                    .getOrDefault(n.id().value(), n.createdAt())
+                                    .isAfter(occurredAt)
+                            && n.createdAt().isAfter(occurredAt.minus(Duration.ofDays(30))))
+                    .min(Comparator.comparing(Notification::readAt));
+        }
+
+        @Override
+        public boolean insertUnreadMessage(Notification n, Instant occurredAt) {
+            boolean inserted = insertUnreadMessage(n);
+            if (inserted) messageStarts.put(n.id().value(), occurredAt);
+            return inserted;
+        }
+
+        @Override
+        public boolean insertPerformIfAbsent(Notification n, Instant generation) {
+            boolean inserted = insertIfAbsent(n);
+            if (inserted) performFriendships.put(n.id().value(), generation);
+            return inserted;
+        }
+
+        @Override
+        public boolean repointPerform(String id, NotificationPayload.Perform payload, Instant generation) {
+            var current = rows.stream()
+                    .filter(n -> n.id().value().equals(id))
+                    .findFirst()
+                    .orElseThrow();
+            if (current.payload().equals(payload) && generation.equals(performFriendships.get(id))) return false;
+            boolean changed = repointPerform(id, payload);
+            if (changed) performFriendships.put(id, generation);
+            return changed;
+        }
+
+        @Override
+        public List<PerformChange> endPerformsOutsideFriendship(UUID a, UUID b, Instant generation) {
+            return end(n -> !generation.equals(performFriendships.get(n.id().value()))
+                    && ((n.recipient().value().equals(a) && Objects.equals(n.actor(), new UserId(b)))
+                            || (n.recipient().value().equals(b) && Objects.equals(n.actor(), new UserId(a)))));
+        }
 
         private static boolean unreadMessage(Notification n, UUID recipient, UUID actor) {
             return n.kind() == NotificationKind.MESSAGE_RECEIVED
@@ -342,11 +398,18 @@ class FriendPerformAlertsTest {
 
         @Override
         public List<String> markUnreadMessagesRead(UUID recipient, UUID actor, Instant now) {
-            List<String> changed = new ArrayList<>();
+            var changed = new ArrayList<String>();
             rows.replaceAll(n -> {
-                if (!unreadMessage(n, recipient, actor)) return n;
+                if (n.kind() != NotificationKind.MESSAGE_RECEIVED
+                        || !n.recipient().value().equals(recipient)
+                        || !Objects.equals(n.actor(), new UserId(actor))
+                        || (n.readAt() != null && !n.readAt().isAfter(now))
+                        || messageStarts
+                                .getOrDefault(n.id().value(), n.createdAt())
+                                .isAfter(now)) return n;
                 changed.add(n.id().value());
-                return n.markRead(now);
+                return new Notification(
+                        n.id(), n.recipient(), n.kind(), n.actor(), n.payload(), n.dedupeKey(), n.createdAt(), now);
             });
             return changed;
         }

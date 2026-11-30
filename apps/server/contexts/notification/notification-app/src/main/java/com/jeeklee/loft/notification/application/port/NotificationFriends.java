@@ -8,4 +8,6 @@ public interface NotificationFriends {
     Set<UUID> friendsOf(UUID user);
 
     boolean blockedEitherWay(UUID a, UUID b);
+
+    java.util.Optional<java.time.Instant> friendshipStartedAt(UUID a, UUID b);
 }

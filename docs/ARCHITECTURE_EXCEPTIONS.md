@@ -206,7 +206,10 @@ notification-infra → social-app edge in every configuration, including testImp
 studio-app dependency remains only for its pre-existing studio query adapter. API→other-BC-app and
 API→infra restrictions remain, as does the all-configuration SCC gate. V39 adds shared cross-name group
 FIFO without changing singleton consumer identities; V40 adds notification deletion fences and internal
-stage-generation metadata. Stage transport and notification protobuf mapping are unchanged. See ADR-0051
+metadata. V41 replaces the stage-time heuristic with persisted friendship-generation tags and adds
+logical message-aggregate read boundaries. Stage/ending and explicit inbox reads share the existing
+notification user fence. Social's internal query adds only an Optional<Instant> friendship-generation
+read; no social-app dependency is restored. Stage transport and notification protobuf mapping are unchanged. See ADR-0051
 for the exact eleven-consumer manifest and mandatory drain-before-rollback procedure.
 
 The five affected infrastructure modules also move their existing identity query adapters to identity-api internal.MemberDirectory, so production infra → identity-app Gradle edges can be removed entirely. Gradle forbids restoration in every production configuration; ArchUnit forbids all identity application dependencies from those five production infrastructure packages, and all non-identity infrastructure dependencies on identity application events. Social/studio retain testImplementation(identity-app/domain) for existing connector fixture assertions. Event adapters depend only on their own application plus support/event; new packages are NullMarked. All-configuration SCC checking stays enabled.

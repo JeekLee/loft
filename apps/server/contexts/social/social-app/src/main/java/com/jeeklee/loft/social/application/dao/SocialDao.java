@@ -8,6 +8,8 @@ import java.util.*;
 public interface SocialDao {
     Set<UserId> friends(UserId me);
 
+    Optional<java.time.Instant> friendshipStartedAt(UserId a, UserId b);
+
     List<FriendRequest> requests(UserId me);
 
     boolean accepts(UserId me);
