@@ -188,9 +188,12 @@ class RedisRefreshFamiliesIT {
 
     @Test
     void naturallyExpiredFamilyCannotBeRotatedOrCreatedAgain() throws Exception {
-        Instant now = Instant.now();
+        Instant now = Instant.ofEpochMilli(Objects.requireNonNull(template.execute(
+                new DefaultRedisScript<>(
+                        "local t=redis.call('TIME'); return t[1]*1000+math.floor(t[2]/1000)", Long.class),
+                List.of())));
         var family = new RefreshFamily(
-                UUID.randomUUID().toString(), UUID.randomUUID().toString(), 0, now, now.plusMillis(500), 0, "digest-0");
+                UUID.randomUUID().toString(), UUID.randomUUID().toString(), 0, now, now.plusSeconds(2), 0, "digest-0");
         families.create(family);
         assertThat(families.find(family.id())).isPresent();
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
