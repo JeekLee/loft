@@ -6,6 +6,7 @@ public enum LockNamespace {
     SOCIAL("social"),
     BLOCK("block"),
     MESSAGE_USER("message-user"),
+    NOTIFICATION_USER("notification-user"),
     STUDIO_EVENT("studio-event");
 
     private final String value;

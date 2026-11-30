@@ -56,6 +56,9 @@ public final class EventRegistry implements SmartInitializingSingleton {
                     || annotation.value().length() > 160
                     || annotation.consumer().isBlank()
                     || annotation.consumer().length() > 160
+                    || annotation.group().length() > 160
+                    || (!annotation.group().isEmpty() && annotation.group().isBlank())
+                    || (!annotation.group().isEmpty() && annotation.after().length != 0)
                     || annotation.schemaVersion() < 1
                     || !Modifier.isPublic(method.getModifiers())
                     || Modifier.isStatic(method.getModifiers())
@@ -95,7 +98,14 @@ public final class EventRegistry implements SmartInitializingSingleton {
                     List.of(annotation.after()),
                     method.getParameterTypes()[0],
                     bean,
-                    callable);
+                    callable,
+                    annotation.group());
+            if (!listener.group().isEmpty()
+                    && listeners.values().stream()
+                            .anyMatch(existing -> existing.group().equals(listener.group())
+                                    && existing.name().equals(listener.name())))
+                throw new IllegalStateException(
+                        "Duplicate event subscription in integration group: " + listener.group());
             if (listeners.putIfAbsent(listener.consumer(), listener) != null) {
                 throw new IllegalStateException("Duplicate integration consumer: " + listener.consumer());
             }
@@ -171,5 +181,6 @@ public final class EventRegistry implements SmartInitializingSingleton {
             List<String> after,
             Class<?> record,
             Object bean,
-            Method method) {}
+            Method method,
+            String group) {}
 }

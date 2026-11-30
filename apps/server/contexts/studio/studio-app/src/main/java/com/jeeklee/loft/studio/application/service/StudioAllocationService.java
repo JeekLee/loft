@@ -64,6 +64,7 @@ public class StudioAllocationService {
     private final StudioMembers studioMembers;
     private final StudioIdGenerator studioIdGenerator;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final com.jeeklee.loft.studio.application.port.IntegrationEvents integrationEvents;
     private final Clock clock;
     private final StudioAllocationTransactions studioAllocationTransactions;
 
@@ -116,8 +117,12 @@ public class StudioAllocationService {
                 studioId, location, application.name(), application.intro(), application.applicant(), now));
         studioApplicationRepository.save(approved);
 
-        applicationEventPublisher.publishEvent(new StudioApplicationApproved(
-                applicationId, application.applicant(), studioId, location, studio.name()));
+        {
+            var fact = new StudioApplicationApproved(
+                    applicationId, application.applicant(), studioId, location, studio.name());
+            integrationEvents.publish(fact);
+            applicationEventPublisher.publishEvent(fact);
+        }
         added.ifPresent(floor -> applicationEventPublisher.publishEvent(new FloorAdded(floor)));
         applicationEventPublisher.publishEvent(
                 new StudioAllocated(studioId, application.applicant(), location, studio.name()));
@@ -139,8 +144,12 @@ public class StudioAllocationService {
                 .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
         Instant now = clock.instant();
         studioApplicationRepository.save(application.reject(admin, reason, now));
-        applicationEventPublisher.publishEvent(
-                new StudioApplicationRejected(applicationId, application.applicant(), application.name(), reason));
+        {
+            var fact =
+                    new StudioApplicationRejected(applicationId, application.applicant(), application.name(), reason);
+            integrationEvents.publish(fact);
+            applicationEventPublisher.publishEvent(fact);
+        }
     }
 
     /**
@@ -161,8 +170,11 @@ public class StudioAllocationService {
         clearEnded(studioId);
         Studio revoked = studioRepository.save(ended);
         MemberId owner = Objects.requireNonNull(revoked.owner(), "allocated studio without owner");
-        applicationEventPublisher.publishEvent(
-                new StudioRevoked(studioId, owner, revoked.location(), revoked.name(), reason));
+        {
+            var fact = new StudioRevoked(studioId, owner, revoked.location(), revoked.name(), reason);
+            integrationEvents.publish(fact);
+            applicationEventPublisher.publishEvent(fact);
+        }
     }
 
     /**

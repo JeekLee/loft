@@ -23,6 +23,7 @@ class StudioEventInvitationsTest {
             f.store,
             f.changes,
             f.publisher,
+            org.mockito.Mockito.mock(com.jeeklee.loft.social.application.port.IntegrationEvents.class),
             TransactionalSteps.proxy(
                     new StudioEventInvitationTransactions(
                             f.store,
@@ -33,6 +34,7 @@ class StudioEventInvitationsTest {
                             f.changes,
                             f.ids,
                             f.publisher,
+                            org.mockito.Mockito.mock(com.jeeklee.loft.social.application.port.IntegrationEvents.class),
                             f.clock),
                     manager));
 

@@ -20,6 +20,7 @@ public class StudioEventInvitations {
     private final MessageDao messageDao;
     private final MessageChanges messageChanges;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final com.jeeklee.loft.social.application.port.IntegrationEvents integrationEvents;
     private final StudioEventInvitationTransactions studioEventInvitationTransactions;
 
     /**
@@ -53,9 +54,13 @@ public class StudioEventInvitations {
                     .ifPresent(c -> recipients.add(
                             c.pair().counterpartOf(message.senderId()).value()));
         }
-        applicationEventPublisher.publishEvent(new MessagesRedacted(
+        var fact = new MessagesRedacted(
                 redacted.stream().map(m -> m.id().value()).toList(),
                 List.copyOf(recipients),
-                Message.INVITATION_PREVIEW));
+                Message.INVITATION_PREVIEW);
+        integrationEvents.publish(
+                fact,
+                redacted.stream().map(m -> m.senderId().value()).distinct().toList());
+        applicationEventPublisher.publishEvent(fact);
     }
 }

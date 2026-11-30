@@ -37,6 +37,11 @@ public interface NotificationRepository {
     /** Live perform items between {@code a} and {@code b}, either direction, become ended. */
     List<PerformChange> endPerformsBetween(UUID a, UUID b);
 
+    /** A delayed friendship end cannot end a newer stage generation, including a throttled repoint. */
+    default List<PerformChange> endPerformsBetweenBefore(UUID a, UUID b, Instant at) {
+        return endPerformsBetween(a, b);
+    }
+
     // M22 R15 message items. At most one unread MESSAGE_RECEIVED item per (recipient, actor): the database enforces it
     // (partial unique index notification_message_unread_uniq), so two concurrent sends cannot both insert one.
 

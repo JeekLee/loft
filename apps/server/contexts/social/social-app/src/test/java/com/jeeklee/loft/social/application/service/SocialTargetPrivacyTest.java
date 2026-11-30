@@ -68,7 +68,8 @@ class SocialTargetPrivacyTest {
             ids -> Map.of(),
             (ids, kind) -> {},
             Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
-            event -> {}));
+            event -> {},
+            org.mockito.Mockito.mock(com.jeeklee.loft.social.application.port.IntegrationEvents.class)));
 
     static SocialMembers.Member member(UserId id) {
         return new SocialMembers.Member(

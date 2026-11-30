@@ -58,6 +58,8 @@ class EventStoreIT {
         jdbc.execute("CREATE SCHEMA loft");
         jdbc.execute(new ClassPathResource("db/migration/V37__integration_event_outbox.sql")
                 .getContentAsString(StandardCharsets.UTF_8));
+        jdbc.execute(new ClassPathResource("db/migration/V39__integration_event_consumer_groups.sql")
+                .getContentAsString(StandardCharsets.UTF_8));
         jdbc.execute("CREATE TABLE loft.event_test_effect(id uuid PRIMARY KEY)");
         manager = new DataSourceTransactionManager(dataSource);
         tx = new TransactionTemplate(manager);
@@ -116,10 +118,103 @@ class EventStoreIT {
             if (fail) throw new IllegalStateException("fixture");
         }
 
+        @IntegrationEventListener(value = "test.group-send", consumer = "test.group-send", group = "test.messages")
+        public void groupSend(Fact fact, DeliveryContext context) {
+            handle(fact, context);
+        }
+
+        @IntegrationEventListener(value = "test.group-read", consumer = "test.group-read", group = "test.messages")
+        public void groupRead(Fact fact, DeliveryContext context) {
+            handle(fact, context);
+        }
+
+        @IntegrationEventListener(value = "test.group-redact", consumer = "test.group-redact", group = "test.messages")
+        public void groupRedact(Fact fact, DeliveryContext context) {
+            handle(fact, context);
+        }
+
         @IntegrationEventListener(value = "test.other", consumer = "test.other-consumer")
         public void other(Fact fact, DeliveryContext context) {
             handle(fact, context);
         }
+    }
+
+    EventEnvelope grouped(String name, String key) {
+        return new EventEnvelope(UUID.randomUUID(), name, 1, Instant.now(), key, null);
+    }
+
+    @Test
+    void crossNameGroupFifoFailureIsolationAndAuditedRedelivery() {
+        var send = grouped("test.group-send", "conversation:a");
+        var read = grouped("test.group-read", "conversation:a");
+        var redact = grouped("test.group-redact", "conversation:a");
+        var independent = grouped("test.group-read", "conversation:b");
+        publish(send);
+        publish(read);
+        publish(redact);
+        publish(independent);
+        var claims = store.claim();
+        assertThat(claims)
+                .extracting(EventStore.Claim::eventId)
+                .containsExactlyInAnyOrder(send.eventId(), independent.eventId());
+        var head = claims.stream()
+                .filter(c -> c.eventId().equals(send.eventId()))
+                .findFirst()
+                .orElseThrow();
+        var other = claims.stream()
+                .filter(c -> c.eventId().equals(independent.eventId()))
+                .findFirst()
+                .orElseThrow();
+        probe.fail = true;
+        store.deliver(head);
+        jdbc.update(
+                "UPDATE loft.integration_event_delivery SET next_attempt_at=now()+interval '1 day' WHERE event_id=?",
+                send.eventId());
+        assertThat(store.claim()).isEmpty(); // retry head is not due; its successors are not attempted
+        assertThat(jdbc.queryForObject(
+                        "SELECT sum(attempts) FROM loft.integration_event_delivery WHERE event_id IN (?,?)",
+                        Long.class,
+                        read.eventId(),
+                        redact.eventId()))
+                .isZero();
+        jdbc.update(
+                "UPDATE loft.integration_event_delivery SET attempts=11,next_attempt_at=now() WHERE event_id=?",
+                send.eventId());
+        var finalAttempt = store.claim().getFirst();
+        store.deliver(finalAttempt);
+        assertThat(jdbc.queryForObject(
+                        "SELECT status FROM loft.integration_event_delivery WHERE event_id=?",
+                        String.class,
+                        send.eventId()))
+                .isEqualTo("FAILED");
+        assertThat(store.claim()).isEmpty();
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM loft.integration_event_receipt WHERE event_id=?",
+                        Long.class,
+                        send.eventId()))
+                .isZero();
+        probe.fail = false;
+        store.deliver(other);
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM loft.event_test_effect WHERE id=?", Long.class, independent.eventId()))
+                .isOne();
+        store.redeliver(send.eventId(), head.consumer(), "operator", "repaired head");
+        var retry = store.claim().getFirst();
+        store.deliver(retry);
+        store.deliver(retry);
+        var next = store.claim();
+        assertThat(next).extracting(EventStore.Claim::eventId).containsExactly(read.eventId());
+        store.deliver(next.getFirst());
+        next = store.claim();
+        assertThat(next).extracting(EventStore.Claim::eventId).containsExactly(redact.eventId());
+        store.deliver(next.getFirst());
+        assertThat(store.claim()).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM loft.integration_event_receipt", Long.class))
+                .isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM loft.event_test_effect", Long.class))
+                .isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM loft.integration_event_redelivery", Long.class))
+                .isOne();
     }
 
     @Test

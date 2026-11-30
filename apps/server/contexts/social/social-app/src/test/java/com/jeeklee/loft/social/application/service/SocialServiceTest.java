@@ -76,7 +76,8 @@ class SocialServiceTest {
             },
             (ids, kind) -> notices.add(new Notice(ids, kind)),
             clock,
-            events::add));
+            events::add,
+            org.mockito.Mockito.mock(IntegrationEvents.class)));
 
     <T> T commit(Supplier<T> work) {
         TransactionSynchronizationManager.initSynchronization();

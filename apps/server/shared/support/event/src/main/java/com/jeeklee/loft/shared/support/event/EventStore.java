@@ -42,16 +42,20 @@ public final class EventStore {
     public void registerConsumers() {
         transactionTemplate.executeWithoutResult(tx -> {
             for (var listener : eventRegistry.all()) {
-                List<String> old = jdbcTemplate.queryForList(
-                        "SELECT event_name FROM loft.integration_event_consumer WHERE consumer_id=?",
-                        String.class,
+                var old = jdbcTemplate.queryForList(
+                        "SELECT event_name,ordering_group FROM loft.integration_event_consumer WHERE consumer_id=?",
                         listener.consumer());
-                if (!old.isEmpty() && !old.getFirst().equals(listener.name()))
-                    throw new IllegalStateException("Consumer id cannot change its event name");
+                if (!old.isEmpty()
+                        && (!listener.name().equals(old.getFirst().get("event_name"))
+                                || !java.util.Objects.equals(
+                                        listener.group().isEmpty() ? null : listener.group(),
+                                        old.getFirst().get("ordering_group"))))
+                    throw new IllegalStateException("Consumer id cannot change its event name or ordering group");
                 jdbcTemplate.update(
-                        "INSERT INTO loft.integration_event_consumer(consumer_id,event_name) VALUES (?,?) ON CONFLICT DO NOTHING",
+                        "INSERT INTO loft.integration_event_consumer(consumer_id,event_name,ordering_group) VALUES (?,?,?) ON CONFLICT (consumer_id) DO NOTHING",
                         listener.consumer(),
-                        listener.name());
+                        listener.name(),
+                        listener.group().isEmpty() ? null : listener.group());
                 jdbcTemplate.update("""
                         UPDATE loft.integration_event_delivery d SET status='FAILED',last_error_code='UNRESOLVED_CONSUMER',
                         lease_token=NULL,lease_until=NULL FROM loft.integration_event e
@@ -149,7 +153,9 @@ public final class EventStore {
                       WHERE d.status IN ('PENDING','RETRY') AND d.next_attempt_at <= now()
                       AND NOT EXISTS (
                         SELECT 1 FROM loft.integration_event earlier JOIN loft.integration_event_delivery prior USING(event_id)
-                        WHERE prior.consumer_id=d.consumer_id AND earlier.ordering_key=e.ordering_key
+                        JOIN loft.integration_event_consumer pc ON pc.consumer_id=prior.consumer_id
+                        JOIN loft.integration_event_consumer dc ON dc.consumer_id=d.consumer_id
+                        WHERE (prior.consumer_id=d.consumer_id OR (dc.ordering_group IS NOT NULL AND pc.ordering_group=dc.ordering_group)) AND earlier.ordering_key=e.ordering_key
                         AND earlier.key_sequence < e.key_sequence AND prior.status <> 'COMPLETED')
                       ORDER BY e.created_at,e.event_id FOR UPDATE OF d SKIP LOCKED LIMIT ?
                     ) UPDATE loft.integration_event_delivery d SET status='IN_FLIGHT',lease_token=?,
@@ -333,7 +339,9 @@ public final class EventStore {
                     SELECT count(*) FROM loft.integration_event_delivery d JOIN loft.integration_event e USING(event_id)
                     WHERE d.consumer_id=? AND d.status <> 'COMPLETED' AND EXISTS (
                     SELECT 1 FROM loft.integration_event earlier JOIN loft.integration_event_delivery prior USING(event_id)
-                    WHERE prior.consumer_id=d.consumer_id AND earlier.ordering_key=e.ordering_key
+                    JOIN loft.integration_event_consumer pc ON pc.consumer_id=prior.consumer_id
+                        JOIN loft.integration_event_consumer dc ON dc.consumer_id=d.consumer_id
+                        WHERE (prior.consumer_id=d.consumer_id OR (dc.ordering_group IS NOT NULL AND pc.ordering_group=dc.ordering_group)) AND earlier.ordering_key=e.ordering_key
                     AND earlier.key_sequence < e.key_sequence AND prior.status <> 'COMPLETED')
                     """, Long.class, listener.consumer());
             eventMetrics.gauge(

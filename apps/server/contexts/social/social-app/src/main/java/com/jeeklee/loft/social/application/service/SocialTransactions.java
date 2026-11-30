@@ -39,6 +39,7 @@ public class SocialTransactions {
     private final FriendNotifier friendNotifier;
     private final Clock clock;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final com.jeeklee.loft.social.application.port.IntegrationEvents integrationEvents;
     private final Map<UserId, Deque<Instant>> windows = new ConcurrentHashMap<>();
     private final Map<UserId, Cached> locations = new ConcurrentHashMap<>();
 
@@ -81,7 +82,11 @@ public class SocialTransactions {
         if (times.size() >= 30) throw ExceptionCreator.create(RATE_LIMIT);
         times.addLast(now);
         socialRepository.request(new FriendRequest(me, other, FriendRequest.Status.PENDING, now));
-        applicationEventPublisher.publishEvent(new FriendRequestSent(me, other, now));
+        {
+            var fact = new FriendRequestSent(me, other, now);
+            integrationEvents.publish(fact);
+            applicationEventPublisher.publishEvent(fact);
+        }
         notifyAfter(Set.of(me, other), FriendNotifier.Kind.REQUESTED);
         return new Sent(result.name(), true);
     }
@@ -141,7 +146,11 @@ public class SocialTransactions {
         socialRepository.befriend(a, b, at);
         ending.forEach(r -> {
             close(r, FriendRequestClosed.Outcome.ACCEPTED);
-            applicationEventPublisher.publishEvent(new FriendRequestAccepted(r.requester(), r.addressee(), at));
+            {
+                var fact = new FriendRequestAccepted(r.requester(), r.addressee(), at);
+                integrationEvents.publish(fact);
+                applicationEventPublisher.publishEvent(fact);
+            }
         });
         socialRepository.removeRequest(a, b);
         socialRepository.removeRequest(b, a);
@@ -173,14 +182,22 @@ public class SocialTransactions {
         requireActive(me);
         requireVisible(me, other);
         if (!socialRepository.unfriend(me, other)) throw ExceptionCreator.create(RELATION_NOT_FOUND);
-        applicationEventPublisher.publishEvent(new FriendshipEnded(me, other));
+        {
+            var fact = new FriendshipEnded(me, other);
+            integrationEvents.publish(fact);
+            applicationEventPublisher.publishEvent(fact);
+        }
         notifyAfter(Set.of(me, other), FriendNotifier.Kind.UNFRIENDED);
     }
     /** Joins the block transaction after the block lock: rollback also restores friendships and requests. */
     @Transactional(propagation = Propagation.MANDATORY)
     @AdvisoryLock(namespace = LockNamespace.SOCIAL, key = "'global'")
     public void blocked(UserId a, UserId b) {
-        if (socialRepository.unfriend(a, b)) applicationEventPublisher.publishEvent(new FriendshipEnded(a, b));
+        if (socialRepository.unfriend(a, b)) {
+            var fact = new FriendshipEnded(a, b);
+            integrationEvents.publish(fact);
+            applicationEventPublisher.publishEvent(fact);
+        }
         socialRepository.requests(a).stream()
                 .filter(r -> r.requester().equals(b) || r.addressee().equals(b))
                 .forEach(r -> close(r, FriendRequestClosed.Outcome.CANCELLED));
@@ -318,9 +335,11 @@ public class SocialTransactions {
     }
 
     private void close(FriendRequest request, FriendRequestClosed.Outcome outcome) {
-        if (request.status() == FriendRequest.Status.PENDING)
-            applicationEventPublisher.publishEvent(
-                    new FriendRequestClosed(request.requester(), request.addressee(), request.createdAt(), outcome));
+        if (request.status() == FriendRequest.Status.PENDING) {
+            var fact = new FriendRequestClosed(request.requester(), request.addressee(), request.createdAt(), outcome);
+            integrationEvents.publish(fact);
+            applicationEventPublisher.publishEvent(fact);
+        }
     }
 
     private void notifyAfter(Set<UserId> users, FriendNotifier.Kind kind) {

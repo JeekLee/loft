@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
-/** Producer event adapters call this inside the producer's transaction. */
+/** Notification use cases call this inside their own transaction. */
 @Service
 @RequiredArgsConstructor
 public class NotificationWriter {
@@ -36,7 +36,18 @@ public class NotificationWriter {
             @Nullable UUID actor,
             NotificationPayload payload,
             String dedupeKey) {
-        String id = newId(clock);
+        createAt(recipient, kind, actor, payload, dedupeKey, clock.instant());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void createAt(
+            UUID recipient,
+            NotificationKind kind,
+            @Nullable UUID actor,
+            NotificationPayload payload,
+            String dedupeKey,
+            java.time.Instant at) {
+        String id = newId(Clock.fixed(at, java.time.ZoneOffset.UTC));
         var item = new Notification(
                 new NotificationId(id),
                 new UserId(recipient),
@@ -44,7 +55,7 @@ public class NotificationWriter {
                 actor == null ? null : new UserId(actor),
                 payload,
                 dedupeKey,
-                clock.instant(),
+                at,
                 null);
         if (notificationRepository.insertIfAbsent(item)) notificationChanges.changed(recipient, List.of(id));
     }

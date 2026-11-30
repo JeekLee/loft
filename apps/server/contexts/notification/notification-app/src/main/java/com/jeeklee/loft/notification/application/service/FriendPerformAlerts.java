@@ -77,6 +77,11 @@ public class FriendPerformAlerts {
         push(notificationRepository.endPerformsBetween(a, b));
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void friendshipEndedAt(UUID a, UUID b, Instant at) {
+        push(notificationRepository.endPerformsBetweenBefore(a, b, at));
+    }
+
     /** Boot sweep: stages are in memory, so nothing stored can still be live after a restart. */
     @Transactional
     public int endAllLive() {

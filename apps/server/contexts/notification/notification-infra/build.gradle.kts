@@ -1,6 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    implementation(project(":shared:support:concurrency"))
     implementation(project(":shared:support:event"))
     implementation(project(":shared:support:realtime"))
     implementation(project(":social:social-api"))
@@ -12,6 +13,5 @@ dependencies {
     // Cross-BC adapters follow CONTEXT_MAP: notification -> identity, studio, social (friends/message events).
     implementation(project(":identity:identity-api"))
     implementation(project(":studio:studio-app"))
-    implementation(project(":social:social-app"))
     testImplementation(libs.spring.boot.starter.test)
 }

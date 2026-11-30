@@ -130,7 +130,16 @@ public class DatabaseCleaner implements SmartInitializingSingleton {
      * already failed (e.g. the context did not load), a cleanup failure is dropped so it does not add
      * a second, misleading error to the report.
      */
-    public static class AfterEachExtension implements AfterEachCallback {
+    public static class AfterEachExtension
+            implements AfterEachCallback, org.junit.jupiter.api.extension.BeforeEachCallback {
+        @Override
+        public void beforeEach(ExtensionContext context) {
+            // Durable producers run in generic tests too, even with polling disabled. TRUNCATE removes registrations.
+            SpringExtension.getApplicationContext(context)
+                    .getBean(com.jeeklee.loft.shared.support.event.EventStore.class)
+                    .registerConsumers();
+        }
+
         @Override
         public void afterEach(ExtensionContext context) {
             try {

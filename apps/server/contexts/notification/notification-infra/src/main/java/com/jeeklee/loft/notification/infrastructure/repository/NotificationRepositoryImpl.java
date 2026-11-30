@@ -103,7 +103,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
         entityManager.flush();
         int changed = entityManager
                 .createNativeQuery(
-                        "update loft.notification set payload=cast(:payload as jsonb) where id=:id and kind='FRIEND_PERFORM_STARTED'")
+                        "update loft.notification set payload=cast(:payload as jsonb),perform_changed_at=clock_timestamp() where id=:id and kind='FRIEND_PERFORM_STARTED'")
                 .setParameter("payload", notificationEntityMapper.payload(payload))
                 .setParameter("id", id)
                 .executeUpdate();
@@ -126,6 +126,13 @@ class NotificationRepositoryImpl implements NotificationRepository {
         return end(
                 " and ((recipient_id=:a and actor_id=:b) or (recipient_id=:b and actor_id=:a))",
                 q -> q.setParameter("a", a).setParameter("b", b));
+    }
+
+    @Override
+    public List<PerformChange> endPerformsBetweenBefore(UUID a, UUID b, Instant at) {
+        return end(
+                " and perform_changed_at<=:at and ((recipient_id=:a and actor_id=:b) or (recipient_id=:b and actor_id=:a))",
+                q -> q.setParameter("a", a).setParameter("b", b).setParameter("at", at));
     }
 
     private List<PerformChange> end(String filter, java.util.function.Consumer<jakarta.persistence.Query> params) {
@@ -217,6 +224,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
                 .createNativeQuery(
                         "update loft.notification set payload=jsonb_set(payload,'{preview}',to_jsonb(cast(:preview as text))) "
                                 + "where recipient_id in (:recipients) and kind='MESSAGE_RECEIVED' and payload->>'lastMessageId' in (:messages) "
+                                + "and not exists (select 1 from loft.notification_deleted_user deleted where deleted.user_id=actor_id) "
                                 + "and payload->>'preview'<>:preview returning recipient_id,id")
                 .setParameter("preview", preview)
                 .setParameter("recipients", recipients)

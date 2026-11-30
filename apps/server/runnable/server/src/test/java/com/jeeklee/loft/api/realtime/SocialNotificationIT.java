@@ -19,6 +19,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @IntegrationTest
+@org.junit.jupiter.api.extension.ExtendWith(com.jeeklee.loft.support.NotificationOutboxTestDelivery.class)
 @ActiveProfiles("e2e")
 class SocialNotificationIT {
     @LocalServerPort
@@ -29,6 +30,9 @@ class SocialNotificationIT {
 
     @Autowired
     ApplicationEventPublisher events;
+
+    @Autowired
+    com.jeeklee.loft.social.application.port.IntegrationEvents facts;
 
     @Autowired
     PlatformTransactionManager manager;
@@ -51,6 +55,7 @@ class SocialNotificationIT {
     }
 
     JsonNode inbox(String cookie) throws Exception {
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
         var response = http.get("/api/me/notifications", cookie);
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         return json.readTree(response.body()).path("items");
@@ -68,6 +73,7 @@ class SocialNotificationIT {
     }
 
     void state(String expected) throws Exception {
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
         assertThat(inbox(b).get(0).at("/friendRequest/state").asText()).isEqualTo(expected);
     }
 
@@ -198,9 +204,9 @@ class SocialNotificationIT {
         var client = StudioTestClient.connect(port, b);
         try {
             new TransactionTemplate(manager).executeWithoutResult(status -> {
-                events.publishEvent(new FriendRequestClosed(
+                facts.publish(new FriendRequestClosed(
                         UserId.of(aid), UserId.of(bid), created, FriendRequestClosed.Outcome.DECLINED));
-                events.publishEvent(new FriendRequestClosed(
+                facts.publish(new FriendRequestClosed(
                         UserId.of(aid), UserId.of(bid), created, FriendRequestClosed.Outcome.CANCELLED));
             });
             state("DECLINED");
@@ -258,7 +264,7 @@ class SocialNotificationIT {
                             bid)
                     .toInstant();
             tx.executeWithoutResult(
-                    status -> events.publishEvent(new FriendRequestAccepted(UserId.of(aid), UserId.of(bid), at)));
+                    status -> facts.publish(new FriendRequestAccepted(UserId.of(aid), UserId.of(bid), at)));
             assertThat(inbox(a)).hasSize(1);
             requester.assertNothing(ServerMessage::hasNotificationsChanged, 100);
             recipient.assertNothing(ServerMessage::hasNotificationsChanged, 100);
@@ -281,7 +287,7 @@ class SocialNotificationIT {
                         java.sql.Timestamp.class,
                         UUID.fromString(aid),
                         UUID.fromString(bid));
-                events.publishEvent(new FriendRequestSent(UserId.of(aid), UserId.of(bid), request.toInstant()));
+                facts.publish(new FriendRequestSent(UserId.of(aid), UserId.of(bid), request.toInstant()));
                 try {
                     recipient.assertNothing(ServerMessage::hasNotificationsChanged, 100);
                 } catch (InterruptedException e) {

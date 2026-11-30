@@ -262,7 +262,7 @@ class FriendPerformAlertsTest {
     }
 
     /** The perform queries of the JPA adapter, in memory. */
-    static final class Memory implements NotificationRepository {
+    static class Memory implements NotificationRepository {
         final List<Notification> rows = new ArrayList<>();
         // Simulates a concurrent transaction committing its insert just before ours (the partial unique index race).
         @Nullable

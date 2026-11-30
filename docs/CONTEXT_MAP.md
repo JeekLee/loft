@@ -275,7 +275,7 @@ graph LR
 ## social (M16)
 
 [ADR-0024](adr/0024-social-bc.md)·[ADR-0033](adr/0033-social-absorbs-message-and-blocks.md): social은 사용자가 연결하고, 대화하고, 거리를 두는 범위다. 친구 신청(PENDING/DECLINED)·대칭 친구 관계·신청 수신 설정에 쪽지와 사용자 간 차단을 포함한다. 개인 음소거는 이 범위의 클라이언트 기능이며 `localStorage`에만 있고 서버 코드·표는 없다(판정 R6).
-social의 호출 간선은 `social → identity, studio, moderation`이며 notification-infra는 social-app의 이벤트 계약을 소비한다.
+social의 호출 간선은 `social → identity, studio, moderation`이다. PR 13부터 notification은 social의 durable name/JSON fact를 소비하며 social-app compile 의존은 없다.
 
 - **모듈** `:social:social-{domain,app,infra,api}`. Runnable이 infra를 `runtimeOnly`로 조립한다. `social-infra`는 identity 정확한 닉네임·프로필, studio의 ALLOCATED 작업실과 PUBLIC 포함 현재 방 메타데이터, moderation의 신고 접수를 자체 app 포트 `MessageReports`로 연결한다. 차단·친구 여부는 같은 BC의 `BlockDao`·`FriendshipQueries`를 직접 쓴다.
 - **친구 영속성** JDBC, `social_friend_requests`, `social_friendships`, `social_settings`(Flyway V20). BC 간 FK 없음. 단일 PostgreSQL transaction advisory lock으로 친구 변경·한도 검사·차단 정리를 직렬화한다. 쓰기 작업은 작고 실시간 presence 조회에는 이 잠금을 사용하지 않는다.
@@ -298,17 +298,17 @@ social의 호출 간선은 `social → identity, studio, moderation`이며 notif
 
 - **모듈·포트** 기존 `:social:social-{domain,app,infra,api}`에 흡수했다. 조립 루트는 social-api(REST)와 social-app(`MessagePusher` 포트)을 사용한다. `SocialMembers`로 쪽지 identity 포트를 통합했다(ADR-0033 PR4): 온보딩된 닉네임만 아바타 없이 읽고, 포트의 `InvalidHandle`은 각 서비스가 기존 MSG-010/친구 오류 코드로 변환한다. `MessageReports` → `social.infrastructure.external.moderation.ModerationMessageReports`가 `ReportService.fileMessage`로 스냅샷을 전달한다. 경계만 잇던 두 쪽지 포트와 어댑터는 삭제하고 `FriendshipQueries.areFriends`와 `BlockDao.exists`(방향별 두 번, MSG-006/004 구분)를 직접 쓴다.
 - **영속성** `social.infrastructure.entity`의 JPA 엔티티와 `repository.jpa`의 Spring Data는 `config.SocialJpaConfig`가 스캔하고, DAO/포트 구현은 `dao`/`repository`에 둔다. 표는 `conversation`, `conversation_participant`, `message`, `message_setting`(Flyway, BC 간 FK 없음). 보내기는 한 트랜잭션(두 참가자의 advisory lock(키 오름차순) → 대화 get-or-create `on conflict do nothing` → 쪽지 → 마지막 쪽지·안 읽은 수·`has_sent`). `(sender_id, client_id)` 로 멱등.
-- **이벤트** social-app `application.event` 의 `MessageSent`(보내기 트랜잭션 안), `ConversationRead`(읽음 트랜잭션 안). 소비자는 notification(BEFORE_COMMIT, M22 N).
+- **이벤트** social-app `application.event` 의 `MessageSent`(보내기 트랜잭션 안), `ConversationRead`(읽음 트랜잭션 안). PR 13부터 notification-api가 durable outbox fact를 delivery transaction에서 소비한다 (M22 N).
 - **신고(R26)** `POST /api/me/messages/{id}/report` → `MessageReportService` 가 받은 사람(보내지 않은 참가자)인지, 90일 안인지 보고(아니면 모두 404 `MSG-011`) 스냅샷을 만들어 `MessageReports` 포트(social-infra `ModerationMessageReports`)로 moderation 에 접수한다. 쪽지 행은 읽기만 한다(잠금 없음). 신고는 차단·삭제·읽음을 하지 않는다. 속도 제한은 `POST /api/reports` 와 같은 `report` 예산(5/10분), 중복 제거 없음.
 - **실시간** 커밋 뒤 `MessagesChanged`(230, seq 0)를 두 참가자의 모든 연결에 각자 관점의 요약으로 보낸다. REST·push는 항상 제공한다(ADR-0042).
 
 ## notification (M20)
 
-[ADR-0028](adr/0028-notification-bc.md): four `notification-{domain,app,api,infra}` modules own inbox items, read state, dedupe, push and 30-day retention. Event flow is studio → notification and social → notification; compile dependencies point from notification-infra to producer app modules. Producers only publish and never call notification. Notification → identity resolves current actor names in one batch and consumes account deletion. Social emits FriendRequestSent/Accepted/Closed (social → notification); its consumer stores received/accepted items and closes only the addressee’s matching pending item. Studio and social events are consumed BEFORE_COMMIT in the producer transaction; push is after commit through notification API/infra and the common outbound registry. Studio result delivery uses notification exclusively (ADR-0029).
+[ADR-0028](adr/0028-notification-bc.md): four `notification-{domain,app,api,infra}` modules own inbox items, read state, dedupe, push and 30-day retention. Event flow is studio → notification and social → notification; PR 13 carries named durable facts through producer app IntegrationEvents ports and consumer-owned notification-api records, with no event compile dependency. Producers only publish and never call notification. Notification → identity resolves current actor names in one batch and consumes account deletion. Social emits FriendRequestSent/Accepted/Closed (social → notification); its consumer stores received/accepted items and closes only the addressee’s matching pending item. Studio and social business facts are consumed after the producer commit in notification-owned delivery transactions; push remains after notification commit through notification API/infra and the common outbound registry. Studio result delivery uses notification exclusively (ADR-0029).
 
 M22 (ADR-0031): `notification → playback` consumes `PerformStarted`/`PerformEnded` (published by playback-infra off the channel lock, from one dedicated thread) for friend perform alerts; playback never calls notification. Friends come from social's internal API query `social.api.internal.NotificationSocial` (`friendsOf`, `blockedEitherWay`, existing `notification → social` edge, no social tables); social also publishes `FriendshipEnded(a, b)` on unfriend and on a block between friends. The performer's own allocated studio is read through studio's `StudioQueries` (existing `notification → studio`). "Is the friend inside that studio" is notification's `StudioOccupancy` port, implemented in notification infra through `world.api.internal.WorldAccess` from the world's room-membership copy (including disconnect grace).
 
-M22 N (ADR-0030 "알림"): `notification → social` consumes `MessageSent`/`ConversationRead` (social-app `application.event`, published inside the send/read transaction) BEFORE_COMMIT in `notification.infrastructure.listener.MessageNotificationSource`; social never calls notification. Unread messages from one sender collapse into one `MESSAGE_RECEIVED` item; a read to the latest message marks it read. The consumer is unconditional (ADR-0042).
+M22 N (ADR-0030 "알림"): `social.message-sent`/`social.conversation-read` are durable producer facts, consumed by notification-api in group `notification.business` with FIFO per conversation across both names (ADR-0051, PR 13); social never calls notification. Unread messages from one sender collapse into one `MESSAGE_RECEIVED` item; a read to the latest message marks it read. The consumer is unconditional (ADR-0042).
 
 M20b removes the notification feature flag and legacy acknowledgement bridge; inbox REST and push are always enabled (ADR-0029).
 
@@ -317,7 +317,7 @@ M20b WA removes the launched web gates for friends, bag library, studio playlist
 M20b WB: 웹 작업실·재생·작업실 관리 화면과 문 꾸밈은 항상 제공한다. 해당 웹 플래그와 OFF 전용 문 스프라이트는 제거했다(TD-037). `ClientFeatures`는 LiveKit 설정 게이트 `voice`와 음성·브라우저 능력 게이트 `perform`만 가진다. SoundCloud 대체 경로와 `/settings?tab=studio` 재지정·`#my-uploads` 앵커는 유지한다.
 
 
-M23 R28 uses the existing `notification → social` edge for `MessagesRedacted`: a BEFORE_COMMIT consumer in `notification.infrastructure.listener.MessageRedactionSource` neutralizes MESSAGE_RECEIVED previews whose lastMessageId was taken down and pushes their upserts after commit. It creates no item or new notification kind; retained rows are redacted even while the messages flag is off.
+M23 R28 uses durable `social.messages-redacted`, retaining the original recipient batch and consumed in notification-api with persistent per-message redaction markers for out-of-order delivery: it neutralizes MESSAGE_RECEIVED previews whose lastMessageId was taken down and pushes their upserts after notification commit. It creates no item or new notification kind; retained rows are redacted even while the messages flag is off.
 
 
 ## PostgreSQL advisory locks (ADR-0038)
@@ -485,16 +485,16 @@ full existing item snapshot and unread count synchronously as notification.view-
 notification.view-push consumer lives in notification.api.event; notification.api.realtime maps the same
 protobuf bytes and calls its app NotificationPushDelivery port. Notification infra implements that port
 through RealtimeOutbound, preserving every authenticated recipient tab, existing FIFO and seq=0.
-NotificationChanges still reads and enqueues under its recipient delivery lock after commit; no outbox,
-executor, retry or durability change is introduced. All BEFORE_COMMIT business listeners, stage presence
-prerequisites, reverse-order repair and boot sweep remain unchanged for PR 13.
+NotificationChanges still reads and enqueues under its recipient delivery lock after notification commit.
+PR 13 moves the eleven DB-backed business writers to durable delivery transactions. Stage presence
+prerequisites, reverse-order repair and boot sweep keep their best-effort transport.
 
 Notification queries use app ports: StudioOccupancy → notification infra WorldStudioOccupancy → world
 api.internal.WorldAccess (unchanged membership copy/grace), and NotificationFriends → notification
 infra SocialNotificationFriends → social api.internal.NotificationSocial → existing FriendQueries.
 The notification → world and notification → social relations remain explicit; all-configuration SCC
-verification includes these edges. Social app remains a dependency solely for the retained business
-event consumers; this PR does not migrate their transaction contracts. No other notification push/query
+verification includes these edges. PR 13 removes the remaining social-app dependency: named fact
+consumers have independent notification-api records and call only their own app. No other notification push/query
 adapter remains in runnable, world or social. PR 10 moved the moderation 500 ms setting to
 moderation infra and removed WorldAudienceBeans. PR 11 moves VoiceAccountRemoval into voice.
 Runnable production uses no BC app/domain/infra internals, including realtime packages.
@@ -534,3 +534,19 @@ All ten former infrastructure deletion listeners now enter through their own `ap
 The existing order-0 `identity.user-deleted` bridge still hands off world then voice. The packaged production order is explicit: bulletin bridge MAX-2 → session revocation MAX-1 → cleanup bridge MAX. The cleanup chain is notification → social blocks → social messages → social friendship → studio application → studio event owner → studio member (regulars then bans) → track (uploads then library). Registry prerequisites preserve this baseline component-scan order even with reverse registration. All deletion bridges retain fallbackExecution=false.
 
 Studio, social, notification, bulletin and track infrastructure now use identity API `internal.MemberDirectory` for their existing identity reads; production identity-app Gradle edges are removed and forbidden. The API delegates unchanged batched reads, existence queries, exact/onboarded lookup, nickname normalization and avatar resolution. Social/studio connector tests retain testImplementation(identity-app/domain) solely to exercise existing fixtures and assertions. Other cross-context application adapters remain owned by their separate migrations.
+
+## Notification durable business facts (realtime PR 13)
+
+Social and studio own their app `IntegrationEvents` ports and MANDATORY infra outbox adapters.
+Notification API `BusinessNotificationEvents` owns eleven subset records and stable named consumers in
+`notification.business`; `BusinessNotifications` calls its own writers in the delivery transaction.
+Cross-name group FIFO covers send/read by conversation; redaction markers handle takedowns that arrive before sends, all friendship transitions on the existing
+global-social order, and studio results by owner. Receipts prevent message-count duplication; permanent
+notification deletion fences and shared NOTIFICATION_USER locks prevent late inbox/preview resurrection.
+Publication timestamps preserve inbox chronology despite delivery lag. Stage events remain best effort;
+internal generation timestamps protect renewed-stage alerts against delayed friendship-end facts.
+
+The exact catalog, additive V39/V40 migrations, cutover quiescence and mandatory backlog drain before
+rollback are in [ADR-0051](adr/0051-name-based-integration-events.md). Notification-infra → social-app is
+forbidden by Gradle across all configurations and by ArchUnit; studio-app remains a read-query dependency.
+No protobuf, HTTP response or frontend schema changes are involved.
