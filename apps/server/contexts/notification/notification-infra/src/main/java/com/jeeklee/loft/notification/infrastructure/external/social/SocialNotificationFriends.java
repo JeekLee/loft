@@ -1,7 +1,7 @@
 package com.jeeklee.loft.notification.infrastructure.external.social;
 
 import com.jeeklee.loft.notification.application.port.NotificationFriends;
-import com.jeeklee.loft.social.application.service.FriendQueries;
+import com.jeeklee.loft.social.api.internal.NotificationSocial;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -11,15 +11,15 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class SocialNotificationFriends implements NotificationFriends {
-    private final FriendQueries friendQueries;
+    private final NotificationSocial notificationSocial;
 
     @Override
     public Set<UUID> friendsOf(UUID user) {
-        return new java.util.HashSet<>(friendQueries.friendsOfUser(user));
+        return new java.util.HashSet<>(notificationSocial.friendsOf(user));
     }
 
     @Override
     public boolean blockedEitherWay(UUID a, UUID b) {
-        return friendQueries.blockedEitherWayUsers(a, b);
+        return notificationSocial.blockedEitherWay(a, b);
     }
 }

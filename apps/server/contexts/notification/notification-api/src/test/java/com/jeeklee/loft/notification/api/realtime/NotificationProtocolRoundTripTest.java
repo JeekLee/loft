@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.notification.api.realtime;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -32,7 +32,7 @@ class NotificationProtocolRoundTripTest {
 
     @Test
     void friendPerformItemsCarryKindSixAndThePerformOnFieldEight() {
-        var item = WorldNotificationPusher.proto(new com.jeeklee.loft.notification.application.dto.NotificationItem(
+        var item = NotificationPushes.proto(new com.jeeklee.loft.notification.application.dto.NotificationItem(
                 "0190a000-0000-7000-8000-000000000001",
                 "FRIEND_PERFORM_STARTED",
                 java.time.Instant.ofEpochMilli(5),
@@ -60,7 +60,7 @@ class NotificationProtocolRoundTripTest {
 
     @Test
     void messageItemsCarryKindSevenAndTheMessageOnFieldNine() throws Exception {
-        var item = WorldNotificationPusher.proto(new com.jeeklee.loft.notification.application.dto.NotificationItem(
+        var item = NotificationPushes.proto(new com.jeeklee.loft.notification.application.dto.NotificationItem(
                 "0190a000-0000-7000-8000-000000000001",
                 "MESSAGE_RECEIVED",
                 java.time.Instant.ofEpochMilli(5),

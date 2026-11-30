@@ -40,6 +40,13 @@ class IntegrationEventContractTest {
                 new ObjectMapper().findAndRegisterModules(),
                 List.of(
                         new IntegrationEventContracts.Producer(
+                                "notification.view-changed",
+                                1,
+                                com.jeeklee.loft.notification.infrastructure.external.realtime.NotificationChangePushes
+                                        .Changed.class,
+                                new com.jeeklee.loft.notification.infrastructure.external.realtime
+                                        .NotificationChangePushes.Changed("user", java.util.List.of(), 1)),
+                        new IntegrationEventContracts.Producer(
                                 "studio.announcements-changed",
                                 1,
                                 com.jeeklee.loft.studio.api.event.LegacyAnnouncementEvents.Announcements.class,

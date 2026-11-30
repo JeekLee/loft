@@ -654,10 +654,20 @@ class ArchitectureRulesSelfTest {
         void allowsTheRemainingRealtimeAdapterToUseApplicationTypes() {
             EvaluationResult result = evaluate(
                     RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
-                    com.jeeklee.loft.archfixture.api.realtime.WorldNotificationPusher.class,
+                    com.jeeklee.loft.archfixture.api.realtime.VoiceAccountRemoval.class,
                     AdminReport.class);
 
             assertThat(result.hasViolation()).isFalse();
+        }
+
+        @Test
+        void flagsNotificationPushRestoredInRunnable() {
+            assertThat(evaluate(
+                                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                                    com.jeeklee.loft.archfixture.api.realtime.WorldNotificationPusher.class,
+                                    AdminReport.class)
+                            .hasViolation())
+                    .isTrue();
         }
 
         @Test
