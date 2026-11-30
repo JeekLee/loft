@@ -83,4 +83,99 @@ class TokenIssuanceTest {
         verify(tokens).temporary(account);
         verifyNoInteractions(families);
     }
+
+    @Test
+    void completionCommitsBeforeIssueAndRecoversSameAvatar() {
+        AvatarService avatars = mock(AvatarService.class);
+        var avatar = new UserData.AvatarData("s", "h", "c", "o", "a");
+        var saved = new UserData(id, "fixture@example.test", "USER", null, avatar, "COMPLETE");
+        when(avatars.setAvatar(id, avatar)).thenReturn(saved);
+        when(accounts.find(id)).thenReturn(Optional.of(new AuthAccount(id, "USER", 0, true)));
+        when(tokens.access(any(), any())).thenReturn(new IssuedToken("fixture", now.plusSeconds(900)));
+        doThrow(com.jeeklee.loft.shared.exception.ExceptionCreator.create(AuthErrorCode.AUTH_UNAVAILABLE))
+                .doNothing()
+                .when(families)
+                .create(any());
+        assertThatThrownBy(() -> service.completeAvatar(avatars, id, avatar, true))
+                .isInstanceOf(AbstractException.class);
+        assertThat(service.completeAvatar(avatars, id, avatar, true).tokensIfIssued())
+                .isPresent();
+        // A response can be lost too: the same committed look still permits another TEMP completion.
+        assertThat(service.completeAvatar(avatars, id, avatar, true).tokensIfIssued())
+                .isPresent();
+        var order = inOrder(avatars, accounts, families);
+        for (int n = 0; n < 3; n++) {
+            order.verify(avatars).setAvatar(id, avatar);
+            order.verify(accounts).find(id);
+            order.verify(families).create(any());
+        }
+    }
+
+    @Test
+    void accessAvatarEditCreatesNoFamilyAndAmbientTransactionIsRejected() {
+        AvatarService avatars = mock(AvatarService.class);
+        var avatar = new UserData.AvatarData("s", "h", "c", "o", "a");
+        when(avatars.setAvatar(id, avatar)).thenReturn(new UserData(id, "e", "USER", null, avatar, "COMPLETE"));
+        assertThat(service.completeAvatar(avatars, id, avatar, false).tokensIfIssued())
+                .isEmpty();
+        verifyNoInteractions(families, accounts, tokens);
+        org.springframework.transaction.support.TransactionSynchronizationManager.setActualTransactionActive(true);
+        try {
+            assertThatThrownBy(() -> service.completeAvatar(avatars, id, avatar, true))
+                    .isInstanceOf(IllegalStateException.class);
+        } finally {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clear();
+        }
+        verify(avatars, times(1)).setAvatar(id, avatar);
+    }
+
+    @Test
+    void logoutValidatesBearerAndPropagatesDependencyFailure() {
+        String fid = UUID.randomUUID().toString();
+        String bearer = fid + ".0." + "a".repeat(43);
+        service.logout(bearer);
+        service.logout(bearer);
+        verify(families, times(2)).revokeBearer(fid, 0, TokenIssuance.digest(bearer));
+        assertThatThrownBy(() -> service.logout(fid + ".0.invalid")).isInstanceOf(AbstractException.class);
+        doThrow(com.jeeklee.loft.shared.exception.ExceptionCreator.create(AuthErrorCode.AUTH_UNAVAILABLE))
+                .when(families)
+                .revokeBearer(anyString(), anyLong(), anyString());
+        assertThatThrownBy(() -> service.logout(bearer))
+                .isInstanceOfSatisfying(
+                        AbstractException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(AuthErrorCode.AUTH_UNAVAILABLE));
+    }
+
+    @Test
+    void realAvatarServiceKeepsCommittedAppearanceAcrossIssuanceFailure() {
+        var users = new com.jeeklee.loft.identity.application.support.InMemoryUserRepository();
+        var user = com.jeeklee.loft.identity.application.support.IdentityTestUsers.user("completion")
+                .changeNickname(new com.jeeklee.loft.identity.domain.model.user.Nickname(
+                        com.jeeklee.loft.identity.domain.model.user.NicknameName.of("Luna"),
+                        com.jeeklee.loft.identity.domain.model.user.NicknameTag.of(1234)));
+        users.put(user);
+        var events = new ArrayList<Object>();
+        var avatars = new AvatarService(
+                users, new com.jeeklee.loft.identity.application.support.FakeAvatarCatalog(), events::add);
+        AuthAccounts stored = raw -> users.findById(new com.jeeklee.loft.identity.domain.model.user.UserId(raw))
+                .map(u -> new AuthAccount(raw, u.role().name(), 0, u.onboarded()));
+        var issuance = new TokenIssuance(stored, families, tokens, Clock.fixed(now, ZoneOffset.UTC));
+        when(tokens.access(any(), any())).thenAnswer(call -> {
+            assertThat(users.findById(user.id()).orElseThrow().onboarded()).isTrue();
+            return new IssuedToken("fixture", now.plusSeconds(900));
+        });
+        doThrow(com.jeeklee.loft.shared.exception.ExceptionCreator.create(AuthErrorCode.AUTH_UNAVAILABLE))
+                .doNothing()
+                .when(families)
+                .create(any());
+        var avatar = UserData.AvatarData.of(com.jeeklee.loft.identity.application.support.FakeAvatarCatalog.OTHER);
+        assertThatThrownBy(() -> issuance.completeAvatar(avatars, user.id().value(), avatar, true))
+                .isInstanceOf(AbstractException.class);
+        int saves = users.saves();
+        var recovered = issuance.completeAvatar(avatars, user.id().value(), avatar, true);
+        assertThat(recovered.user().onboarded()).isTrue();
+        assertThat(recovered.tokensIfIssued()).isPresent();
+        assertThat(users.saves()).isEqualTo(saves);
+        assertThat(events).hasSize(1);
+    }
 }

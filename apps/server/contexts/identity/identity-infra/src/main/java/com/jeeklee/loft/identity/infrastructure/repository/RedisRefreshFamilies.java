@@ -43,6 +43,19 @@ public final class RedisRefreshFamilies implements RefreshFamilies {
         redis.call('SET',KEYS[1],cjson.encode(f),'XX','KEEPTTL')
         return 1
         """, Long.class);
+    private static final DefaultRedisScript<Long> REVOKE_BEARER = new DefaultRedisScript<>("""
+        local raw=redis.call('GET',KEYS[1])
+        if not raw then return 1 end
+        local f=cjson.decode(raw)
+        local generation=tonumber(ARGV[1])
+        local current=tonumber(f.generation)
+        if (generation==current and f.digest==ARGV[2]) or
+           (generation==current-1 and f.previousDigest==ARGV[2]) then
+          redis.call('DEL',KEYS[1]); return 1
+        end
+        return 0
+        """, Long.class);
+
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
 
@@ -120,6 +133,18 @@ public final class RedisRefreshFamilies implements RefreshFamilies {
             case 0 -> throw ExceptionCreator.create(AuthErrorCode.REFRESH_EXPIRED);
             default -> throw ExceptionCreator.create(AuthErrorCode.REFRESH_INVALID);
         }
+    }
+
+    @Override
+    public void revokeBearer(String familyId, long generation, String digest) {
+        Long result;
+        try {
+            result = redisTemplate.execute(REVOKE_BEARER, List.of(key(familyId)), Long.toString(generation), digest);
+        } catch (Exception e) {
+            throw unavailable();
+        }
+        if (result == null) throw unavailable();
+        if (result != 1L) throw ExceptionCreator.create(AuthErrorCode.REFRESH_INVALID);
     }
 
     @Override
