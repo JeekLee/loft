@@ -156,3 +156,20 @@ PerformPresenceListener catches and logs presence failures as the legacy listene
 notification still runs without a presence retry. Generic uncaught prerequisite failures still suppress dependents;
 that dispatcher policy is unchanged. SocialPushEvents owns the independent Friends/Message consumer records and
 listeners in social.api.event; social.api.realtime retains only wire mapping and enqueue helpers.
+
+## Realtime PR 8 catalog
+
+These schema-version-1 facts use the synchronous in-process name/JSON path only; no durability or
+transaction boundary changes. Existing directory producer and world consumer contracts stay unchanged.
+
+| Name | Producer JSON fields | Existing dispatch | Consumer |
+| --- | --- | --- | --- |
+| studio.announcements-changed | studioId:string | AFTER_COMMIT, fallbackExecution=true | studio.announcements-push |
+| studio.gatherings-changed | changed:boolean | StudioEventChanges afterCommit (or existing e2e hook) | studio.gatherings-push |
+| studio.directory-changed | studioId:string | AFTER_COMMIT, fallbackExecution=true | world.directory-changed |
+| studio.directory-closed | studioId:string | AFTER_COMMIT, fallbackExecution=true | world.directory-closed |
+| studio.floor-added | floor:string | AFTER_COMMIT, fallbackExecution=true | world.floor-added |
+
+Both client hints retain the one-second coalescing and all-open-tab audience, including unjoined tabs.
+Announcement ids retain insertion order; gathering revisions restart from zero. World projection rereads,
+retry/reconcile and startup readiness remain world-owned with the PR 5 behavior.

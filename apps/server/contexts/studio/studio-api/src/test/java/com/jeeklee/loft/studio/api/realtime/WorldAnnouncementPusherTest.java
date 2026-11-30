@@ -1,12 +1,10 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.studio.api.realtime;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.protocol.v1.ServerMessage;
-import com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged;
-import com.jeeklee.loft.studio.domain.model.studio.StudioId;
-import com.jeeklee.loft.world.api.internal.WorldAccess;
+import com.jeeklee.loft.studio.application.port.StudioPushDelivery;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -14,8 +12,16 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 class WorldAnnouncementPusherTest {
+    static ServerMessage decode(byte[] frame) {
+        try {
+            return ServerMessage.parseFrom(frame);
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     static final class Context {
-        final WorldAccess world = mock(WorldAccess.class);
+        final StudioPushDelivery world = mock(StudioPushDelivery.class);
         final Clock clock = mock(Clock.class);
         Instant now = Instant.parse("2026-11-19T12:00:00Z");
         final WorldAnnouncementPusher pusher;
@@ -26,14 +32,14 @@ class WorldAnnouncementPusherTest {
         }
 
         void changed(String id) {
-            pusher.changed(new StudioAnnouncementsChanged(new StudioId(id)));
+            pusher.changed(id);
         }
 
         List<ServerMessage> messages(int count) {
             var messages = ArgumentCaptor.forClass(byte[].class);
             verify(world, times(count)).toAll(messages.capture());
             assertThat(messages.getAllValues().stream()
-                            .map(TestRealtimeFrames::decode)
+                            .map(WorldAnnouncementPusherTest::decode)
                             .toList())
                     .allSatisfy(message -> {
                         assertThat(message.getSeq()).isZero();
@@ -42,7 +48,7 @@ class WorldAnnouncementPusherTest {
                                 .isEmpty();
                     });
             return messages.getAllValues().stream()
-                    .map(TestRealtimeFrames::decode)
+                    .map(WorldAnnouncementPusherTest::decode)
                     .toList();
         }
     }
