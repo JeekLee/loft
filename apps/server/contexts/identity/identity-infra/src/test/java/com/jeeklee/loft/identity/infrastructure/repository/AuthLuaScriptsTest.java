@@ -97,6 +97,22 @@ class AuthLuaScriptsTest {
     }
 
     @Test
+    void oauthBindingDiagnosticsDoNotConsumeOrExposeTheContext() {
+        var outcomes = new java.util.ArrayList<com.jeeklee.loft.identity.application.enums.OAuthContextResult>();
+        contexts.create(context(0));
+        assertThat(contexts.consumeObserved(state, "c".repeat(64), outcomes::add))
+                .isEmpty();
+        assertThat(lua.values).containsKey(oauthKey);
+        assertThat(contexts.consumeObserved(state, binding, outcomes::add)).isPresent();
+        assertThat(contexts.consumeObserved(state, binding, outcomes::add)).isEmpty();
+        assertThat(outcomes)
+                .containsExactly(
+                        com.jeeklee.loft.identity.application.enums.OAuthContextResult.BINDING,
+                        com.jeeklee.loft.identity.application.enums.OAuthContextResult.OK,
+                        com.jeeklee.loft.identity.application.enums.OAuthContextResult.MISSING);
+    }
+
+    @Test
     void verifiedFamilyAdmissionRequiresCurrentOrPreviousDigestWithoutMutatingStorage() {
         assertThat(families.verifies(fid, 4, "current")).isFalse();
         seedFamily();

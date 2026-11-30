@@ -59,11 +59,14 @@ class SecurityErrorHandlersTest {
                 .handle(
                         new MockHttpServletRequest("POST", "/api/studios"),
                         response,
-                        new InvalidCsrfTokenException(new DefaultCsrfToken("X-XSRF-TOKEN", "_csrf", "a"), "b"));
+                        new InvalidCsrfTokenException(
+                                new DefaultCsrfToken("X-XSRF-TOKEN", "_csrf", "private-csrf-expected"),
+                                "private-csrf-submitted"));
 
         assertThat(response.getStatus()).isEqualTo(403);
         assertThat(body(response)).isEqualTo(new ErrorResponse("COM-403", "Access denied", FIXED_TIME));
         assertWarn("COM-403");
+        assertThat(logs.single().getFormattedMessage()).doesNotContain("private-csrf");
     }
 
     @Test

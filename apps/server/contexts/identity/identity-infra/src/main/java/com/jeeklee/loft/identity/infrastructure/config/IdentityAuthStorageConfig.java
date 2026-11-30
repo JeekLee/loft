@@ -72,6 +72,14 @@ public class IdentityAuthStorageConfig {
                 delegate.create(context);
             }
 
+            public java.util.Optional<com.jeeklee.loft.identity.application.dto.OAuthContext> consumeObserved(
+                    String state,
+                    String binding,
+                    java.util.function.Consumer<com.jeeklee.loft.identity.application.enums.OAuthContextResult>
+                            outcome) {
+                return delegate.consumeObserved(state, binding, outcome);
+            }
+
             public java.util.Optional<com.jeeklee.loft.identity.application.dto.OAuthContext> consume(
                     String state, String binding) {
                 return delegate.consume(state, binding);

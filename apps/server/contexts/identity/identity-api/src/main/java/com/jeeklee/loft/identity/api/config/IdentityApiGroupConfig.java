@@ -89,7 +89,8 @@ public class IdentityApiGroupConfig {
                                                     .schema(new io.swagger.v3.oas.models.media.StringSchema()
                                                             ._enum(List.of("TEMP", "ACCESS"))));
                         }
-                        if (operation.getResponses().containsKey("401")) {
+                        if (operation.getResponses().containsKey("401")
+                                && !Set.of("/api/auth/refresh", "/api/logout").contains(route)) {
                             operation
                                     .getResponses()
                                     .get("401")
@@ -100,7 +101,19 @@ public class IdentityApiGroupConfig {
                                                             "pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh")
                                                     .schema(new io.swagger.v3.oas.models.media.StringSchema()));
                         }
-                        if (Set.of("/api/auth/csrf", "/api/auth/refresh", "/api/logout", "/api/me/avatar")
+                        if (route.equals("/api/me/avatar"))
+                            operation
+                                    .getResponses()
+                                    .addApiResponse(
+                                            "503",
+                                            error(
+                                                    "IDN-905: avatar committed but issuance unavailable; TEMP may re-save the same avatar to recover"));
+                        if (Set.of(
+                                        "/api/auth/csrf",
+                                        "/api/auth/refresh",
+                                        "/api/logout",
+                                        "/api/me/avatar",
+                                        "/oauth2/authorization/google")
                                 .contains(route)) {
                             operation
                                     .getResponses()
@@ -110,23 +123,24 @@ public class IdentityApiGroupConfig {
                                             new io.swagger.v3.oas.models.headers.Header()
                                                     .schema(new io.swagger.v3.oas.models.media.StringSchema()
                                                             ._default("no-store"))));
-                            operation
-                                    .getResponses()
-                                    .values()
-                                    .forEach(response -> response.addHeaderObject(
-                                            "Set-Cookie",
-                                            new io.swagger.v3.oas.models.headers.Header()
-                                                    .description(
-                                                            "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.")
-                                                    .schema(new io.swagger.v3.oas.models.media.StringSchema())));
+                            operation.getResponses().forEach((status, response) -> {
+                                if (!status.startsWith("2") && !status.equals("302")) {
+                                    response.setContent(new Content()
+                                            .addMediaType(
+                                                    "application/json",
+                                                    new MediaType()
+                                                            .schema(new Schema<>()
+                                                                    .$ref("#/components/schemas/ErrorResponse"))));
+                                    return;
+                                }
+                                response.addHeaderObject(
+                                        "Set-Cookie",
+                                        new io.swagger.v3.oas.models.headers.Header()
+                                                .description(
+                                                        "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.")
+                                                .schema(new io.swagger.v3.oas.models.media.StringSchema()));
+                            });
                         }
-                        if (route.equals("/api/me/avatar"))
-                            operation
-                                    .getResponses()
-                                    .addApiResponse(
-                                            "503",
-                                            error(
-                                                    "IDN-905: avatar committed but issuance unavailable; TEMP may re-save the same avatar to recover"));
                     }));
             // Viewer.nickname / Viewer.avatar: present and either the object or null (null = that onboarding step
             // is not done yet).
@@ -139,9 +153,10 @@ public class IdentityApiGroupConfig {
             openApi.getComponents()
                     .addResponses(
                             "OnboardingRequired",
-                            error("SEC-001: TEMP permits only GET"
-                                    + " /api/me, PUT /api/me/nickname, PUT /api/me/avatar and public POST"
-                                    + " /api/logout are allowed"));
+                            error(
+                                    "SEC-001: TEMP permits only GET"
+                                            + " /api/me and PUT /api/me/nickname and /api/me/avatar; GET /api/auth/csrf is public."
+                                            + " POST /api/logout is public CSRF-protected cookie cleanup, not a TEMP permission"));
         };
     }
 

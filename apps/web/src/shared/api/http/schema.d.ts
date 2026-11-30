@@ -3332,7 +3332,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description SEC-001: TEMP permits only GET /api/me, PUT /api/me/nickname, PUT /api/me/avatar and public POST /api/logout are allowed */
+        /** @description SEC-001: TEMP permits only GET /api/me and PUT /api/me/nickname and /api/me/avatar; GET /api/auth/csrf is public. POST /api/logout is public CSRF-protected cookie cleanup, not a TEMP permission */
         OnboardingRequired: {
             headers: {
                 [name: string]: unknown;
@@ -5622,33 +5622,31 @@ export interface operations {
             401: {
                 headers: {
                     "Cache-Control"?: string;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
-                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
-                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description COM-403: CSRF or external/missing Origin/Referer */
             403: {
                 headers: {
                     "Cache-Control"?: string;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description IDN-903: previous digest within 3 seconds; no cookies, bounded retry */
             409: {
                 headers: {
                     "Cache-Control"?: string;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description COM-429: wait Retry-After seconds */
             429: {
@@ -5656,21 +5654,21 @@ export interface operations {
                     "Cache-Control"?: string;
                     /** @description Seconds until another attempt is allowed */
                     "Retry-After": number;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description IDN-905: dependency unavailable; preserve client login state */
             503: {
                 headers: {
                     "Cache-Control"?: string;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };
@@ -7223,33 +7221,31 @@ export interface operations {
             401: {
                 headers: {
                     "Cache-Control"?: string;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
-                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
-                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description COM-403: CSRF or external/missing Origin/Referer */
             403: {
                 headers: {
                     "Cache-Control"?: string;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description IDN-905: revocation unavailable; logout has not succeeded, retry */
             503: {
                 headers: {
                     "Cache-Control"?: string;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };
@@ -7352,8 +7348,6 @@ export interface operations {
             400: {
                 headers: {
                     "Cache-Control"?: string;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7364,8 +7358,6 @@ export interface operations {
             401: {
                 headers: {
                     "Cache-Control"?: string;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
                     /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
                     "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
@@ -7378,8 +7370,6 @@ export interface operations {
             403: {
                 headers: {
                     "Cache-Control"?: string;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7390,8 +7380,6 @@ export interface operations {
             409: {
                 headers: {
                     "Cache-Control"?: string;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7404,8 +7392,6 @@ export interface operations {
                     "Cache-Control"?: string;
                     /** @description Seconds until a call is allowed again */
                     "Retry-After": number;
-                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7415,6 +7401,7 @@ export interface operations {
             /** @description IDN-905: avatar committed but issuance unavailable; TEMP may re-save the same avatar to recover */
             503: {
                 headers: {
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -11741,6 +11728,9 @@ export interface operations {
             /** @description Redirect to Google */
             302: {
                 headers: {
+                    "Cache-Control"?: string;
+                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -11748,6 +11738,7 @@ export interface operations {
             /** @description COM-429: rate limit exceeded; wait Retry-After seconds */
             429: {
                 headers: {
+                    "Cache-Control"?: string;
                     /** @description Seconds until another attempt is allowed */
                     "Retry-After": number;
                     [name: string]: unknown;

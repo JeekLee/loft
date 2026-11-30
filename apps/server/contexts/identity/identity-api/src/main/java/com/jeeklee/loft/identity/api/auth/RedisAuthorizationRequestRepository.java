@@ -83,7 +83,10 @@ public final class RedisAuthorizationRequestRepository
         }
         final OAuthContext context;
         try {
-            context = contexts.consume(TokenIssuance.digest(state), TokenIssuance.digest(binding))
+            context = contexts.consumeObserved(
+                            TokenIssuance.digest(state),
+                            TokenIssuance.digest(binding),
+                            result -> request.setAttribute("loft.oauthResult", result.name()))
                     .orElse(null);
         } catch (com.jeeklee.loft.shared.exception.AbstractException failure) {
             request.setAttribute("loft.oauthResult", "DEPENDENCY_ERROR");

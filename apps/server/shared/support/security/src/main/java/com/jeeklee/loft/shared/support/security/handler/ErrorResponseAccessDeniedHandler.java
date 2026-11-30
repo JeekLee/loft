@@ -21,11 +21,10 @@ public class ErrorResponseAccessDeniedHandler implements AccessDeniedHandler {
     public void handle(
             HttpServletRequest request, HttpServletResponse response, AccessDeniedException accessDeniedException)
             throws IOException {
-        securityErrorWriter.write(
-                response,
-                accessDeniedException instanceof org.springframework.security.web.csrf.CsrfException
-                        ? CommonErrorCode.FORBIDDEN
-                        : com.jeeklee.loft.shared.support.security.exception.SecurityErrorCode.PERMISSION_REQUIRED,
-                accessDeniedException);
+        var code = accessDeniedException instanceof org.springframework.security.web.csrf.CsrfException
+                ? CommonErrorCode.FORBIDDEN
+                : com.jeeklee.loft.shared.support.security.exception.SecurityErrorCode.PERMISSION_REQUIRED;
+        // Spring's invalid-CSRF exception message contains the submitted token. Do not forward it to logging.
+        securityErrorWriter.write(response, code, new AccessDeniedException(code.getMessage()));
     }
 }

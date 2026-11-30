@@ -36,6 +36,7 @@ class RedisAuthorizationRequestRepositoryTest {
         var resolver = new DefaultOAuth2AuthorizationRequestResolver(registrations, "/oauth2/authorization");
         resolver.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
         var contexts = mock(OAuthContexts.class);
+        when(contexts.consumeObserved(anyString(), anyString(), any())).thenCallRealMethod();
         var clock = Clock.systemUTC();
         var repository = new RedisAuthorizationRequestRepository(
                 contexts,

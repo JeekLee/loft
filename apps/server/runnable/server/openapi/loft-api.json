@@ -3128,6 +3128,13 @@
             }
           },
           "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
             "description" : "IDN-901 invalid/revoked/account/version, IDN-902 expired, IDN-904 reused",
             "headers" : {
               "Cache-Control" : {
@@ -3135,22 +3142,17 @@
                   "type" : "string",
                   "default" : "no-store"
                 }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
-                }
-              },
-              "X-Loft-Auth-Failure" : {
-                "description" : "pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh",
-                "schema" : {
-                  "type" : "string"
-                }
               }
             }
           },
           "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
             "description" : "COM-403: CSRF or external/missing Origin/Referer",
             "headers" : {
               "Cache-Control" : {
@@ -3158,16 +3160,17 @@
                   "type" : "string",
                   "default" : "no-store"
                 }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
-                }
               }
             }
           },
           "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
             "description" : "IDN-903: previous digest within 3 seconds; no cookies, bounded retry",
             "headers" : {
               "Cache-Control" : {
@@ -3175,16 +3178,17 @@
                   "type" : "string",
                   "default" : "no-store"
                 }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
-                }
               }
             }
           },
           "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
             "description" : "COM-429: wait Retry-After seconds",
             "headers" : {
               "Cache-Control" : {
@@ -3200,28 +3204,23 @@
                   "type" : "integer",
                   "format" : "int32"
                 }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
-                }
               }
             }
           },
           "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
             "description" : "IDN-905: dependency unavailable; preserve client login state",
             "headers" : {
               "Cache-Control" : {
                 "schema" : {
                   "type" : "string",
                   "default" : "no-store"
-                }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
                 }
               }
             }
@@ -5197,6 +5196,13 @@
             }
           },
           "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
             "description" : "IDN-901 invalid bearer; IDN-904 reused bearer",
             "headers" : {
               "Cache-Control" : {
@@ -5204,22 +5210,17 @@
                   "type" : "string",
                   "default" : "no-store"
                 }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
-                }
-              },
-              "X-Loft-Auth-Failure" : {
-                "description" : "pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh",
-                "schema" : {
-                  "type" : "string"
-                }
               }
             }
           },
           "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
             "description" : "COM-403: CSRF or external/missing Origin/Referer",
             "headers" : {
               "Cache-Control" : {
@@ -5227,28 +5228,23 @@
                   "type" : "string",
                   "default" : "no-store"
                 }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
-                }
               }
             }
           },
           "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
             "description" : "IDN-905: revocation unavailable; logout has not succeeded, retry",
             "headers" : {
               "Cache-Control" : {
                 "schema" : {
                   "type" : "string",
                   "default" : "no-store"
-                }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
                 }
               }
             }
@@ -5411,12 +5407,6 @@
                   "type" : "string",
                   "default" : "no-store"
                 }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
-                }
               }
             }
           },
@@ -5434,12 +5424,6 @@
                 "schema" : {
                   "type" : "string",
                   "default" : "no-store"
-                }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
                 }
               },
               "X-Loft-Auth-Failure" : {
@@ -5465,12 +5449,6 @@
                   "type" : "string",
                   "default" : "no-store"
                 }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
-                }
               }
             }
           },
@@ -5488,12 +5466,6 @@
                 "schema" : {
                   "type" : "string",
                   "default" : "no-store"
-                }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
                 }
               }
             }
@@ -5521,12 +5493,6 @@
                   "type" : "integer",
                   "format" : "int32"
                 }
-              },
-              "Set-Cookie" : {
-                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
-                "schema" : {
-                  "type" : "string"
-                }
               }
             }
           },
@@ -5538,7 +5504,15 @@
                 }
               }
             },
-            "description" : "IDN-905: avatar committed but issuance unavailable; TEMP may re-save the same avatar to recover"
+            "description" : "IDN-905: avatar committed but issuance unavailable; TEMP may re-save the same avatar to recover",
+            "headers" : {
+              "Cache-Control" : {
+                "schema" : {
+                  "type" : "string",
+                  "default" : "no-store"
+                }
+              }
+            }
           }
         },
         "security" : [ {
@@ -11413,7 +11387,21 @@
         "operationId" : "loginWithGoogle",
         "responses" : {
           "302" : {
-            "description" : "Redirect to Google"
+            "description" : "Redirect to Google",
+            "headers" : {
+              "Cache-Control" : {
+                "schema" : {
+                  "type" : "string",
+                  "default" : "no-store"
+                }
+              },
+              "Set-Cookie" : {
+                "description" : "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
           },
           "429" : {
             "content" : {
@@ -11425,6 +11413,12 @@
             },
             "description" : "COM-429: rate limit exceeded; wait Retry-After seconds",
             "headers" : {
+              "Cache-Control" : {
+                "schema" : {
+                  "type" : "string",
+                  "default" : "no-store"
+                }
+              },
               "Retry-After" : {
                 "description" : "Seconds until another attempt is allowed",
                 "required" : true,
@@ -11452,7 +11446,7 @@
             }
           }
         },
-        "description" : "SEC-001: TEMP permits only GET /api/me, PUT /api/me/nickname, PUT /api/me/avatar and public POST /api/logout are allowed"
+        "description" : "SEC-001: TEMP permits only GET /api/me and PUT /api/me/nickname and /api/me/avatar; GET /api/auth/csrf is public. POST /api/logout is public CSRF-protected cookie cleanup, not a TEMP permission"
       }
     },
     "schemas" : {

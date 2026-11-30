@@ -24,7 +24,7 @@ public final class RedisOAuthContexts implements OAuthContexts {
         local raw=redis.call('GET',KEYS[1])
         if not raw then return nil end
         local c=cjson.decode(raw)
-        if c.bindingDigest~=ARGV[1] then return nil end
+        if c.bindingDigest~=ARGV[1] then return 'binding' end
         redis.call('DEL',KEYS[1])
         return raw
         """, String.class);
@@ -54,9 +54,30 @@ public final class RedisOAuthContexts implements OAuthContexts {
 
     @Override
     public Optional<OAuthContext> consume(String stateDigest, String bindingDigest) {
-        if (!valid(stateDigest) || !valid(bindingDigest)) return Optional.empty();
+        return consumeObserved(stateDigest, bindingDigest, ignored -> {});
+    }
+
+    @Override
+    public Optional<OAuthContext> consumeObserved(
+            String stateDigest,
+            String bindingDigest,
+            java.util.function.Consumer<com.jeeklee.loft.identity.application.enums.OAuthContextResult> outcome) {
+        if (!valid(stateDigest) || !valid(bindingDigest)) {
+            outcome.accept(
+                    !valid(stateDigest)
+                            ? com.jeeklee.loft.identity.application.enums.OAuthContextResult.STATE
+                            : com.jeeklee.loft.identity.application.enums.OAuthContextResult.BINDING);
+            return Optional.empty();
+        }
         try {
             String raw = redis.execute(CONSUME, List.of(key(stateDigest)), bindingDigest);
+            outcome.accept(
+                    raw == null
+                            ? com.jeeklee.loft.identity.application.enums.OAuthContextResult.MISSING
+                            : raw.equals("binding")
+                                    ? com.jeeklee.loft.identity.application.enums.OAuthContextResult.BINDING
+                                    : com.jeeklee.loft.identity.application.enums.OAuthContextResult.OK);
+            if ("binding".equals(raw)) return Optional.empty();
             return raw == null ? Optional.empty() : Optional.of(objectMapper.readValue(raw, OAuthContext.class));
         } catch (Exception e) {
             throw ExceptionCreator.create(AuthErrorCode.AUTH_UNAVAILABLE);

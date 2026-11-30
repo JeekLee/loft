@@ -190,6 +190,14 @@ class OpenApiDevIT {
                 .isEqualTo("getCsrf");
         assertThat(served.at("/paths/~1api~1auth~1refresh/post/operationId").asText())
                 .isEqualTo("refreshAuth");
+        for (String code : List.of("401", "403", "409", "429", "503")) {
+            var failure = served.at("/paths/~1api~1auth~1refresh/post/responses/" + code);
+            assertThat(failure.at("/content/application~1json/schema/$ref").asText())
+                    .isEqualTo("#/components/schemas/ErrorResponse");
+            assertThat(failure.at("/headers/Set-Cookie").isMissingNode()).isTrue();
+            assertThat(failure.at("/headers/X-Loft-Auth-Failure").isMissingNode())
+                    .isTrue();
+        }
         assertThat(served.at("/paths/~1api~1me/get/responses/200/headers/X-Loft-Token-Kind")
                         .isMissingNode())
                 .isFalse();
