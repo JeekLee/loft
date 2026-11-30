@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.moderation.application.dto.Member;
 import com.jeeklee.loft.moderation.application.dto.MemberNickname;
+import com.jeeklee.loft.moderation.application.service.ReportContexts;
 import com.jeeklee.loft.moderation.domain.model.common.MemberId;
 import com.jeeklee.loft.moderation.domain.model.report.ContextPosition;
 import com.jeeklee.loft.moderation.domain.model.report.ReportContext;
@@ -41,8 +42,8 @@ class WorldReportContextSourceTest {
             (socket, message) -> {},
             socket -> {},
             Clock.systemUTC());
-    private final WorldReportContextSource source =
-            new WorldReportContextSource(runtime, Clock.fixed(NOW, ZoneOffset.UTC), java.time.Duration.ofMillis(500));
+    private final ReportContexts source = new ReportContexts(
+            new WorldReportContextSource(runtime, Duration.ofMillis(500)), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @AfterEach
     void stop() {
@@ -109,8 +110,8 @@ class WorldReportContextSourceTest {
                 return super.complete(v);
             }
         }));
-        WorldReportContextSource impatient =
-                new WorldReportContextSource(runtime, Clock.fixed(NOW, ZoneOffset.UTC), Duration.ofMillis(100));
+        ReportContexts impatient = new ReportContexts(
+                new WorldReportContextSource(runtime, Duration.ofMillis(100)), Clock.fixed(NOW, ZoneOffset.UTC));
 
         long started = System.nanoTime();
         ReportContext context = impatient.capture(new MemberId(LUNA), target(SOL));

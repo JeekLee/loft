@@ -34,7 +34,7 @@ boundaries rather than duplicating its dependency matrix. Effort is a rough engi
 | Native SQL custom-fragment convention | `social.infrastructure.repository.jpa.custom.impl.JpaSocialFriendshipRepositoryCustomImpl` (1 file) | PostgreSQL friendship/request ON CONFLICT operations | Retain isolated fragment with concurrency tests | Medium research | [0037](adr/0037-infra-layout-by-technical-role.md) |
 | Advisory SQL placement | `shared.support.concurrency.PgAdvisoryLocks` (1 allowed class) | One technical component owns PostgreSQL advisory-lock SQL | Keep central owner; change only with locking architecture | Large | [0038](adr/0038-declarative-transactions-and-advisory-locks.md) |
 | BC_SLICES_RESPECT_CONTEXT_MAP / TOP_LEVEL_PACKAGES_ARE_KNOWN / Gradle module boundaries | `api`, generated `protocol` (2 non-BC package roots); self test-fixture dependencies | Composition root assembles BCs; generated protocol is not a BC; fixture module depends on itself | Keep deliberate boundaries; new roots require table/rule changes | Small review | [0011](adr/0011-per-bc-modules-connectors-pattern.md) |
-| COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME / Gradle runnable dependencies | 14 explicitly enumerated remaining `api.realtime` classes (24 before world inbound extraction); runnable → BC app modules and explicit identity/studio/social/notification/moderation/playback/world/voice domain modules | Realtime adapter joins actors, sockets and app ports | Move each remaining adapter into its owning BC in PRs 6–11 | Large | [0011](adr/0011-per-bc-modules-connectors-pattern.md) |
+| COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME / Gradle runnable dependencies | one explicitly enumerated remaining `api.realtime` class, VoiceAccountRemoval (two before moderation extraction); runnable → BC app modules and explicit identity/studio/social/notification/moderation/playback/world/voice domain modules | Realtime adapter joins actors, sockets and app ports | Move each remaining adapter into its owning BC in PRs 6–11 | Large | [0011](adr/0011-per-bc-modules-connectors-pattern.md) |
 | SHARED_KERNEL_IS_INDEPENDENT / STORAGE_IS_INFRASTRUCTURE / module and classpath rules | `shared.setting.storage..`, `shared.setting.database..`, `shared.setting.redis..`, `shared.support.concurrency..`, `shared.support.security..`, `shared.support.event..`, `shared.support.realtime..` (7 technical package trees) | Technical shared modules deliberately use frameworks; kernel stays JDK/Lombok/JSpecify only | Preserve independent module checks; do not widen kernel | Medium if reorganized | [0038](adr/0038-declarative-transactions-and-advisory-locks.md) |
 | DOMAIN_IS_FRAMEWORK_FREE / domain classpath | Stateless domain `@Service` beans (stereotype only) | Domain services may be Spring-registered without framework behavior | Keep documented exception or explicitly assemble pure services | Small | [0001](adr/0001-modular-monolith-layer-modules.md) |
 | NullAway initialization (`lifecycle-state`) | world-infra runtime.WorldRuntime and MicrometerPlaybackMetrics (2 generated constructors) | Owned actor/listener state and meter handles initialize in afterPropertiesSet before bean publication; only `NullAway.Init` is suppressed | Extract immutable prebuilt resource holders if lifecycle complexity grows | Medium | [0041](adr/0041-bean-style-service-lombok-constructor-injection.md) |
@@ -112,7 +112,7 @@ under `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`. API → own infra e
 check excludes only automatic own-main/own-fixture java-test-fixtures edges.
 
 Identity realtime extraction narrows `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME` to
-`RUNNABLE_REALTIME_ADAPTERS`, now an explicit 3-class list (including their nested classes), rather than
+`RUNNABLE_REALTIME_ADAPTERS`, now an explicit 1-class list (including their nested classes), rather than
 a package-wide exemption. The production test requires a non-empty exact match, so adding a new adapter
 or restoring `IdentityRealtimeHandshake`, `RealtimeLoginCheck`, `RealtimeLoginRevocation` or the typed
 `RealtimeSessionAttributes` facade fails. Primitive attributes stay in support/realtime; remaining BC
@@ -122,10 +122,10 @@ See ADR-0051 for the first producer and accepted deletion-close dispatch latency
 
 World inbound extraction removes `WorldGateway`, `StudioEntryRequests`, `WorldBlocks`, `WorldMessages`,
 `WorldOutbound`, `WorldDelivery`, `WorldRealtime`, `WorldFriendPresence`, `WorldReportContextSource` and
-`WorldStudioOccupancy` from the previous 24-class list. The exact, non-empty 2-class production whitelist remains
+`WorldStudioOccupancy` from the previous 24-class list. The exact, non-empty 1-class production whitelist remains
 checked; restored world gateway/host and identity adapters are negative fixtures, and retained VoiceAccountRemoval is the
-positive fixture. PR 9 shrinks the exact nonempty allowlist from three to two: VoiceAccountRemoval
-and WorldAudienceBeans. Restored notification and studio pushers fail the rule.
+positive fixture. PR 10 shrinks the exact nonempty allowlist from two to one: VoiceAccountRemoval.
+Restored WorldAudienceBeans, notification and studio pushers fail the rule.
 PerformFriendPresence, PerformStageEvents and the social pushers are forbidden in runnable production;
 legacy stage classes remain test-only base fixtures with their original assertions, alongside tests of the real new path.
 Runnable production cannot reach any world app, domain or infrastructure type; it uses world API only. Primitive internal
@@ -171,4 +171,11 @@ existing socket FIFO, including unjoined tabs. No business writer, boot sweep or
 NotificationSocial is a JDK-only social.api.internal query contract; notification occupancy continues
 through WorldAccess. Runnable adds only a testImplementation notification-infra fixture edge. API-to-infra
 and cross-BC API-to-app restrictions remain; SCC verification includes every configuration.
-WorldAudienceBeans already contains only the moderation 500 ms setting and stays for PR 10.
+PR 10 removes WorldAudienceBeans; moderation infra ReportContextBeans owns its unchanged 500 ms setting.
+
+Moderation PR 10: report context composition is app-owned (ReportContexts); ReportLocations is its app port.
+WorldReportContextSource is the infra adapter to WorldAccess, retaining its qualified Duration value/config
+exception above. The worldLookupWait bean moves to moderation infra, with the same 500 ms value and no
+property key added. No new dependency exception is required; existing moderation-infra → world-api and
+all-configuration SCC checks remain, including moderation/world runtime and test configurations.
+New types use already @NullMarked app service/port and infra config/external.world packages.
