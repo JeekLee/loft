@@ -354,6 +354,7 @@ class ArchitectureTest {
     void internalWorldBoundariesExposeOnlyPrimitiveContracts() {
         for (Class<?> type : java.util.List.of(
                 com.jeeklee.loft.world.api.internal.WorldAccess.class,
+                com.jeeklee.loft.world.api.internal.WorldPlaybackAccess.class,
                 com.jeeklee.loft.identity.api.internal.WorldProfiles.class,
                 com.jeeklee.loft.social.api.internal.WorldSocial.class,
                 com.jeeklee.loft.studio.api.internal.WorldStudios.class,

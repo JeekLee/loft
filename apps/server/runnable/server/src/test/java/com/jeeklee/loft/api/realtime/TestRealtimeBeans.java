@@ -1,8 +1,6 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.playback.application.port.PlaybackMetrics;
-import com.jeeklee.loft.playback.application.service.PerformMarginService;
-import com.jeeklee.loft.playback.application.service.PlaybackEngine;
+import com.jeeklee.loft.playback.api.realtime.*;
 import com.jeeklee.loft.shared.support.realtime.InboundBudget;
 import com.jeeklee.loft.shared.support.realtime.RealtimeConnections;
 import com.jeeklee.loft.shared.support.realtime.RealtimeProperties;
@@ -220,22 +218,6 @@ final class TestRealtimeBeans {
                 org.mockito.Mockito.mock(com.jeeklee.loft.studio.application.service.StudioEventService.class));
         gateway.afterPropertiesSet();
         return gateway;
-    }
-
-    static PlaybackRequests playbackRequests(
-            com.jeeklee.loft.world.api.internal.WorldAccess world, PlaybackEngine engine, PlaybackPushes pushes) {
-        return playbackRequests(world, engine, pushes, new PerformMarginService(engine), PlaybackMetrics.NONE);
-    }
-
-    static PlaybackRequests playbackRequests(
-            com.jeeklee.loft.world.api.internal.WorldAccess world,
-            PlaybackEngine engine,
-            PlaybackPushes pushes,
-            PerformMarginService margins,
-            PlaybackMetrics metrics) {
-        var bean = new PlaybackRequests(world, engine, margins, metrics, pushes.messages());
-        bean.afterPropertiesSet();
-        return bean;
     }
 
     static PerformStageEvents performStageEvents(WorldRealtime world, ApplicationEventPublisher events, Clock clock) {

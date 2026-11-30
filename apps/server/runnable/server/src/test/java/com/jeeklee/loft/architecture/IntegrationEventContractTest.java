@@ -32,6 +32,17 @@ class IntegrationEventContractTest {
                 new ObjectMapper().findAndRegisterModules(),
                 List.of(
                         new IntegrationEventContracts.Producer(
+                                "world.baseline-queued",
+                                1,
+                                com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Baseline.class,
+                                new com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Baseline(
+                                        "user", "connection", "hall", 1, 1)),
+                        new IntegrationEventContracts.Producer(
+                                "world.space-occupancy-changed",
+                                1,
+                                com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Occupancy.class,
+                                new com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Occupancy("studio", true)),
+                        new IntegrationEventContracts.Producer(
                                 com.jeeklee.loft.identity.application.event.AccountDeleted.NAME,
                                 1,
                                 com.jeeklee.loft.identity.application.event.AccountDeleted.class,

@@ -5,8 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
-import com.jeeklee.loft.world.application.port.PerformStage;
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
+import com.jeeklee.loft.world.api.internal.WorldPlaybackAccess;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
@@ -18,10 +17,18 @@ class WorldPerformStagesTest {
     private static final MemberId SINGER = new MemberId("0190a000-0000-7000-8000-0000000000ee");
 
     private final List<String> stage = new CopyOnWriteArrayList<>();
-    private final PerformStage world = new PerformStage() {
+    private final WorldPlaybackAccess world = new WorldPlaybackAccess() {
+        public Target target(String user, String connection) {
+            return null;
+        }
+
+        public void direct(Target target, byte[] frame) {}
+
+        public void sign(String studio, String sign) {}
+
         @Override
-        public void begin(String studioId, String itemId, ParticipantId performer) {
-            stage.add("begin " + studioId + " " + itemId + " " + performer.value());
+        public void begin(String studioId, String itemId, String performer) {
+            stage.add("begin " + studioId + " " + itemId + " " + performer);
         }
 
         @Override

@@ -15,7 +15,7 @@ public class StudioSignBeans {
 
     @org.springframework.context.annotation.Bean
     Debounce studioSignDebouncer(
-            com.jeeklee.loft.world.application.port.StudioSigns world, java.time.Clock clock, SignThreads threads) {
+            com.jeeklee.loft.world.api.internal.WorldPlaybackAccess world, java.time.Clock clock, SignThreads threads) {
         return new Debounce(WorldStudioSigns.debounce(world, clock, threads.executor()));
     }
 

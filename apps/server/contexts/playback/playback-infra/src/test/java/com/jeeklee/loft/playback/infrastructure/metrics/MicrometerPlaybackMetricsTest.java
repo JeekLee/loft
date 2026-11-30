@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.playback.infrastructure.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

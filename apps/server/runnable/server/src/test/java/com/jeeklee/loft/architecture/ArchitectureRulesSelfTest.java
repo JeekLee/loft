@@ -134,6 +134,14 @@ class ArchitectureRulesSelfTest {
     }
 
     @Test
+    void realtimeRequestsMustBeActualRouteRegistrars() {
+        var result = ArchitectureRules.apiLayout("com.jeeklee.archfixture.realtimeapilayout")
+                .evaluate(new ClassFileImporter().importPackages("com.jeeklee.archfixture.realtimeapilayout"));
+        assertThat(result.getFailureReport().getDetails()).hasSize(1);
+        assertThat(result.getFailureReport().toString()).contains("BadRequests").doesNotContain("GoodRequests");
+    }
+
+    @Test
     void apiLayoutRejectsMisplacedTypesAndAllowsRolePackagesAndDocumentedFeatures() {
         var fixtures = new ClassFileImporter().importPackages("com.jeeklee.archfixture.apilayout");
         var result =
@@ -633,10 +641,20 @@ class ArchitectureRulesSelfTest {
         }
 
         @Test
-        void allowsTheRealtimeAdapterToUseApplicationTypes() {
+        void flagsPlaybackRestoredInRunnable() {
+            assertThat(evaluate(
+                                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                                    com.jeeklee.loft.archfixture.api.realtime.PlaybackRequests.class,
+                                    AdminReport.class)
+                            .hasViolation())
+                    .isTrue();
+        }
+
+        @Test
+        void allowsTheRemainingRealtimeAdapterToUseApplicationTypes() {
             EvaluationResult result = evaluate(
                     RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
-                    com.jeeklee.loft.archfixture.api.realtime.PlaybackRequests.class,
+                    com.jeeklee.loft.archfixture.api.realtime.PerformFriendPresence.class,
                     AdminReport.class);
 
             assertThat(result.hasViolation()).isFalse();

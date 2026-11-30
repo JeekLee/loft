@@ -12,8 +12,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.jeeklee.loft.identity.domain.model.user.UserId;
+import com.jeeklee.loft.playback.api.realtime.*;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
+import com.jeeklee.loft.playback.infrastructure.external.realtime.PlaybackPushes;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.PlaybackState;
 import com.jeeklee.loft.protocol.v1.RequestPlayback;
@@ -62,11 +64,12 @@ class PlaybackRequestsTest {
             });
     private final PlaybackEngine engine = mock(PlaybackEngine.class);
     private PlaybackRequests requests;
+    private com.jeeklee.loft.playback.infrastructure.scheduler.BoundedPlaybackPushExecutor executor;
 
     @AfterEach
     void stop() {
         if (requests != null) {
-            requests.destroy();
+            executor.destroy();
         }
     }
 
@@ -174,9 +177,36 @@ class PlaybackRequestsTest {
                 })
                 .when(world)
                 .direct(anyString(), any());
-        PlaybackPushes pushes = mock(PlaybackPushes.class);
-        when(pushes.messages()).thenReturn(new PlaybackMessages("loft", "1"));
-        return TestRealtimeBeans.playbackRequests(world, engine, pushes);
+        var playbackWorld = mock(com.jeeklee.loft.world.api.internal.WorldPlaybackAccess.class);
+        when(playbackWorld.target(anyString(), anyString()))
+                .thenAnswer(call -> new com.jeeklee.loft.world.api.internal.WorldPlaybackAccess.Target(
+                        call.getArgument(0),
+                        call.getArgument(1),
+                        space.map(at -> at instanceof AudienceSpace.Room room
+                                        ? "studio:" + room.room().studioId()
+                                        : "hall")
+                                .orElse(null),
+                        1,
+                        1));
+        doAnswer(call -> {
+                    var target = (com.jeeklee.loft.world.api.internal.WorldPlaybackAccess.Target) call.getArgument(0);
+                    world.direct(target.connection(), call.getArgument(1));
+                    return null;
+                })
+                .when(playbackWorld)
+                .direct(any(), any());
+        var audience =
+                new com.jeeklee.loft.playback.infrastructure.external.world.WorldPlaybackAudience(world, playbackWorld);
+        var output = new PlaybackPushes(audience, new PlaybackMessages("loft", "1"));
+        executor = new com.jeeklee.loft.playback.infrastructure.scheduler.BoundedPlaybackPushExecutor(
+                com.jeeklee.loft.playback.application.port.PlaybackMetrics.NONE);
+        executor.afterPropertiesSet();
+        return new PlaybackRequests(new com.jeeklee.loft.playback.application.service.PlaybackRealtimeService(
+                engine,
+                new com.jeeklee.loft.playback.application.service.PerformMarginService(engine),
+                audience,
+                executor,
+                output));
     }
 
     private static WebSocketSession socket() {

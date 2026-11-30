@@ -35,7 +35,13 @@ class WorldStudioSignsTest {
     @Test
     void hallIsInertWhileStudioPublicationOnlyEnqueues() {
         List<String> calls = new ArrayList<>();
-        var world = (com.jeeklee.loft.world.application.port.StudioSigns) (id, sign) -> calls.add(id);
+        var world = org.mockito.Mockito.mock(com.jeeklee.loft.world.api.internal.WorldPlaybackAccess.class);
+        org.mockito.Mockito.doAnswer(call -> {
+                    calls.add(call.getArgument(0));
+                    return null;
+                })
+                .when(world)
+                .sign(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
         var enabledExecutor = new CapturingExecutor();
         var enabled = new WorldStudioSigns(
                 new StudioSignBeans.SignThreads(enabledExecutor),
