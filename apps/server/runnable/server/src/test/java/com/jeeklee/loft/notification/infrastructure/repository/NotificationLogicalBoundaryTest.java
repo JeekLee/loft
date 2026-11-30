@@ -18,6 +18,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.DriverManager;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.*;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
 import org.springframework.context.support.StaticApplicationContext;
@@ -196,6 +197,12 @@ class NotificationLogicalBoundaryTest {
         String id = jdbc.queryForObject("SELECT id FROM loft.notification", String.class);
         UUID delayed = send("m2", t.plusSeconds(1));
         read(id, t.plusSeconds(2));
+        assertThat(jdbc.queryForObject(
+                        "SELECT pg_visible_in_snapshot(e.producer_xid,n.read_snapshot) FROM loft.integration_event e CROSS JOIN loft.notification n WHERE e.event_id=? AND n.id=?",
+                        Boolean.class,
+                        delayed,
+                        id))
+                .isTrue();
         pushes.clear();
         var claim = deliverNext(delayed);
         store.deliver(claim);
@@ -211,6 +218,156 @@ class NotificationLogicalBoundaryTest {
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM loft.integration_event_receipt WHERE event_id=?", Integer.class, delayed))
                 .isOne();
+    }
+
+    @Test
+    void publicationBeforeReadButProducerCommitAfterCompletedReadMatchesBaseUnreadBoundary() throws Exception {
+        deliverNext(send("m1", t));
+        String id = jdbc.queryForObject("SELECT id FROM loft.notification", String.class);
+        var event = new EventEnvelope(
+                UUID.randomUUID(), "social.message-sent", 1, t.plusSeconds(1), "conversation:c", null);
+        var payload =
+                mapper.valueToTree(new BusinessNotificationEvents.Sent("m2", "c", a, b, "second", t.plusSeconds(1)));
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            tx.executeWithoutResult(s -> {
+                store.insert(event, payload, registry.forEvent(event)); // publish T1, producer deliberately stays open
+                try {
+                    executor.submit(() -> read(id, t.plusSeconds(2))).get(10, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                // The original BEFORE_COMMIT implementation now finds no unread aggregate either.
+                assertThat(repository.lockUnreadMessage(b, a)).isEmpty();
+                // The future completed: explicit read T2 committed before producer commit T3, with no sleep.
+            });
+        }
+        assertThat(jdbc.queryForObject(
+                        "SELECT pg_visible_in_snapshot(e.producer_xid,n.read_snapshot) FROM loft.integration_event e CROSS JOIN loft.notification n WHERE e.event_id=? AND n.id=?",
+                        Boolean.class,
+                        event.eventId(),
+                        id))
+                .isFalse();
+        pushes.clear();
+        var claim = deliverNext(event.eventId());
+        store.deliver(claim);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM loft.notification", Integer.class))
+                .isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                        "SELECT (payload->>'count')::int FROM loft.notification WHERE id=?", Integer.class, id))
+                .isOne();
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM loft.notification WHERE read_at IS NULL AND (payload->>'count')::int=1",
+                        Integer.class))
+                .isOne();
+        assertThat(pushes).singleElement().satisfies(push -> {
+            assertThat(push.ids()).doesNotContain(id);
+            assertThat(push.unread()).isOne();
+            assertThat(push.read()).containsExactly(false);
+        });
+    }
+
+    @Test
+    void uncommittedConversationReadCannotBackdateAnExplicitReadThatFinishedFirst() throws Exception {
+        deliverNext(send("m1", t));
+        String id = jdbc.queryForObject("SELECT id FROM loft.notification", String.class);
+        var event = new EventEnvelope(
+                UUID.randomUUID(), "social.conversation-read", 1, t.plusSeconds(1), "conversation:c", null);
+        var payload = mapper.valueToTree(new BusinessNotificationEvents.Read(b, a, true));
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            tx.executeWithoutResult(s -> {
+                store.insert(event, payload, registry.forEvent(event));
+                try {
+                    executor.submit(() -> read(id, t.plusSeconds(2))).get(10, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            });
+        }
+        String snapshot =
+                jdbc.queryForObject("SELECT read_snapshot::text FROM loft.notification WHERE id=?", String.class, id);
+        pushes.clear();
+        deliverNext(event.eventId());
+        assertThat(jdbc.queryForObject("SELECT read_at FROM loft.notification WHERE id=?", java.sql.Timestamp.class, id)
+                        .toInstant())
+                .isEqualTo(t.plusSeconds(2));
+        assertThat(jdbc.queryForObject(
+                        "SELECT read_snapshot::text FROM loft.notification WHERE id=?", String.class, id))
+                .isEqualTo(snapshot);
+        assertThat(pushes).isEmpty();
+    }
+
+    @Test
+    void olderReadSqlCapturesItsOwnSnapshotAndXid8MetadataIsUnsignedText() {
+        deliverNext(send("m1", t));
+        UUID pending = send("m2", t.plusSeconds(1));
+        String id = jdbc.queryForObject("SELECT id FROM loft.notification", String.class);
+        String reader = tx.execute(s -> {
+            String xid = jdbc.queryForObject("SELECT pg_current_xact_id()::text", String.class);
+            jdbc.update(
+                    "UPDATE loft.notification SET read_at=? WHERE id=?", java.sql.Timestamp.from(t.plusSeconds(2)), id);
+            assertThat(jdbc.queryForObject("SELECT read_xid::text FROM loft.notification WHERE id=?", String.class, id))
+                    .isEqualTo(xid);
+            return xid;
+        });
+        assertThat(jdbc.queryForObject("SELECT read_xid::text FROM loft.notification WHERE id=?", String.class, id))
+                .isEqualTo(reader);
+        assertThat(jdbc.queryForObject(
+                        "SELECT pg_typeof(producer_xid)::text FROM loft.integration_event WHERE event_id=?",
+                        String.class,
+                        pending))
+                .isEqualTo("xid8");
+        assertThat(jdbc.queryForObject("SELECT cast('18446744073709551615' as xid8)::text", String.class))
+                .isEqualTo("18446744073709551615");
+        deliverNext(pending);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM loft.notification", Integer.class))
+                .isOne();
+        assertThat(jdbc.queryForObject(
+                        "SELECT read_at IS NOT NULL AND (payload->>'count')::int=2 FROM loft.notification",
+                        Boolean.class))
+                .isTrue();
+    }
+
+    @Test
+    void migrationRequiresDrainingLegacyFactsInsteadOfInventingTheirProducerTransactions() {
+        for (boolean metadataAlreadyAvailable : List.of(false, true)) {
+            String database =
+                    "notification_legacy_" + UUID.randomUUID().toString().replace("-", "");
+            jdbc.execute("CREATE DATABASE " + database);
+            String url = pg.getJdbcUrl().replace("/" + pg.getDatabaseName(), "/" + database);
+            var ds = new DriverManagerDataSource(url, pg.getUsername(), pg.getPassword());
+            Flyway.configure()
+                    .dataSource(ds)
+                    .schemas("loft")
+                    .defaultSchema("loft")
+                    .target(metadataAlreadyAvailable ? "42" : "41")
+                    .load()
+                    .migrate();
+            var old = new JdbcTemplate(ds);
+            UUID event = UUID.randomUUID();
+            old.update(
+                    "INSERT INTO loft.integration_event_consumer(consumer_id,event_name) VALUES ('notification.message-sent','social.message-sent')");
+            old.update(
+                    "INSERT INTO loft.integration_event(event_id,name,schema_version,payload,occurred_at) VALUES (?,'social.message-sent',1,'{}',now())",
+                    event);
+            old.update(
+                    "INSERT INTO loft.integration_event_delivery(event_id,consumer_id,status) VALUES (?,'notification.message-sent','PENDING')",
+                    event);
+            assertThatThrownBy(() -> Flyway.configure()
+                            .dataSource(ds)
+                            .schemas("loft")
+                            .defaultSchema("loft")
+                            .load()
+                            .migrate())
+                    .hasStackTraceContaining("Drain legacy notification message/read deliveries");
+            assertThat(old.queryForObject(
+                            "SELECT producer_xid IS NULL FROM loft.integration_event WHERE event_id=?",
+                            Boolean.class,
+                            event))
+                    .isEqualTo(!metadataAlreadyAvailable);
+            assertThat(old.queryForObject(
+                            "SELECT status FROM loft.integration_event_delivery WHERE event_id=?", String.class, event))
+                    .isEqualTo("PENDING");
+        }
     }
 
     @Test

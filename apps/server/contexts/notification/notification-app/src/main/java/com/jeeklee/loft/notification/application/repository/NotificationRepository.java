@@ -50,19 +50,31 @@ public interface NotificationRepository {
     /** The unread MESSAGE_RECEIVED item of {@code recipient} about {@code actor}, row-locked until commit. */
     Optional<Notification> lockUnreadMessage(UUID recipient, UUID actor);
 
-    /** Earliest retained aggregate whose first read happened after this fact's logical publication. */
-    Optional<Notification> lockMessageReadAfter(UUID recipient, UUID actor, Instant occurredAt);
+    /** Earliest retained read aggregate whose captured snapshot sees this producer transaction committed. */
+    Optional<Notification> lockMessageReadAfter(
+            UUID recipient,
+            UUID actor,
+            Instant occurredAt,
+            @org.jspecify.annotations.Nullable String producerTransactionId);
 
     /** Inserts {@code item} unless an unread message item of the same (recipient, actor) exists (then false). */
     boolean insertUnreadMessage(Notification item);
 
-    boolean insertUnreadMessage(Notification item, Instant occurredAt);
+    boolean insertUnreadMessage(
+            Notification item, Instant occurredAt, @org.jspecify.annotations.Nullable String producerTransactionId);
 
     /** Stores the payload and {@code createdAt} of a locked message item, preserving its read state. */
     void updateMessage(Notification item);
 
     /** Applies a logical conversation read, restoring an earlier boundary if delivery was overtaken; returns changed IDs. */
     List<String> markUnreadMessagesRead(UUID recipient, UUID actor, Instant now);
+
+    List<String> markUnreadMessagesRead(
+            UUID recipient,
+            UUID actor,
+            Instant now,
+            @org.jspecify.annotations.Nullable String producerTransactionId,
+            @org.jspecify.annotations.Nullable String producerSnapshot);
 
     /** A message item changed for someone other than the caller: who to push to and which item. */
     record MessageChange(UUID recipient, String id) {}

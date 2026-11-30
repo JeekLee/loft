@@ -199,7 +199,13 @@ public final class EventStore {
                 long start = System.nanoTime();
                 if (receipt == 1)
                     eventRegistry.invoke(
-                            listener, stored.payload(), new DeliveryContext(stored.envelope(), stored.attempts() + 1));
+                            listener,
+                            stored.payload(),
+                            new DeliveryContext(
+                                    stored.envelope(),
+                                    stored.attempts() + 1,
+                                    stored.producerTransactionId(),
+                                    stored.producerSnapshot()));
                 else eventMetrics.count("duplicate", listener.name(), listener.consumer(), "COMPLETED");
                 jdbcTemplate.update(
                         "UPDATE loft.integration_event_delivery SET status='COMPLETED',completed_at=now(),lease_token=NULL,lease_until=NULL,last_error_code=NULL WHERE event_id=? AND consumer_id=?",
@@ -246,7 +252,9 @@ public final class EventStore {
                         rs.getString("ordering_key"),
                         rs.getString("correlation_id")),
                 eventJson.read(rs.getString("payload")),
-                rs.getInt("attempts"));
+                rs.getInt("attempts"),
+                rs.getString("producer_xid"),
+                rs.getString("producer_snapshot"));
     }
 
     private void fail(Claim claim, String error) {
@@ -358,7 +366,12 @@ public final class EventStore {
 
     public record Claim(UUID eventId, String consumer, UUID token) {}
 
-    private record Stored(EventEnvelope envelope, JsonNode payload, int attempts) {}
+    private record Stored(
+            EventEnvelope envelope,
+            JsonNode payload,
+            int attempts,
+            @org.jspecify.annotations.Nullable String producerTransactionId,
+            @org.jspecify.annotations.Nullable String producerSnapshot) {}
 
     private record Expired(UUID eventId, String consumer, String status, String name, int attempts) {}
 }

@@ -61,6 +61,18 @@ public class BusinessNotifications {
             String preview,
             Instant sentAt,
             Instant occurredAt) {
+        sent(recipient, sender, conversation, message, preview, sentAt, occurredAt, null);
+    }
+
+    public void sent(
+            UUID recipient,
+            UUID sender,
+            String conversation,
+            String message,
+            String preview,
+            Instant sentAt,
+            Instant occurredAt,
+            @org.jspecify.annotations.Nullable String producerTransactionId) {
         notificationDeliveryState.lockUsers(List.of(recipient, sender));
         if (!notificationDeliveryState.deleted(recipient))
             messageNotifications.receivedAt(
@@ -72,12 +84,24 @@ public class BusinessNotifications {
                             ? ""
                             : notificationDeliveryState.preview(message, preview),
                     sentAt,
-                    occurredAt);
+                    occurredAt,
+                    producerTransactionId);
     }
 
     public void read(UUID reader, UUID counterpart, boolean latest, Instant at) {
+        read(reader, counterpart, latest, at, null, null);
+    }
+
+    public void read(
+            UUID reader,
+            UUID counterpart,
+            boolean latest,
+            Instant at,
+            @org.jspecify.annotations.Nullable String producerTransactionId,
+            @org.jspecify.annotations.Nullable String producerSnapshot) {
         notificationDeliveryState.lockUsers(List.of(reader, counterpart));
-        if (latest) messageNotifications.conversationReadAt(reader, counterpart, at);
+        if (latest)
+            messageNotifications.conversationReadAt(reader, counterpart, at, producerTransactionId, producerSnapshot);
     }
 
     public void forgotten(UUID user) {

@@ -165,15 +165,40 @@ with the `NOTIFICATION_USER` namespace and computed-key ordering; deletion and d
 the same locks. Late facts cannot recreate a deleted recipient's inbox or restore a deleted actor's
 message preview. Redaction also takes actor locks and excludes deleted actors.
 
-Explicit notification-ID reads take the recipient fence too. V41 preserves an aggregate's immutable
-`message_started_at` separately from its advancing `created_at`; the existing first `read_at` is its
-durable read boundary. A delayed send whose envelope occurredAt lies in that aggregate's interval
-merges into the row even if it has already been read, preserving its ID, read_at and zero unread effect.
-The earliest matching read boundary takes priority over a later unread aggregate. A send after that
-first read starts a new unread aggregate; reading an already-read old ID does not advance the boundary.
-An earlier durable conversation-read fact can restore the earlier logical boundary if an explicit
-read overtook its delivery, so the next send is still separated correctly. The row update retains its
-locked read state, and the existing delivery receipt prevents duplicate increments. No delivery-time clock, sleep, timeout or eventual-refetch assumption determines the merge.
+Explicit notification-ID reads take the recipient fence too. Their UPDATE captures `read_xid` and
+`read_snapshot=pg_current_snapshot()` inside the actual reader transaction (V43). V42 records
+`producer_xid=pg_current_xact_id()` and `producer_snapshot=pg_current_snapshot()` by outbox INSERT
+defaults, in the producer transaction. These native xid8/pg_snapshot values travel as optional text
+metadata on DeliveryContext; its old two-argument constructor and singleton consumers are unchanged.
+No signed Java long conversion, publication timestamp, elapsed time or delivery clock decides visibility.
+
+Delayed message delivery merges into a retained read aggregate only when
+`pg_visible_in_snapshot(producer_xid,read_snapshot)` says that producer was already committed for
+the reader. If publication T1 is uncommitted while the explicit read completes at T2 and producer
+commit follows at T3, it is not visible: m2 starts a new unread row, exactly as the base BEFORE_COMMIT
+writer. Committed-before-read delivery retains the original read ID/count and zero unread effect.
+The earliest eligible boundary is selected by reader-transaction visibility between snapshots,
+not by comparing clocks; the producer's own reader transaction is not treated as already committed.
+V41's message_started_at remains for compatibility, but is not a commit-order predicate.
+
+Conversation-read facts also carry the original producer snapshot and xid. An overtaken earlier
+read restores its boundary only if that producer was committed in the existing boundary's snapshot;
+an open producer whose read commits later cannot backdate a completed explicit read. An aggregate's
+message_producer_xid determines whether it existed in that logical source read (including own prior
+facts, whose order is already guaranteed by the delivery group). Updates preserve locked read state;
+receipts still prevent duplicate increments. A trigger captures snapshots for older SQL that updates
+only read_at, and message birth xid defaults preserve older inserts. Old pre-migration read snapshots
+are never fabricated from timestamps.
+
+V43 takes table locks to stabilize the cutover and refuses any unfinished message-sent/conversation-read
+delivery. Before upgrading an earlier candidate image, quiesce producers **and explicit notification
+reads**, then drain these deliveries with compatible consumers. This includes rows written before
+V42 without producer metadata and rows whose reads predate snapshot capture. Never backfill an old
+event with the migration xid, delete pending rows, or guess its visibility. If the guard refuses,
+the old image can still boot on V42 and drain the retained backlog before migration is retried.
+Production before PR 13 has no such named message facts. Historical notification births with NULL
+xid predate the locked V43 barrier; new inserts have real transaction identities. New read snapshots
+and nullable additive columns leave the previous image's existing SQL valid.
 
 Decision 11's stage best-effort transport, social prerequisite, epoch checks, boot sweep, suppression,
 throttle and pushes stay in place. Stage start/repoint records the current friendship's persisted
@@ -211,7 +236,7 @@ GROUP BY d.consumer_id, d.status;
 Any result blocks rollback. Repair failures while compatible consumers still run; use the existing
 audited `EventStore.redeliver(eventId, consumerId, actor, reason)` for retained FAILED heads. Never skip,
 mark complete by hand, TRUNCATE, or delete unprocessed rows. Recheck the empty backlog under quiescence,
-then start the older image and resume its legacy writers. Retain V39/V40/V41, registrations, receipts,
+then start the older image and resume its legacy writers. Retain V39/V40/V41/V42/V43, registrations, receipts,
 tombstones, redaction markers and sequence rows: both migrations are additive and old SQL remains valid. The older image
 does not know the new handlers and would mark retained unfinished deliveries UNRESOLVED_CONSUMER;
 therefore an emergency rollback with pending work requires a compatible consumer image to drain it,

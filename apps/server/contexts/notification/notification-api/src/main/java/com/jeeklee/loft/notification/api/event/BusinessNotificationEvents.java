@@ -76,7 +76,10 @@ public class BusinessNotificationEvents {
                 e.messageId(),
                 e.preview(),
                 e.sentAt(),
-                context.envelope().occurredAt());
+                context.envelope().occurredAt(),
+                Objects.requireNonNull(
+                        context.producerTransactionId(),
+                        "Durable message fact requires producer transaction identity"));
     }
 
     public record Read(UUID readerId, UUID counterpartId, boolean readToLatest) {}
@@ -90,7 +93,10 @@ public class BusinessNotificationEvents {
                 e.readerId(),
                 e.counterpartId(),
                 e.readToLatest(),
-                context.envelope().occurredAt());
+                context.envelope().occurredAt(),
+                Objects.requireNonNull(
+                        context.producerTransactionId(), "Durable read fact requires producer transaction identity"),
+                Objects.requireNonNull(context.producerSnapshot(), "Durable read fact requires producer snapshot"));
     }
 
     public record Forgotten(UUID userId) {}

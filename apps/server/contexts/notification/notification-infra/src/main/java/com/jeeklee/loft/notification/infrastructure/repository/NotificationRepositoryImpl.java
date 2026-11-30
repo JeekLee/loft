@@ -66,7 +66,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
         @SuppressWarnings("unchecked")
         List<String> changed = entityManager
                 .createNativeQuery(
-                        "update loft.notification set read_at=:now where recipient_id=:recipient and id in (:ids) and read_at is null returning id",
+                        "update loft.notification set read_at=:now,read_xid=pg_current_xact_id(),read_snapshot=pg_current_snapshot() where recipient_id=:recipient and id in (:ids) and read_at is null returning id",
                         String.class)
                 .setParameter("now", now)
                 .setParameter("recipient", recipient)
@@ -194,16 +194,31 @@ class NotificationRepositoryImpl implements NotificationRepository {
     }
 
     @Override
-    public Optional<Notification> lockMessageReadAfter(UUID recipient, UUID actor, Instant occurredAt) {
+    public Optional<Notification> lockMessageReadAfter(
+            UUID recipient,
+            UUID actor,
+            Instant occurredAt,
+            @org.jspecify.annotations.Nullable String producerTransactionId) {
+        if (producerTransactionId == null) return Optional.empty();
         entityManager.flush();
         @SuppressWarnings("unchecked")
         List<NotificationJpaEntity> rows = entityManager
-                .createNativeQuery(
-                        "select * from loft.notification where recipient_id=:recipient and actor_id=:actor and kind='MESSAGE_RECEIVED' and read_at>=:at and coalesce(message_started_at,created_at)<=:at and created_at>:cutoff order by read_at,id limit 1 for update",
-                        NotificationJpaEntity.class)
+                .createNativeQuery("""
+                        select n.* from loft.notification n
+                        where n.recipient_id=:recipient and n.actor_id=:actor and n.kind='MESSAGE_RECEIVED'
+                        and n.read_at is not null and n.read_snapshot is not null and n.created_at>:cutoff
+                        and n.read_xid<>cast(:producer as xid8) and pg_visible_in_snapshot(cast(:producer as xid8),n.read_snapshot)
+                        and not exists (
+                          select 1 from loft.notification earlier where earlier.recipient_id=n.recipient_id
+                          and earlier.actor_id=n.actor_id and earlier.kind='MESSAGE_RECEIVED' and earlier.id<>n.id
+                          and earlier.read_at is not null and earlier.read_snapshot is not null and earlier.created_at>:cutoff
+                          and pg_visible_in_snapshot(cast(:producer as xid8),earlier.read_snapshot)
+                          and earlier.read_xid<>n.read_xid and pg_visible_in_snapshot(earlier.read_xid,n.read_snapshot)
+                        ) order by n.id limit 1 for update of n
+                        """, NotificationJpaEntity.class)
                 .setParameter("recipient", recipient)
                 .setParameter("actor", actor)
-                .setParameter("at", occurredAt)
+                .setParameter("producer", producerTransactionId)
                 .setParameter("cutoff", occurredAt.minus(java.time.Duration.ofDays(30)))
                 .getResultList();
         var found = rows.stream().findFirst().map(notificationEntityMapper::domain);
@@ -213,16 +228,17 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     @Override
     public boolean insertUnreadMessage(Notification n) {
-        return insertUnreadMessage(n, n.createdAt());
+        return insertUnreadMessage(n, n.createdAt(), null);
     }
 
     @Override
-    public boolean insertUnreadMessage(Notification n, Instant occurredAt) {
+    public boolean insertUnreadMessage(
+            Notification n, Instant occurredAt, @org.jspecify.annotations.Nullable String producerTransactionId) {
         // A concurrent insert of the same (recipient, actor) makes this wait for that transaction; if it commits, this
         // inserts nothing and the caller locks and collapses into that row instead.
         return entityManager
                         .createNativeQuery(
-                                "insert into loft.notification(id,recipient_id,kind,actor_id,payload,dedupe_key,created_at,read_at,message_started_at) values (:id,:recipient,'MESSAGE_RECEIVED',:actor,cast(:payload as jsonb),:dedupe,:created,null,:started) on conflict (recipient_id,actor_id) where kind='MESSAGE_RECEIVED' and read_at is null do nothing")
+                                "insert into loft.notification(id,recipient_id,kind,actor_id,payload,dedupe_key,created_at,read_at,message_started_at,message_producer_xid) values (:id,:recipient,'MESSAGE_RECEIVED',:actor,cast(:payload as jsonb),:dedupe,:created,null,:started,coalesce(cast(:producer as xid8),pg_current_xact_id())) on conflict (recipient_id,actor_id) where kind='MESSAGE_RECEIVED' and read_at is null do nothing")
                         .setParameter("id", n.id().value())
                         .setParameter("recipient", n.recipient().value())
                         .setParameter("actor", Objects.requireNonNull(n.actor()).value())
@@ -230,6 +246,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
                         .setParameter("dedupe", n.dedupeKey())
                         .setParameter("created", n.createdAt())
                         .setParameter("started", occurredAt)
+                        .setParameter("producer", producerTransactionId)
                         .executeUpdate()
                 == 1;
     }
@@ -249,15 +266,36 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     @Override
     public List<String> markUnreadMessagesRead(UUID recipient, UUID actor, Instant now) {
+        return markUnreadMessagesRead(recipient, actor, now, null, null);
+    }
+
+    @Override
+    public List<String> markUnreadMessagesRead(
+            UUID recipient,
+            UUID actor,
+            Instant now,
+            @org.jspecify.annotations.Nullable String producerTransactionId,
+            @org.jspecify.annotations.Nullable String producerSnapshot) {
         entityManager.flush();
         @SuppressWarnings("unchecked")
         List<String> changed = entityManager
-                .createNativeQuery(
-                        "update loft.notification set read_at=:now where recipient_id=:recipient and actor_id=:actor and kind='MESSAGE_RECEIVED' and (read_at is null or read_at>:now) and coalesce(message_started_at,created_at)<=:now returning id",
-                        String.class)
+                .createNativeQuery("""
+                        update loft.notification set read_at=:now,
+                        read_xid=coalesce(cast(:producer as xid8),pg_current_xact_id()),
+                        read_snapshot=coalesce(cast(:snapshot as pg_snapshot),pg_current_snapshot())
+                        where recipient_id=:recipient and actor_id=:actor and kind='MESSAGE_RECEIVED'
+                        and (read_at is null or (cast(:producer as xid8) is not null and read_snapshot is not null and read_xid<>cast(:producer as xid8)
+                             and pg_visible_in_snapshot(cast(:producer as xid8),read_snapshot)))
+                        and (message_producer_xid is null
+                             or message_producer_xid=coalesce(cast(:producer as xid8),pg_current_xact_id())
+                             or pg_visible_in_snapshot(message_producer_xid,coalesce(cast(:snapshot as pg_snapshot),pg_current_snapshot())))
+                        returning id
+                        """, String.class)
                 .setParameter("now", now)
                 .setParameter("recipient", recipient)
                 .setParameter("actor", actor)
+                .setParameter("producer", producerTransactionId)
+                .setParameter("snapshot", producerSnapshot)
                 .getResultList();
         entityManager.clear();
         return List.copyOf(changed);

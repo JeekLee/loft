@@ -547,10 +547,12 @@ Publication timestamps preserve inbox chronology despite delivery lag. Stage eve
 persisted friendship-generation tags protect renewed-stage alerts against delayed friendship-end facts.
 Stage creation and ending share notification-user fences; an absent current friendship ends all live
 pair alerts, including alerts created against the old MVCC relationship during uncommitted unfriend.
-Explicit notification-ID reads share the recipient fence, and persisted aggregate start/first-read
-boundaries merge pre-read delayed sends into the original read row without a new unread item.
+Explicit notification-ID reads share the recipient fence and persist PostgreSQL transaction snapshots.
+Outbox producer xid8/snapshot metadata lets notification distinguish publication before a read from
+commit before that read; pg_visible_in_snapshot alone decides whether a delayed send merges into the
+read row or starts an unread one. Logical conversation reads retain their original source snapshot.
 
-The exact catalog, additive V39/V40/V41 migrations, cutover quiescence and mandatory backlog drain before
+The exact catalog, additive V39/V40/V41/V42/V43 migrations, cutover quiescence and mandatory backlog drain before
 rollback are in [ADR-0051](adr/0051-name-based-integration-events.md). Notification-infra → social-app is
 forbidden by Gradle across all configurations and by ArchUnit; studio-app remains a read-query dependency.
 No protobuf, HTTP response or frontend schema changes are involved.

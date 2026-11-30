@@ -207,7 +207,9 @@ studio-app dependency remains only for its pre-existing studio query adapter. AP
 API→infra restrictions remain, as does the all-configuration SCC gate. V39 adds shared cross-name group
 FIFO without changing singleton consumer identities; V40 adds notification deletion fences and internal
 metadata. V41 replaces the stage-time heuristic with persisted friendship-generation tags and adds
-logical message-aggregate read boundaries. Stage/ending and explicit inbox reads share the existing
+logical message-aggregate read boundaries. V42/V43 make those boundaries exact using producer xid8
+and reader pg_snapshot visibility; publication timestamps are not commit-order evidence. The additive
+snapshot cutover refuses undrained legacy message/read deliveries rather than inventing their order. Stage/ending and explicit inbox reads share the existing
 notification user fence. Social's internal query adds only an Optional<Instant> friendship-generation
 read; no social-app dependency is restored. Stage transport and notification protobuf mapping are unchanged. See ADR-0051
 for the exact eleven-consumer manifest and mandatory drain-before-rollback procedure.

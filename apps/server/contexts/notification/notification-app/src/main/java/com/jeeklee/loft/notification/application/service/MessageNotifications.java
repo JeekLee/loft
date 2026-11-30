@@ -47,9 +47,22 @@ public class MessageNotifications {
             String preview,
             Instant sentAt,
             Instant now) {
+        receivedAt(recipient, sender, conversationId, messageId, preview, sentAt, now, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void receivedAt(
+            UUID recipient,
+            UUID sender,
+            String conversationId,
+            String messageId,
+            String preview,
+            Instant sentAt,
+            Instant now,
+            @org.jspecify.annotations.Nullable String producerTransactionId) {
         Instant inboxStart = now.minus(Duration.ofDays(30));
         var read = notificationRepository
-                .lockMessageReadAfter(recipient, sender, now)
+                .lockMessageReadAfter(recipient, sender, now, producerTransactionId)
                 .orElse(null);
         if (read != null) {
             notificationRepository.updateMessage(read.mergeMessage(messageId, conversationId, preview, sentAt));
@@ -79,7 +92,7 @@ public class MessageNotifications {
                     "message:" + messageId,
                     sentAt,
                     null);
-            if (notificationRepository.insertUnreadMessage(item, now)) {
+            if (notificationRepository.insertUnreadMessage(item, now, producerTransactionId)) {
                 notificationChanges.changed(recipient, List.of(item.id().value()));
                 return;
             }
@@ -96,7 +109,18 @@ public class MessageNotifications {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void conversationReadAt(UUID reader, UUID counterpart, Instant at) {
-        var changed = notificationRepository.markUnreadMessagesRead(reader, counterpart, at);
+        conversationReadAt(reader, counterpart, at, null, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void conversationReadAt(
+            UUID reader,
+            UUID counterpart,
+            Instant at,
+            @org.jspecify.annotations.Nullable String producerTransactionId,
+            @org.jspecify.annotations.Nullable String producerSnapshot) {
+        var changed = notificationRepository.markUnreadMessagesRead(
+                reader, counterpart, at, producerTransactionId, producerSnapshot);
         if (!changed.isEmpty()) notificationChanges.changed(reader, changed);
     }
 

@@ -277,7 +277,8 @@ class FriendPerformAlertsTest {
         Runnable beforeNextMessageInsert;
 
         @Override
-        public Optional<Notification> lockMessageReadAfter(UUID recipient, UUID actor, Instant occurredAt) {
+        public Optional<Notification> lockMessageReadAfter(
+                UUID recipient, UUID actor, Instant occurredAt, @Nullable String producerTransactionId) {
             return rows.stream()
                     .filter(n -> n.kind() == NotificationKind.MESSAGE_RECEIVED
                             && n.recipient().value().equals(recipient)
@@ -292,7 +293,7 @@ class FriendPerformAlertsTest {
         }
 
         @Override
-        public boolean insertUnreadMessage(Notification n, Instant occurredAt) {
+        public boolean insertUnreadMessage(Notification n, Instant occurredAt, @Nullable String producerTransactionId) {
             boolean inserted = insertUnreadMessage(n);
             if (inserted) messageStarts.put(n.id().value(), occurredAt);
             return inserted;
@@ -394,6 +395,16 @@ class FriendPerformAlertsTest {
                         n.readAt());
             });
             return changed;
+        }
+
+        @Override
+        public List<String> markUnreadMessagesRead(
+                UUID recipient,
+                UUID actor,
+                Instant now,
+                @Nullable String producerTransactionId,
+                @Nullable String producerSnapshot) {
+            return markUnreadMessagesRead(recipient, actor, now);
         }
 
         @Override

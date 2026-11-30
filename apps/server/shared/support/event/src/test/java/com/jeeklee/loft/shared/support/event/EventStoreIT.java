@@ -60,6 +60,8 @@ class EventStoreIT {
                 .getContentAsString(StandardCharsets.UTF_8));
         jdbc.execute(new ClassPathResource("db/migration/V39__integration_event_consumer_groups.sql")
                 .getContentAsString(StandardCharsets.UTF_8));
+        jdbc.execute(new ClassPathResource("db/migration/V42__integration_event_transaction_metadata.sql")
+                .getContentAsString(StandardCharsets.UTF_8));
         jdbc.execute("CREATE TABLE loft.event_test_effect(id uuid PRIMARY KEY)");
         manager = new DataSourceTransactionManager(dataSource);
         tx = new TransactionTemplate(manager);
