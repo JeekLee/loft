@@ -15,7 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "studio")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 @ApiResponse(
         responseCode = "401",
         description = "COM-401: not logged in",

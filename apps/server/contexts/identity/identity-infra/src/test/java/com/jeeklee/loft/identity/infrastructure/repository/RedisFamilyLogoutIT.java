@@ -89,22 +89,23 @@ class RedisFamilyLogoutIT {
     }
 
     @Test
-    void precedingBearerCanRevokeAfterConcurrentRefreshWithoutAffectingOtherFamilies() {
+    void precedingBearerRacesAndCurrentBearerRevokesWithoutAffectingOtherFamilies() {
         var family = create();
         var other = create();
         families.rotate(family.id(), 0, "digest-0", "digest-1");
-        families.revokeBearer(family.id(), 0, "digest-0");
+        error(() -> families.revokeBearer(family.id(), 0, "digest-0"), AuthErrorCode.REFRESH_RACE);
+        families.revokeBearer(family.id(), 1, "digest-1");
         assertThat(families.find(family.id())).isEmpty();
         assertThat(families.find(other.id())).isPresent();
         error(() -> families.rotate(family.id(), 1, "digest-1", "digest-2"), AuthErrorCode.REFRESH_EXPIRED);
     }
 
     @Test
-    void olderLogoutBearerRevokesAsReuse() {
+    void unverifiableOlderLogoutBearerIsInvalidWithoutMutation() {
         var family = create();
         families.rotate(family.id(), 0, "digest-0", "digest-1");
         families.rotate(family.id(), 1, "digest-1", "digest-2");
-        error(() -> families.revokeBearer(family.id(), 0, "digest-0"), AuthErrorCode.REFRESH_REUSED);
-        assertThat(families.find(family.id())).isEmpty();
+        error(() -> families.revokeBearer(family.id(), 0, "digest-0"), AuthErrorCode.REFRESH_INVALID);
+        assertThat(families.find(family.id())).isPresent();
     }
 }

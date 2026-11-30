@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 @Tag(name = "bulletin", description = "First-floor bulletin notices")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface NoticeApi {
     String ERROR = "#/components/schemas/ErrorResponse";
 

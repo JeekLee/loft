@@ -16,6 +16,17 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe("createQueryClient", () => {
+  it("cross-tab logout clears private queries and focus revalidates the viewer", () => {
+    const client = createQueryClient();
+    client.setQueryData(viewerQueryKey, mockViewers.onboarded()); client.setQueryData(["private"], "data");
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    window.dispatchEvent(new Event("focus"));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: viewerQueryKey });
+    window.dispatchEvent(new Event("loft-auth-logout"));
+    expect(client.getQueryData(viewerQueryKey)).toBeNull(); expect(client.getQueryData(["private"])).toBeUndefined();
+    client.clear();
+  });
+
   it("clears the viewer when any query gets a 401", async () => {
     server.use(mockErrorResponse("get", "/api/things", 401, "COM-401"));
     const client = createQueryClient();

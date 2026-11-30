@@ -51,8 +51,7 @@ import org.springframework.web.socket.handler.WebSocketSessionDecorator;
  * response does not wait for the client.
  *
  * <p><b>Revocation.</b> A socket is closed with {@link #UNAUTHENTICATED} when what admitted it is gone: the account
- * (deletion closes every socket of the {@link String}, all tabs and devices), the HTTP session (logout closes the
- * sockets opened with that session only), or — found by {@link RealtimeSessionSweep} — an expired session.
+ * (deletion closes every socket of the {@link String}, all tabs and devices), the refresh family (logout closes its sockets only). ACCESS expiry uses 4410 through timer/frame guards and the backup sweep.
  */
 @Slf4j
 @Component
@@ -63,8 +62,8 @@ public class RealtimeConnections implements DisposableBean {
     public static final CloseStatus LEAVING = new CloseStatus(4000, "leaving");
 
     /**
-     * Close code for "the login behind this socket is gone" (logout, account deleted, session expired). 4401 mirrors
-     * HTTP 401 in the application range 4000–4999. The client must not reconnect on it; it re-checks the session
+     * Close code for "the login behind this socket is gone" (logout or account deleted). 4401 mirrors
+     * HTTP 401 in the application range 4000–4999. The client must not reconnect on it; it re-checks browser authentication
      * instead.
      */
     public static final CloseStatus UNAUTHENTICATED = new CloseStatus(4401, "unauthenticated");
@@ -106,10 +105,29 @@ public class RealtimeConnections implements DisposableBean {
 
     private static final long CLOSE_RETRY_NANOS = 100_000;
 
+    public static final String AUTH_TICKET = "loft.authTicket";
+    private final AuthRegistrationFence fence = new AuthRegistrationFence(8192);
+    private final java.util.concurrent.ScheduledExecutorService authTimers =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                var t = new Thread(r, "auth-expiry");
+                t.setDaemon(true);
+                return t;
+            });
+    private final Map<String, AuthSocketExpiry> expiries = new ConcurrentHashMap<>();
+
+    public AuthRegistrationFence.Ticket beginHandshake() {
+        return fence.begin();
+    }
+
+    public void releaseHandshake(AuthRegistrationFence.Ticket ticket) {
+        fence.release(ticket);
+    }
+
     private final Map<String, Socket> sockets = new ConcurrentHashMap<>();
     private final SendLimits sendLimits;
     private final CloseThreads closeThreads;
     private final RealtimeSendOverflow realtimeSendOverflow;
+    private final List<AuthCleanupObserver> authCleanupObservers;
 
     /**
      * Platform threads, not virtual: a close blocked on a stalled client may hold a monitor in the container's
@@ -146,6 +164,60 @@ public class RealtimeConnections implements DisposableBean {
         return socket.decorated;
     }
 
+    public boolean registerAuthenticated(WebSocketSession session, java.time.Clock clock) {
+        Object raw = session.getAttributes().get(AUTH_TICKET);
+        String user = RealtimeSessionAttributes.userId(session), family = RealtimeSessionAttributes.familyId(session);
+        var deadline = RealtimeSessionAttributes.expiresAt(session);
+        if (!(raw instanceof AuthRegistrationFence.Ticket ticket)
+                || user == null
+                || family == null
+                || deadline == null) {
+            if (raw instanceof AuthRegistrationFence.Ticket captured) fence.release(captured);
+            rejectUnregistered(session);
+            return false;
+        }
+        var expiry = new AuthSocketExpiry(
+                clock, deadline, () -> close(session, AuthSocketExpiry.AUTH_EXPIRED), (delay, task) -> {
+                    var future = authTimers.schedule(task, Math.max(0, delay.toMillis()), TimeUnit.MILLISECONDS);
+                    return () -> future.cancel(false);
+                });
+        boolean registered = fence.register(
+                ticket,
+                user,
+                family,
+                () -> {
+                    expiries.put(session.getId(), expiry);
+                    register(session);
+                },
+                () -> {
+                    if (sockets.containsKey(session.getId())) close(session);
+                    else rejectUnregistered(session);
+                });
+        if (!registered) {
+            expiry.close();
+            return false;
+        }
+        expiry.arm();
+        return expiry.beforeFrame();
+    }
+
+    private void rejectUnregistered(WebSocketSession session) {
+        try {
+            closeThreads.executor().execute(() -> {
+                try {
+                    session.close(UNAUTHENTICATED);
+                } catch (IOException ignored) {
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+        }
+    }
+
+    public boolean beforeFrame(WebSocketSession session) {
+        var expiry = expiries.get(session.getId());
+        return expiry != null && expiry.beforeFrame();
+    }
+
     /**
      * Caps every container write on this socket at the send time limit (R19). Only Tomcat's native session has the
      * property; other sessions (tests, another container) keep their own timeout.
@@ -178,6 +250,10 @@ public class RealtimeConnections implements DisposableBean {
 
     public void remove(WebSocketSession session) {
         sockets.remove(session.getId());
+        var expiry = expiries.remove(session.getId());
+        if (expiry != null) expiry.close();
+        if (session.getAttributes().get(AUTH_TICKET) instanceof AuthRegistrationFence.Ticket ticket)
+            fence.release(ticket);
     }
 
     /** The open sockets (decorated), for periodic checks. */
@@ -230,6 +306,7 @@ public class RealtimeConnections implements DisposableBean {
     }
 
     public void closeUser(String userId, CloseCause cause) {
+        fence.closeUser(userId);
         var targets = sockets.values().stream()
                 .filter(s -> userId.equals(RealtimeSessionAttributes.userId(s.raw)))
                 .toList();
@@ -238,9 +315,10 @@ public class RealtimeConnections implements DisposableBean {
         close(targets);
     }
 
-    public void closeHttpSession(String httpSessionId) {
+    public void closeFamily(String familyId) {
+        fence.closeFamily(familyId);
         close(sockets.values().stream()
-                .filter(s -> Objects.equals(httpSessionId, RealtimeSessionAttributes.httpSessionId(s.raw)))
+                .filter(s -> Objects.equals(familyId, RealtimeSessionAttributes.familyId(s.raw)))
                 .toList());
     }
 
@@ -281,6 +359,7 @@ public class RealtimeConnections implements DisposableBean {
             if (socket.closeFailed) {
                 // The decorator ignores every close after its first one, even a failed one: retry on the raw session.
                 socket.raw.close(status);
+                authCleanupObservers.forEach(observer -> observer.onRetry(AuthCleanupObserver.Result.OK));
                 return;
             }
             // The decorator's close also stops its flushing. It returns without closing while a sender holds its
@@ -296,12 +375,23 @@ public class RealtimeConnections implements DisposableBean {
             }
         } catch (IOException | RuntimeException e) {
             socket.closeFailed = true;
+            int failures = socket.closeFailures.incrementAndGet();
+            var result = failures >= 3 ? AuthCleanupObserver.Result.EXHAUSTED : AuthCleanupObserver.Result.FAILED;
+            authCleanupObservers.forEach(observer -> observer.onRetry(result));
+            if (failures < 3) {
+                try {
+                    authTimers.schedule(() -> close(socket, status), failures, TimeUnit.SECONDS);
+                } catch (RejectedExecutionException ignored) {
+                }
+            }
             log.warn("Could not close realtime session {}", socket.raw.getId(), e);
         }
     }
 
     @Override
     public void destroy() {
+        authTimers.shutdownNow();
+        expiries.values().forEach(AuthSocketExpiry::close);
         if (closeThreads.executor() instanceof ExecutorService ownedCloser) {
             // A close stuck on a stalled client must not hold up shutdown.
             ownedCloser.shutdownNow();
@@ -313,6 +403,7 @@ public class RealtimeConnections implements DisposableBean {
         final CloseTracking tracked;
         final ConcurrentWebSocketSessionDecorator decorated;
         volatile boolean closeFailed;
+        final AtomicInteger closeFailures = new AtomicInteger();
         volatile boolean leaving;
         volatile CloseCause closeCause = CloseCause.UNSPECIFIED;
 

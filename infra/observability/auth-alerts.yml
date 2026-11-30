@@ -1,0 +1,49 @@
+# Load into the private metrics collector; no public actuator/nginx exposure is required.
+groups:
+  - name: loft-auth
+    rules:
+      - alert: LoftAuthRedisMemoryPressure
+        expr: auth_redis_used_memory / auth_redis_maxmemory >= 0.70
+        for: 5m
+        annotations:
+          summary: Auth Redis dataset exceeds 70%; new family/OAuth admission stops at 85%
+      - alert: LoftAuthRedisRssPressure
+        expr: auth_redis_used_memory_rss / (256 * 1024 * 1024) >= 0.85
+        for: 5m
+        annotations:
+          summary: Auth Redis RSS exceeds 85% of its container limit
+      - alert: LoftAuthRedisOomOrEviction
+        expr: increase(auth_redis_oom_errors[5m]) > 0 or increase(auth_redis_evicted_keys[5m]) > 0
+        annotations:
+          summary: Auth Redis OOM or eviction; expected eviction count is always zero
+      - alert: LoftAuthRedisRestarted
+        expr: resets(auth_redis_uptime_seconds[5m]) > 0
+        annotations:
+          summary: Auth Redis restarted; refresh and OAuth contexts require login again
+      - alert: LoftAuthRedisUnavailable
+        expr: auth_redis_available == 0
+        for: 1m
+        annotations:
+          summary: Auth Redis sampling unavailable; existing ACCESS remains usable
+      - alert: LoftAuthRefreshDependencyErrors
+        expr: sum(increase(auth_refresh_total{result="dependency_error"}[5m])) / clamp_min(sum(increase(auth_refresh_total[5m])), 1) >= 0.01
+        for: 5m
+        annotations:
+          summary: At least 1% of refreshes fail on an authentication dependency
+      - alert: LoftAuthDependencyFailures
+        expr: sum(increase(auth_refresh_total{result="dependency_error"}[5m])) + sum(increase(auth_issue_total{result="dependency_error"}[5m])) + sum(increase(auth_revoke_total{result="dependency_error"}[5m])) >= 5
+        annotations:
+          summary: At least five authentication dependency failures in five minutes
+      - alert: LoftAuthRefreshContention
+        expr: sum(increase(auth_refresh_total{result="race"}[5m])) / clamp_min(sum(increase(auth_refresh_total[5m])), 1) >= 0.05
+        annotations:
+          summary: Investigate cross-tab refresh coordination; race rate is at least 5%
+      - alert: LoftAuthRefreshReuse
+        expr: sum(increase(auth_refresh_total{result="reused"}[5m])) >= 3
+        annotations:
+          summary: At least three refresh reuse detections in five minutes
+      - alert: LoftAuthRefreshLatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(auth_refresh_duration_seconds_bucket[5m]))) > 0.5
+        for: 5m
+        annotations:
+          summary: Authentication refresh p95 exceeds 500 ms

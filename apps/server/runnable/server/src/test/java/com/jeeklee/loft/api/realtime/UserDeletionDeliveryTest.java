@@ -5,7 +5,6 @@ import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.identity.api.event.LegacyProfileEvents;
-import com.jeeklee.loft.identity.api.session.AccountSessionsRevoker;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.shared.support.event.*;
@@ -18,7 +17,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.event.TransactionalEventListenerFactory;
 import org.springframework.transaction.support.*;
@@ -43,7 +41,6 @@ class UserDeletionDeliveryTest {
             "world",
             "voice",
             "bulletin.user-deleted",
-            "sessions",
             "notification.user-deleted",
             "social.blocks-deleted",
             "social.messages-deleted",
@@ -152,13 +149,7 @@ class UserDeletionDeliveryTest {
             context.register(
                     com.jeeklee.loft.voice.api.event.VoiceAccountRemoval.class,
                     com.jeeklee.loft.world.api.event.WorldIdentityEvents.class);
-            var sessions = mock(FindByIndexNameSessionRepository.class);
-            when(sessions.findByPrincipalName(USER)).thenAnswer(invocation -> {
-                effects.add("sessions");
-                return Map.of();
-            });
-            context.registerBean(FindByIndexNameSessionRepository.class, () -> sessions);
-            context.register(LegacyProfileEvents.class, AccountSessionsRevoker.class);
+            context.register(LegacyProfileEvents.class);
             for (int i = CLASSES.size() - 1; i >= 0; i--) {
                 var parts = CLASSES.get(i).split("\\.");
                 var type = Class.forName("com.jeeklee.loft." + parts[0] + ".api.event." + parts[1]);
@@ -190,7 +181,7 @@ class UserDeletionDeliveryTest {
             assertThat(context.getBean(EventRegistry.class).ordered().stream()
                             .filter(l -> l.name().equals("identity.user-deleted-cleanup"))
                             .map(EventRegistry.Listener::consumer))
-                    .containsExactlyElementsOf(ORDER.subList(5, ORDER.size()));
+                    .containsExactlyElementsOf(ORDER.subList(4, ORDER.size()));
         }
 
         void commit() {

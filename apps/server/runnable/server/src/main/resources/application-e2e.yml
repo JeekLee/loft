@@ -10,12 +10,6 @@ spring:
             client-id: ${LOFT_GOOGLE_CLIENT_ID:e2e-placeholder-client-id}
             client-secret: ${LOFT_GOOGLE_CLIENT_SECRET:e2e-placeholder-client-secret}
 
-server:
-  servlet:
-    session:
-      cookie:
-        secure: false
-
 loft:
   voice:
     livekit:

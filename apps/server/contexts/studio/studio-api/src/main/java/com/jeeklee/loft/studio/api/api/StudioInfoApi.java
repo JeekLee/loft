@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
 @Tag(name = "studio", description = "Studio information for onboarded members")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface StudioInfoApi {
     @GetMapping(path = "/api/studios/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     @RateLimited(key = "studio-info", permits = 60, windowSeconds = 60)

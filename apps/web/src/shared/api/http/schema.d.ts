@@ -517,6 +517,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/csrf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bootstrap the CSRF cookie */
+        get: operations["getCsrf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate the current refresh family
+         * @description Requires same Origin/Referer and double-submit CSRF; independent of ACCESS expiry. No bearer body.
+         */
+        post: operations["refreshAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/friends": {
         parameters: {
             query?: never;
@@ -867,7 +904,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Log out: ends this session and clears the session cookie */
+        /**
+         * Revoke this browser's refresh family
+         * @description CSRF and same-origin required. Missing/already-revoked family and TEMP cleanup are idempotent. Other families and their voice remain active.
+         */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -888,7 +928,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the account
-         * @description Irreversible. Ends this session (session cookie cleared) and every other session of the account (other tabs and browsers get 401 at once).
+         * @description Irreversible. USER ACCESS only; TEMP is forbidden. Clears this browser auth cookies and closes sockets/voice of the account. Existing copied HTTP ACCESS claims remain usable until expiry (900 seconds plus 30-second skew); refresh rejects deleted accounts.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -3292,7 +3332,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description IDN-004: onboarding is not complete (no nickname or no avatar yet); only GET /api/me, PUT /api/me/nickname, PUT /api/me/avatar, DELETE /api/me and POST /api/logout are allowed */
+        /** @description SEC-001: TEMP permits only GET /api/me and PUT /api/me/nickname and /api/me/avatar; GET /api/auth/csrf is public. POST /api/logout is public CSRF-protected cookie cleanup, not a TEMP permission */
         OnboardingRequired: {
             headers: {
                 [name: string]: unknown;
@@ -3341,6 +3381,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3423,6 +3465,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3501,6 +3545,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3579,6 +3625,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3655,6 +3703,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3737,6 +3787,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3819,6 +3871,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3901,6 +3955,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3983,6 +4039,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4050,6 +4108,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4101,6 +4161,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4179,6 +4241,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4239,6 +4303,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4297,6 +4363,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4368,6 +4436,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4426,6 +4496,8 @@ export interface operations {
             /** @description COM-401: session required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4477,6 +4549,8 @@ export interface operations {
             /** @description COM-401: session required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4550,6 +4624,8 @@ export interface operations {
             /** @description COM-401: session required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4617,6 +4693,8 @@ export interface operations {
             /** @description COM-401: session required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4698,6 +4776,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4792,6 +4872,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4832,6 +4914,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4912,6 +4996,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4999,6 +5085,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5116,6 +5204,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5440,6 +5530,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5478,6 +5570,100 @@ export interface operations {
                 headers: {
                     /** @description Seconds until a call is allowed again */
                     "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getCsrf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eager XSRF-TOKEN cookie; no session */
+            204: {
+                headers: {
+                    "Cache-Control"?: string;
+                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    refreshAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ACCESS and rotated REFRESH cookies; absolute family deadline unchanged */
+            204: {
+                headers: {
+                    "Cache-Control"?: string;
+                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDN-901 invalid/revoked/account/version, IDN-902 expired, IDN-904 reused */
+            401: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: CSRF or external/missing Origin/Referer */
+            403: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-903: previous digest within 3 seconds; no cookies, bounded retry */
+            409: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: wait Retry-After seconds */
+            429: {
+                headers: {
+                    "Cache-Control"?: string;
+                    /** @description Seconds until another attempt is allowed */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-905: dependency unavailable; preserve client login state */
+            503: {
+                headers: {
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5919,6 +6105,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5997,6 +6185,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6073,6 +6263,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6142,6 +6334,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6207,6 +6401,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6278,6 +6474,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6349,6 +6547,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6478,6 +6678,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6567,6 +6769,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6632,6 +6836,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6703,6 +6909,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6794,6 +7002,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6860,6 +7070,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6929,6 +7141,8 @@ export interface operations {
             /** @description COM-401: login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6993,16 +7207,52 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Logged out (also when not logged in) */
+            /** @description Family revoked; auth cookies cleared; CSRF regenerated */
             204: {
                 headers: {
+                    "Cache-Control"?: string;
+                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description COM-403: missing or wrong X-XSRF-TOKEN */
+            /** @description IDN-901 invalid bearer; IDN-904 reused bearer; browser auth cookies still cleared */
+            401: {
+                headers: {
+                    "Cache-Control"?: string;
+                    /** @description Invalid/reused bearer still clears browser auth cookies and regenerates CSRF */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: CSRF or external/missing Origin/Referer */
             403: {
                 headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-903: matching predecessor within 3 seconds; retry with current shared cookies */
+            409: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-905: revocation unavailable; logout has not succeeded, retry */
+            503: {
+                headers: {
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7023,6 +7273,9 @@ export interface operations {
             /** @description The viewer */
             200: {
                 headers: {
+                    /** @description Verified ACCESS expiry (ISO instant); socket renewal probes skip rotation only while strictly unexpired */
+                    "X-Loft-Access-Expires-At"?: string;
+                    "X-Loft-Token-Kind"?: "TEMP" | "ACCESS";
                     [name: string]: unknown;
                 };
                 content: {
@@ -7032,6 +7285,8 @@ export interface operations {
             /** @description COM-401: not logged in, or the account no longer exists */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7059,6 +7314,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7092,6 +7349,9 @@ export interface operations {
             /** @description The viewer with the new avatar */
             200: {
                 headers: {
+                    "Cache-Control"?: string;
+                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7101,6 +7361,7 @@ export interface operations {
             /** @description IDN-006: an id is not an option of its axis in the manifest; COM-400: malformed body (an axis missing) */
             400: {
                 headers: {
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7110,6 +7371,9 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    "Cache-Control"?: string;
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7119,6 +7383,7 @@ export interface operations {
             /** @description COM-403: missing or wrong X-XSRF-TOKEN */
             403: {
                 headers: {
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7128,6 +7393,7 @@ export interface operations {
             /** @description COM-409: concurrent change of the same account, try again */
             409: {
                 headers: {
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7137,8 +7403,19 @@ export interface operations {
             /** @description COM-429: more than 20 calls in 60 s (budget 'avatar', per user); wait Retry-After seconds */
             429: {
                 headers: {
+                    "Cache-Control"?: string;
                     /** @description Seconds until a call is allowed again */
                     "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-905: avatar committed but issuance unavailable; TEMP may re-save the same avatar to recover */
+            503: {
+                headers: {
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7168,6 +7445,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7215,6 +7494,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7291,6 +7572,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7353,6 +7636,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7420,6 +7705,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7491,6 +7778,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7562,6 +7851,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7761,6 +8052,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7830,6 +8123,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7899,6 +8194,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7979,6 +8276,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8050,6 +8349,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8108,6 +8409,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8150,6 +8453,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8193,6 +8498,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8235,6 +8542,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8264,6 +8573,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8709,6 +9020,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8789,6 +9102,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8865,6 +9180,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8947,6 +9264,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9029,6 +9348,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9111,6 +9432,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9189,6 +9512,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9236,6 +9561,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9298,6 +9625,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9356,6 +9685,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9425,6 +9756,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9501,6 +9834,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9566,6 +9901,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9615,6 +9952,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9673,6 +10012,8 @@ export interface operations {
             /** @description COM-401 authentication required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9729,6 +10070,8 @@ export interface operations {
             /** @description COM-401: session required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9776,6 +10119,8 @@ export interface operations {
             /** @description COM-401: session required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9827,6 +10172,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9898,6 +10245,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -9969,6 +10318,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -10029,6 +10380,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -10211,6 +10564,8 @@ export interface operations {
             /** @description COM-401 login required */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -10280,6 +10635,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -10340,6 +10697,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -10411,6 +10770,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -10482,6 +10843,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -10717,6 +11080,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -10806,6 +11171,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -10874,6 +11241,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -10946,6 +11315,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -11017,6 +11388,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -11093,6 +11466,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -11166,6 +11541,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -11245,6 +11622,8 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -11321,6 +11700,8 @@ export interface operations {
             /** @description COM-401: not logged in, or the account no longer exists */
             401: {
                 headers: {
+                    /** @description pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh */
+                    "X-Loft-Auth-Failure"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -11361,9 +11742,24 @@ export interface operations {
             /** @description Redirect to Google */
             302: {
                 headers: {
+                    "Cache-Control"?: string;
+                    /** @description Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON. */
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description COM-429: rate limit exceeded; wait Retry-After seconds */
+            429: {
+                headers: {
+                    "Cache-Control"?: string;
+                    /** @description Seconds until another attempt is allowed */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };

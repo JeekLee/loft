@@ -71,9 +71,17 @@ public final class LoftHttp {
         if (response.statusCode() != 204) {
             throw new IllegalStateException("dev login failed: " + response.statusCode() + " " + response.body());
         }
-        return setCookie(response, SESSION_COOKIE)
+        return authCookies(response);
+    }
+
+    public static String authCookies(HttpResponse<?> response) {
+        return response.headers().allValues("Set-Cookie").stream()
+                .filter(header -> header.startsWith("LOFT_ACCESS=")
+                        || header.startsWith("LOFT_TEMP=")
+                        || header.startsWith("LOFT_REFRESH="))
+                .filter(header -> !header.toLowerCase(java.util.Locale.ROOT).contains("max-age=0"))
                 .map(header -> header.substring(0, header.indexOf(';')))
-                .orElseThrow(() -> new IllegalStateException("dev login set no session cookie"));
+                .collect(java.util.stream.Collectors.joining("; "));
     }
 
     /** The full {@code Set-Cookie} header for {@code name}, attributes included. */
@@ -96,6 +104,7 @@ public final class LoftHttp {
             }
             cookie.append("XSRF-TOKEN=").append(XSRF);
             request.header("X-XSRF-TOKEN", XSRF);
+            request.header("Origin", "http://localhost:" + port);
         }
         if (cookie.length() > 0) {
             request.header("Cookie", cookie.toString());

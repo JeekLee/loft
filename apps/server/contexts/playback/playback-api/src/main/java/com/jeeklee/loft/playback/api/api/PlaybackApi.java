@@ -38,7 +38,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * queue policy 30/min, delay 10/min, media 60/min.
  */
 @Tag(name = "playback", description = "Studio queues, synced playback and uploaded items' media")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface PlaybackApi {
 
     String ERROR = "#/components/schemas/ErrorResponse";
@@ -101,7 +101,7 @@ public interface PlaybackApi {
     @Operation(
             operationId = "addToQueue",
             summary = "Queue a SoundCloud link or one of the caller's uploads; it starts at once when nothing plays",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "201", description = "The new item")
     @ApiResponse(
             responseCode = "400",
@@ -136,7 +136,7 @@ public interface PlaybackApi {
     @Operation(
             operationId = "removeFromQueue",
             summary = "Remove an item; removing the playing one skips it. Your own song even from outside",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Removed")
     @ApiResponse(
             responseCode = "401",
@@ -158,7 +158,7 @@ public interface PlaybackApi {
     @Operation(
             operationId = "moveInQueue",
             summary = "Move a waiting item to an index of the waiting list (clamped); the playing item cannot move",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Moved")
     @ApiResponse(
             responseCode = "400",
@@ -187,7 +187,7 @@ public interface PlaybackApi {
     @Operation(
             operationId = "skipPlaying",
             summary = "Skip the playing item, which must still be itemId",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Skipped: the next item starts")
     @ApiResponse(
             responseCode = "400",
@@ -214,7 +214,7 @@ public interface PlaybackApi {
             operationId = "setStudioDelay",
             summary =
                     "Set the listener delay D (applies from the next item): the owner, or an admin for a public studio",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Set")
     @ApiResponse(
             responseCode = "400",
@@ -240,7 +240,7 @@ public interface PlaybackApi {
     @Operation(
             operationId = "setStudioQueuePolicy",
             summary = "Set the queue policy: allocated studio owner only",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Set")
     @ApiResponse(
             responseCode = "400",

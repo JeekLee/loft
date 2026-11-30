@@ -15,12 +15,17 @@ public final class JpaAuthAccounts implements AuthAccounts {
 
     @Override
     public Optional<AuthAccount> find(String userId) {
-        return jpaUserRepository
-                .findById(userId)
-                .map(row -> new AuthAccount(
-                        row.id(),
-                        row.role().name(),
-                        row.authVersion(),
-                        row.nicknameName() != null && row.avatarSkin() != null));
+        try {
+            return jpaUserRepository
+                    .findById(userId)
+                    .map(row -> new AuthAccount(
+                            row.id(),
+                            row.role().name(),
+                            row.authVersion(),
+                            row.nicknameName() != null && row.avatarSkin() != null));
+        } catch (org.springframework.dao.DataAccessException ignored) {
+            throw com.jeeklee.loft.shared.exception.ExceptionCreator.create(
+                    com.jeeklee.loft.identity.application.enums.AuthErrorCode.AUTH_UNAVAILABLE);
+        }
     }
 }

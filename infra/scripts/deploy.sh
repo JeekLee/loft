@@ -111,6 +111,13 @@ tunnel_banner() {
   echo "deploy: ==========================================================================" >&2
 }
 
+# Check before changing either the configured image tag or any containers.
+check_auth_network() {
+  # Read-only and fail-closed, before even stopping unarmed-profile containers.
+  remote python3 - < "$root/infra/scripts/check-auth-network.py" \
+    || die "auth backend subnet preflight failed; no containers replaced"
+}
+
 # Stops services of the profiles whose marker is absent (R10), then up -d with the marker profiles. The stop runs
 # first so a failed `up` cannot skip it, and every remote answer is checked: an ssh or compose failure stops the
 # deploy instead of reading as "nothing to stop" (fail closed, the stop half of R2).
@@ -276,6 +283,7 @@ if [ "$mode" = rollback ]; then
   done
   refuse_compose_keys_on_vm
   read_markers
+  check_auth_network
   current="$(remote "sed -n 's/^LOFT_IMAGE_TAG=//p' $remote_dir/.env.prod" | tail -n 1)"
   note "ROLLBACK on $host: $current -> $rollback_tag (no build, no ship). Flyway is forward-only: if $current" \
     "migrated the schema, $rollback_tag may not start; V25 prerequisite: verified pre-deploy backup, object name recorded; restore the pre-deploy dump BEFORE rollback across V25 (ADR-0029; docs/runbooks/db-backup-restore.md); never start the new server on restored V24 first."
@@ -327,6 +335,20 @@ creds="$(env_value LOFT_CLOUDFLARED_CREDENTIALS)"
 for key in LOFT_GOOGLE_CLIENT_ID LOFT_GOOGLE_CLIENT_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (Google OAuth client; see infra/.env.prod.example)"
 done
+# Validate only presence, length and active/previous pairing. Never print key material.
+for key in LOFT_JWT_ACTIVE_KID LOFT_JWT_ACTIVE_SECRET_B64; do
+  value="$(env_value "$key")"
+  [ -n "$value" ] || die "$key is not set in $env_file"
+  if [ "$key" = LOFT_JWT_ACTIVE_SECRET_B64 ]; then
+    [ "${#value}" -ge 44 ] || die "$key must encode at least 32 random bytes"
+  fi
+done
+previous_kid="$(env_value LOFT_JWT_PREVIOUS_KID)"
+previous_secret="$(env_value LOFT_JWT_PREVIOUS_SECRET_B64)"
+if [ -n "$previous_kid" ] || [ -n "$previous_secret" ]; then
+  [ -n "$previous_kid" ] && [ "${#previous_secret}" -ge 44 ] || die "LOFT_JWT_PREVIOUS_KID and LOFT_JWT_PREVIOUS_SECRET_B64 must be set together"
+fi
+unset value previous_secret previous_kid
 # LiveKit settings are required unconditionally (ADR-0042); the LiveKit service shares this key pair.
 # Names only, never values.
 for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
@@ -424,6 +446,8 @@ if [ "$(sha256sum <"$creds" | cut -d' ' -f1)" != \
   remote "umask 077; f=$remote_dir/secrets/cloudflared-loft.json; cat >\$f.tmp && chmod 0400 \$f.tmp && mv -f \$f.tmp \$f" <"$creds"
   note "tunnel credentials copied to $host:$remote_dir/secrets/ (0400)"
 fi
+
+check_auth_network
 
 # VM-side env: the local values with the VM's credentials path, cloudflared uid, the image tag and the LiveKit/Caddy
 # config hashes (compose labels: a changed config file recreates its container). Values are never printed.

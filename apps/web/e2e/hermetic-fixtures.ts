@@ -19,6 +19,12 @@ export async function stubFriendData(context: BrowserContext) {
 
 /** The REST defaults every hermetic context gets (page routes and MSW still win). */
 async function stubHermeticDefaults(context: BrowserContext) {
+  await context.route("**/api/auth/csrf", route => route.fulfill({ status: 204, headers: {
+    "set-cookie": "XSRF-TOKEN=hermetic-xsrf; Path=/; SameSite=Lax", "cache-control": "no-store",
+  } }));
+  await context.route("**/api/auth/refresh", route => route.fulfill({ status: 401,
+    json: { code: "IDN-901", message: "Refresh token invalid" }, headers: { "cache-control": "no-store" },
+  }));
   await stubBulletinFeed(context);
   await context.route("**/api/me/notifications?*", route => route.fulfill({ json: { items: [], unreadCount: 0, nextBefore: null } }));
   await context.route("**/api/me/notification-preferences", route => route.fulfill({ json: { friendPerform: true } }));

@@ -70,7 +70,7 @@ class WorldGatewayTest {
                 .thenReturn(Map.of(
                         RealtimeSessionAttributes.USER_ID,
                         LUNA.value(),
-                        RealtimeSessionAttributes.HTTP_SESSION_ID,
+                        RealtimeSessionAttributes.FAMILY_ID,
                         "review-session"));
         when(luna.isOpen()).thenReturn(true);
         var handler = TestRealtimeBeans.handler(
@@ -103,7 +103,7 @@ class WorldGatewayTest {
                     new com.jeeklee.loft.identity.api.event.AccountDeletedListener.AccountDeleted(LUNA.value()), null);
             gateway.onUserDeleted(event);
         } else {
-            var logout = new com.jeeklee.loft.identity.api.session.RealtimeLoginRevocation(
+            var logout = new com.jeeklee.loft.identity.api.auth.RealtimeLoginRevocation(
                     TestRealtimeBeans.socketLogins(registry));
             logout.onLogout("review-session");
             logout.onLogout("review-session");

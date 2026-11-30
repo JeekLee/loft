@@ -7,11 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/**
- * Dormant: NO bean or servlet/security registration. PR 4 must place before OAuth
- * entry points, using the original peer before ForwardedHeaderFilter wraps it.
- * The identity refresh boundary separately applies the VERIFIED family budget.
- */
+/** Auth route budgets run before forwarding wrappers; verified-family admission is applied by identity. */
 public final class AuthAdmissionFilter extends OncePerRequestFilter {
     private final AuthAdmissionLimiter authAdmissionLimiter;
 
@@ -22,7 +18,9 @@ public final class AuthAdmissionFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        AuthAdmissionLimiter.Route route = route(request.getMethod(), request.getRequestURI());
+        AuthAdmissionLimiter.Route route = route(
+                request.getMethod(),
+                new org.springframework.web.util.UrlPathHelper().getPathWithinApplication(request));
         if (route != null) {
             String forwarded = request.getHeader("X-Forwarded-For");
             int retry =
@@ -32,7 +30,10 @@ public final class AuthAdmissionFilter extends OncePerRequestFilter {
                 response.setHeader("Retry-After", Integer.toString(retry));
                 response.setHeader("Cache-Control", "no-store");
                 response.setContentType("application/json");
-                response.getWriter().write("{\"code\":\"COM-429\",\"message\":\"Too many requests\"}");
+                response.getWriter()
+                        .write(
+                                "{\"code\":\"COM-429\",\"message\":\"Too many requests, try again later\",\"timestamp\":\""
+                                        + java.time.Instant.now() + "\"}");
                 return;
             }
         }

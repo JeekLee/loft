@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  * chain, KI-005); anyone else gets 403 {@code COM-403}.
  */
 @Tag(name = "admin-studio", description = "Admin: studio applications and allocated studios")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface AdminStudioApi {
 
     String ERROR = "#/components/schemas/ErrorResponse";
@@ -53,7 +53,7 @@ public interface AdminStudioApi {
             operationId = "approveStudioApplication",
             summary = "Approve: the studio gets the lowest free slot of the lowest floor (a new floor when all are"
                     + " full)",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "200", description = "The new studio and where it sits")
     @ApiResponse(
             responseCode = "401",
@@ -79,7 +79,7 @@ public interface AdminStudioApi {
     @Operation(
             operationId = "rejectStudioApplication",
             summary = "Reject with a reason shown to the applicant",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Rejected")
     @ApiResponse(
             responseCode = "400",
@@ -126,7 +126,7 @@ public interface AdminStudioApi {
     @Operation(
             operationId = "revokeStudio",
             summary = "Take an allocated studio back with a reason shown to the owner (everyone inside is sent out)",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Revoked")
     @ApiResponse(
             responseCode = "400",

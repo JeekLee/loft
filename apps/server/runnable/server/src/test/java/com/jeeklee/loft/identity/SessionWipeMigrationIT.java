@@ -58,6 +58,28 @@ class SessionWipeMigrationIT {
         assertThat(count(jdbc, "spring_session_attributes")).isZero();
     }
 
+    @Test
+    void jwtCutoverDeletesOnlySessionRowsAndPreservesHistoryAndBusinessData() {
+        var dataSource = new DriverManagerDataSource(databaseUrl(), connection.getUsername(), connection.getPassword());
+        flyway(dataSource).target("38").load().migrate();
+        var jdbc = new JdbcTemplate(dataSource);
+        int studios = count(jdbc, "studios");
+        jdbc.update("insert into loft.spring_session values ('p1', 's1', 0, 0, 2592000, 9999999999999, 'u1')");
+        jdbc.update("insert into loft.spring_session_attributes values ('p1', 'SPRING_SECURITY_CONTEXT', '\\x00')");
+        flyway(dataSource).load().migrate();
+        assertThat(count(jdbc, "spring_session")).isZero();
+        assertThat(count(jdbc, "spring_session_attributes")).isZero();
+        assertThat(count(jdbc, "studios")).isEqualTo(studios);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.flyway_schema_history where version in ('3', '4', '38', '44') and success",
+                        Integer.class))
+                .isEqualTo(4);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from information_schema.columns where table_schema='loft' and table_name='users' and column_name='auth_version'",
+                        Integer.class))
+                .isOne();
+    }
+
     private static org.flywaydb.core.api.configuration.FluentConfiguration flyway(DriverManagerDataSource dataSource) {
         // Same settings as application.yml (spring.flyway.schemas/default-schema), same classpath migrations.
         return Flyway.configure()

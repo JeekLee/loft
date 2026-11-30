@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 @Tag(name = "admin", description = "Service admin tools")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface AdminNoticeApi {
     String ERROR = "#/components/schemas/ErrorResponse";
 

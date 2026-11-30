@@ -14,6 +14,7 @@ final class RealtimeTestConnections {
         return new RealtimeConnections(
                 RealtimeConnections.SendLimits.from(RealtimeProperties.defaults()),
                 new RealtimeConnections.CloseThreads(Runnable::run),
-                RealtimeSendOverflow.CLOSE);
+                RealtimeSendOverflow.CLOSE,
+                java.util.List.of());
     }
 }

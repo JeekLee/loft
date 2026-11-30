@@ -10,7 +10,7 @@ import com.nimbusds.jwt.*;
 import java.time.*;
 import java.util.*;
 
-/** Identity owns signing; deliberately not a Spring bean in the J1 session release. */
+/** Identity owns ACCESS/TEMP signing, configured through IdentityTokenConfig. */
 public final class JwtProvider implements AccessTokens {
     private final JwtProperties properties;
     private final Clock clock;

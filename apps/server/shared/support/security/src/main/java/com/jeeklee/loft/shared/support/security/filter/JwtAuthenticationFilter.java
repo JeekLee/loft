@@ -12,7 +12,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Dormant primitive: neither a bean nor registered in the session chain. J2 supplies bypass matchers. */
+/** Verifies JWT cookies in the stateless chain using exact public-route bypass matchers. */
 public final class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtResolver resolver;
     private final CookieUtil cookies;
@@ -32,6 +32,7 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        request.setAttribute("loft.jwtVerifyStarted", System.nanoTime());
         String access, temp;
         try {
             access = cookies.read(request, "ACCESS");
@@ -44,11 +45,24 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
             throw ExceptionCreator.create(SecurityErrorCode.TEMP_TOKEN_INVALID);
         }
         if (access == null && temp == null) {
+            if (request.getCookies() != null
+                    && java.util.Arrays.stream(request.getCookies())
+                            .anyMatch(cookie -> cookie.getName().equals(cookies.name("REFRESH")))) {
+                response.setHeader("X-Loft-Auth-Failure", "pre-controller");
+                throw ExceptionCreator.create(SecurityErrorCode.ACCESS_TOKEN_NOT_FOUND);
+            }
             chain.doFilter(request, response);
             return;
         }
-        JwtPrincipal principal =
-                resolver.resolve(access != null ? access : temp, access != null ? TokenKind.ACCESS : TokenKind.TEMP);
+        JwtPrincipal principal;
+        try {
+            principal = resolver.resolve(
+                    access != null ? access : temp, access != null ? TokenKind.ACCESS : TokenKind.TEMP);
+        } catch (com.jeeklee.loft.shared.exception.AbstractException exception) {
+            if (exception.errorCode() == SecurityErrorCode.ACCESS_TOKEN_EXPIRED)
+                response.setHeader("X-Loft-Auth-Failure", "pre-controller");
+            throw exception;
+        }
         var previous = SecurityContextHolder.getContext();
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(

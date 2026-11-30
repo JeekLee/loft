@@ -19,7 +19,7 @@ class TokenIssuanceTest {
     private final Instant now = Instant.parse("2026-11-30T00:00:00Z");
     private final AvatarService avatars = mock(AvatarService.class);
     private final TokenIssuance service =
-            new TokenIssuance(accounts, families, tokens, Clock.fixed(now, ZoneOffset.UTC), avatars);
+            new TokenIssuance(accounts, families, tokens, Clock.fixed(now, ZoneOffset.UTC), avatars, family -> {});
     private final String id = UUID.randomUUID().toString();
 
     @Test
@@ -63,14 +63,28 @@ class TokenIssuanceTest {
         String refresh = fid + ".0." + "a".repeat(43);
         when(families.find(fid))
                 .thenReturn(Optional.of(new RefreshFamily(fid, id, 4, now, now.plusSeconds(300), 0, "digest")));
-        for (var current : List.of(Optional.<AuthAccount>empty(), Optional.of(new AuthAccount(id, "USER", 5, true)))) {
+        when(families.verifies(eq(fid), anyLong(), anyString())).thenReturn(true);
+        for (var current : List.of(
+                Optional.<AuthAccount>empty(),
+                Optional.of(new AuthAccount(id, "USER", 5, true)),
+                Optional.of(new AuthAccount(id, "USER", 4, false)))) {
             when(accounts.find(id)).thenReturn(current);
             assertThatThrownBy(() -> service.refresh(refresh))
                     .isInstanceOfSatisfying(
                             AbstractException.class,
-                            e -> assertThat(e.errorCode()).isEqualTo(AuthErrorCode.REFRESH_INVALID));
+                            e -> assertThat(e.errorCode().getCode()).isEqualTo("IDN-901"));
         }
-        verify(families, times(2)).revoke(fid);
+        verify(families, times(3)).revoke(fid);
+        clearInvocations(families);
+        when(families.verifies(eq(fid), anyLong(), anyString())).thenReturn(false);
+        for (var current : List.of(
+                Optional.<AuthAccount>empty(),
+                Optional.of(new AuthAccount(id, "USER", 5, true)),
+                Optional.of(new AuthAccount(id, "USER", 4, false)))) {
+            when(accounts.find(id)).thenReturn(current);
+            assertThatThrownBy(() -> service.refresh(refresh)).isInstanceOf(AbstractException.class);
+        }
+        verify(families, never()).revoke(anyString());
         verifyNoInteractions(tokens);
     }
 
@@ -154,7 +168,8 @@ class TokenIssuanceTest {
                 users, new com.jeeklee.loft.identity.application.support.FakeAvatarCatalog(), events::add);
         AuthAccounts stored = raw -> users.findById(new com.jeeklee.loft.identity.domain.model.user.UserId(raw))
                 .map(u -> new AuthAccount(raw, u.role().name(), 0, u.onboarded()));
-        var issuance = new TokenIssuance(stored, families, tokens, Clock.fixed(now, ZoneOffset.UTC), avatars);
+        var issuance =
+                new TokenIssuance(stored, families, tokens, Clock.fixed(now, ZoneOffset.UTC), avatars, family -> {});
         when(tokens.access(any(), any())).thenAnswer(call -> {
             assertThat(users.findById(user.id()).orElseThrow().onboarded()).isTrue();
             return new IssuedToken("fixture", now.plusSeconds(900));

@@ -94,7 +94,7 @@ class MeApiIT {
         assertThat(renamed.body()).contains("\"display\":\"별빛#" + tag + "\"");
         assertThat(http.get("/api/me", session).body()).contains("\"display\":\"별빛#" + tag + "\"");
         // The nickname alone is not onboarded (M2 W4): the rest of /api is still closed.
-        assertCode(http.get("/api/rooms", session), 403, "IDN-004");
+        assertCode(http.get("/api/rooms", session), 403, "SEC-001");
 
         HttpResponse<String> avatar = http.send(
                 "PUT",
@@ -109,7 +109,8 @@ class MeApiIT {
                         + "\"outfit\":\"tee\",\"accessory\":\"glasses\"}")
                 .contains("\"onboarding\":\"COMPLETE\"");
         // Onboarded now: the rest of /api passes the gate (no such endpoint yet → 404, not 403 IDN-004).
-        assertThat(http.get("/api/rooms", session).statusCode()).isEqualTo(404);
+        assertThat(http.get("/api/rooms", LoftHttp.authCookies(avatar)).statusCode())
+                .isEqualTo(404);
     }
 
     @Test
@@ -155,10 +156,10 @@ class MeApiIT {
         HttpResponse<String> response = http.send("DELETE", "/api/me", session, null, true);
 
         assertThat(response.statusCode()).isEqualTo(204);
-        assertThat(LoftHttp.setCookie(response, LoftHttp.SESSION_COOKIE))
+        assertThat(LoftHttp.setCookie(response, "LOFT_ACCESS"))
                 .hasValueSatisfying(cookie -> assertThat(cookie).containsIgnoringCase("Max-Age=0"));
         assertThat(users.findByGoogleSubject("dev:luna@example.com")).isEmpty();
-        assertCode(http.get("/api/me", session), 401, "COM-401");
+        assertCode(http.send("POST", "/api/auth/refresh", session, null, true), 401, "IDN-901");
     }
 
     @Test
@@ -179,14 +180,14 @@ class MeApiIT {
                 .orElseThrow()
                 .id()
                 .value();
-        assertThat(sessionsOf(userId)).isEqualTo(2);
+        assertThat(sessionsOf(userId)).isZero();
 
         assertThat(http.send("DELETE", "/api/me", tab1, null, true).statusCode())
                 .isEqualTo(204);
 
         // Gone from the store at once, before the other tab makes any request.
         assertThat(sessionsOf(userId)).isZero();
-        assertCode(http.get("/api/me", tab2), 401, "COM-401");
+        assertCode(http.send("POST", "/api/auth/refresh", tab2, null, true), 401, "IDN-901");
         // Other accounts keep their sessions.
         assertThat(http.get("/api/me", stranger).statusCode()).isEqualTo(200);
     }
@@ -197,7 +198,7 @@ class MeApiIT {
 
         assertThat(http.send("POST", "/api/logout", session, null, true).statusCode())
                 .isEqualTo(204);
-        assertCode(http.get("/api/me", session), 401, "COM-401");
+        assertCode(http.send("POST", "/api/auth/refresh", session, null, true), 401, "IDN-901");
     }
 
     @Test

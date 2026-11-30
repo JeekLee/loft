@@ -5,7 +5,7 @@ import com.jeeklee.loft.shared.support.security.utils.CookieUtil;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.*;
 
-/** Dormant output helper. The cutover caller also regenerates CSRF after successful login/logout. */
+/** Writes scoped auth cookies; callers regenerate CSRF after successful login/logout. */
 public final class AuthCookieOutput {
     private final CookieUtil cookies;
     private final Clock clock;

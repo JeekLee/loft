@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  * calls also the CSRF header (one requirement, {@code IdentityApiGroupConfig}).
  */
 @Tag(name = "studio", description = "The logged-in user's studio and studio application")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface MyStudioApi {
 
     String ERROR = "#/components/schemas/ErrorResponse";
@@ -50,7 +50,7 @@ public interface MyStudioApi {
     @Operation(
             operationId = "applyForStudio",
             summary = "Apply for a studio (an admin approves or rejects it; there is no withdraw)",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "201", description = "The pending application")
     @ApiResponse(
             responseCode = "400",
@@ -77,7 +77,7 @@ public interface MyStudioApi {
     @Operation(
             operationId = "renameMyStudio",
             summary = "Rename the viewer's studio",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "200", description = "The studio with its new name")
     @ApiResponse(
             responseCode = "400",
@@ -100,7 +100,7 @@ public interface MyStudioApi {
             operationId = "lockMyStudio",
             summary = "Lock the viewer's studio with a password, or change the password",
             description = "Guests then need the password to enter; the owner never does. People already inside stay.",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Locked")
     @ApiResponse(
             responseCode = "400",
@@ -122,7 +122,7 @@ public interface MyStudioApi {
     @Operation(
             operationId = "unlockMyStudio",
             summary = "Remove the password (unlocking an open studio does nothing)",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Open")
     @ApiResponse(
             responseCode = "401",
@@ -139,7 +139,7 @@ public interface MyStudioApi {
     @Operation(
             operationId = "returnMyStudio",
             summary = "Give the viewer's studio back (everyone inside is sent out, the slot is free again)",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Returned")
     @ApiResponse(
             responseCode = "401",

@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 
 /** Reads: inside or manager; writes: allocated owner or public admin, from anywhere. */
 @Tag(name = "playback")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface StudioPlaylistApi {
     @GetMapping("/api/studios/{studioId}/playlist")
     @Operation(operationId = "getStudioPlaylist", summary = "Read the studio default playlist")

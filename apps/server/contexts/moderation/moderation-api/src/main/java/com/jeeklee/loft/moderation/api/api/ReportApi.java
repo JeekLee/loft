@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  * time, and where both were when known); it is handled by hand. 5 reports per 10 minutes.
  */
 @Tag(name = "reports", description = "Reporting other users")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface ReportApi {
 
     String ERROR = "#/components/schemas/ErrorResponse";
@@ -35,7 +35,7 @@ public interface ReportApi {
     @Operation(
             operationId = "reportUser",
             summary = "Report a user or a door photo",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "201", description = "Filed")
     @ApiResponse(
             responseCode = "400",

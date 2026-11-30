@@ -3,6 +3,7 @@ import { createRefreshCoordinator, RefreshRecoveryError, type RefreshChannel, ty
 const failure = (code = "SEC-903", status = 401, marker = true) => new Response(JSON.stringify({ code }), {
   status, headers: marker ? { "X-Loft-Auth-Failure": "pre-controller" } : {},
 });
+const delayForTest = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const ok = () => new Response(null, { status: 204 });
 function dependencies(overrides: Partial<RefreshDependencies> = {}): RefreshDependencies {
   return { refresh: vi.fn(async () => ok()), now: () => Date.now(), random: () => 0,
@@ -19,6 +20,96 @@ function bus() {
 describe("dormant refresh coordinator", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+  it("uses a cheap probe instead of a three-second multipart probe and replays once outside the lock", async () => {
+    let held = false;
+    const deps = dependencies({ probe: vi.fn(async () => failure()), locks: { request: async (_n, _o, callback) => { held = true; try { return await callback(); } finally { held = false; } } } });
+    const send = vi.fn((signal?: AbortSignal) => new Promise<Response>((resolve, reject) => {
+      expect(held).toBe(false);
+      const timer = setTimeout(() => resolve(ok()), 3000);
+      signal?.addEventListener("abort", () => { clearTimeout(timer); reject(new DOMException("aborted", "AbortError")); });
+    }));
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/uploads", body: new FormData(), replayable: true, send }, failure());
+    await vi.runAllTimersAsync(); expect((await pending).ok).toBe(true);
+    expect(deps.probe).toHaveBeenCalledTimes(1); expect(deps.refresh).toHaveBeenCalledTimes(1); expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps its own synchronous abort rejection to retryable unavailable", async () => {
+    const deps = dependencies({ probe: signal => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))) });
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/uploads", body: new Blob(["file"]), send: vi.fn(async () => ok()) }, failure());
+    const rejected = expect(pending).rejects.toMatchObject({ reason: "unavailable" });
+    await vi.advanceTimersByTimeAsync(2000); await rejected;
+    expect(deps.refresh).not.toHaveBeenCalled();
+  });
+
+  it("uses server-relative expiry even when the browser clock is far behind", async () => {
+    const serverNow = Date.now() + 3600000;
+    const deps = dependencies({ probe: async () => new Response(null, { status: 200, headers: { Date: new Date(serverNow).toUTCString(), "X-Loft-Access-Expires-At": new Date(serverNow - 1).toISOString() } }) });
+    await createRefreshCoordinator(deps).renew(); expect(deps.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("aborts timed-out probes and releases the lock within its wait budget", async () => {
+    let captured: AbortSignal | undefined; let held = false;
+    const deps = dependencies({ locks: { request: async (_name, _options, callback) => { held = true; try { return await callback(); } finally { held = false; } } } });
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/a", send: signal => { captured = signal; return new Promise(() => {}); } }, failure());
+    const rejected = expect(pending).rejects.toMatchObject({ reason: "unavailable" });
+    await vi.advanceTimersByTimeAsync(2499); await rejected;
+    expect(captured?.aborted).toBe(true); expect(held).toBe(false);
+  });
+
+  it("a slow final replay runs outside the lock and keeps its caller-controlled lifetime", async () => {
+    let held = false; let sends = 0;
+    const deps = dependencies({ locks: { request: async (_name, _options, callback) => { held = true; try { return await callback(); } finally { held = false; } } } });
+    const send = vi.fn(async () => { if (++sends === 1) return failure(); expect(held).toBe(false); await delayForTest(5000); return ok(); });
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/a", send }, failure());
+    await vi.runAllTimersAsync(); expect((await pending).status).toBe(204);
+  });
+
+  it("twelve renewing tabs probe shared fresh cookies and rotate only once without a channel", async () => {
+    let tail = Promise.resolve(); let fresh = false; const refresh = vi.fn(async () => { fresh = true; return ok(); });
+    const locks: NonNullable<RefreshDependencies["locks"]> = { request: (_name, _options, callback) => {
+      const work = tail.then(callback); tail = work.then(() => {}, () => {}); return work;
+    } };
+    const probe = vi.fn(async () => new Response(null, { status: 200, headers: { Date: new Date().toUTCString(), "X-Loft-Access-Expires-At": new Date(Date.now() + (fresh ? 900000 : -1)).toISOString() } }));
+    const tabs = Array.from({ length: 12 }, () => createRefreshCoordinator(dependencies({ locks, refresh, probe })));
+    await Promise.all(tabs.map(tab => tab.renew())); expect(refresh).toHaveBeenCalledTimes(1); expect(probe).toHaveBeenCalledTimes(12);
+  });
+
+  it("failed logout neither invalidates pending auth nor broadcasts; successful logout waits for the refresh lock", async () => {
+    let held = false; const posts: unknown[] = [];
+    const deps = dependencies({ locks: { request: async (_name, _options, callback) => { held = true; try { return await callback(); } finally { held = false; } } },
+      channel: { subscribe: () => () => {}, postMessage: value => posts.push(value) } });
+    const tab = createRefreshCoordinator(deps); const generation = tab.generation();
+    const failed = await tab.logoutRequest(async () => { expect(held).toBe(true); return new Response(null, { status: 503 }); });
+    expect(failed.status).toBe(503); expect(tab.generation()).toBe(generation); expect(posts).toEqual([]);
+    await tab.logoutRequest(async () => { expect(held).toBe(true); return new Response(null, { status: 401 }); });
+    expect(tab.generation()).toBe(generation + 1); expect(posts).toEqual([{ type: "logout" }]);
+  });
+
+  it("shares socket renewal with pending HTTP recovery and fences logout", async () => {
+    let finish: ((response: Response) => void) | undefined;
+    const deps = dependencies({ refresh: vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; })) });
+    const coordinator = createRefreshCoordinator(deps);
+    const renewal = coordinator.renew();
+    const send = vi.fn(async () => ok());
+    const recovering = coordinator.recover({ path: "/api/me", send }, failure());
+    const rejectedRenewal = expect(renewal).rejects.toMatchObject({ reason: "logged-out" });
+    const rejectedRecovery = expect(recovering).rejects.toMatchObject({ reason: "logged-out" });
+    await vi.advanceTimersByTimeAsync(0);
+    coordinator.logout();
+    finish?.(ok());
+    await rejectedRenewal;
+    await rejectedRecovery;
+    expect(deps.refresh).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("bounds a stuck replay while holding the cross-tab lock", async () => {
+    const deps = dependencies();
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/me", send: () => new Promise<Response>(() => {}) }, failure());
+    const rejected = expect(pending).rejects.toMatchObject({ reason: "unavailable" });
+    await vi.runAllTimersAsync();
+    await rejected;
+    expect(deps.onLogout).not.toHaveBeenCalled();
+  });
   it.each(["SEC-902", "SEC-907", "SEC-908", "SEC-909", "COM-401", "IDN-901"])("refuses %s", async (code) => {
     const deps = dependencies(); const send = vi.fn(); const response = failure(code);
     expect(await createRefreshCoordinator(deps).recover({ path: "/api/me", send }, response)).toBe(response);
@@ -48,7 +139,7 @@ describe("dormant refresh coordinator", () => {
     const second = coordinator.recover({ path: "/api/b", body: new Blob(["binary"]), send }, failure());
     await vi.runAllTimersAsync();
     expect((await first).status).toBe(204); expect((await second).status).toBe(204);
-    expect(deps.refresh).toHaveBeenCalledTimes(1); expect(send).toHaveBeenCalledTimes(3);
+    expect(deps.refresh).toHaveBeenCalledTimes(1); expect(send).toHaveBeenCalledTimes(2);
   });
   it("serializes two tabs with Web Locks and rechecks shared cookies", async () => {
     let tail = Promise.resolve(); let fresh = false;

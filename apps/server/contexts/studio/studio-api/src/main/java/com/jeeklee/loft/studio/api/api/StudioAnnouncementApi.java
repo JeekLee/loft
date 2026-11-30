@@ -39,7 +39,7 @@ import org.springframework.web.bind.annotation.*;
                             schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
 })
 @Tag(name = "studio")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface StudioAnnouncementApi {
     record AnnouncementCreateRequest(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, maxLength = 40) @Nullable

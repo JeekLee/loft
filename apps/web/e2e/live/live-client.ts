@@ -1,6 +1,8 @@
 import { ClientMessageSchema, create, Facing, fromBinary, type ServerMessage, ServerMessageSchema, toBinary } from "@loft/protocol";
 import { expect } from "@playwright/test";
 
+import { createRefreshCoordinator } from "../../src/shared/api/http/refresh-coordinator";
+
 import avatarManifest from "../../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 
 import { E2E_ADMIN_EMAIL } from "./admin-email";
@@ -18,12 +20,23 @@ const pageOrigin = `http://localhost:${webPort}`;
 
 export class ApiSession {
   private readonly cookies = new Map<string, string>();
+  private readonly coordinator = createRefreshCoordinator({
+    refresh: signal => this.rawCall("POST", "/api/auth/refresh", undefined, signal),
+    now: Date.now, random: Math.random, onLogout: () => {},
+  });
 
   private take(response: Response) {
     for (const header of response.headers.getSetCookie()) {
       const [pair] = header.split(";");
       const at = pair?.indexOf("=") ?? -1;
-      if (pair && at > 0) this.cookies.set(pair.slice(0, at), pair.slice(at + 1));
+      if (pair && at > 0) {
+        const name = pair.slice(0, at);
+        const maxAge = /;\s*max-age=(-?\d+)/i.exec(header)?.[1];
+        const expires = /;\s*expires=([^;]+)/i.exec(header)?.[1];
+        if ((maxAge !== undefined && Number(maxAge) <= 0) ||
+            (maxAge === undefined && expires !== undefined && Date.parse(expires) <= Date.now())) this.cookies.delete(name);
+        else this.cookies.set(name, pair.slice(at + 1));
+      }
     }
   }
 
@@ -32,15 +45,22 @@ export class ApiSession {
   }
 
   async call(method: string, path: string, body?: unknown): Promise<Response> {
+    const send = (signal?: AbortSignal) => this.rawCall(method, path, body, signal);
+    return this.coordinator.recover({path, body: body === undefined ? undefined : JSON.stringify(body), contentType: "application/json", send}, await send());
+  }
+
+  private async rawCall(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
     const response = await fetch(`${backendURL}${path}`, {
       method,
       headers: {
         cookie: this.cookieHeader(),
+        origin: new URL(backendURL).origin,
         "x-xsrf-token": this.cookies.get("XSRF-TOKEN") ?? "",
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: "manual",
+      signal,
     });
     this.take(response);
     return response;

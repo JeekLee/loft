@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.PutMapping;
  * {@code PUT}/{@code DELETE} also need the CSRF header. Adding and removing share one budget of 20 calls a minute.
  */
 @Tag(name = "blocks", description = "People the logged-in user blocks")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface BlockApi {
 
     String ERROR = "#/components/schemas/ErrorResponse";
@@ -48,7 +48,7 @@ public interface BlockApi {
             operationId = "blockUser",
             summary = "Block a user (idempotent)",
             description = "Blocking someone already blocked changes nothing.",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Blocked")
     @ApiResponse(
             responseCode = "400",
@@ -80,7 +80,7 @@ public interface BlockApi {
             summary = "Unblock a user (idempotent)",
             description =
                     "Unblocking someone not blocked (or an unknown or deleted id) changes nothing: 204, never 404.",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Not blocked (any more)")
     @ApiResponse(
             responseCode = "400",

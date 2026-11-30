@@ -70,12 +70,27 @@ public class OpenApiConfig {
     OpenAPI loftOpenApi() {
         Components components = new Components()
                 .addSecuritySchemes(
-                        "session",
+                        "access",
                         new SecurityScheme()
                                 .type(SecurityScheme.Type.APIKEY)
                                 .in(SecurityScheme.In.COOKIE)
-                                .name("LOFT_SESSION")
-                                .description("Login session cookie (HttpOnly), set by the Google login"))
+                                .name("__Host-LOFT_ACCESS")
+                                .description("Verified ACCESS JWT cookie; HTTP dev/e2e uses LOFT_ACCESS"))
+                .addSecuritySchemes(
+                        "temp",
+                        new SecurityScheme()
+                                .type(SecurityScheme.Type.APIKEY)
+                                .in(SecurityScheme.In.COOKIE)
+                                .name("__Host-LOFT_TEMP")
+                                .description(
+                                        "Onboarding TEMP JWT; only GET /api/me and PUT nickname/avatar, never DELETE /api/me. HTTP dev/e2e: LOFT_TEMP"))
+                .addSecuritySchemes(
+                        "refresh",
+                        new SecurityScheme()
+                                .type(SecurityScheme.Type.APIKEY)
+                                .in(SecurityScheme.In.COOKIE)
+                                .name("__Host-LOFT_REFRESH")
+                                .description("Opaque current-family bearer; HTTP dev/e2e: LOFT_REFRESH"))
                 .addSecuritySchemes(
                         "xsrf",
                         new SecurityScheme()

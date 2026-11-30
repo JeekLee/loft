@@ -37,10 +37,3 @@ spring:
             # POST /api/dev/login works). Real values come from infra/.env when present.
             client-id: ${LOFT_GOOGLE_CLIENT_ID:dev-placeholder-client-id}
             client-secret: ${LOFT_GOOGLE_CLIENT_SECRET:dev-placeholder-client-secret}
-
-server:
-  servlet:
-    session:
-      cookie:
-        # http://localhost: a Secure cookie would never come back.
-        secure: false

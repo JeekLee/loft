@@ -214,8 +214,8 @@ class RedisRefreshFamiliesIT {
         families.rotate(family.id(), 0, "digest-0", "digest-1");
         error(() -> families.rotate(family.id(), 0, "digest-0", "unused"), AuthErrorCode.REFRESH_RACE);
         families.rotate(family.id(), 1, "digest-1", "digest-2");
-        error(() -> families.rotate(family.id(), 0, "digest-0", "unused"), AuthErrorCode.REFRESH_REUSED);
-        assertThat(families.find(family.id())).isEmpty();
+        error(() -> families.rotate(family.id(), 0, "digest-0", "unused"), AuthErrorCode.REFRESH_INVALID);
+        assertThat(families.find(family.id())).isPresent();
     }
 
     @Test

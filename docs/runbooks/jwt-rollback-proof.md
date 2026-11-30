@@ -10,7 +10,7 @@ Google, JWT, Redis, or LiveKit secrets. No session table drop is permitted until
 
 Obtain separate authorization for this Docker/HTTP/WebSocket drill. Keep the exact
 pre-cutover **server and web pair** intended for rollback, referenced by digest;
-the candidate is now main `6950dd1d` (reconfirm at cutover). Record full old/new Git
+the candidate is now main `c1574922` (V39–V43) (reconfirm at cutover). Record full old/new Git
 SHAs and all four image digests as `OLD_SHA`, `NEW_SHA`, `OLD_SERVER`, `OLD_WEB`,
 `NEW_SERVER`, `NEW_WEB`. Load images locally first. Retain these digests/tags outside
 deploy pruning; `deploy.sh --rollback` only accepts its retained deployed-tag list.
@@ -131,3 +131,14 @@ public nginx exposure. Tune only using recorded load evidence.
 Static gate only for this PR: `bash -n infra/scripts/jwt-rollback-proof.sh`,
 `shellcheck infra/scripts/jwt-rollback-proof.sh`, and
 `node --check infra/scripts/jwt-rollback-probe.mjs`. This PR did not execute the drill.
+
+
+### Cutover implementation choices (PR 4)
+
+Refresh/logout retain O(1) current/previous digests. A matching recorded previous digest within 3 seconds returns 409 without mutation; the same digest at or after 3 seconds proves reuse and revokes the family and its sockets. Wrong current/previous digests, future generations and all unverifiable older generations return invalid without mutation. Reuse detection therefore covers a stolen bearer presented after exactly one legitimate rotation; older stolen bearers cannot succeed but cannot be authenticated as reuse once their digest is no longer retained. Knowing fid alone cannot revoke a family. No lifetime digest history or signed refresh envelope is added.
+
+Production admission trusts only web at its pinned auth_backend address 172.30.80.10; the bridge subnet is 172.30.80.0/24. The gateway, Redis, PostgreSQL and all other peers are untrusted for forwarded headers. Server has neither a published port nor a default/host/external-network attachment. Web bridges ingress to that backend and replaces X-Forwarded-For with nginx’s edge client IP (CF-Connecting-IP, or the trusted local ingress peer). Compose fixes both the web IP and trusted address; an external environment override cannot widen trust. The limiter still supports numeric IPv4/IPv6 CIDRs for other environments. Backend retains normal outbound routing for Google/OCI/LiveKit calls.
+
+Before the configured image tag or any container changes, deploy runs the read-only check-auth-network.py on the target host. It fails closed on Docker/host/VCN-route overlap with 172.30.80.0/24, except the exact existing Loft-owned auth_backend bridge and its own routes. Python3, iproute2 and Docker inspection must be available. Resolve any overlap before deploying; do not widen trust or change the subnet independently of Compose’s pinned web address. This deployment recreates PostgreSQL and Redis once when moving them onto auth_backend; volumes remain, but plan for a short database/Redis restart and deploy server/web atomically. Reconfirm the digest-pinned pre-cutover server/web pair at c1574922 before the rollback drill; no old image digest is claimed verified here.
+
+Dynamic auth_backend peers are allocated only from 172.30.80.128/25; web’s static 172.30.80.10 is outside that pool. The subnet preflight handles Docker host/none networks with null IPAM.Config as having no subnets and runs before rollback rewrites LOFT_IMAGE_TAG, so a rejected preflight preserves the configured tag.

@@ -14,7 +14,7 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Friends")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 @RequestMapping(produces = "application/json")
 @ApiResponse(
         responseCode = "400",

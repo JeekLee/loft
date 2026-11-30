@@ -34,9 +34,10 @@ services:
     mem_limit: 256m
     cpus: 0.25
     restart: unless-stopped
-    networks: [default]
+    networks: [auth_backend]
 
   postgres:
+    networks: [auth_backend]
     image: postgres:17
     environment:
       POSTGRES_DB: loft
@@ -52,6 +53,8 @@ services:
     restart: unless-stopped
 
   server:
+    # No host port or default-network attachment: only Loft backend peers can reach 8080.
+    networks: [auth_backend]
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
@@ -74,6 +77,11 @@ services:
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
       # Google login (ADR-0009). Required: compose stops here with this message instead of starting a server
       # that fails at boot (application.yml has no defaults). Values never appear in the repo or logs.
+      LOFT_AUTH_TRUSTED_PROXIES: 172.30.80.10
+      LOFT_JWT_ACTIVE_KID: ${LOFT_JWT_ACTIVE_KID:?set LOFT_JWT_ACTIVE_KID}
+      LOFT_JWT_ACTIVE_SECRET_B64: ${LOFT_JWT_ACTIVE_SECRET_B64:?set LOFT_JWT_ACTIVE_SECRET_B64}
+      LOFT_JWT_PREVIOUS_KID: ${LOFT_JWT_PREVIOUS_KID:-}
+      LOFT_JWT_PREVIOUS_SECRET_B64: ${LOFT_JWT_PREVIOUS_SECRET_B64:-}
       LOFT_GOOGLE_CLIENT_ID: ${LOFT_GOOGLE_CLIENT_ID:?set LOFT_GOOGLE_CLIENT_ID in infra/.env.prod (Google OAuth client id)}
       LOFT_GOOGLE_CLIENT_SECRET: ${LOFT_GOOGLE_CLIENT_SECRET:?set LOFT_GOOGLE_CLIENT_SECRET in infra/.env.prod (Google OAuth client secret)}
       # First ADMIN (verified Google email, case-insensitive). Empty = nobody.
@@ -117,6 +125,10 @@ services:
     restart: unless-stopped
 
   web:
+    networks:
+      default: {}
+      auth_backend:
+        ipv4_address: 172.30.80.10
     build:
       context: ..
       dockerfile: apps/web/Dockerfile
@@ -223,3 +235,12 @@ volumes:
   # ACME account + certificates for lk./turn.loft.jeeklee.com. Keep it: re-issuing on every recreate would hit
   # Let's Encrypt rate limits.
   caddy-data:
+
+# Dedicated Loft-only bridge; nginx replaces XFF with the edge client IP before entering it.
+networks:
+  auth_backend:
+    ipam:
+      config:
+        - subnet: 172.30.80.0/24
+          # Keep dynamic peers away from web’s reserved static .10.
+          ip_range: 172.30.80.128/25

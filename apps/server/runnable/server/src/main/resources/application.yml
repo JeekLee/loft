@@ -37,14 +37,6 @@ spring:
     # baseline marker.
     schemas: loft
     default-schema: loft
-  session:
-    # Inactivity timeout of a login session (Spring Session JDBC, stored in PostgreSQL so logins survive a
-    # redeploy). Cookie attributes are set by the security configuration (server.servlet.session.cookie.*).
-    timeout: 30d
-    jdbc:
-      # Flyway V3 owns the schema; plain JDBC does not use Flyway's search_path, so the table is schema-qualified.
-      initialize-schema: never
-      table-name: loft.spring_session
   servlet:
     multipart:
       # mp3 uploads (M5 P2): the use case stops reading one byte past 20 MiB (UPL-002); these are the container's
@@ -64,17 +56,12 @@ server:
     # handshake and the socket never opens (M21 unit R, live L8, WebSocketUpgradeKeepAliveIT). Idle keep-alive
     # connections still close after the keep-alive timeout.
     max-keep-alive-requests: -1
-  servlet:
-    session:
-      cookie:
-        # Honoured by both the servlet container and Spring Session's cookie serializer.
-        name: LOFT_SESSION
-        http-only: true
-        same-site: lax
-        # Production (no profile; behind https) is Secure. Only dev/e2e (plain http on localhost) turn it off.
-        secure: true
 
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        auth_refresh_duration_seconds: true
   endpoint:
     health:
       show-details: never
@@ -88,7 +75,7 @@ management:
           include: readinessState,integrationEventsReadiness
         liveness:
           include: livenessState
-        # RedisHealthConfig excludes this unused dependency from the primary aggregate until JWT cutover.
+        # RedisHealthConfig keeps Redis out of aggregate liveness; auth dependency health stays separate.
         redis:
           include: redis
           show-details: never

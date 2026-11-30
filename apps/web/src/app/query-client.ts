@@ -26,5 +26,7 @@ export function createQueryClient(): QueryClient {
       },
     },
   });
+  window.addEventListener("loft-auth-logout", () => { queryClient.clear(); setViewer(queryClient, null); });
+  window.addEventListener("focus", () => { void queryClient.invalidateQueries({ queryKey: viewerQueryKey }); });
   return queryClient;
 }

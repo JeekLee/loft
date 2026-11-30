@@ -1,7 +1,7 @@
 # Architecture exceptions register
 
 JWT J1 (ADR-0053): identity.api.auth is an identity-only API feature package for dormant token
-issuance. Existing identity.api.security session classes remain until J2. No dependency edge or
+issuance. JWT J2 removes the identity security/session packages and registers issuance as a normal service. No dependency edge or
 production chain changes; support/security verification has no bounded-context dependency.
 TokenIssuance is the one additional constructor-created application.service exception in J1;
 it cannot be a lazy bean because EventRegistry eagerly resolves every bean. Remove this exact
@@ -16,7 +16,7 @@ boundaries rather than duplicating its dependency matrix. Effort is a rough engi
 | --- | --- | --- | --- | --- | --- |
 | PACKAGES_ARE_NULL_MARKED / productionSourcePackagesAreNullMarked | Generated `com.jeeklee.loft.protocol..`; test/test-fixtures excluded by production importer | Generated protobuf code is not handwritten; source coverage applies to production packages | Preserve generator ownership; never edit generated build output | Deliberate | [0050](adr/0050-null-marked-packages.md) |
 | Gradle test-only domain access | identity API test fixtures; connector tests with real identity/studio domain fixtures | Fixtures exercise internal use cases; no production API domain edge is allowed | Prefer primitive DTO fixtures when independently useful | Small | [0049](adr/0049-api-speaks-primitives-app-converts-to-domain.md) |
-| API_LAYOUT | `identity.api.security`, `identity.api.session`, `identity.api.dev`, `studio.api.e2e`; generic `api.internal` and `api.realtime` roles are now permitted | Identity-specific authentication/session and profile-specific adapters remain cohesive; generic security chain, filters, realtime authentication hooks and CSRF configuration live in support/security (ADR-0047) | Preserve explicit boundaries; a new feature package needs an ADR/rule update | Deliberate | [0045](adr/0045-api-layout.md) |
+| API_LAYOUT | `identity.api.auth`, `identity.api.dev`, `studio.api.e2e`; generic `api.internal` and `api.realtime` roles are now permitted | Identity-specific authentication/session and profile-specific adapters remain cohesive; generic security chain, filters, realtime authentication hooks and CSRF configuration live in support/security (ADR-0047) | Preserve explicit boundaries; a new feature package needs an ADR/rule update | Deliberate | [0045](adr/0045-api-layout.md) |
 | API_LAYOUT | Nested types, root package-info; test-only identity `api.support` excluded from production imports | Holders retain their wire names and nested types, and fixtures are not production API | Promote nested types only when independently useful | Per-type small | [0045](adr/0045-api-layout.md) |
 | APPLICATION_BEANS_ARE_SERVICES | `VoiceService`: **0 remaining exceptions** | Resolved: unconditional `@Service` with `@RequiredArgsConstructor`; voice-app uses spring-context | No work left | Done | [0042](adr/0042-launched-feature-flags-removed.md) |
 | APPLICATION_LAYOUT | `world.application.actor` (1 package; only WorldActor public) | Non-Spring actor engine and tightly coupled internal state are one unit | Preserve deliberate engine boundary; extract only independently useful pure types | Large if split | [0040](adr/0040-app-layout-dto-enums-exception.md) |

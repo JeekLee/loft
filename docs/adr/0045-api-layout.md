@@ -29,8 +29,6 @@ Existing feature packages are deliberate exceptions:
 
 | Package | Types / responsibility |
 | --- | --- |
-| `identity.api.security` | `SecurityConfig`, `CurrentAdminAuthorizationManager`, `DiscardingAuthorizedClientRepository`, `LoftOidcUser`, `LoftOidcUserService`, `LoginFailureHandler`, `LoginSuccessHandler`, `OnboardingGuardFilter`, `ShortLivedAuthorizationRequestRepository`, `IdentityRealtimeHandshake`, `RealtimeLoginCheck`; authentication chain configuration stays next to its helpers |
-| `identity.api.session` | `AccountSessionsRevoker`, `SessionLogout`, `SessionLogoutListener`, `RealtimeLoginRevocation`; session revocation/logout and its extension hook |
 | `identity.api.dev` | `DevLoginController`, `DevLoginRequest`; profile-restricted development login |
 | `studio.api.e2e` | `E2eStudioEventClock`, `E2eStudioEventClockController`; existing profile-restricted clock fixture |
 
@@ -56,3 +54,5 @@ the shrinking runnable allowance and exact protocol edges.
 Playback realtime PR 6 follows the same API inbound ownership: request/margin registrar, primitive DTO protobuf mapping and name/JSON baseline/occupancy consumers belong to playback-api; the publisher belongs to playback-infra. Its app owns state/membership decisions and ports; infra owns the bounded pool, metrics and world internal API adapters. WorldPlaybackAccess exposes primitive reply fences and stage/sign enqueue commands; playback API never imports world app/domain. PerformStageEvents remains a temporary runnable bridge to avoid splitting the existing social-presence-before-notification order before PRs 7/9.
 
 PlaybackEncoding is an app-owned pure byte-encoding contract supplied by the API PlaybackMessages mapper. The infra PlaybackPushes publisher uses that contract, so it never imports its own API. The old EMPTY-only runnable ServerMessages helper is test-only; its production owner is PlaybackMessages. API role checks allow a realtime *Requests class only when it implements RealtimeRouteRegistrar, with positive and negative fixtures.
+
+JWT J2 cutover replaces the identity security/session feature packages with `identity.api.auth`: OAuth helpers, AuthApi/AuthController, issuance adapters and family logout hooks. These exact identity auth endpoint roles are allowed; ordinary BC endpoints keep api/controller role packages. No HTTP session package or BC-calling security SPI remains.

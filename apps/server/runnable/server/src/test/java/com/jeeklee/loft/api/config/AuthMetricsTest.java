@@ -25,7 +25,7 @@ class AuthMetricsTest {
         for (var result : AuthMetrics.WsReconnectResult.values()) metrics.wsReconnect(result, Duration.ofMillis(20));
         for (var result : AuthMetrics.CleanupRetryResult.values()) metrics.cleanupRetry(result);
         Set<String> allowed = Set.of("kind", "result", "reason");
-        assertThat(registry.getMeters()).hasSize(91);
+        assertThat(registry.getMeters()).hasSize(93);
         assertThat(registry.getMeters().stream()
                         .map(meter -> meter.getId().getName())
                         .distinct())

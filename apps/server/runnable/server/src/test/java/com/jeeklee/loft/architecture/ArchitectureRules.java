@@ -423,8 +423,7 @@ public final class ArchitectureRules {
                         String role = relative.substring((bc + ".api").length());
                         String name = type.getSimpleName();
                         boolean feature = (bc.equals("identity")
-                                        && Set.of(".security", ".auth", ".session", ".dev")
-                                                .contains(role))
+                                        && Set.of(".auth", ".dev").contains(role))
                                 || (bc.equals("studio") && role.equals(".e2e"));
                         boolean valid = Set.of(
                                                 ".api",
@@ -437,12 +436,15 @@ public final class ArchitectureRules {
                                                 ".realtime")
                                         .contains(role)
                                 || feature;
-                        if (name.endsWith("Api")) valid &= type.isInterface() && role.equals(".api");
+                        if (name.endsWith("Api"))
+                            valid &= type.isInterface()
+                                    && (role.equals(".api") || (bc.equals("identity") && role.equals(".auth")));
                         if (name.endsWith("Controller")
                                 || type.isAnnotatedWith("org.springframework.web.bind.annotation.RestController")
                                 || type.isMetaAnnotatedWith("org.springframework.web.bind.annotation.RestController"))
                             valid &= role.equals(".controller")
-                                    || (bc.equals("identity") && role.equals(".dev"))
+                                    || (bc.equals("identity")
+                                            && Set.of(".dev", ".auth").contains(role))
                                     || (bc.equals("studio") && role.equals(".e2e"));
                         if (name.endsWith("Request") || name.endsWith("Requests") || name.endsWith("Form"))
                             valid &= role.equals(".request")
@@ -458,7 +460,7 @@ public final class ArchitectureRules {
                                         "org.springframework.boot.context.properties.ConfigurationProperties"))
                             valid &= role.equals(".config");
                         if (type.isAnnotatedWith(CONFIGURATION) || type.isMetaAnnotatedWith(CONFIGURATION))
-                            valid &= role.equals(".config") || (bc.equals("identity") && role.equals(".security"));
+                            valid &= role.equals(".config") || (bc.equals("identity") && role.equals(".auth"));
                         events.add(new SimpleConditionEvent(
                                 type, valid, type.getName() + " must use its api role package (ADR-0045)"));
                     }
@@ -509,11 +511,7 @@ public final class ArchitectureRules {
                                         && type.getModifiers().contains(JavaModifier.PUBLIC)
                                         && !applicationBean(type)
                                         // Explicit exception: playback-infra WorldStudioSigns constructs this helper.
-                                        && !Set.of(
-                                                        ROOT_PACKAGE
-                                                                + ".playback.application.service.StudioSignDebouncer",
-                                                        // ADR-0053: unregistered until J2 wires token adapters.
-                                                        ROOT_PACKAGE + ".identity.application.service.TokenIssuance")
+                                        && !Set.of(ROOT_PACKAGE + ".playback.application.service.StudioSignDebouncer")
                                                 .contains(type.getName())) {
                                     expected =
                                             "application.service Spring beans; data carriers belong in application.dto";

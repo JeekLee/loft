@@ -5,7 +5,6 @@ import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.identity.api.event.LegacyProfileEvents;
-import com.jeeklee.loft.identity.api.session.AccountSessionsRevoker;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.shared.support.event.EventJson;
@@ -18,13 +17,11 @@ import com.jeeklee.loft.world.application.service.WorldSessionService;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.transaction.event.TransactionalEventListenerFactory;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -64,12 +61,6 @@ class VoiceAccountRemovalDeliveryTest {
                 })
                 .when(world)
                 .removed(anyString());
-        var sessions = mock(FindByIndexNameSessionRepository.class);
-        when(sessions.findByPrincipalName(anyString())).thenAnswer(invocation -> {
-            assertThat(Thread.currentThread()).isSameAs(publishingThread);
-            effects.add("sessions");
-            return Map.of();
-        });
         try (var context = new AnnotationConfigApplicationContext()) {
             context.registerBean(TransactionalEventListenerFactory.class);
             context.registerBean(VoiceService.class, () -> voice);
@@ -79,13 +70,8 @@ class VoiceAccountRemovalDeliveryTest {
             context.registerBean(EventJson.class);
             context.registerBean(EventRegistry.class);
             context.registerBean(InProcessIntegrationEvents.class);
-            context.registerBean(FindByIndexNameSessionRepository.class, () -> sessions);
             // Reverse discovery order deliberately: the registry prerequisite must order world first.
-            context.register(
-                    VoiceAccountRemoval.class,
-                    WorldIdentityEvents.class,
-                    LegacyProfileEvents.class,
-                    AccountSessionsRevoker.class);
+            context.register(VoiceAccountRemoval.class, WorldIdentityEvents.class, LegacyProfileEvents.class);
             context.refresh();
             var event = new UserDeletedEvent(new UserId("00000000-0000-0000-0000-000000000001"));
             context.publishEvent(event);
@@ -93,10 +79,10 @@ class VoiceAccountRemovalDeliveryTest {
             deliver(context, event, false, effects);
             assertThat(effects).isEmpty();
             deliver(context, event, true, effects);
-            assertThat(effects).containsExactly("world", "voice", "sessions");
+            assertThat(effects).containsExactly("world", "voice");
             effects.clear();
             deliver(context, event, true, effects);
-            assertThat(effects).containsExactly("world", "voice", "sessions");
+            assertThat(effects).containsExactly("world", "voice");
             verify(voice, times(2)).removeDeletedUser(event.userIdValue());
             verify(world, times(2)).removed(event.userIdValue());
             assertThat(context.getBean(EventRegistry.class).ordered().stream()

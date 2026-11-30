@@ -1,4 +1,4 @@
-import { CSRF_COOKIE, CSRF_HEADER, readCookie } from "./client";
+import { authCoordinator, CSRF_COOKIE, CSRF_HEADER, readCookie } from "./client";
 import { ApiError, toApiError } from "./errors";
 
 export type SendFormOptions = {
@@ -15,9 +15,12 @@ const abortError = () => new DOMException("The upload was aborted.", "AbortError
  * `XMLHttpRequest`, with the same rules as `request`: same-origin cookies, the CSRF header, JSON back, and every
  * non-2xx response thrown as an `ApiError` (a network failure is status 0).
  */
-export function sendForm<T = void>(path: string, form: FormData, options: SendFormOptions = {}): Promise<T> {
-  const { method = "POST", onProgress, signal } = options;
-  return new Promise<T>((resolve, reject) => {
+export async function sendForm<T = void>(path: string, form: FormData, options: SendFormOptions = {}): Promise<T> {
+  const { method = "POST", onProgress } = options;
+  const parts = Array.from(form.entries());
+  const snapshot = () => { const body = new FormData(); for (const [name, value] of parts) body.append(name, value); return body; };
+  const send = (recoverySignal?: AbortSignal) => new Promise<Response>((resolve, reject) => {
+    const signal = recoverySignal && options.signal ? AbortSignal.any([recoverySignal, options.signal]) : recoverySignal ?? options.signal;
     if (signal?.aborted) {
       reject(abortError());
       return;
@@ -53,20 +56,10 @@ export function sendForm<T = void>(path: string, form: FormData, options: SendFo
       const headers = new Headers();
       const retryAfter = xhr.getResponseHeader("Retry-After");
       if (retryAfter !== null) headers.set("Retry-After", retryAfter);
-      if (xhr.status < 200 || xhr.status >= 300) {
-        void toApiError(new Response(xhr.responseText || null, { status: xhr.status, headers })).then(reject);
-        return;
-      }
-      onProgress?.(1);
-      if (xhr.status === 204 || xhr.responseText === "") {
-        resolve(undefined as T);
-        return;
-      }
-      try {
-        resolve(JSON.parse(xhr.responseText) as T);
-      } catch (error) {
-        reject(error);
-      }
+      const marker = xhr.getResponseHeader("X-Loft-Auth-Failure");
+      if (marker !== null) headers.set("X-Loft-Auth-Failure", marker);
+      if (xhr.status >= 200 && xhr.status < 300) onProgress?.(1);
+      resolve(new Response(xhr.status === 204 ? null : xhr.responseText || null, { status: xhr.status, headers }));
     });
     xhr.addEventListener("error", () => {
       if (done()) reject(new ApiError(0, null, "Network error"));
@@ -74,6 +67,12 @@ export function sendForm<T = void>(path: string, form: FormData, options: SendFo
     xhr.addEventListener("abort", () => {
       if (done()) reject(abortError());
     });
-    xhr.send(form);
+    xhr.send(snapshot());
   });
+  const failed = await send();
+  const response = await authCoordinator().recover({ path, body: snapshot(), replayable: true, send }, failed);
+  if (!response.ok) throw await toApiError(response);
+  if (response.status === 204) return undefined as T;
+  const text = await response.text();
+  return (text === "" ? undefined : JSON.parse(text)) as T;
 }

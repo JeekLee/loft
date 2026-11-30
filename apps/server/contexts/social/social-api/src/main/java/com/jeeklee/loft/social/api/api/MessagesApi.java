@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
  * 쪽지 (M22, ruling R10). Own data only; a conversation the caller is not in is 404 MSG-009 like an unknown one.
  */
 @Tag(name = "Messages")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 @RequestMapping(produces = "application/json")
 @ApiResponse(
         responseCode = "400",

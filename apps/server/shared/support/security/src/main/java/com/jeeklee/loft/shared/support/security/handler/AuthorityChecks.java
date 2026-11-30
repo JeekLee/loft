@@ -1,21 +1,18 @@
 package com.jeeklee.loft.shared.support.security.handler;
 
 import com.jeeklee.loft.shared.support.security.enums.Authority;
-import com.jeeklee.loft.shared.support.security.spi.AuthorityVerifier;
 import java.util.Arrays;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
-/** The common snapshot/current-state policy, also usable before identity's onboarding filter. */
+/** Authority checks use only the verified principal snapshot. */
 @Component
 @RequiredArgsConstructor
 public class AuthorityChecks {
-    private final AuthorityVerifier authorityVerifier;
 
     public void require(@Nullable Authentication authentication, Authority... authorities) {
         if (authentication == null
@@ -25,9 +22,9 @@ public class AuthorityChecks {
         }
         if (Arrays.stream(authorities)
                 .noneMatch(authority -> authentication.getAuthorities().stream()
-                                .anyMatch(granted -> authority.getRole().equals(granted.getAuthority()))
-                        && authorityVerifier.hasAuthority(authentication.getName(), authority))) {
-            throw new AccessDeniedException("Required authority missing");
+                        .anyMatch(granted -> authority.getRole().equals(granted.getAuthority())))) {
+            throw com.jeeklee.loft.shared.exception.ExceptionCreator.create(
+                    com.jeeklee.loft.shared.support.security.exception.SecurityErrorCode.PERMISSION_REQUIRED);
         }
     }
 }

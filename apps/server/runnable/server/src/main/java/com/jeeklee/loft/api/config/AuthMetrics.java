@@ -5,7 +5,7 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
-/** Dormant, constructor-created only: fixed enums are the entire public label vocabulary. */
+/** Fixed enums are the entire auth observation label vocabulary. */
 public final class AuthMetrics {
     public enum Kind {
         ACCESS,
@@ -31,6 +31,7 @@ public final class AuthMetrics {
 
     public enum RevokeResult {
         OK,
+        RACE,
         INVALID,
         REUSED,
         DEPENDENCY_ERROR

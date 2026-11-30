@@ -1,6 +1,5 @@
 package com.jeeklee.loft.shared.support.security.config;
 
-import com.jeeklee.loft.shared.support.security.filter.AccountStateFilter;
 import com.jeeklee.loft.shared.support.security.filter.SecurityExceptionHandlerFilter;
 import com.jeeklee.loft.shared.support.security.spi.*;
 import java.util.List;
@@ -9,18 +8,15 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
-import org.springframework.security.web.access.intercept.AuthorizationFilter;
-import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 
-/** Shared HTTP security mechanism. BCs contribute decisions and login providers through SPIs. */
+/** Stateless HTTP security: verified claims decide access; identity contributes login wiring. */
 @Configuration(proxyBeanMethods = false)
 @org.springframework.context.annotation.Import(SecuritySupportConfig.class)
 public class SecurityConfig {
@@ -29,7 +25,8 @@ public class SecurityConfig {
             HttpSecurity http,
             AuthenticationEntryPoint entryPoint,
             AccessDeniedHandler accessDeniedHandler,
-            AccountSecurityPolicy accountSecurityPolicy,
+            com.jeeklee.loft.shared.support.security.jwt.JwtResolver jwtResolver,
+            com.jeeklee.loft.shared.support.security.utils.CookieUtil cookies,
             CsrfTokenRepository csrfTokens,
             Environment environment,
             SecurityErrorWriter securityErrorWriter,
@@ -46,7 +43,8 @@ public class SecurityConfig {
                     authorize
                             .requestMatchers("/actuator/health", "/actuator/health/**", "/error")
                             .permitAll()
-                            .requestMatchers("/oauth2/**", "/login/oauth2/**")
+                            .requestMatchers(
+                                    HttpMethod.GET, "/oauth2/authorization/google", "/login/oauth2/code/google")
                             .permitAll();
                     if (dev) {
                         // info/metrics for local development (application-dev.yml exposure).
@@ -76,18 +74,51 @@ public class SecurityConfig {
                     authorize
                             .requestMatchers(HttpMethod.GET, "/api/storage/local/**")
                             .permitAll();
-                    // All admin routes require login through the general rule; authority belongs to the aspect.
-                    authorize.anyRequest().authenticated();
+                    authorize
+                            .requestMatchers(HttpMethod.GET, "/api/auth/csrf")
+                            .permitAll()
+                            .requestMatchers(HttpMethod.POST, "/api/auth/refresh", "/api/logout")
+                            .permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/me")
+                            .hasAnyAuthority("ROLE_USER", "ROLE_TEMP")
+                            .requestMatchers(HttpMethod.PUT, "/api/me/nickname", "/api/me/avatar")
+                            .hasAnyAuthority("ROLE_USER", "ROLE_TEMP")
+                            .anyRequest()
+                            .hasAuthority("ROLE_USER");
                 })
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(csrfHandler))
                 .requestCache(cache -> cache.requestCache(new NullRequestCache()))
                 .exceptionHandling(exceptions ->
                         exceptions.authenticationEntryPoint(entryPoint).accessDeniedHandler(accessDeniedHandler))
-                .logout(logout -> logout.logoutUrl("/api/logout")
-                        .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
-                        .invalidateHttpSession(true)
-                        .clearAuthentication(true))
-                .addFilterAfter(new AccountStateFilter(accountSecurityPolicy), AuthorizationFilter.class)
+                .logout(logout -> logout.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(
+                        org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
+                .securityContext(context -> context.securityContextRepository(
+                        new org.springframework.security.web.context.NullSecurityContextRepository()))
+                .addFilterBefore(
+                        new com.jeeklee.loft.shared.support.security.filter.JwtAuthenticationFilter(
+                                jwtResolver, cookies, request -> {
+                                    String route = request.getMethod() + " "
+                                            + new org.springframework.web.util.UrlPathHelper()
+                                                    .getPathWithinApplication(request);
+                                    return java.util.Set.of(
+                                                            "GET /oauth2/authorization/google",
+                                                            "GET /login/oauth2/code/google",
+                                                            "GET /api/auth/csrf",
+                                                            "POST /api/auth/refresh",
+                                                            "POST /api/logout")
+                                                    .contains(route)
+                                            || (devLogin && route.equals("POST /api/dev/login"))
+                                            || request.getServletPath().equals("/error")
+                                            || request.getServletPath().startsWith("/actuator/")
+                                            || (request.getMethod().equals("GET")
+                                                    && request.getServletPath().startsWith("/api/storage/local/"))
+                                            || (dev
+                                                    && (request.getServletPath().startsWith("/v3/api-docs")
+                                                            || request.getServletPath()
+                                                                    .startsWith("/swagger-ui")));
+                                }),
+                        org.springframework.security.web.csrf.CsrfFilter.class)
                 .addFilterBefore(
                         new SecurityExceptionHandlerFilter(securityErrorWriter, securityExceptionObservers),
                         org.springframework.security.web.context.SecurityContextHolderFilter.class);

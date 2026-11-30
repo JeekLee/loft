@@ -12,8 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.jeeklee.loft.api.LoftApplication;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
+import com.jeeklee.loft.identity.api.auth.IdentityLoginConfig;
 import com.jeeklee.loft.identity.api.dev.DevLoginController;
-import com.jeeklee.loft.identity.api.security.IdentityLoginConfig;
 import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.playback.api.controller.AdminHallPlaylistController;
@@ -27,7 +27,7 @@ import com.jeeklee.loft.playback.domain.model.common.MemberId;
 import com.jeeklee.loft.playback.domain.model.common.UploadId;
 import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAccessDeniedHandler;
 import com.jeeklee.loft.shared.support.security.handler.ErrorResponseAuthenticationEntryPoint;
-import jakarta.servlet.http.Cookie;
+import com.jeeklee.loft.support.TestBrowser;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -38,7 +38,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
@@ -102,7 +101,7 @@ class PlaybackControllerWebTest {
     }
 
     /** A signed-in, onboarded user (a fresh account each time, so rate budgets never carry over). */
-    record User(MockHttpSession session, String id) {}
+    record User(TestBrowser session, String id) {}
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"-0", "0", "1", "\"0\"", "\"1\""})
@@ -115,7 +114,7 @@ class PlaybackControllerWebTest {
         fakes.studios.allocate(studio, owner.id());
         send(put("/api/studios/" + studio + "/playback/queue-policy"), owner, "{\"policy\":" + token + "}")
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/api/studios/" + studio + "/playback").session(owner.session()))
+        mvc.perform(get("/api/studios/" + studio + "/playback").with(owner.session()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.queuePolicy").value(expected));
     }
@@ -194,7 +193,7 @@ class PlaybackControllerWebTest {
         expectError(send(put(url), guest, body), 403, "PLY-006");
         expectError(send(put("/api/studios/public-1/playback/queue-policy"), owner, body), 403, "PLY-006");
         expectError(
-                mvc.perform(put(url).session(owner.session())
+                mvc.perform(put(url).with(owner.session())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body)),
                 403,
@@ -208,7 +207,7 @@ class PlaybackControllerWebTest {
             send(put(url), fresh, body).andExpect(status().isNoContent());
         }
         expectError(send(put(url), fresh, body), 429, "COM-429");
-        mvc.perform(get("/api/studios/" + studio + "/playback").session(fresh.session()))
+        mvc.perform(get("/api/studios/" + studio + "/playback").with(fresh.session()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.queuePolicy").value("OWNER_AND_REGULARS"));
     }
@@ -219,28 +218,28 @@ class PlaybackControllerWebTest {
         expectError(
                 mvc.perform(get("/api/studios/public-1/queue/soundcloud/resolve")
                         .param("input", "https://on.soundcloud.com/abc")
-                        .session(outside.session())),
+                        .with(outside.session())),
                 403,
                 "PLY-005");
         expectError(
                 mvc.perform(get("/api/studios/unknown/queue/soundcloud/resolve")
                         .param("input", "https://on.soundcloud.com/abc")
-                        .session(outside.session())),
+                        .with(outside.session())),
                 404,
                 "PLY-010");
         expectError(
                 mvc.perform(get("/api/admin/hall-playlist/soundcloud/resolve")
                         .param("input", "https://on.soundcloud.com/abc")
-                        .session(outside.session())),
+                        .with(outside.session())),
                 403,
-                "COM-403");
+                "SEC-001");
         User inside = insidePublic1("내부");
         for (String invalid :
                 new String[] {"https://soundcloud.com/a/sets/b", "https://soundcloud.com/artist", "x".repeat(2049)}) {
             expectError(
                     mvc.perform(get("/api/studios/public-1/queue/soundcloud/resolve")
                             .param("input", invalid)
-                            .session(inside.session())),
+                            .with(inside.session())),
                     400,
                     "PLY-014");
         }
@@ -248,7 +247,7 @@ class PlaybackControllerWebTest {
         expectError(
                 mvc.perform(get("/api/studios/public-1/queue/soundcloud/resolve")
                         .param("input", "https://soundcloud.com/a/b")
-                        .session(inside.session())),
+                        .with(inside.session())),
                 503,
                 "PLY-015");
     }
@@ -261,13 +260,13 @@ class PlaybackControllerWebTest {
             String path = i % 2 == 0
                     ? "/api/studios/public-1/queue/soundcloud/resolve"
                     : "/api/admin/hall-playlist/soundcloud/resolve";
-            mvc.perform(get(path).param("input", "https://soundcloud.com/a/b").session(admin.session()))
+            mvc.perform(get(path).param("input", "https://soundcloud.com/a/b").with(admin.session()))
                     .andExpect(status().isOk());
         }
         expectError(
                         mvc.perform(get("/api/admin/hall-playlist/soundcloud/resolve")
                                 .param("input", "https://soundcloud.com/a/b")
-                                .session(admin.session())),
+                                .with(admin.session())),
                         429,
                         "COM-429")
                 .andExpect(header().exists("Retry-After"));
@@ -297,13 +296,13 @@ class PlaybackControllerWebTest {
         void nonAdminsAre403OnEveryHallPlaylistRoute() throws Exception {
             User luna = login("루나");
             String item = UUID.randomUUID().toString();
-            expectError(mvc.perform(get("/api/admin/hall-playlist").session(luna.session())), 403, "COM-403");
+            expectError(mvc.perform(get("/api/admin/hall-playlist").with(luna.session())), 403, "SEC-001");
             expectError(
-                    send(post("/api/admin/hall-playlist"), luna, "{\"uploadId\":\"" + item + "\"}"), 403, "COM-403");
-            expectError(send(delete("/api/admin/hall-playlist/" + item), luna, null), 403, "COM-403");
+                    send(post("/api/admin/hall-playlist"), luna, "{\"uploadId\":\"" + item + "\"}"), 403, "SEC-001");
+            expectError(send(delete("/api/admin/hall-playlist/" + item), luna, null), 403, "SEC-001");
             expectError(
-                    send(put("/api/admin/hall-playlist/" + item + "/position"), luna, "{\"index\":0}"), 403, "COM-403");
-            expectError(send(put("/api/admin/hall-playlist/delay"), luna, "{\"delayMs\":600}"), 403, "COM-403");
+                    send(put("/api/admin/hall-playlist/" + item + "/position"), luna, "{\"index\":0}"), 403, "SEC-001");
+            expectError(send(put("/api/admin/hall-playlist/delay"), luna, "{\"delayMs\":600}"), 403, "SEC-001");
         }
 
         @Test
@@ -311,7 +310,7 @@ class PlaybackControllerWebTest {
             User luna = insidePublic1("루나");
             expectError(
                     mvc.perform(post("/api/studios/public-1/queue")
-                            .session(luna.session())
+                            .with(luna.session())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(soundcloud("https://soundcloud.com/artist/dQw4w9WgXcQ"))),
                     403,
@@ -325,7 +324,7 @@ class PlaybackControllerWebTest {
         @Test
         void someoneInsideSeesTheEmptyState() throws Exception {
             User luna = insidePublic1("루나");
-            mvc.perform(get("/api/studios/public-1/playback").session(luna.session()))
+            mvc.perform(get("/api/studios/public-1/playback").with(luna.session()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.channelId").value("studio:public-1"))
                     .andExpect(jsonPath("$.version").isNumber())
@@ -337,9 +336,9 @@ class PlaybackControllerWebTest {
         @Test
         void someoneOutsideCannotReadTheStateButAnAdminCan() throws Exception {
             User luna = login("루나");
-            expectError(mvc.perform(get("/api/studios/public-1/playback").session(luna.session())), 403, "PLY-005");
+            expectError(mvc.perform(get("/api/studios/public-1/playback").with(luna.session())), 403, "PLY-005");
             User boss = loginAdmin();
-            mvc.perform(get("/api/studios/public-1/playback").session(boss.session()))
+            mvc.perform(get("/api/studios/public-1/playback").with(boss.session()))
                     .andExpect(status().isOk());
         }
 
@@ -348,11 +347,10 @@ class PlaybackControllerWebTest {
             User luna = login("루나");
             expectError(
                     mvc.perform(get("/api/studios/" + UUID.randomUUID() + "/playback")
-                            .session(luna.session())),
+                            .with(luna.session())),
                     404,
                     "PLY-010");
-            expectError(
-                    mvc.perform(get("/api/studios/no_such!studio/playback").session(luna.session())), 404, "PLY-010");
+            expectError(mvc.perform(get("/api/studios/no_such!studio/playback").with(luna.session())), 404, "PLY-010");
         }
 
         @Test
@@ -376,7 +374,7 @@ class PlaybackControllerWebTest {
                     .andReturn();
             String itemId = JsonPath.read(added.getResponse().getContentAsString(), "$.id");
 
-            mvc.perform(get("/api/studios/public-1/playback").session(luna.session()))
+            mvc.perform(get("/api/studios/public-1/playback").with(luna.session()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.nowPlaying.item.id").value(itemId))
                     .andExpect(jsonPath("$.nowPlaying.startedAtServerMs").isNumber())
@@ -534,7 +532,7 @@ class PlaybackControllerWebTest {
 
             send(put("/api/studios/public-1/queue/" + c + "/position"), sol, "{\"index\":0}")
                     .andExpect(status().isNoContent());
-            mvc.perform(get("/api/studios/public-1/playback").session(luna.session()))
+            mvc.perform(get("/api/studios/public-1/playback").with(luna.session()))
                     .andExpect(jsonPath("$.upcoming[0].id").value(c))
                     .andExpect(jsonPath("$.upcoming[1].id").value(b));
 
@@ -544,7 +542,7 @@ class PlaybackControllerWebTest {
 
             send(post("/api/studios/public-1/playback/skip"), luna, "{\"itemId\":\"" + a + "\"}")
                     .andExpect(status().isNoContent());
-            mvc.perform(get("/api/studios/public-1/playback").session(luna.session()))
+            mvc.perform(get("/api/studios/public-1/playback").with(luna.session()))
                     .andExpect(jsonPath("$.nowPlaying.item.id").value(c));
             // a stale skip (the song already moved on) moves nothing
             expectError(
@@ -585,17 +583,16 @@ class PlaybackControllerWebTest {
             expectError(send(put("/api/studios/public-1/playback/delay"), owner, "{\"delayMs\":750}"), 403, "PLY-006");
 
             // Ruling R29: the owner reads the state from outside (the settings page); a guest outside does not.
-            mvc.perform(get("/api/studios/" + studio + "/playback").session(owner.session()))
+            mvc.perform(get("/api/studios/" + studio + "/playback").with(owner.session()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.channelId").value("studio:" + studio))
                     .andExpect(jsonPath("$.listenerDelayMs").value(750));
-            expectError(
-                    mvc.perform(get("/api/studios/" + studio + "/playback").session(guest.session())), 403, "PLY-005");
+            expectError(mvc.perform(get("/api/studios/" + studio + "/playback").with(guest.session())), 403, "PLY-005");
 
             User boss = loginAdmin();
             send(put("/api/studios/public-1/playback/delay"), boss, "{\"delayMs\":1500}")
                     .andExpect(status().isNoContent());
-            mvc.perform(get("/api/studios/public-1/playback").session(boss.session()))
+            mvc.perform(get("/api/studios/public-1/playback").with(boss.session()))
                     .andExpect(jsonPath("$.listenerDelayMs").value(1500));
         }
     }
@@ -617,7 +614,7 @@ class PlaybackControllerWebTest {
                             .getContentAsString(),
                     "$.id");
 
-            mvc.perform(get("/api/playback/items/" + item + "/media").session(luna.session()))
+            mvc.perform(get("/api/playback/items/" + item + "/media").with(luna.session()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.audioUrl").value("https://media.test/a.mp3"))
                     .andExpect(jsonPath("$.coverUrl").value("https://media.test/a.jpg"))
@@ -628,11 +625,11 @@ class PlaybackControllerWebTest {
 
             User outsider = login("바깥");
             expectError(
-                    mvc.perform(get("/api/playback/items/" + item + "/media").session(outsider.session())),
+                    mvc.perform(get("/api/playback/items/" + item + "/media").with(outsider.session())),
                     403,
                     "PLY-005");
             mvc.perform(get("/api/playback/items/" + item + "/media")
-                            .session(loginAdmin().session()))
+                            .with(loginAdmin().session()))
                     .andExpect(status().isOk());
         }
 
@@ -641,15 +638,13 @@ class PlaybackControllerWebTest {
             User luna = insidePublic1("루나");
             String video = addVideo(luna, 0);
             expectError(
-                    mvc.perform(get("/api/playback/items/" + video + "/media").session(luna.session())),
-                    404,
-                    "PLY-007");
+                    mvc.perform(get("/api/playback/items/" + video + "/media").with(luna.session())), 404, "PLY-007");
             expectError(
                     mvc.perform(get("/api/playback/items/" + UUID.randomUUID() + "/media")
-                            .session(luna.session())),
+                            .with(luna.session())),
                     404,
                     "PLY-007");
-            expectError(mvc.perform(get("/api/playback/items/nope/media").session(luna.session())), 404, "PLY-007");
+            expectError(mvc.perform(get("/api/playback/items/nope/media").with(luna.session())), 404, "PLY-007");
         }
 
         @Test
@@ -659,7 +654,7 @@ class PlaybackControllerWebTest {
             String item = JsonPath.read(
                     addUpload(luna, upload, false).andReturn().getResponse().getContentAsString(), "$.id");
             expectError(
-                    mvc.perform(get("/api/playback/items/" + item + "/media").session(luna.session())), 404, "PLY-007");
+                    mvc.perform(get("/api/playback/items/" + item + "/media").with(luna.session())), 404, "PLY-007");
         }
     }
 
@@ -692,7 +687,7 @@ class PlaybackControllerWebTest {
                     .andExpect(status().isNoContent());
             send(put("/api/admin/hall-playlist/delay"), boss, "{\"delayMs\":800}")
                     .andExpect(status().isNoContent());
-            mvc.perform(get("/api/admin/hall-playlist").session(boss.session()))
+            mvc.perform(get("/api/admin/hall-playlist").with(boss.session()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.channelId").value("hall"))
                     .andExpect(jsonPath("$.listenerDelayMs").value(800))
@@ -783,9 +778,9 @@ class PlaybackControllerWebTest {
             User luna = insidePublic1("루나");
             String missing = "/api/playback/items/" + UUID.randomUUID() + "/media";
             for (int i = 0; i < 60; i++) {
-                expectError(mvc.perform(get(missing).session(luna.session())), 404, "PLY-007");
+                expectError(mvc.perform(get(missing).with(luna.session())), 404, "PLY-007");
             }
-            expectError(mvc.perform(get(missing).session(luna.session())), 429, "COM-429")
+            expectError(mvc.perform(get(missing).with(luna.session())), 429, "COM-429")
                     .andExpect(header().exists("Retry-After"));
         }
     }
@@ -808,7 +803,8 @@ class PlaybackControllerWebTest {
                         .content(body))
                 .andExpect(status().isNoContent())
                 .andReturn();
-        MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+        assertThat(result.getRequest().getSession(false)).isNull();
+        TestBrowser session = TestBrowser.from(result);
         assertThat(session).isNotNull();
         String id = users.findByGoogleSubject("dev:" + email).orElseThrow().id().value();
         return new User(session, id);
@@ -844,7 +840,7 @@ class PlaybackControllerWebTest {
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, User user, String body) throws Exception {
-        request.session(user.session()).with(xsrf());
+        request.with(user.session()).with(xsrf());
         if (body != null) {
             request.contentType(MediaType.APPLICATION_JSON).content(body);
         }
@@ -861,10 +857,6 @@ class PlaybackControllerWebTest {
     }
 
     static RequestPostProcessor xsrf() {
-        return request -> {
-            request.setCookies(new Cookie("XSRF-TOKEN", "test-xsrf-token"));
-            request.addHeader("X-XSRF-TOKEN", "test-xsrf-token");
-            return request;
-        };
+        return TestBrowser.xsrf();
     }
 }

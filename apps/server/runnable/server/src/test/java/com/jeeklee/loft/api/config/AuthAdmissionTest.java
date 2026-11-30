@@ -11,6 +11,95 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 class AuthAdmissionTest {
+    @Test
+    void composeCidrSeparatesRealClientsAndNeverTrustsAnOutsidePeersHeader() {
+        var limiter = new AuthAdmissionLimiter(Clock.systemUTC(), 100, Set.of("172.30.80.0/24", "2001:db8:1234::/48"));
+        assertThat(limiter.clientIp("172.30.80.7", "198.51.100.1")).isEqualTo("198.51.100.1");
+        assertThat(limiter.clientIp("172.30.81.7", "198.51.100.1")).isEqualTo("172.30.81.7");
+        assertThat(limiter.clientIp("2001:db8:1234::7", "198.51.100.1")).isEqualTo("198.51.100.1");
+        for (int i = 0; i < 10; i++)
+            assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "172.30.80.7", "198.51.100.1"))
+                    .isZero();
+        assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "172.30.80.7", "198.51.100.1"))
+                .isPositive();
+        assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "172.30.80.7", "198.51.100.2"))
+                .isZero();
+        for (int i = 0; i < 10; i++)
+            assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "192.0.2.1", "198.51.100." + i))
+                    .isZero();
+        assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "192.0.2.1", "198.51.100.99"))
+                .isPositive();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void productionServerIsOnlyOnThePinnedLoftBackendAndPublishesNoPort() throws Exception {
+        var compose = (java.util.Map<String, Object>) new org.yaml.snakeyaml.Yaml()
+                .load(java.nio.file.Files.readString(java.nio.file.Path.of(System.getProperty("loft.prodCompose"))));
+        var services = (java.util.Map<String, java.util.Map<String, Object>>) compose.get("services");
+        assertThat(services.get("server").get("networks")).isEqualTo(java.util.List.of("auth_backend"));
+        assertThat(services.get("server")).doesNotContainKeys("ports", "network_mode");
+        assertThat((java.util.Map<String, Object>) services.get("server").get("environment"))
+                .containsEntry("LOFT_AUTH_TRUSTED_PROXIES", "172.30.80.10");
+        assertThat(java.nio.file.Files.readString(java.nio.file.Path.of(System.getProperty("loft.prodCompose"))))
+                .contains("subnet: 172.30.80.0/24", "ipv4_address: 172.30.80.10");
+        var limiter = new AuthAdmissionLimiter(Clock.systemUTC(), 100, Set.of("172.30.80.10"));
+        assertThat(limiter.clientIp("172.30.80.10", "198.51.100.1")).isEqualTo("198.51.100.1");
+        assertThat(limiter.clientIp("172.30.80.1", "198.51.100.1")).isEqualTo("172.30.80.1");
+    }
+
+    @Test
+    void legacyCookieExpiresBeforeRejectedAdmissionAndForwarding() throws Exception {
+        var config = new AuthCutoverConfig();
+        var legacy = config.legacySessionCookie(new com.jeeklee.loft.shared.support.security.utils.CookieUtil(true));
+        var limiter = config.authAdmissionFilter(new AuthAdmissionLimiter(Clock.systemUTC(), 1, Set.of()));
+        var forwarding =
+                config.orderedForwardedHeaderFilter(new org.springframework.web.filter.ForwardedHeaderFilter());
+        assertThat(legacy.getOrder()).isLessThan(limiter.getOrder());
+        assertThat(limiter.getOrder()).isLessThan(forwarding.getOrder());
+        var request = new MockHttpServletRequest("POST", "/api/auth/refresh");
+        request.setCookies(new jakarta.servlet.http.Cookie("LOFT_SESSION", "ignored-legacy"));
+        var response = new MockHttpServletResponse();
+        legacy.getFilter().doFilter(request, response, (req, res) -> response.setStatus(429));
+        assertThat(response.getStatus()).isEqualTo(429);
+        assertThat(response.getCookie("LOFT_SESSION").getMaxAge()).isZero();
+        assertThat(response.getCookie("LOFT_SESSION").getSecure()).isTrue();
+        assertThat(response.getCookie("LOFT_SESSION").getPath()).isEqualTo("/");
+    }
+
+    @Test
+    void ipv6BudgetUses64BitsAndNormalizesZonesAndMappedIpv4() {
+        var limiter = new AuthAdmissionLimiter(Clock.systemUTC(), 10, Set.of());
+        for (int i = 0; i < 10; i++)
+            assertThat(limiter.acquireIp(
+                            AuthAdmissionLimiter.Route.GOOGLE_START,
+                            "2001:db8:1:2::" + Integer.toHexString(i + 1) + "%eth0",
+                            ""))
+                    .isZero();
+        assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "2001:db8:1:2::ff", ""))
+                .isPositive();
+        assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_CALLBACK, "2001:db8:1:2::ff", ""))
+                .isZero();
+        assertThat(limiter.clientIp("::ffff:192.0.2.1", "")).isEqualTo("192.0.2.1");
+        assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "2001:db8:1:3::1", ""))
+                .isZero();
+    }
+
+    @Test
+    void encodedRoutesSpendTheSameBudgetAndRouteCapacityIsSeparate() throws Exception {
+        var limiter = new AuthAdmissionLimiter(Clock.systemUTC(), 1, Set.of());
+        var filter = new AuthAdmissionFilter(limiter);
+        for (int i = 0; i < 11; i++) {
+            var request = new MockHttpServletRequest("GET", "/oauth2/authorization/%67oogle");
+            request.setRemoteAddr("192.0.2.1");
+            var response = new MockHttpServletResponse();
+            filter.doFilter(request, response, (req, res) -> {});
+            assertThat(response.getStatus()).isEqualTo(i == 10 ? 429 : 200);
+        }
+        assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.REFRESH, "192.0.2.2", ""))
+                .isZero();
+    }
+
     static final class FakeClock extends Clock {
         Instant now = Instant.parse("2026-11-30T00:00:00Z");
 

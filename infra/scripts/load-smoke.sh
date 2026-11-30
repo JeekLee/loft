@@ -11,9 +11,13 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 container="loft-load-db-$$"
+auth_redis="loft-load-auth-$$"
 
-cleanup() { docker rm -f "$container" >/dev/null 2>&1 || true; }
+cleanup() { docker rm -f "$container" "$auth_redis" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
+
+source "$root/infra/scripts/lib/auth-test-dependencies.sh"
+start_auth_test_dependencies "$auth_redis"
 
 echo "load-smoke: starting PostgreSQL ($container)..."
 docker run -d --rm --name "$container" \

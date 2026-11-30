@@ -3,7 +3,8 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.identity.api.session.SessionLogoutListener;
+import com.jeeklee.loft.identity.api.auth.LoginLogoutListener;
+import com.jeeklee.loft.identity.application.port.RefreshFamilies;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AccountService;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
@@ -15,9 +16,7 @@ import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionSweep;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -31,8 +30,6 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.session.Session;
-import org.springframework.session.SessionRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -54,21 +51,21 @@ import org.springframework.web.socket.handler.WebSocketSessionDecorator;
 @org.springframework.test.context.TestPropertySource(properties = "loft.events.dispatcher-enabled=true")
 class RealtimeAuthIT {
 
-    /** What a {@link SessionLogoutListener} saw: the session id and whether that session still existed. */
-    record LogoutCall(String sessionId, boolean sessionExisted) {}
+    /** What a {@link LoginLogoutListener} saw: the family id and whether that family still existed. */
+    record LogoutCall(String familyId, boolean familyExisted) {}
 
     static final List<LogoutCall> LOGOUT_CALLS = new CopyOnWriteArrayList<>();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class RecordingLogoutListenerConfig {
         @Bean
-        SessionLogoutListener recordingLogoutListener(SessionRepository<? extends Session> sessions) {
-            return id -> LOGOUT_CALLS.add(new LogoutCall(id, sessions.findById(id) != null));
+        LoginLogoutListener recordingLogoutListener(RefreshFamilies families) {
+            return id -> LOGOUT_CALLS.add(new LogoutCall(id, families.find(id).isPresent()));
         }
     }
 
     @Autowired
-    SessionRepository<? extends Session> sessions;
+    RefreshFamilies families;
 
     @LocalServerPort
     int port;
@@ -138,7 +135,7 @@ class RealtimeAuthIT {
         assertThat(avatar.statusCode()).as(avatar.body()).isEqualTo(200);
         assertThat(avatar.body()).contains("\"onboarding\":\"COMPLETE\"");
 
-        Client client = connect(session);
+        Client client = connect(LoftHttp.authCookies(avatar));
         client.ping(7);
         assertThat(client.nextMessage().getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
     }
@@ -157,20 +154,22 @@ class RealtimeAuthIT {
     }
 
     @Test
-    void reconnectAfterLogoutIs401() throws Exception {
+    void copiedAccessRemainsUsableAfterLogoutButRefreshIsRevoked() throws Exception {
         String session = http().devLogin("luna@example.com", "루나");
         connect(session).session.close();
 
         assertThat(http().send("POST", "/api/logout", session, null, true).statusCode())
                 .isEqualTo(204);
 
-        assertThatThrownBy(() -> connect(session))
-                .isInstanceOf(ExecutionException.class)
-                .hasStackTraceContaining("[401]");
+        var copied = connect(session);
+        copied.ping(42);
+        assertThat(copied.nextMessage().hasPong()).isTrue();
+        assertThat(http().send("POST", "/api/auth/refresh", session, null, true).statusCode())
+                .isEqualTo(401);
     }
 
     @Test
-    void logoutClosesTheSocketsOfThatSessionOnly() throws Exception {
+    void logoutClosesTheSocketsOfThatFamilyOnly() throws Exception {
         String loggingOut = http().devLogin("luna@example.com", "루나");
         String otherDevice = http().devLogin("luna@example.com", null);
         Client tab = connect(loggingOut);
@@ -188,11 +187,11 @@ class RealtimeAuthIT {
     @Test
     void deletingTheAccountClosesEverySocketOfThatUser() throws Exception {
         String session = http().devLogin("luna@example.com", "루나");
-        String secondSession = http().devLogin("luna@example.com", null);
+        String secondFamilyCookies = http().devLogin("luna@example.com", null);
         String someoneElse = http().devLogin("sol@example.com", "솔라");
         Client tab1 = connect(session);
         Client tab2 = connect(session);
-        Client tab3 = connect(secondSession);
+        Client tab3 = connect(secondFamilyCookies);
         Client bystander = connect(someoneElse);
 
         accounts.delete(userId("luna@example.com"));
@@ -202,62 +201,81 @@ class RealtimeAuthIT {
         assertThat(tab3.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
         bystander.ping(2);
         assertThat(bystander.nextMessage().getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
-        assertThatThrownBy(() -> connect(session))
-                .isInstanceOf(ExecutionException.class)
-                .hasStackTraceContaining("[401]");
+        var copied = connect(session);
+        copied.ping(42);
+        assertThat(copied.nextMessage().hasPong()).isTrue();
+        assertThat(http().send("POST", "/api/auth/refresh", session, null, true).statusCode())
+                .isEqualTo(401);
     }
 
     /**
-     * Review U5 r1: logout listeners (the socket close among them) run after the session row is deleted, so a
-     * handshake on the same cookie cannot pass its "session still exists" re-check after the close.
+     * Review U5 r1: logout listeners (the socket close among them) run after the refresh family is revoked, so a
+     * handshake on the same cookie cannot pass its family-generation re-check after the close.
      */
     @Test
-    void logoutListenersRunAfterTheSessionIsDeleted() {
+    void logoutListenersRunAfterTheFamilyIsRevoked() {
         LOGOUT_CALLS.clear();
         String cookie = http().devLogin("luna@example.com", "루나");
-        String sessionId = sessionId(cookie);
-        assertThat(sessions.findById(sessionId))
-                .as("session exists before logout")
+        String familyId = familyId(cookie);
+        assertThat(families.find(familyId).orElse(null))
+                .as("family exists before logout")
                 .isNotNull();
 
         assertThat(http().send("POST", "/api/logout", cookie, null, true).statusCode())
                 .isEqualTo(204);
 
-        assertThat(LOGOUT_CALLS).containsExactly(new LogoutCall(sessionId, false));
+        assertThat(LOGOUT_CALLS).containsExactly(new LogoutCall(familyId, false));
     }
 
-    /** DELETE /api/me logs out through the same SessionLogout: listeners also run after the deletion. */
+    /** Deletion commits independently of remaining Redis family keys; refresh cannot resurrect the account. */
     @Test
-    void deleteMeRunsLogoutListenersAfterTheSessionIsDeleted() {
-        LOGOUT_CALLS.clear();
+    void deleteMeRejectsRefreshAndClearsBrowserCookies() {
         String cookie = http().devLogin("sol@example.com", "솔라");
-        String sessionId = sessionId(cookie);
-        assertThat(sessions.findById(sessionId)).isNotNull();
-
-        assertThat(http().send("DELETE", "/api/me", cookie, null, true).statusCode())
-                .isEqualTo(204);
-
-        assertThat(LOGOUT_CALLS).containsExactly(new LogoutCall(sessionId, false));
+        var deleted = http().send("DELETE", "/api/me", cookie, null, true);
+        assertThat(deleted.statusCode()).isEqualTo(204);
+        assertThat(LoftHttp.setCookie(deleted, "LOFT_ACCESS"))
+                .hasValueSatisfying(header -> assertThat(header).contains("Max-Age=0"));
+        assertThat(http().send("POST", "/api/auth/refresh", cookie, null, true).statusCode())
+                .isEqualTo(401);
     }
 
-    /**
-     * KI-006 / m7: Spring Session JDBC announces no expiry. Once the session row is gone (expired and cleaned up),
-     * the periodic sweep closes its socket with 4401; other sockets stay. "Row present but stale by the clock" is
-     * covered by RealtimeSessionSweepTest (fixed clock); the IT clock is the system clock.
-     */
     @Test
-    void sweepClosesTheSocketWhoseHttpSessionRowIsGone() throws Exception {
+    void sweepEnforcesVerifiedExpiryWithoutRedisFamilyLookup() throws Exception {
         String expiring = http().devLogin("luna@example.com", "루나");
         String live = http().devLogin("sol@example.com", "솔라");
         Client tab = connect(expiring);
         Client other = connect(live);
-        sessions.deleteById(sessionId(expiring));
-
+        for (var server : connections.open()) {
+            if (userId("luna@example.com").value().equals(RealtimeSessionAttributes.userId(server)))
+                server.getAttributes()
+                        .put(
+                                RealtimeSessionAttributes.EXPIRES_AT,
+                                java.time.Instant.now().minusSeconds(1));
+        }
         sweep.sweep();
-
-        assertThat(tab.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
+        assertThat(tab.nextClose()).isEqualTo(com.jeeklee.loft.shared.support.realtime.AuthSocketExpiry.AUTH_EXPIRED);
         other.ping(3);
-        assertThat(other.nextMessage().getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
+        assertThat(other.nextMessage().hasPong()).isTrue();
+    }
+
+    @Autowired
+    com.jeeklee.loft.shared.support.security.properties.JwtProperties jwtProperties;
+
+    @Test
+    void accessExpiryTimerCloses4410WithoutWaitingForTheSweep() throws Exception {
+        String cookies = http().devLogin("timer@example.com", "타이머");
+        String family = familyId(cookies);
+        var issuer = new com.jeeklee.loft.identity.api.auth.JwtProvider(
+                jwtProperties, java.time.Clock.offset(java.time.Clock.systemUTC(), java.time.Duration.ofSeconds(-898)));
+        var token = issuer.access(
+                new com.jeeklee.loft.identity.application.dto.AuthAccount(
+                        userId("timer@example.com").value(), "USER", 0, true),
+                family);
+        String shortCookie = "LOFT_ACCESS=" + token.value();
+        var tab = connect(shortCookie);
+        assertThat(tab.nextClose()).isEqualTo(com.jeeklee.loft.shared.support.realtime.AuthSocketExpiry.AUTH_EXPIRED);
+        assertThat(http().send("POST", "/api/auth/refresh", cookies, null, true).statusCode())
+                .isEqualTo(204);
     }
 
     /** R19: on the real container, every write on the socket is capped at the send time limit (default 5s). */
@@ -292,9 +310,12 @@ class RealtimeAuthIT {
         assertThat(tab.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
     }
 
-    private static String sessionId(String cookie) {
-        return new String(
-                Base64.getDecoder().decode(cookie.substring(cookie.indexOf('=') + 1)), StandardCharsets.UTF_8);
+    private static String familyId(String cookies) {
+        return java.util.Arrays.stream(cookies.split(";\\s*"))
+                .filter(pair -> pair.startsWith("LOFT_REFRESH="))
+                .map(pair -> pair.substring("LOFT_REFRESH=".length()).split("\\.")[0])
+                .findFirst()
+                .orElseThrow();
     }
 
     private LoftHttp http() {

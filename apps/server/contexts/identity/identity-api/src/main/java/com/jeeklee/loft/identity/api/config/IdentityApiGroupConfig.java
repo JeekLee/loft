@@ -26,26 +26,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class IdentityApiGroupConfig {
 
-    private static final SecurityRequirement SESSION_AND_XSRF =
-            new SecurityRequirement().addList("session").addList("xsrf");
-
     @Bean
     OpenApiCustomizer identityFilterEndpoints() {
         return openApi -> {
-            openApi.path(
-                    "/api/logout",
-                    new PathItem()
-                            .post(new Operation()
-                                    .operationId("logout")
-                                    .addTagsItem("me")
-                                    .summary("Log out: ends this session and clears the session cookie")
-                                    .security(List.of(SESSION_AND_XSRF))
-                                    .responses(new ApiResponses()
-                                            .addApiResponse(
-                                                    "204",
-                                                    new ApiResponse()
-                                                            .description("Logged out (also when not logged in)"))
-                                            .addApiResponse("403", error("COM-403: missing or wrong X-XSRF-TOKEN")))));
             openApi.path(
                     "/oauth2/authorization/google",
                     new PathItem()
@@ -60,16 +43,123 @@ public class IdentityApiGroupConfig {
                                     .responses(new ApiResponses()
                                             .addApiResponse(
                                                     "302", new ApiResponse().description("Redirect to Google")))));
-            // Unsafe calls need the session cookie AND the CSRF header: one requirement object holding both.
-            // (@SecurityRequirement annotations would list them as alternatives.)
             openApi.getPaths()
-                    .values()
-                    .forEach(path -> path.readOperationsMap().forEach((method, operation) -> {
-                        if (method != PathItem.HttpMethod.GET
-                                && operation.getSecurity() != null
+                    .forEach((route, path) -> path.readOperationsMap().forEach((method, operation) -> {
+                        boolean unsafe = method != PathItem.HttpMethod.GET
+                                && method != PathItem.HttpMethod.HEAD
+                                && method != PathItem.HttpMethod.OPTIONS;
+                        if (route.equals("/api/auth/csrf")) operation.setSecurity(List.of());
+                        else if (route.equals("/api/logout"))
+                            operation.setSecurity(List.of(
+                                    new SecurityRequirement().addList("refresh").addList("xsrf"),
+                                    new SecurityRequirement().addList("xsrf")));
+                        else if (route.equals("/api/auth/refresh"))
+                            operation.setSecurity(List.of(
+                                    new SecurityRequirement().addList("refresh").addList("xsrf")));
+                        else if (operation.getSecurity() != null
                                 && !operation.getSecurity().isEmpty()) {
-                            operation.setSecurity(List.of(SESSION_AND_XSRF));
+                            var access = new SecurityRequirement().addList("access");
+                            if (unsafe) access.addList("xsrf");
+                            boolean temp = (route.equals("/api/me") && method == PathItem.HttpMethod.GET)
+                                    || ((route.equals("/api/me/nickname") || route.equals("/api/me/avatar"))
+                                            && method == PathItem.HttpMethod.PUT);
+                            var temporary = new SecurityRequirement().addList("temp");
+                            if (unsafe) temporary.addList("xsrf");
+                            operation.setSecurity(temp ? List.of(access, temporary) : List.of(access));
                         }
+                        if (route.equals("/api/auth/refresh") || route.equals("/oauth2/authorization/google")) {
+                            var limited = operation.getResponses().get("429");
+                            if (limited == null) {
+                                limited = error("COM-429: rate limit exceeded; wait Retry-After seconds");
+                                operation.getResponses().addApiResponse("429", limited);
+                            }
+                            limited.addHeaderObject(
+                                    "Retry-After",
+                                    new io.swagger.v3.oas.models.headers.Header()
+                                            .required(true)
+                                            .description("Seconds until another attempt is allowed")
+                                            .schema(new io.swagger.v3.oas.models.media.IntegerSchema()));
+                        }
+                        if (route.equals("/api/me") && method == PathItem.HttpMethod.GET) {
+                            java.util.Objects.requireNonNull(
+                                            operation.getResponses().get("200"))
+                                    .addHeaderObject(
+                                            "X-Loft-Token-Kind",
+                                            new io.swagger.v3.oas.models.headers.Header()
+                                                    .schema(new io.swagger.v3.oas.models.media.StringSchema()
+                                                            ._enum(List.of("TEMP", "ACCESS"))));
+                        }
+                        if (route.equals("/api/me") && method == PathItem.HttpMethod.GET)
+                            java.util.Objects.requireNonNull(
+                                            operation.getResponses().get("200"))
+                                    .addHeaderObject(
+                                            "X-Loft-Access-Expires-At",
+                                            new io.swagger.v3.oas.models.headers.Header()
+                                                    .description(
+                                                            "Verified ACCESS expiry (ISO instant); socket renewal probes skip rotation only while strictly unexpired")
+                                                    .schema(new io.swagger.v3.oas.models.media.StringSchema()
+                                                            .format("date-time")));
+                        if (operation.getResponses().containsKey("401")
+                                && !Set.of("/api/auth/refresh", "/api/logout").contains(route)) {
+                            operation
+                                    .getResponses()
+                                    .get("401")
+                                    .addHeaderObject(
+                                            "X-Loft-Auth-Failure",
+                                            new io.swagger.v3.oas.models.headers.Header()
+                                                    .description(
+                                                            "pre-controller only for ACCESS missing/expired: SEC-901/SEC-903; safe requests may replay once after refresh")
+                                                    .schema(new io.swagger.v3.oas.models.media.StringSchema()));
+                        }
+                        if (route.equals("/api/me/avatar"))
+                            operation
+                                    .getResponses()
+                                    .addApiResponse(
+                                            "503",
+                                            error(
+                                                    "IDN-905: avatar committed but issuance unavailable; TEMP may re-save the same avatar to recover"));
+                        if (Set.of(
+                                        "/api/auth/csrf",
+                                        "/api/auth/refresh",
+                                        "/api/logout",
+                                        "/api/me/avatar",
+                                        "/oauth2/authorization/google")
+                                .contains(route)) {
+                            operation
+                                    .getResponses()
+                                    .values()
+                                    .forEach(response -> response.addHeaderObject(
+                                            "Cache-Control",
+                                            new io.swagger.v3.oas.models.headers.Header()
+                                                    .schema(new io.swagger.v3.oas.models.media.StringSchema()
+                                                            ._default("no-store"))));
+                            operation.getResponses().forEach((status, response) -> {
+                                if (!status.startsWith("2") && !status.equals("302")) {
+                                    response.setContent(new Content()
+                                            .addMediaType(
+                                                    "application/json",
+                                                    new MediaType()
+                                                            .schema(new Schema<>()
+                                                                    .$ref("#/components/schemas/ErrorResponse"))));
+                                    return;
+                                }
+                                response.addHeaderObject(
+                                        "Set-Cookie",
+                                        new io.swagger.v3.oas.models.headers.Header()
+                                                .description(
+                                                        "Auth cookies are HttpOnly, host-only, SameSite=Lax, Path=/; Secure in production. Never return bearer in JSON.")
+                                                .schema(new io.swagger.v3.oas.models.media.StringSchema()));
+                            });
+                        }
+                        if (route.equals("/api/logout"))
+                            java.util.Objects.requireNonNull(
+                                            operation.getResponses().get("401"))
+                                    .addHeaderObject(
+                                            "Set-Cookie",
+                                            new io.swagger.v3.oas.models.headers.Header()
+                                                    .description(
+                                                            "Invalid/reused bearer still clears browser auth cookies and regenerates CSRF")
+                                                    .schema(new io.swagger.v3.oas.models.media.StringSchema()));
                     }));
             // Viewer.nickname / Viewer.avatar: present and either the object or null (null = that onboarding step
             // is not done yet).
@@ -82,9 +172,10 @@ public class IdentityApiGroupConfig {
             openApi.getComponents()
                     .addResponses(
                             "OnboardingRequired",
-                            error("IDN-004: onboarding is not complete (no nickname or no avatar yet); only GET"
-                                    + " /api/me, PUT /api/me/nickname, PUT /api/me/avatar, DELETE /api/me and POST"
-                                    + " /api/logout are allowed"));
+                            error(
+                                    "SEC-001: TEMP permits only GET"
+                                            + " /api/me and PUT /api/me/nickname and /api/me/avatar; GET /api/auth/csrf is public."
+                                            + " POST /api/logout is public CSRF-protected cookie cleanup, not a TEMP permission"));
         };
     }
 

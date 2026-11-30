@@ -61,6 +61,24 @@ final class AuthLuaHarness {
                             }
                         }
                     });
+                    json.set("encode", new OneArgFunction() {
+                        @Override
+                        public LuaValue call(LuaValue raw) {
+                            try {
+                                Map<String, String> fields = new LinkedHashMap<>();
+                                LuaValue key = LuaValue.NIL;
+                                while (true) {
+                                    Varargs next = raw.checktable().next(key);
+                                    key = next.arg1();
+                                    if (key.isnil()) break;
+                                    fields.put(key.checkjstring(), next.arg(2).tojstring());
+                                }
+                                return LuaValue.valueOf(objectMapper.writeValueAsString(fields));
+                            } catch (Exception failure) {
+                                throw new AssertionError(failure);
+                            }
+                        }
+                    });
                     globals.set("cjson", json);
                     LuaValue result = globals.load(script.getScriptAsString(), "production-auth-script")
                             .call();
@@ -91,6 +109,12 @@ final class AuthLuaHarness {
                 yield LuaValue.valueOf(removed ? 1 : 0);
             }
             case "SET" -> {
+                if (args.arg(4).checkjstring().equals("XX")
+                        && args.arg(5).checkjstring().equals("KEEPTTL")) {
+                    if (!values.containsKey(key)) yield LuaValue.NIL;
+                    values.put(key, args.arg(3).checkjstring());
+                    yield LuaValue.valueOf("OK");
+                }
                 if (!args.arg(4).checkjstring().equals("NX")
                         || !args.arg(5).checkjstring().equals("PXAT"))
                     throw new AssertionError("Unsupported SET options");

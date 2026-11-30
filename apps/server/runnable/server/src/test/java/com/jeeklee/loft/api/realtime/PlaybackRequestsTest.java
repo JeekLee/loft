@@ -94,9 +94,10 @@ class PlaybackRequestsTest {
         when(gateway.admit(any())).thenReturn(true, false);
         @SuppressWarnings("unchecked")
         Consumer<WebSocketSession> playback = mock(Consumer.class);
+        var connections = RealtimeTestConnections.inline();
         RealtimeWebSocketHandler handler = TestRealtimeBeans.handler(
-                Clock.systemUTC(), RealtimeTestConnections.inline(), mock(RealtimeLoginCheck.class), gateway, playback);
-        WebSocketSession socket = socket();
+                Clock.systemUTC(), connections, mock(RealtimeLoginCheck.class), gateway, playback);
+        WebSocketSession socket = authenticated(connections);
         BinaryMessage frame = new BinaryMessage(ClientMessage.newBuilder()
                 .setRequestPlayback(RequestPlayback.getDefaultInstance())
                 .build()
@@ -130,9 +131,10 @@ class PlaybackRequestsTest {
                         org.mockito.ArgumentMatchers.anyInt());
         WorldGateway gateway = mock(WorldGateway.class);
         when(gateway.admit(any())).thenReturn(true, false);
+        var connections = RealtimeTestConnections.inline();
         var handler = TestRealtimeBeans.handler(
                 Clock.systemUTC(),
-                RealtimeTestConnections.inline(),
+                connections,
                 mock(RealtimeLoginCheck.class),
                 gateway,
                 session -> {},
@@ -148,8 +150,9 @@ class PlaybackRequestsTest {
                 .setPerformMarginReport(report)
                 .build()
                 .toByteArray());
-        handler.handleMessage(socket(), frame);
-        handler.handleMessage(socket(), frame);
+        var socket = authenticated(connections);
+        handler.handleMessage(socket, frame);
+        handler.handleMessage(socket, frame);
         await().atMost(Duration.ofSeconds(5)).until(() -> thread.get() != null);
         assertThat(thread.get()).startsWith("playback-push-");
         verify(engine)
@@ -207,6 +210,22 @@ class PlaybackRequestsTest {
                 audience,
                 executor,
                 output));
+    }
+
+    private static WebSocketSession authenticated(
+            com.jeeklee.loft.shared.support.realtime.RealtimeConnections connections) {
+        var socket = socket();
+        socket.getAttributes()
+                .put(
+                        com.jeeklee.loft.shared.support.realtime.RealtimeConnections.AUTH_TICKET,
+                        connections.beginHandshake());
+        socket.getAttributes().put(RealtimeSessionAttributes.FAMILY_ID, "family");
+        socket.getAttributes()
+                .put(
+                        RealtimeSessionAttributes.EXPIRES_AT,
+                        java.time.Instant.now().plusSeconds(900));
+        assertThat(connections.registerAuthenticated(socket, Clock.systemUTC())).isTrue();
+        return socket;
     }
 
     private static WebSocketSession socket() {

@@ -253,7 +253,7 @@ class ArchitectureTest {
                 .isEqualTo("/contexts/world/world-app/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.infrastructure.persistence"))
                 .isEqualTo("/contexts/identity/identity-infra/");
-        assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.api.security"))
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.api.auth"))
                 .isEqualTo("/contexts/identity/identity-api/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.api.realtime")).isEqualTo("/runnable/server/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.protocol.v1")).isEqualTo("/shared/protocol/");
