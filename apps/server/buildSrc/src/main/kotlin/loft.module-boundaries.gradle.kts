@@ -73,10 +73,6 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
             return sameBc && (configuration == "testImplementation" ||
                 (bc == "identity" && configuration in setOf("testFixturesApi", "testFixturesImplementation")))
         }
-        // PR 11: preserve the typed AFTER_COMMIT listener until PR 12 migrates legacy deletion events.
-        // No other API, configuration or foreign application edge is covered by this exception.
-        if (self == ":voice:voice-api" && target == ":identity:identity-app" && configuration == "implementation")
-            return contextMap == null || "identity" in contextMap[bc].orEmpty()
         return when (layer) {
             "domain" -> false
             "app" -> sameBc && otherLayer == "domain"

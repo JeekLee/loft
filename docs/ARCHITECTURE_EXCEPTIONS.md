@@ -187,16 +187,14 @@ The composition-root realtime allowlist shrinks from two to exactly one class,
 `VoiceAccountRemoval` to runnable now fails the rule. The existing rule is removed only
 when the moderation move also lands.
 
-Temporary module exception: only `:voice:voice-api` may declare an `implementation`
-dependency on `:identity:identity-app`, solely for
-`voice.api.event.VoiceAccountRemoval` → `identity.application.event.UserDeletedEvent`.
-No identity-domain dependency is added. This preserves the legacy AFTER_COMMIT delivery
-path until PR 12; using the order-0 name/JSON legacy bridge or the durable account-deleted
-outbox would change delivery ordering/timing. Voice keeps the base removal call, executor,
-error handling, duplicate behavior, logs and metrics. The listener has explicit ordering
-immediately before default-order legacy listeners to preserve its former runnable-first
-registration position, after the order-0 world removal bridge. SCC checks still inspect
-all configurations, including this edge and tests; identity has no voice dependency.
+There is no voice → identity compile exception. Voice consumes the existing identity-owned
+`identity.user-deleted` name/JSON fact through support/event with its own record. The real
+order-0 AFTER_COMMIT identity bridge invokes world then voice synchronously on the same
+thread; voice declares `after = "world.user-deleted"` in the registry, before the callback
+returns to default-order legacy listeners. API → another BC app remains forbidden in Gradle
+and CONTEXT_MAP. Negative fixtures reject voice-api → identity-app in implementation and
+runtimeOnly, and a production architecture assertion rejects any voice → identity class edge.
+All-configuration SCC checks and `@NullMarked` package checks remain enabled.
 
 The design durable removal job is proposal-only: no outbox listener, job table, retry loop,
 transaction change, deduplication or migration is introduced here.

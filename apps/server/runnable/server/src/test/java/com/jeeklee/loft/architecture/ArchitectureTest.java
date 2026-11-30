@@ -81,7 +81,7 @@ class ArchitectureTest {
     }
 
     @Test
-    void voiceIdentityExceptionIsOnlyTheLegacyDeletionEvent() {
+    void voiceHasNoIdentityCompileDependency() {
         Set<String> edges = new TreeSet<>();
         for (var type : PRODUCTION_CLASSES) {
             if (!type.getPackageName().startsWith("com.jeeklee.loft.voice.")) continue;
@@ -92,9 +92,7 @@ class ArchitectureTest {
                 }
             }
         }
-        assertThat(edges)
-                .containsExactly("com.jeeklee.loft.voice.api.event.VoiceAccountRemoval"
-                        + " -> com.jeeklee.loft.identity.application.event.UserDeletedEvent");
+        assertThat(edges).isEmpty();
     }
 
     // Keep package-info.class imports: runtime-visible @NullMarked is the package default (ADR-0050).

@@ -35,7 +35,7 @@ Infra 내부 패키지는 ADR-0037의 기술 역할(`config`, `entity`, `mapper`
 | `admin` | `studio`, `identity`, `playback` |
 | `studio` | `identity`, `social`, `world` |
 | `playback` | `studio`, `track`, `identity`, `world` |
-| `voice` | `world`, `studio`, `identity` |
+| `voice` | `world`, `studio` |
 | `moderation` | `identity`, `studio`, `world` |
 | `world` | `identity`, `studio`, `social` |
 | `identity` | (없음) |
@@ -51,14 +51,14 @@ Infra 내부 패키지는 ADR-0037의 기술 역할(`config`, `entity`, `mapper`
 
 ## Gradle 모듈 간선 (ADR-0011)
 
-BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). 전환한 BC 간 호출은 **호출하는 app 포트 → 자기 infra adapter → 상대 `api.internal`의 primitive interface**를 따른다. 아직 전환하지 않은 기존 infra → 상대 app 간선은 각 후속 PR까지 유지한다. API → 상대 app과 API → infra는 금지한다(예외: PR 12까지 voice-api → identity-app의 legacy 삭제 listener만 유지). 위 표에 없는 간선은 Gradle 설정 단계에서 실패한다(`apps/server/buildSrc/src/main/kotlin/loft.module-boundaries.gradle.kts`).
+BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). 전환한 BC 간 호출은 **호출하는 app 포트 → 자기 infra adapter → 상대 `api.internal`의 primitive interface**를 따른다. 아직 전환하지 않은 기존 infra → 상대 app 간선은 각 후속 PR까지 유지한다. API → 상대 app과 API → infra는 금지한다. 위 표에 없는 간선은 Gradle 설정 단계에서 실패한다(`apps/server/buildSrc/src/main/kotlin/loft.module-boundaries.gradle.kts`).
 
 | 모듈 | 의존할 수 있는 loft 모듈 |
 |---|---|
 | `<bc>-domain` | `shared-kernel` |
 | `<bc>-app` | `shared-kernel`, 자기 `-domain` (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: `implementation`, ADR-0049) |
 | `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `support:*`, 위 표가 허용한 BC 의 `-api` (기존 `-app` 간선은 후속 전환까지 유지); world infra는 `shared:protocol`도 사용; infra → 자기 API 간선은 금지 |
-| `<bc>-api` | `shared-kernel`, `shared:support:security`, `shared:support:realtime`, `shared:support:event`, 자기 `-app`; world/playback/social/studio/notification API는 `shared:protocol`도 사용 (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), infra 의존 금지; voice-api → identity-app legacy 삭제 listener만 PR 12까지 예외; production 조립은 runnable |
+| `<bc>-api` | `shared-kernel`, `shared:support:security`, `shared:support:realtime`, `shared:support:event`, 자기 `-app`; world/playback/social/studio/notification API는 `shared:protocol`도 사용 (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), infra 의존 금지; production 조립은 runnable |
 | `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:setting:redis`, `shared:support:concurrency`, `shared:support:security`, `shared:support:realtime`, `protocol`, 모든 `<bc>-infra`(`runtimeOnly`), 모든 `<bc>-api`, `<bc>-app`, identity/studio/social/notification/moderation/playback/world/voice `-domain`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `protocol` | 없음 |
 | `shared:setting:*` | `shared:kernel`, 다른 `shared:setting:*` |
@@ -152,12 +152,12 @@ M22 R26 의 `V29__message_reports.sql` 은 `reports.subject_message_id`·`subjec
 
 허용 방향 `voice → world`(와 아직 쓰지 않는 `voice → studio`). LiveKit 입장 토큰 발급과 탈퇴한 사용자 내보내기만 한다. 듣기 집합 계산은 `world` 의 `HearingRule` 이 유일한 구현이고, 강제는 클라이언트의 발행자 쪽 구독 권한이다(Ruling R18, ADR-0014): 서버는 LiveKit 에 구독 호출을 하지 않는다. 집합은 voice 가 아니라 world infra(`WorldOutbound.audibleSet`, 아래 "social·voice 배선")가 듣는 사람에게 보내고, 웹의 `entities/voice` 가 받은 집합을 허용 목록과 구독에 건다. voice 빈은 항상 등록되며 LiveKit 설정은 필수다(ADR-0042, R17/R24 폐기). 끝에서 끝까지의 확인은 라이브 e2e `apps/web/e2e/live/voice.spec.ts`(진짜 LiveKit, 먼 사람 0 바이트), SFU 부하는 `corepack pnpm voice:smoke`(`docs/load-smoke.md`).
 
-- **모듈** `:voice:voice-domain`(→ `shared-kernel`), `:voice:voice-app`(→ 자기 domain, `shared-kernel`), `:voice:voice-infra`(→ 자기 app·domain, `world-app`, LiveKit JVM 서버 SDK `io.livekit:livekit-server`), `:voice:voice-api`(→ 자기 app, `runnable:server`의 `runtimeOnly(voice-infra)`). `runnable:server → voice-api`, `→ voice-app`(조립 루트의 탈퇴 리스너).
+- **모듈** `:voice:voice-domain`(→ `shared-kernel`), `:voice:voice-app`(→ 자기 domain, `shared-kernel`), `:voice:voice-infra`(→ 자기 app·domain, `world-app`, LiveKit JVM 서버 SDK `io.livekit:livekit-server`), `:voice:voice-api`(→ 자기 app, `runnable:server`의 `runtimeOnly(voice-infra)`). `runnable:server → voice-api`, voice-app은 회귀 테스트에서만 직접 의존한다.
 - **domain** `voice.domain`: `VoiceRoom`(`loft-<worldId>`), `VoiceParticipant`(identity = `UserId` 문자열, name = 닉네임 이름). 에러 코드는 M3 에서 없다(`VOC-` 접두어만 확정, 토큰 실패는 `COM-401`/`403`/`404`/`429`).
 - **application** `voice.application`: 유스케이스 `service.VoiceService`(`issueToken`, `removeDeletedUser` — `@Service`·`@RequiredArgsConstructor`로 등록), 포트 `port.VoiceDirectory`(월드 id·닉네임 이름), `port.VoiceTokenIssuer`(서명, 네트워크 없음), `port.VoiceRoomAdmin`(`removeParticipantAsync`: 바로 돌아오고 실패는 던지지 않는다).
 - **infrastructure** `voice.infrastructure`: `config.VoiceInfraConfig`(항상 등록되는 LiveKit 빈), `config.LiveKitProperties`(`loft.voice.livekit.{url, api-url, api-key, api-secret, token-ttl}`, 항상 바인드·검증, `toString` 은 키·시크릿을 가린다), `external.livekit.LiveKitTokenIssuer`(권한은 정확히 `roomJoin`·`room`·`canSubscribe`·`canPublish`·`canPublishSources=[microphone]`·`canPublishData=false`·`canUpdateOwnMetadata=false`, TTL 10분, 만료 시각은 주입한 `Clock`), `external.livekit.LiveKitRoomAdmin`(RoomService `RemoveParticipant` 를 자체 가상 스레드 실행기에서, 결과는 `loft.voice.livekit.calls{call=removeParticipant, outcome=removed|absent|failed}`, SDK HTTP 로그 끔), `external.world.WorldVoiceDirectory`(world-app 의 `ParticipantProfiles` 로 닉네임 이름, `WorldSettings.defaults().worldId()` 로 월드 id).
 - **api** `voice.api`: `VoiceApi` ← `VoiceController`(`POST /api/voice/token` → `{token, url}`. 익명 401, CSRF 403, 온보딩 전 403 `IDN-004`, 사용자당 10회/분 넘으면 429 `COM-429` + `Retry-After`. 컨트롤러는 항상 등록된다(ADR-0042)).
-- **identity 를 모르는 이유와 탈퇴 처리**: `voice → identity` 는 허용되지 않는다. 닉네임은 world 를 거쳐 읽고(`ParticipantProfiles`), 탈퇴(`UserDeletedEvent`, AFTER_COMMIT)는 조립 루트의 `api.realtime.VoiceAccountRemoval` 이 받아 `VoiceService.removeDeletedUser` 를 부른다(identity 이벤트가 다른 BC 와 만나는 곳, `RealtimeLoginRevocation` 옆).
+- **identity 를 모르는 이유와 탈퇴 처리**: `voice → identity` 는 허용되지 않는다. 닉네임은 world 를 거쳐 읽고(`ParticipantProfiles`), 탈퇴는 identity의 AFTER_COMMIT bridge가 발행한 `identity.user-deleted` name/JSON을 voice API `event.VoiceAccountRemoval`이 자체 record로 받아 `VoiceService.removeDeletedUser`를 부른다. registry의 `after = "world.user-deleted"`로 world 다음 voice 순서를 명시한다.
 - **탈퇴 뒤 토큰**: `RemoveParticipant` 는 연결을 끊을 뿐 이미 발급한 JWT 를 취소하지 않는다. 수정한 클라이언트는 남은 TTL(최대 10분) 동안 같은 토큰으로 다시 들어와 방 목록에 보일 수 있다. 토큰에 추가 권한은 없고 듣기는 발행자 쪽 구독 권한(R18)이 막으므로 M3 에서는 TTL 이 이 창의 상한이다(리뷰 V4 M2). 더 줄이려면 TTL 을 낮추거나 LiveKit 웹훅으로 재입장을 내보낸다.
 
 ## playback (M5 P4 에서 구현)
@@ -220,7 +220,7 @@ BC 슬라이스는 위 **10개 BC 패키지 + `admin` + `shared`** 만 대상으
 | `com.jeeklee.loft.protocol..` | `packages/protocol` 에서 생성한 Protobuf Java 코드(`protocol.v1`). 손으로 고치지 않는다 | (생성 코드, protobuf 런타임만) | runnable, support/realtime 및 명시된 world API realtime / world infra realtime / playback API realtime adapter 패키지 |
 
 - 남은 runnable realtime 어댑터는 9개 명시 whitelist 안에서만 아직 전환하지 않은 BC 내부 타입을 사용한다. world app/domain/infra 접근은 모든 runnable production 클래스에서 금지한다. World API/infra의 WS/event/internal 경계는 아래 PR 5 절을 따른다.
-- **social·voice 배선(M3 V5, ADR-0033)**: world app/domain은 social 타입을 모르며 world infra → social API primitive 조회와 world API event records로 차단 상태를 전달한다. voice의 LiveKit 제거 bridge는 후속 PR까지 runnable에 남는다.
+- **social·voice 배선(M3 V5, ADR-0033)**: world app/domain은 social 타입을 모르며 world infra → social API primitive 조회와 world API event records로 차단 상태를 전달한다. voice의 LiveKit 제거 consumer는 voice API에 있다.
   - 차단 → 액터(판정 R4): `WorldBlocks` 가 입장 때 소켓 스레드에서 자기 Source 포트 → world infra → `social.api.internal.WorldSocial.blockedBy`(그 사람이 한 차단, 한 방향)를 읽고 `WorldSessionService` 가 그 목록을 **`Join` 명령 안에** 담는다(메일박스 한 칸: 그 사이에 유예 만료가 끼어 차단을 지울 수 없다). 못 읽으면 입장시키지 않고 소켓을 1011 로 닫는다. 다른 사람이 한 차단은 그 사람의 입장·이벤트로 이미 액터에 있다. `UserBlocked`/`UserUnblocked`(AFTER_COMMIT) → `AddBlock`/`RemoveBlock`(액터는 월드에 없는 차단자의 `AddBlock` 을 버린다: 그 사람의 다음 입장이 다시 읽는다). 입장의 읽기 뒤에 커밋된 차단은 사용자별 세대 번호로 알아채 입장 뒤 다시 읽어 `SetBlocks` 로 보낸다.
   - 듣기 집합 → 와이어: `WorldOutbound.audibleSet` 이 `ServerMessage.voice_audible_set`(seq 0, 범위 = 월드 + 듣는 사람의 층, 작업실 안이면 작업실 범위, 반경은 `WorldSettings.hearing`)을 그 사람의 소켓 큐에만 넣는다. 항상 전달한다(ADR-0042). 큐가 소켓마다 FIFO 이고 액터가 집합을 기준점(Snapshot·FloorChanged·StudioEntered)을 보낸 명령보다 뒤의 틱에서만 만들므로 와이어에서 항상 기준점 뒤에 온다.
   - 신고 맥락(판정 R12): moderation infra `@Primary WorldReportContextSource`가 `WorldAccess.locate` → world app의 `WorldCommand.Locate`(액터 스레드에서 `CompletableFuture` 를 채운다)를 보내고 요청 스레드에서 최대 500ms 기다린다. 둘이 같은 층(또는 같은 작업실, `studio:<id>`)에 있을 때만 층과 두 사람 위치를 담고, 상대가 월드에 없거나 다른 곳이거나 답이 늦으면 위치 없이 닉네임·시각만 담는다.
@@ -502,14 +502,14 @@ is one class, with WorldAudienceBeans as the positive fixture and restored voice
 
 ## Voice account removal ownership (realtime PR 11)
 
-Voice API `event.VoiceAccountRemoval` owns the legacy typed `UserDeletedEvent`
-AFTER_COMMIT listener; voice app still delegates to the unchanged asynchronous LiveKit
-adapter in voice infra. This is deliberately not a durable `identity.account-deleted`
-consumer: retries, dispatch delay and per-consumer transactions would change base behavior.
-The temporary voice → identity edge permits only voice-api → identity-app implementation
-for this listener, using the existing primitive `userIdValue()` accessor (no domain import).
-It expires with the legacy listener migration in PR 12. Identity has no reverse voice edge;
-the all-configuration project SCC gate remains enabled.
+Voice API `event.VoiceAccountRemoval` consumes the existing synchronous name/JSON
+`identity.user-deleted` fact using its own `User(String userId)` record. The identity
+`LegacyProfileEvents.deleted` order-0 AFTER_COMMIT bridge remains the producer; voice
+explicitly declares `after = "world.user-deleted"` in the registry. The same callback/thread
+hands off world removal, then voice removal, before default-order session revocation.
+Voice app still delegates to unchanged asynchronous LiveKit infrastructure. There is no
+voice → identity compile edge, new transaction, durable consumer, retry or outbox change.
+All-configuration SCC verification remains enabled; API → another BC app stays forbidden.
 
 Runnable now retains only `WorldAudienceBeans` (moderation lookup duration) in the exact
 realtime allowlist. It is the positive fixture; restored `VoiceAccountRemoval` is a negative
