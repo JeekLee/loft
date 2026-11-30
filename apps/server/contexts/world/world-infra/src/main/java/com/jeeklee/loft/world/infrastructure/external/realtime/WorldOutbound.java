@@ -331,12 +331,14 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
             boolean askAgain = false;
             synchronized (queue) {
                 if (kind == Kind.BASELINE) {
-                    epoch++;
-                    baselineScope = !message.getScope().getStudioId().isEmpty()
+                    String scope = !message.getScope().getStudioId().isEmpty()
                             ? "studio:" + message.getScope().getStudioId()
                             : message.getScope().getFloorId().isEmpty()
                                     ? null
                                     : "floor:" + message.getScope().getFloorId();
+                    // Same-space baselines (including redesigns) do not obsolete a pending playback reply.
+                    if (!java.util.Objects.equals(baselineScope, scope)) epoch++;
+                    baselineScope = scope;
                 }
                 if (overflowed) {
                     return;
