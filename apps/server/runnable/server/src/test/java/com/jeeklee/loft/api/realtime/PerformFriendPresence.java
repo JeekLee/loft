@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
 
 /**
  * M22 R20a (#557): playback's perform events drop the cached friend presence that shows the perform, so the friends
@@ -17,7 +16,6 @@ import org.springframework.stereotype.Component;
  * sees it. Memory only, no I/O. A failure is logged and swallowed (final review serverB m1): an exception would abort
  * the multicast and skip the alert listeners, while a missed eviction only costs at most 5 s of a stale friends row.
  */
-@Component
 @RequiredArgsConstructor
 class PerformFriendPresence {
     private static final System.Logger LOG = System.getLogger(PerformFriendPresence.class.getName());

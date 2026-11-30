@@ -7,6 +7,7 @@ plugins {
 }
 
 dependencies {
+    testImplementation(project(":social:social-infra"))
     implementation(project(":identity:identity-domain"))
     implementation(project(":studio:studio-domain"))
     // ADR-0049: explicit realtime domain dependencies, no longer exported by app modules.

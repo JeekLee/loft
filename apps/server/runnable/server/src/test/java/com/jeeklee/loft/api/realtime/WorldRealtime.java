@@ -126,7 +126,8 @@ public class WorldRealtime implements com.jeeklee.loft.world.api.internal.WorldA
                 worldFacade,
                 new com.jeeklee.loft.world.infrastructure.external.realtime.WorldClientDeliveryAdapter(
                         worldDelivery,
-                        org.mockito.Mockito.mock(com.jeeklee.loft.shared.support.realtime.RealtimeConnections.class)));
+                        org.mockito.Mockito.mock(com.jeeklee.loft.shared.support.realtime.RealtimeConnections.class),
+                        new com.jeeklee.loft.shared.support.realtime.RealtimeOutboundRegistry()));
     }
 
     @Override

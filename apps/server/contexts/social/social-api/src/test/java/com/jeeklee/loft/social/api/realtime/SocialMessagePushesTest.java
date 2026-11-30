@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.social.api.realtime;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -7,17 +7,15 @@ import com.jeeklee.loft.social.application.dto.ConversationSummary;
 import com.jeeklee.loft.social.application.dto.Counterpart;
 import com.jeeklee.loft.social.application.dto.MessageItem;
 import com.jeeklee.loft.social.application.dto.MessagesChange;
-import com.jeeklee.loft.social.application.service.*;
-import com.jeeklee.loft.social.domain.model.common.UserId;
-import com.jeeklee.loft.world.api.internal.WorldAccess;
+import com.jeeklee.loft.social.application.port.SocialPushDelivery;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-class WorldMessagePusherTest {
-    final WorldAccess world = mock(WorldAccess.class);
-    final UserId user = new UserId(UUID.fromString("0190f0f0-0000-7000-8000-000000000001"));
+class SocialMessagePushesTest {
+    final SocialPushDelivery world = mock(SocialPushDelivery.class);
+    final String user = "0190f0f0-0000-7000-8000-000000000001";
     final UUID other = UUID.fromString("0190f0f0-0000-7000-8000-000000000002");
     final MessagesChange change = new MessagesChange(
             new ConversationSummary(
@@ -31,14 +29,22 @@ class WorldMessagePusherTest {
             "m0",
             3);
 
-    WorldMessagePusherTest() {}
+    SocialMessagePushesTest() {}
+
+    static com.jeeklee.loft.protocol.v1.ServerMessage decode(byte[] bytes) {
+        try {
+            return com.jeeklee.loft.protocol.v1.ServerMessage.parseFrom(bytes);
+        } catch (com.google.protobuf.InvalidProtocolBufferException e) {
+            throw new AssertionError(e);
+        }
+    }
 
     @Test
     void sendsTheReceiversViewDirectlyToAllTheirConnections() {
-        new WorldMessagePusher(world).changed(user, change);
+        new SocialMessagePushes(world).changed(user, change);
         var sent = ArgumentCaptor.forClass(byte[].class);
         verify(world).toUser(eq(user.toString()), sent.capture());
-        var m = TestRealtimeFrames.decode(sent.getValue());
+        var m = decode(sent.getValue());
         assertThat(m.getSeq()).isZero();
         var changed = m.getMessagesChanged();
         assertThat(changed.getUnreadConversations()).isEqualTo(3);
@@ -68,10 +74,10 @@ class WorldMessagePusherTest {
                 List.of(),
                 null,
                 0);
-        new WorldMessagePusher(world).changed(user, tombstone);
+        new SocialMessagePushes(world).changed(user, tombstone);
         var sent = ArgumentCaptor.forClass(byte[].class);
         verify(world).toUser(any(), sent.capture());
-        var changed = TestRealtimeFrames.decode(sent.getValue()).getMessagesChanged();
+        var changed = decode(sent.getValue()).getMessagesChanged();
         assertThat(changed.hasCounterpartReadUpTo()).isFalse();
         assertThat(changed.getConversation().hasLastMessage()).isFalse();
         assertThat(changed.getConversation().getCounterpart().hasDisplayName()).isFalse();
@@ -81,7 +87,7 @@ class WorldMessagePusherTest {
     @Test
     void neverThrows() {
         when(world.toUser(any(), any())).thenThrow(new IllegalStateException("closed"));
-        assertThatCode(() -> new WorldMessagePusher(world).changed(user, change))
+        assertThatCode(() -> new SocialMessagePushes(world).changed(user, change))
                 .doesNotThrowAnyException();
     }
 }

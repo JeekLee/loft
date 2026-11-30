@@ -20,6 +20,7 @@ import org.springframework.web.socket.*;
 public class WorldClientDeliveryAdapter implements WorldClientDelivery, WorldWireDelivery {
     private final WorldDelivery worldDelivery;
     private final RealtimeConnections realtimeConnections;
+    private final RealtimeOutboundRegistry realtimeOutboundRegistry;
 
     @Override
     public @org.jspecify.annotations.Nullable Fence fence(String connection) {
@@ -34,11 +35,15 @@ public class WorldClientDeliveryAdapter implements WorldClientDelivery, WorldWir
     @Override
     public void open(String connection, String user) {
         WebSocketSession socket = realtimeConnections.session(connection);
-        if (socket != null) worldDelivery.outbound().open(socket, new ParticipantId(user));
+        if (socket != null) {
+            worldDelivery.outbound().open(socket, new ParticipantId(user));
+            realtimeOutboundRegistry.register(connection, user, frame -> direct(connection, frame));
+        }
     }
 
     @Override
     public void closed(String connection) {
+        realtimeOutboundRegistry.remove(connection);
         worldDelivery.outbound().closed(new ConnectionId(connection));
     }
 

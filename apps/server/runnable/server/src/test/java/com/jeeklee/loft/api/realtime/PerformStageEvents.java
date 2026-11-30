@@ -15,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.SmartLifecycle;
-import org.springframework.stereotype.Component;
 
 /**
  * Turns the world's stage changes into {@link PerformStarted}/{@link PerformEnded} (M22 R16, FWS; ADR-0031 "Which stage
@@ -30,7 +29,6 @@ import org.springframework.stereotype.Component;
  * runtime and the context's beans (DataSource, listeners) are torn down, and publishes what is already queued (at most
  * 5 s); calls after that are dropped. Whatever is lost there is ended by the notification boot sweep.
  */
-@Component
 @RequiredArgsConstructor
 class PerformStageEvents implements org.springframework.beans.factory.InitializingBean, SmartLifecycle, DisposableBean {
     /** Stops after the web server ({@code DEFAULT_PHASE - 2048}), before the world feed/runtime (-4000/-4096). */

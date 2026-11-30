@@ -1,6 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    implementation(project(":shared:support:event"))
     implementation(project(":social:social-api"))
     implementation(project(":shared:support:realtime"))
     implementation(project(":shared:protocol"))

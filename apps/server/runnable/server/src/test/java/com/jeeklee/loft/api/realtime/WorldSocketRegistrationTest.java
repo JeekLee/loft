@@ -31,7 +31,8 @@ class WorldSocketRegistrationTest {
                 Runnable::run,
                 10,
                 100);
-        var adapter = new WorldClientDeliveryAdapter(delivery, connections);
+        var adapter = new WorldClientDeliveryAdapter(
+                delivery, connections, new com.jeeklee.loft.shared.support.realtime.RealtimeOutboundRegistry());
         var gateway = new com.jeeklee.loft.world.api.realtime.WorldGateway(
                 mock(WorldSessionService.class),
                 mock(WorldClientService.class),

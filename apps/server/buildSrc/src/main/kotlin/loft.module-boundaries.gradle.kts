@@ -82,13 +82,13 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
                 (other != null && !sameBc && otherLayer in setOf("app", "api") &&
                     (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty()))
             // API modules never carry infra; runnable owns runtime assembly.
-            "api" -> (target == ":shared:protocol" && bc in setOf("world", "playback")) || target in setOf(":shared:support:security", ":shared:support:realtime") || sameBc && otherLayer in setOf("app", "domain")
+            "api" -> (target == ":shared:protocol" && bc in setOf("world", "playback", "social")) || target in setOf(":shared:support:security", ":shared:support:realtime") || sameBc && otherLayer in setOf("app", "domain")
             else -> false
         }
     }
     if (self.startsWith(":runnable:")) {
         // Realtime wiring regressions construct the real extracted host; production still uses runtimeOnly.
-        if (self == ":runnable:server" && target in setOf(":world:world-infra", ":moderation:moderation-infra", ":playback:playback-infra") && configuration == "testImplementation") return true
+        if (self == ":runnable:server" && target in setOf(":world:world-infra", ":moderation:moderation-infra", ":playback:playback-infra", ":social:social-infra") && configuration == "testImplementation") return true
         return target == ":shared:kernel" || target == ":shared:protocol" ||
             (self == ":runnable:server" &&
                 target in setOf(":shared:setting:storage", ":shared:support:concurrency", ":shared:support:security", ":shared:support:realtime")) ||

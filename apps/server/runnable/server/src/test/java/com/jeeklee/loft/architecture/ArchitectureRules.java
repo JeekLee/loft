@@ -738,13 +738,9 @@ public final class ArchitectureRules {
     }
 
     static final Set<String> RUNNABLE_REALTIME_ADAPTERS = Set.of(
-            "PerformFriendPresence",
-            "PerformStageEvents",
             "VoiceAccountRemoval",
             "WorldAnnouncementPusher",
             "WorldAudienceBeans",
-            "WorldFriendNotifier",
-            "WorldMessagePusher",
             "WorldNotificationPusher",
             "WorldStudioEventPusher");
 
@@ -1120,10 +1116,13 @@ public final class ArchitectureRules {
                             && to.orElse("").equals("protocol")
                             && (dependency.getOriginClass().getPackageName() + ".")
                                     .startsWith(root + ".shared.support.realtime.")) continue;
-                    if (from.equals("playback")
+                    if ((from.equals("playback") || from.equals("social"))
                             && to.orElse("").equals("protocol")
-                            && dependency.getOriginClass().getPackageName().equals(root + ".playback.api.realtime"))
-                        continue;
+                            && (dependency.getOriginClass().getPackageName().equals(root + ".playback.api.realtime")
+                                    || dependency
+                                            .getOriginClass()
+                                            .getPackageName()
+                                            .equals(root + ".social.api.realtime"))) continue;
                     if (from.equals("world")
                             && to.orElse("").equals("protocol")
                             && (dependency.getOriginClass().getPackageName().equals(root + ".world.api.realtime")

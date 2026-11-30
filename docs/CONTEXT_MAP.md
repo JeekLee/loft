@@ -58,7 +58,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). 전환한 
 | `<bc>-domain` | `shared-kernel` |
 | `<bc>-app` | `shared-kernel`, 자기 `-domain` (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: `implementation`, ADR-0049) |
 | `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `support:*`, 위 표가 허용한 BC 의 `-api` (기존 `-app` 간선은 후속 전환까지 유지); world infra는 `shared:protocol`도 사용; infra → 자기 API 간선은 금지 |
-| `<bc>-api` | `shared-kernel`, `shared:support:security`, `shared:support:realtime`, `shared:support:event`, 자기 `-app`; world/playback API는 `shared:protocol`도 사용 (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), infra 의존 금지; production 조립은 runnable |
+| `<bc>-api` | `shared-kernel`, `shared:support:security`, `shared:support:realtime`, `shared:support:event`, 자기 `-app`; world/playback/social API는 `shared:protocol`도 사용 (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), infra 의존 금지; production 조립은 runnable |
 | `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:setting:redis`, `shared:support:concurrency`, `shared:support:security`, `shared:support:realtime`, `protocol`, 모든 `<bc>-infra`(`runtimeOnly`), 모든 `<bc>-api`, `<bc>-app`, identity/studio/social/notification/moderation/playback/world/voice `-domain`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `protocol` | 없음 |
 | `shared:setting:*` | `shared:kernel`, 다른 `shared:setting:*` |
@@ -425,6 +425,32 @@ snapshot before buffered changes. Readiness waits for every covered delta and it
 commands and waits on a FIFO actor acknowledgement before opening; exhaustion fails startup. The acknowledgement wait is on the lifecycle caller only. Live deltas retain the existing five retry delays and five-minute
 reconcile. Runtime/directory phases remain `DEFAULT_PHASE - 4096` / `DEFAULT_PHASE - 4000`.
 
-Playback realtime (PR 6): playback API owns request/margin routes, primitive protobuf mapping; PlaybackRealtime publishing is implemented in playback infra. PlaybackRealtimeService owns baseline state reads, EMPTY fallback, margin membership and occupancy delegation; PlaybackPublications converts committed channel views while still under the channel lock. PlaybackAudience and ChannelAudience are caller-owned ports implemented by playback infra through world API WorldAccess / WorldPlaybackAccess. No playback production source imports world app/domain. Baseline and occupancy facts use world LegacyAudienceEvents → existing synchronous name/JSON delivery → playback.api.event.PlaybackWorldEvents, preserving actor versus occupancy executor placement, no outbox and no replay. WorldPlaybackAccess also enqueues stage/sign commands. Playback-push stays single-thread bounded at 4096; the world reply fence checks connection generation plus baseline epoch immediately before enqueue. WorldAudienceBeans retains only the 500 ms lookup setting needed by later PRs. PerformStageEvents stays in runnable until PRs 7/9 can preserve social presence completion before notification together.
+Playback realtime (PR 6): playback API owns request/margin routes, primitive protobuf mapping; PlaybackRealtime publishing is implemented in playback infra. PlaybackRealtimeService owns baseline state reads, EMPTY fallback, margin membership and occupancy delegation; PlaybackPublications converts committed channel views while still under the channel lock. PlaybackAudience and ChannelAudience are caller-owned ports implemented by playback infra through world API WorldAccess / WorldPlaybackAccess. No playback production source imports world app/domain. Baseline and occupancy facts use world LegacyAudienceEvents → existing synchronous name/JSON delivery → playback.api.event.PlaybackWorldEvents, preserving actor versus occupancy executor placement, no outbox and no replay. WorldPlaybackAccess also enqueues stage/sign commands. Playback-push stays single-thread bounded at 4096; the world reply fence checks connection generation plus baseline epoch immediately before enqueue. WorldAudienceBeans retains only the 500 ms lookup setting needed by later PRs. PR 7 replaces the legacy stage producer and both subscriptions together, preserving the presence completion prerequisite.
 
 PlaybackEncoding is an app-owned pure byte-encoding contract supplied by the API PlaybackMessages mapper. The infra PlaybackPushes publisher uses that contract, so it never imports its own API. The old EMPTY-only runnable ServerMessages helper is test-only; its production owner is PlaybackMessages. API role checks allow a realtime *Requests class only when it implements RealtimeRouteRegistrar, with positive and negative fixtures.
+
+## Realtime PR 7: social and accepted world stage facts
+
+Social's friend/message after-commit callers now publish name/JSON facts synchronously through social infra;
+social API consumes and encodes the unchanged protobuf, and its app-owned SocialPushDelivery port is
+implemented by social infra using support/realtime RealtimeOutbound. The common registry owns user-to-tab
+delivery, including unjoined tabs; registered outlets retain the existing world FIFO until the later queue
+extraction. No social production code calls world delivery or membership for a push.
+
+Social presence reads remain FriendPresence (app) → WorldFriendPresence (social infra) → WorldAccess
+(world api.internal) → world app. One batch, 500 ms timeout, failure-as-offline and the five-second cache
+are unchanged. Social now owns socialWorldLookupWait; runnable WorldAudienceBeans retains only moderation's
+worldLookupWait for its later extraction. No new world query interface is needed: PR 5 already supplied WorldAccess.
+
+World app WorldStageFacts is the sole producer of accepted stage facts via its StageIntegrationEvents port;
+world infra uses the support/event best-effort one-attempt path. Social API PerformPresenceListener calls
+SocialPresenceService and must complete before notification API PerformNotificationSource invokes the existing
+FriendPerformAlerts app path. Named prerequisites replace Spring @Order. Completion means the presence attempt
+has finished: presence failures are logged and caught, so notification continues as on base; notification end
+retains its immediate single retry and boot sweep. No stage journal, durable
+event, old-epoch replay, second stage producer, or notification realtime extraction is introduced.
+
+The only new protocol allowance is social.api.realtime → shared:protocol, for the existing social wire DTOs.
+API → infra and API → other-BC app remain forbidden. Runnable assembles all infra modules; APIs never carry
+runtimeOnly infra edges. All-configuration SCC checking includes the social ↔ world and notification ↔ world
+partnerships and test edges.

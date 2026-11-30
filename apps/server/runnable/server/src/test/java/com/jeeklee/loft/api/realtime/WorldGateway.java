@@ -61,7 +61,8 @@ class WorldGateway extends com.jeeklee.loft.world.api.realtime.WorldGateway {
             com.jeeklee.loft.social.application.port.FriendVisits friends,
             OwnStudios own,
             com.jeeklee.loft.studio.application.service.StudioEventService gatherings) {
-        var delivery = new WorldClientDeliveryAdapter(world.delivery(), connections);
+        var delivery = new WorldClientDeliveryAdapter(
+                world.delivery(), connections, new com.jeeklee.loft.shared.support.realtime.RealtimeOutboundRegistry());
         var sessions = new WorldSessionService(world.execution(), profiles, blocks, delivery);
         sessions.afterPropertiesSet();
         return new Parts(
