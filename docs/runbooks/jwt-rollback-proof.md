@@ -1,0 +1,133 @@
+# JWT cutover rollback proof (dormant preparation)
+
+This is an **unexecuted procedure**, not rollback evidence. PR 3 adds no production
+registration, deployment, required environment, migration, monitoring infrastructure,
+or HTTP/web flow. PR 4 must pass this drill with its final images before release.
+Never run this script on a VM or against production; do not use a DB dump or real
+Google, JWT, Redis, or LiveKit secrets. No session table drop is permitted until PR 5.
+
+## Inputs and execution gate
+
+Obtain separate authorization for this Docker/HTTP/WebSocket drill. Keep the exact
+pre-cutover **server and web pair** intended for rollback, referenced by digest;
+the candidate is now main `6950dd1d` (reconfirm at cutover). Record full old/new Git
+SHAs and all four image digests as `OLD_SHA`, `NEW_SHA`, `OLD_SERVER`, `OLD_WEB`,
+`NEW_SERVER`, `NEW_WEB`. Load images locally first. Retain these digests/tags outside
+deploy pruning; `deploy.sh --rollback` only accepts its retained deployed-tag list.
+Use a local default Docker context and the repository's pinned Node/pnpm tooling.
+
+Run `bash infra/scripts/jwt-rollback-proof.sh --disposable-drill` only after approval.
+`PROOF_EVIDENCE` optionally names a new result file. The script creates an isolated
+random Compose project/network, random loopback web port, fresh DB volume, private
+Redis, local generated secrets, and e2e-profile login. Nothing uses production
+Compose or inherited service secrets. The trap removes containers, volume, and
+private cookie/key files even on failure. Evidence contains only SHAs/digests,
+schema ranks, stage statuses, cleanup counts and the final PASS; failed steps never
+get a PASS. Do not enable shell tracing or attach raw HTTP/container logs.
+The host scratch directory is 0700 and cookie jars are 0600. Disposable secret
+files are 0444 inside that private directory so Compose bind-mounted secrets can
+be read by each image's distinct service UID; no real secret file is used or changed.
+
+The e2e profile substitutes isolated dev login for Google, using the image's real
+identity/onboarding code. It verifies HTTP cookie attributes under the HTTP dev
+contract; PR 4 also needs the separate HTTPS production-cookie and real OAuth-stub
+suite, browser/web-flow tests, and TEMP allowlist proof. This probe exercises the
+web image's SPA/static assets and nginx HTTP/WS proxy, not browser JavaScript.
+
+## Ordered evidence
+
+1. Boot the old pair on the fresh DB with its real Flyway validation. Record schema
+   rank (V38 or actual latest pre-cutover). Seed COMPLETE and NICKNAME users, create
+   old JDBC sessions, verify CSRF login, `/api/me`, onboarding and WS upgrade. Hash
+   all users including `auth_version` without outputting user data.
+2. Stop old server/web and boot J2 on **the same volume**. Require both session
+   tables to remain and both row counts to be zero after the new DELETE migration.
+   Verify unchanged seeded user/business fields and auth versions. Verify old
+   session rejection, TEMP → avatar completion → ACCESS/REFRESH, token-kind header,
+   refresh, logout, symmetric auth cookie removal, CSRF bootstrap, and WS upgrade.
+3. Stop J2. Purge only `loft:auth:v1:family:*` and `loft:auth:v1:oauth:*` in the
+   disposable Redis, recording only removed counts. Boot the **exact old pair**
+   against the upgraded DB. Do not disable validation or rewrite Flyway history,
+   checksums or future-version settings. Failure means rollback is not proven;
+   introduce a compatible additive release and rerun instead of bypassing it.
+4. Require old-session and JWT-only clients to be anonymous, then create a fresh
+   old session and verify `/api/me`, saved onboarding, WS upgrade. Restart old server
+   and verify that persisted principal deserialization and the same cookie work.
+   Require identical migration history before/after rollback.
+5. Stop old pair. Run the explicit auditable session cleanup transaction while the
+   server is stopped (attributes, then sessions). The already-run Flyway DELETE
+   will **not** execute twice. Keep the SQL action in evidence; do not edit history.
+   Replace active key contents with a newly generated key, disjoint from all old
+   active/previous keys (the proof has no previous key), then boot J2 again.
+   Reject rollback sessions and stale JWT/refresh cookies; verify a fresh JWT login
+   and WS. Require unchanged migration history. Only then write final PASS.
+
+JWT cookies may remain during rollback (ACCESS/TEMP up to 930 seconds, REFRESH up
+to 30 days): old images ignore them and they grant no session authority. Namespace
+purge plus a disjoint JWT key set before forward cutover prevents resurrection.
+PR 4 must expire the original host/Path=/ session cookie on the first JWT response
+and prove no localStorage tokens. Keep JWT/Redis environment and Compose settings
+through the rollback period. DB restoration is not an auth rollback procedure.
+After PR 5 drops session tables, session-image rollback is forbidden.
+
+## Dormant wiring required in PR 4
+
+Import the refresh coordinator into the HTTP client and adapt final 401 vs temporary
+unavailability in query handling. Supply CSRF-aware, same-origin raw refresh,
+`navigator.locks` when available, and `browserRefreshChannel()`; do not send tokens
+through messages. Call `logout()` before the request; perform viewer/CSRF bootstrap
+after logout and on focus, ending viewer/world/LiveKit in every same-cookie tab.
+4410 uses refresh + transient reconnect, preserving LiveKit and mic; 4401 hard
+closes. Normal logout closes only its family and never invokes user-wide
+RemoveParticipant; deletion retains the existing user-wide behavior.
+
+Capture an `AuthRegistrationFence.begin()` ticket before parsing/verifying claims,
+then pass verified user/family to `register`; release on every
+failure/close, and use its registration monitor for registry insertion/event close.
+Pending tickets remember up to 64 intervening event subjects, matched only after
+claims are verified; unrelated family/user events do not reject the handshake.
+Event saturation fails closed for that pending handshake. Registered sockets
+close only for the matching family/user. A handshake starting after the event may
+still authenticate with a valid copied claim, within the accepted access TTL.
+Callbacks only enqueue I/O. Arm `AuthSocketExpiry` after registration; cancel on
+close, check `beforeFrame()` before processing every frame. Expiry is exact `exp`,
+independent of DB/Redis and the auxiliary sweep.
+
+Construct `AuthMetrics` with the private actuator registry and inject it at the
+identity issuance/refresh/revoke/OAuth, JWT observer, realtime and cleanup boundaries.
+Its typed enum APIs admit no user/family/token/state/IP/error-text labels. Wire the
+unregistered admission filter ahead of OAuth entry points using the ORIGINAL socket
+peer **before** forwarding-header wrappers; supply only known private nginx proxy
+addresses. It trusts XFF only from those peers and walks right-to-left to the first
+untrusted hop; nginx must replace client-supplied forwarding headers. Apply the
+separate family budget only after digest/generation verification in identity, never
+by parsing an unverified fid. Map family refusals to COM-429/Retry-After too.
+Budgets per minute: Google start 10/IP, callback 20/IP, refresh 60/IP plus 10/verified
+family. Capacity is explicit and bounded; full maps reject new keys. No bean,
+configuration scan, filter registration or active client import exists in PR 3.
+
+## Redis and auth alert acceptance (no infrastructure deployed here)
+
+Dataset is 128 MiB, container 256 MiB, `noeviction`, no persistence, private network.
+Alert on `used_memory/maxmemory >= 70%` for five minutes; at 85%, PR 4 must reject
+**new OAuth contexts/families** with 503 while prioritizing existing refresh/revoke.
+Alert on RSS/container limit >= 85% for five minutes; any OOM write error or increase
+in `evicted_keys` alerts immediately (expected evictions: zero). Observe auth key
+counts and Redis restarts. Never fold Redis availability into server liveness.
+
+In the disposable environment measure `MEMORY USAGE` for representative family and
+OAuth keys, record bytes/key and expected concurrency/headroom. Include up to about
+300 orphan families per TEMP token after repeated lost avatar-completion responses
+at the existing avatar rate limit. Keep current+previous digests only; do not retain
+or reissue successor bearer values. Carry forward PR 2's OIDC nonce reconstruction
+review and older-generation reuse threat decision before cutover.
+
+Initial five-minute alerts: refresh dependency errors >= 1% or auth 503 count >= 5;
+investigate races >= 5% or reused count >= 3; refresh p95 > 500 ms alerts. Prove every
+fixed result counter/timer, bounded series count, secret-free output, alert firing
+and clearing before release. Metrics stay on existing private actuator paths; no
+public nginx exposure. Tune only using recorded load evidence.
+
+Static gate only for this PR: `bash -n infra/scripts/jwt-rollback-proof.sh`,
+`shellcheck infra/scripts/jwt-rollback-proof.sh`, and
+`node --check infra/scripts/jwt-rollback-probe.mjs`. This PR did not execute the drill.

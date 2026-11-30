@@ -1,0 +1,82 @@
+# Standalone disposable proof project. Never combine with compose.prod.yml.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: proof
+      POSTGRES_DB: proof
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password
+    secrets: [db-password]
+    volumes: [proof-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U proof -d proof']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7.4.12-alpine3.22@sha256:52d1ea8a654b10f06af3ecda4e9dbcd035c7868b5c49ee7975de917f81de13db
+    secrets: [redis-password]
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        umask 077
+        rm -f /tmp/proof.conf
+        printf 'requirepass %s\nmaxmemory 128mb\nmaxmemory-policy noeviction\nappendonly no\nsave ""\n' "$$(cat /run/secrets/redis-password)" > /tmp/proof.conf
+        chown redis:redis /tmp/proof.conf
+        exec /usr/local/bin/docker-entrypoint.sh redis-server /tmp/proof.conf
+    tmpfs: [/data]
+    mem_limit: 256m
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH=$$(cat /run/secrets/redis-password) redis-cli ping | grep -qx PONG']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  server:
+    image: ${PROOF_SERVER:?digest required}
+    secrets:
+      - {source: db-password, target: LOFT_DB_PASSWORD}
+      - {source: redis-password, target: loft.redis.password}
+      - {source: active-key, target: LOFT_JWT_ACTIVE_SECRET_B64}
+    # Do not inherit operator env; configtree binds secret file contents in Spring.
+    environment:
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      SPRING_PROFILES_ACTIVE: e2e
+      LOFT_DB_URL: jdbc:postgresql://postgres:5432/proof
+      LOFT_DB_USER: proof
+      LOFT_REDIS_HOST: redis
+      LOFT_REDIS_PORT: 6379
+      LOFT_WS_ALLOWED_ORIGINS: http://localhost
+      LOFT_STORAGE_KIND: local
+      LOFT_JWT_ACTIVE_KID: ${PROOF_KID:?disposable kid required}
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: 'true'
+    healthcheck:
+      test: [CMD-SHELL, 'curl -fsS http://localhost:8080/actuator/health/liveness | grep -q UP']
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  web:
+    image: ${PROOF_WEB:?digest required}
+    ports: ['127.0.0.1::80']
+    healthcheck:
+      test: [CMD-SHELL, 'wget -qO /dev/null http://127.0.0.1/ || exit 1']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      server: {condition: service_healthy}
+volumes:
+  proof-db:
+secrets:
+  db-password:
+    file: ${PROOF_STATE:?}/db-password
+  redis-password:
+    file: ${PROOF_STATE:?}/redis-password
+  active-key:
+    file: ${PROOF_STATE:?}/active-key
+networks:
+  default:
+    internal: true
