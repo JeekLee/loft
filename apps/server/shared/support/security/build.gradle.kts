@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    api("org.springframework.security:spring-security-oauth2-jose")
     implementation(project(":shared:kernel"))
     implementation(project(":shared:support:realtime"))
     implementation(libs.spring.session.core)

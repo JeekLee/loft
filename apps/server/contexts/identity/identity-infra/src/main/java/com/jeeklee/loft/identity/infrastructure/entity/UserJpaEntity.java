@@ -33,6 +33,14 @@ public class UserJpaEntity {
     @Column(name = "role", nullable = false, length = 16)
     private Role role;
 
+    /** Independent of the optimistic lock; existing session writes preserve this additive column. */
+    @Column(name = "auth_version", nullable = false, insertable = false, updatable = false)
+    private long authVersion;
+
+    public long authVersion() {
+        return authVersion;
+    }
+
     @Column(name = "nickname_name", length = 64)
     private @Nullable String nicknameName;
 
