@@ -16,6 +16,7 @@ public final class TokenIssuance {
     private final RefreshFamilies refreshFamilies;
     private final AccessTokens accessTokens;
     private final Clock clock;
+    private final AvatarService avatarService;
     private final SecureRandom random = new SecureRandom();
 
     public IssuedToken temporary(String userId) {
@@ -64,6 +65,34 @@ public final class TokenIssuance {
         String successor = refresh(family.id(), generation + 1);
         refreshFamilies.rotate(family.id(), generation, digest(token), digest(successor));
         return new AuthTokens(access, new IssuedToken(successor, family.absoluteExpiresAt()));
+    }
+
+    /**
+     * Save returns only after its repository transaction commits. Never join an outer transaction.
+     * The future API caller derives temporaryCaller exclusively from the verified token kind.
+     */
+    public AvatarCompletion completeAvatar(String userId, UserData.AvatarData avatar, boolean temporaryCaller) {
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+            throw new IllegalStateException("Issuance completion requires a committed avatar save");
+        UserData saved = avatarService.setAvatar(userId, avatar);
+        // Includes TEMP+COMPLETE same-avatar recovery after issuance failure or response loss.
+        return new AvatarCompletion(saved, temporaryCaller && saved.onboarded() ? issue(userId) : null);
+    }
+
+    /** Current bearer only; missing/already removed families are idempotent. No account-wide logout. */
+    public String logout(String token) {
+        if (token.length() > 96) throw ExceptionCreator.create(AuthErrorCode.REFRESH_INVALID);
+        String[] parts = token.split("\\.", -1);
+        try {
+            if (parts.length != 3
+                    || !UUID.fromString(parts[0]).toString().equals(parts[0])
+                    || !parts[1].matches("0|[1-9][0-9]{0,14}")
+                    || !parts[2].matches("[A-Za-z0-9_-]{43}")) throw new IllegalArgumentException();
+            refreshFamilies.revokeBearer(parts[0], Long.parseLong(parts[1]), digest(token));
+            return parts[0];
+        } catch (IllegalArgumentException e) {
+            throw ExceptionCreator.create(AuthErrorCode.REFRESH_INVALID);
+        }
     }
 
     private AuthAccount account(String userId) {

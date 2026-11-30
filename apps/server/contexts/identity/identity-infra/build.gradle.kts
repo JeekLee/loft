@@ -1,6 +1,7 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    testImplementation(libs.luaj.jse)
     implementation(project(":shared:setting:redis"))
     testImplementation(libs.testcontainers)
     implementation(project(":shared:support:realtime"))
