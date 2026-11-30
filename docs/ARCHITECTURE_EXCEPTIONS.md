@@ -112,7 +112,7 @@ under `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`. API → own infra e
 check excludes only automatic own-main/own-fixture java-test-fixtures edges.
 
 Identity realtime extraction narrows `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME` to
-`RUNNABLE_REALTIME_ADAPTERS`, now an explicit 5-class list (including their nested classes), rather than
+`RUNNABLE_REALTIME_ADAPTERS`, now an explicit 3-class list (including their nested classes), rather than
 a package-wide exemption. The production test requires a non-empty exact match, so adding a new adapter
 or restoring `IdentityRealtimeHandshake`, `RealtimeLoginCheck`, `RealtimeLoginRevocation` or the typed
 `RealtimeSessionAttributes` facade fails. Primitive attributes stay in support/realtime; remaining BC
@@ -122,10 +122,10 @@ See ADR-0051 for the first producer and accepted deletion-close dispatch latency
 
 World inbound extraction removes `WorldGateway`, `StudioEntryRequests`, `WorldBlocks`, `WorldMessages`,
 `WorldOutbound`, `WorldDelivery`, `WorldRealtime`, `WorldFriendPresence`, `WorldReportContextSource` and
-`WorldStudioOccupancy` from the previous 24-class list. The exact, non-empty 5-class production whitelist remains
-checked; restored world gateway/host and identity adapters are negative fixtures, and retained WorldAnnouncementPusher is the
-positive fixture. PR 7 shrinks the exact nonempty allowlist from nine to five: VoiceAccountRemoval,
-WorldAnnouncementPusher, WorldAudienceBeans, WorldNotificationPusher and WorldStudioEventPusher.
+`WorldStudioOccupancy` from the previous 24-class list. The exact, non-empty 3-class production whitelist remains
+checked; restored world gateway/host and identity adapters are negative fixtures, and retained WorldNotificationPusher is the
+positive fixture. PR 8 shrinks the exact nonempty allowlist from five to three: VoiceAccountRemoval,
+WorldAudienceBeans and WorldNotificationPusher. Restored studio pushers fail the rule.
 PerformFriendPresence, PerformStageEvents and the social pushers are forbidden in runnable production;
 legacy stage classes remain test-only base fixtures with their original assertions, alongside tests of the real new path.
 Runnable production cannot reach any world app, domain or infrastructure type; it uses world API only. Primitive internal
@@ -134,8 +134,8 @@ API→infra remain forbidden by Gradle in every configuration.
 
 World API owns protobuf inbound decoding and named consumers; world app owns join/block/navigation policy.
 World infra owns protobuf encoding, FIFO delivery, runtime, lifecycle, metrics and the bounded admission executor.
-Only `world.api.realtime`, `world.infrastructure.external.realtime`, `playback.api.realtime` and `social.api.realtime` gain a BC→protocol package allowance;
-Gradle restricts the project edge to world API/infra, playback API and social API. Shared support/realtime retains its existing protocol edge.
+Only `world.api.realtime`, `world.infrastructure.external.realtime`, `playback.api.realtime`, `social.api.realtime` and `studio.api.realtime` gain a BC→protocol package allowance;
+Gradle restricts the project edge to world API/infra, playback API, social API and studio API. Shared support/realtime retains its existing protocol edge.
 Infra may call mapped BC API internal boundaries; legacy infra→app edges stay until their owning PRs.
 Socket registration uses the primitive app delivery port and a generic transport connection lookup; infra→own API and API→infra remain forbidden.
 
@@ -154,3 +154,11 @@ and all configurations participate in the unchanged SCC task.
 Playback realtime PR 6: playback.api.realtime owns BodyCases REQUEST_PLAYBACK / PERFORM_MARGIN_REPORT, protobuf mapping through primitive app DTOs/ports; the app publisher is implemented in playback infra. Only this playback package gains protocol access; bounded playback-push and MicrometerPlaybackMetrics move to playback infra. Baseline/occupancy consumer records are in playback.api.event, on the existing in-process name/JSON path. Stage/sign commands use playback infra → world.api.internal.WorldPlaybackAccess. PR 7 replaces world legacy stage publishing and migrates both social/notification subscriptions together with the presence completion prerequisite. The existing boot sweep and loss-tolerant non-replay semantics remain.
 
 PlaybackEncoding is an app-owned pure byte-encoding contract supplied by the API PlaybackMessages mapper. The infra PlaybackPushes publisher uses that contract, so it never imports its own API. The old EMPTY-only runnable ServerMessages helper is test-only; its production owner is PlaybackMessages. API role checks allow a realtime *Requests class only when it implements RealtimeRouteRegistrar, with positive and negative fixtures.
+
+Realtime PR 8 retains the already minimal WorldAudienceBeans duration for moderation PR 10. Studio
+announcement and gathering consumers live in studio-api/event; their protobuf mapping/coalescing lives in
+studio-api/realtime behind app-owned ports, with the one-second scheduler in studio-infra. Delivery uses the
+common outbound registry and the same per-connection FIFO, including unjoined tabs. The producer-side
+LegacyDirectoryEvents bridge remains in studio API; world StudioEventRelay remains the projection consumer
+with its existing retry/reconcile/readiness protocol. Runnable gains a test-only studio-infra edge for the
+actual producer/consumer/delivery composition and base encoder comparison; production retains runtimeOnly.

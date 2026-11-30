@@ -1,6 +1,8 @@
 plugins { id("loft.bc-api") }
 
 dependencies {
+    implementation(project(":shared:protocol"))
+    testImplementation(libs.spring.boot.starter.test)
     implementation(libs.spring.tx)
     implementation(project(":shared:support:event"))
     // Application exports the shared kernel; its domain is hidden (ADR-0049).

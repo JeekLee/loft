@@ -737,12 +737,8 @@ public final class ArchitectureRules {
         }
     }
 
-    static final Set<String> RUNNABLE_REALTIME_ADAPTERS = Set.of(
-            "VoiceAccountRemoval",
-            "WorldAnnouncementPusher",
-            "WorldAudienceBeans",
-            "WorldNotificationPusher",
-            "WorldStudioEventPusher");
+    static final Set<String> RUNNABLE_REALTIME_ADAPTERS =
+            Set.of("VoiceAccountRemoval", "WorldAudienceBeans", "WorldNotificationPusher");
 
     private static ArchRule compositionRootUsesBcInternalsOnlyInRealtime(String root) {
         return noClasses()
@@ -1116,13 +1112,17 @@ public final class ArchitectureRules {
                             && to.orElse("").equals("protocol")
                             && (dependency.getOriginClass().getPackageName() + ".")
                                     .startsWith(root + ".shared.support.realtime.")) continue;
-                    if ((from.equals("playback") || from.equals("social"))
+                    if ((from.equals("playback") || from.equals("social") || from.equals("studio"))
                             && to.orElse("").equals("protocol")
                             && (dependency.getOriginClass().getPackageName().equals(root + ".playback.api.realtime")
                                     || dependency
                                             .getOriginClass()
                                             .getPackageName()
-                                            .equals(root + ".social.api.realtime"))) continue;
+                                            .equals(root + ".social.api.realtime")
+                                    || dependency
+                                            .getOriginClass()
+                                            .getPackageName()
+                                            .equals(root + ".studio.api.realtime"))) continue;
                     if (from.equals("world")
                             && to.orElse("").equals("protocol")
                             && (dependency.getOriginClass().getPackageName().equals(root + ".world.api.realtime")

@@ -40,6 +40,18 @@ class IntegrationEventContractTest {
                 new ObjectMapper().findAndRegisterModules(),
                 List.of(
                         new IntegrationEventContracts.Producer(
+                                "studio.announcements-changed",
+                                1,
+                                com.jeeklee.loft.studio.api.event.LegacyAnnouncementEvents.Announcements.class,
+                                new com.jeeklee.loft.studio.api.event.LegacyAnnouncementEvents.Announcements("studio")),
+                        new IntegrationEventContracts.Producer(
+                                "studio.gatherings-changed",
+                                1,
+                                com.jeeklee.loft.studio.infrastructure.external.realtime.StudioGatheringChanges
+                                        .Gatherings.class,
+                                new com.jeeklee.loft.studio.infrastructure.external.realtime.StudioGatheringChanges
+                                        .Gatherings(true)),
+                        new IntegrationEventContracts.Producer(
                                 "world.stage-began",
                                 1,
                                 com.jeeklee.loft.world.application.event.StageFact.class,

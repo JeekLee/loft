@@ -22,6 +22,11 @@ public class RealtimeOutboundRegistry implements RealtimeOutbound {
     }
 
     @Override
+    public void toAll(byte[] frame) {
+        for (var outlet : outlets.values()) outlet.enqueue().accept(frame);
+    }
+
+    @Override
     public int toUser(String user, byte[] frame) {
         int count = 0;
         for (var outlet : outlets.values())

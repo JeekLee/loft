@@ -11,14 +11,12 @@ import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /** Committed REST invalidations, deduplicated into at most one world-wide direct batch per second. */
-@Component
 @RequiredArgsConstructor
-public class WorldAnnouncementPusher {
+public class BaseWorldAnnouncementPusher {
     private final WorldAccess worldAccess;
     private final Clock clock;
     private final Set<String> dirty = new LinkedHashSet<>();

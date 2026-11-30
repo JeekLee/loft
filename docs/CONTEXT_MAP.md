@@ -454,3 +454,28 @@ The only new protocol allowance is social.api.realtime → shared:protocol, for 
 API → infra and API → other-BC app remain forbidden. Runnable assembles all infra modules; APIs never carry
 runtimeOnly infra edges. All-configuration SCC checking includes the social ↔ world and notification ↔ world
 partnerships and test edges.
+
+## Realtime PR 8: studio push ownership
+
+Studio API event consumers own studio.announcements-changed and studio.gatherings-changed. The original
+announcement AFTER_COMMIT listener (including fallbackExecution) bridges synchronously to name/JSON;
+the gathering producer implements StudioEventPusher on the existing after-commit synchronization path.
+Neither path adds an outbox, executor, retry or new transaction. Studio API realtime mappers keep the
+existing one-second deduplication, revision reset on process restart and exact protobuf bytes. The studio
+infra scheduler calls app-owned flush ports and its delivery adapter calls support/realtime RealtimeOutbound.
+The common registry owns all open authenticated tabs, including unjoined tabs, matching base WorldOutbound.toAll.
+
+Directory producer facts remain studio.directory-changed, studio.directory-closed and studio.floor-added
+in studio API LegacyDirectoryEvents, with unchanged JSON and synchronous delivery. World API keeps the
+PR 5 consumers; world-infra StudioEventRelay is the world projection consumer and retains all reread, retry,
+reconcile, full-load readiness, delta tracking and tombstone behavior. It is not a studio producer relay.
+
+Admission already follows world app ports → world infra → studio api.internal WorldStudios,
+StudioBanAccess and StudioGatherings. The existing interfaces cover door/lock/password lockVersion,
+ban, ownership and gathering/privacy decisions; no additional interface or compile edge is needed.
+StudioAnnouncementAudience already follows studio app → studio infra WorldAnnouncementAudience →
+world api.internal WorldAccess for membership. Announcement push does not filter by that read policy.
+
+Only studio.api.realtime gains the protocol exception. API → infra and API → another BC app remain forbidden,
+and no API runtimeOnly edge is added; the all-configuration SCC gate continues to cover studio ↔ world.
+Runnable retains exactly VoiceAccountRemoval, WorldAudienceBeans and WorldNotificationPusher for PR 9+.

@@ -7,6 +7,7 @@ plugins {
 }
 
 dependencies {
+    testImplementation(project(":studio:studio-infra"))
     testImplementation(project(":social:social-infra"))
     implementation(project(":identity:identity-domain"))
     implementation(project(":studio:studio-domain"))
