@@ -446,7 +446,12 @@ public final class ArchitectureRules {
                                     || (bc.equals("identity") && role.equals(".dev"))
                                     || (bc.equals("studio") && role.equals(".e2e"));
                         if (name.endsWith("Request") || name.endsWith("Requests") || name.endsWith("Form"))
-                            valid &= role.equals(".request") || (bc.equals("identity") && role.equals(".dev"));
+                            valid &= role.equals(".request")
+                                    || (bc.equals("identity") && role.equals(".dev"))
+                                    || (name.endsWith("Requests")
+                                            && role.equals(".realtime")
+                                            && type.isAssignableTo(
+                                                    "com.jeeklee.loft.shared.support.realtime.RealtimeRouteRegistrar"));
                         if (name.endsWith("Response") || name.endsWith("Responses") || name.endsWith("View"))
                             valid &= role.equals(".response");
                         if (name.endsWith("ApiGroupConfig")
@@ -733,13 +738,8 @@ public final class ArchitectureRules {
     }
 
     static final Set<String> RUNNABLE_REALTIME_ADAPTERS = Set.of(
-            "MicrometerPlaybackMetrics",
             "PerformFriendPresence",
             "PerformStageEvents",
-            "PlaybackMessages",
-            "PlaybackPushes",
-            "PlaybackRequests",
-            "ServerMessages",
             "VoiceAccountRemoval",
             "WorldAnnouncementPusher",
             "WorldAudienceBeans",
@@ -1120,6 +1120,10 @@ public final class ArchitectureRules {
                             && to.orElse("").equals("protocol")
                             && (dependency.getOriginClass().getPackageName() + ".")
                                     .startsWith(root + ".shared.support.realtime.")) continue;
+                    if (from.equals("playback")
+                            && to.orElse("").equals("protocol")
+                            && dependency.getOriginClass().getPackageName().equals(root + ".playback.api.realtime"))
+                        continue;
                     if (from.equals("world")
                             && to.orElse("").equals("protocol")
                             && (dependency.getOriginClass().getPackageName().equals(root + ".world.api.realtime")

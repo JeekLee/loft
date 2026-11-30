@@ -112,7 +112,7 @@ under `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`. API → own infra e
 check excludes only automatic own-main/own-fixture java-test-fixtures edges.
 
 Identity realtime extraction narrows `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME` to
-`RUNNABLE_REALTIME_ADAPTERS`, now an explicit 14-class list (including their nested classes), rather than
+`RUNNABLE_REALTIME_ADAPTERS`, now an explicit 9-class list (including their nested classes), rather than
 a package-wide exemption. The production test requires a non-empty exact match, so adding a new adapter
 or restoring `IdentityRealtimeHandshake`, `RealtimeLoginCheck`, `RealtimeLoginRevocation` or the typed
 `RealtimeSessionAttributes` facade fails. Primitive attributes stay in support/realtime; remaining BC
@@ -122,10 +122,10 @@ See ADR-0051 for the first producer and accepted deletion-close dispatch latency
 
 World inbound extraction removes `WorldGateway`, `StudioEntryRequests`, `WorldBlocks`, `WorldMessages`,
 `WorldOutbound`, `WorldDelivery`, `WorldRealtime`, `WorldFriendPresence`, `WorldReportContextSource` and
-`WorldStudioOccupancy` from the previous 24-class list. The exact, non-empty 14-class production whitelist remains
-checked; restored world gateway/host and identity adapters are negative fixtures, and retained playback is the
-positive fixture. The remaining names are MicrometerPlaybackMetrics, PerformFriendPresence, PerformStageEvents,
-PlaybackMessages, PlaybackPushes, PlaybackRequests, ServerMessages, VoiceAccountRemoval, WorldAnnouncementPusher,
+`WorldStudioOccupancy` from the previous 24-class list. The exact, non-empty 9-class production whitelist remains
+checked; restored world gateway/host and identity adapters are negative fixtures, and retained PerformFriendPresence is the
+positive fixture. The remaining names are PerformFriendPresence, PerformStageEvents,
+VoiceAccountRemoval, WorldAnnouncementPusher,
 WorldAudienceBeans, WorldFriendNotifier, WorldMessagePusher, WorldNotificationPusher and WorldStudioEventPusher.
 Runnable production cannot reach any world app, domain or infrastructure type; it uses world API only. Primitive internal
 interfaces and their nested records are checked for app/domain/infra-free signatures; API→other-BC-app and
@@ -133,8 +133,8 @@ API→infra remain forbidden by Gradle in every configuration.
 
 World API owns protobuf inbound decoding and named consumers; world app owns join/block/navigation policy.
 World infra owns protobuf encoding, FIFO delivery, runtime, lifecycle, metrics and the bounded admission executor.
-Only `world.api.realtime` and `world.infrastructure.external.realtime` gain a BC→protocol package allowance;
-Gradle restricts the project edge to world API/infra. Shared support/realtime retains its existing protocol edge.
+Only `world.api.realtime`, `world.infrastructure.external.realtime` and `playback.api.realtime` gain a BC→protocol package allowance;
+Gradle restricts the project edge to world API/infra and playback API. Shared support/realtime retains its existing protocol edge.
 Infra may call mapped BC API internal boundaries; legacy infra→app edges stay until their owning PRs.
 Socket registration uses the primitive app delivery port and a generic transport connection lookup; infra→own API and API→infra remain forbidden.
 
@@ -149,3 +149,7 @@ owning modules; API tests never depend on infra. The remaining root tests use te
 which delegate to the actual world API/app implementations, without retaining production handlers. Root main
 compilation remains infra-free and production assembly stays runtimeOnly. These explicit composition-test edges
 and all configurations participate in the unchanged SCC task.
+
+Playback realtime PR 6: playback.api.realtime owns BodyCases REQUEST_PLAYBACK / PERFORM_MARGIN_REPORT, protobuf mapping through primitive app DTOs/ports; the app publisher is implemented in playback infra. Only this playback package gains protocol access; bounded playback-push and MicrometerPlaybackMetrics move to playback infra. Baseline/occupancy consumer records are in playback.api.event, on the existing in-process name/JSON path. Stage/sign commands use playback infra → world.api.internal.WorldPlaybackAccess. World legacy stage publishing remains until social and notification can migrate together without splitting the presence completion prerequisite. The existing boot sweep and loss-tolerant non-replay semantics remain.
+
+PlaybackEncoding is an app-owned pure byte-encoding contract supplied by the API PlaybackMessages mapper. The infra PlaybackPushes publisher uses that contract, so it never imports its own API. The old EMPTY-only runnable ServerMessages helper is test-only; its production owner is PlaybackMessages. API role checks allow a realtime *Requests class only when it implements RealtimeRouteRegistrar, with positive and negative fixtures.

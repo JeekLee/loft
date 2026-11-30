@@ -6,7 +6,7 @@ import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
 import com.jeeklee.loft.playback.application.port.StudioSignFeed;
 import com.jeeklee.loft.playback.application.service.StudioSignDebouncer;
 import com.jeeklee.loft.playback.infrastructure.config.StudioSignBeans;
-import com.jeeklee.loft.world.application.port.StudioSigns;
+import com.jeeklee.loft.world.api.internal.WorldPlaybackAccess;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -40,7 +40,8 @@ public final class WorldStudioSigns implements StudioSignFeed, DisposableBean {
         signThreads.executor().shutdownNow();
     }
 
-    public static StudioSignDebouncer debounce(StudioSigns world, Clock clock, ScheduledExecutorService executor) {
+    public static StudioSignDebouncer debounce(
+            WorldPlaybackAccess world, Clock clock, ScheduledExecutorService executor) {
         PlaybackScheduler scheduler = new PlaybackScheduler() {
             @Override
             public Scheduled schedule(Instant at, Runnable task) {
@@ -54,6 +55,6 @@ public final class WorldStudioSigns implements StudioSignFeed, DisposableBean {
                 throw new UnsupportedOperationException("one-shot debounce only");
             }
         };
-        return new StudioSignDebouncer(clock, scheduler, (id, sign) -> world.setName(id, sign.name()));
+        return new StudioSignDebouncer(clock, scheduler, (id, sign) -> world.sign(id, sign.name()));
     }
 }

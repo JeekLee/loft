@@ -1,12 +1,9 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.protocol.v1.PlaybackState;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 
-/** Direct replies to one client. Direct replies always carry {@code seq = 0} (ADR-0004). */
+/** Test compatibility fixture; the production EMPTY mapper belongs to playback API. */
 public final class ServerMessages {
-
-    private static final long DIRECT_REPLY_SEQ = 0L;
 
     private ServerMessages() {}
 
@@ -16,9 +13,6 @@ public final class ServerMessages {
      * pending request.
      */
     public static ServerMessage emptyPlayback() {
-        return ServerMessage.newBuilder()
-                .setSeq(DIRECT_REPLY_SEQ)
-                .setPlaybackState(PlaybackState.getDefaultInstance())
-                .build();
+        return com.jeeklee.loft.playback.api.realtime.PlaybackMessages.empty();
     }
 }

@@ -1,10 +1,12 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    implementation(libs.micrometer.core)
+    testImplementation(libs.spring.boot.starter.test)
+
     testImplementation(project(":identity:identity-domain"))
     // Existing adapter regressions construct callee aggregates; production uses raw app contracts.
     testImplementation(project(":track:track-domain"))
-    testImplementation(project(":world:world-domain"))
 
     implementation(project(":shared:kernel"))
     implementation(project(":playback:playback-app"))
@@ -15,8 +17,8 @@ dependencies {
     implementation(project(":studio:studio-app"))
     // The caller's nickname and stored role for the HTTP use cases (CONTEXT_MAP: playback -> identity, M5 P5).
     implementation(project(":identity:identity-app"))
-    // Channel audiences and occupancy from the world actor's published copy (CONTEXT_MAP: playback -> world, M5 P6).
-    implementation(project(":world:world-app"))
+    // Published audience facts and enqueue-only stage/sign commands through world internal API.
+    implementation(project(":world:world-api"))
     // Upload lookups, media URLs and TrackDeleted (CONTEXT_MAP: playback -> track, M5 P6).
     implementation(project(":track:track-app"))
     // SoundCloud oEmbed responses are JSON.

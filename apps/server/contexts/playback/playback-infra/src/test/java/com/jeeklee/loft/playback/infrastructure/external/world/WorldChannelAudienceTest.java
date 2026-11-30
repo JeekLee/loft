@@ -4,16 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
-import com.jeeklee.loft.world.application.dto.AudienceSpace;
-import com.jeeklee.loft.world.application.dto.RoomId;
-import com.jeeklee.loft.world.application.port.AudienceDirectory;
-import com.jeeklee.loft.world.domain.model.common.ParticipantId;
-import com.jeeklee.loft.world.domain.model.floor.FloorId;
-import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
+import com.jeeklee.loft.world.api.internal.WorldAccess;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
@@ -21,39 +15,28 @@ class WorldChannelAudienceTest {
 
     private static final String LUNA = "0190a000-0000-7000-8000-0000000000aa";
     private static final String SOL = "0190a000-0000-7000-8000-0000000000bb";
-    private static final AudienceSpace HALL = AudienceSpace.HALL;
-    private static final AudienceSpace PUBLIC_1 = new AudienceSpace.Room(new RoomId("public-1"));
+    private static final WorldAccess.Space HALL = new WorldAccess.Space(null);
+    private static final WorldAccess.Space PUBLIC_1 = new WorldAccess.Space("public-1");
 
-    private final Map<ParticipantId, AudienceSpace> spaces = new HashMap<>();
-    private final WorldChannelAudience audience = new WorldChannelAudience(new AudienceDirectory() {
-        @Override
-        public Optional<AudienceSpace> spaceOf(ParticipantId participant) {
-            return Optional.ofNullable(spaces.get(participant));
-        }
+    private final Map<String, WorldAccess.Space> spaces = new HashMap<>();
+    private final WorldChannelAudience audience = new WorldChannelAudience(world());
 
-        @Override
-        public Set<ParticipantId> members(AudienceSpace space) {
-            return spaces.entrySet().stream()
-                    .filter(e -> e.getValue().equals(space))
-                    .map(Map.Entry::getKey)
-                    .collect(Collectors.toSet());
-        }
-
-        @Override
-        public FloorId hallFloor() {
-            return new FloorId("1");
-        }
-
-        @Override
-        public Set<ConnectionId> connections(AudienceSpace space) {
-            return Set.of();
-        }
-    });
+    private WorldAccess world() {
+        var world = org.mockito.Mockito.mock(WorldAccess.class);
+        org.mockito.Mockito.when(world.spaceOf(org.mockito.ArgumentMatchers.anyString()))
+                .thenAnswer(call -> Optional.ofNullable(spaces.get(call.getArgument(0))));
+        org.mockito.Mockito.when(world.members(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(call -> spaces.entrySet().stream()
+                        .filter(e -> e.getValue().equals(call.getArgument(0)))
+                        .map(Map.Entry::getKey)
+                        .collect(Collectors.toSet()));
+        return world;
+    }
 
     @Test
     void aStudioChannelIsItsRoomAndTheHallIsFloorOneOutsideTheRooms() {
-        spaces.put(new ParticipantId(LUNA), PUBLIC_1);
-        spaces.put(new ParticipantId(SOL), HALL);
+        spaces.put(LUNA, PUBLIC_1);
+        spaces.put(SOL, HALL);
 
         assertThat(audience.isInside(new MemberId(LUNA), ChannelId.studio("public-1")))
                 .isTrue();

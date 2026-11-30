@@ -4,7 +4,7 @@ import com.jeeklee.loft.playback.application.port.PerformStages;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.channel.ItemId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
-import com.jeeklee.loft.world.application.port.PerformStage;
+import com.jeeklee.loft.world.api.internal.WorldPlaybackAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -17,15 +17,15 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class WorldPerformStages implements PerformStages {
-    private final PerformStage performStage;
+    private final WorldPlaybackAccess worldPlaybackAccess;
 
     @Override
     public void begin(ChannelId channel, ItemId item, MemberId performer) {
-        channel.studioId().ifPresent(studio -> performStage.beginFor(studio, item.value(), performer.value()));
+        channel.studioId().ifPresent(studio -> worldPlaybackAccess.begin(studio, item.value(), performer.value()));
     }
 
     @Override
     public void end(ChannelId channel, ItemId item) {
-        channel.studioId().ifPresent(studio -> performStage.end(studio, item.value()));
+        channel.studioId().ifPresent(studio -> worldPlaybackAccess.end(studio, item.value()));
     }
 }

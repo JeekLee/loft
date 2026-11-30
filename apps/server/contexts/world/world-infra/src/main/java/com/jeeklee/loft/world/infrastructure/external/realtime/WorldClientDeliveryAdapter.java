@@ -5,6 +5,7 @@ import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.shared.support.realtime.*;
 import com.jeeklee.loft.world.application.dto.WorldStage;
 import com.jeeklee.loft.world.application.port.*;
+import com.jeeklee.loft.world.application.port.WorldWireDelivery.Fence;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -19,6 +20,16 @@ import org.springframework.web.socket.*;
 public class WorldClientDeliveryAdapter implements WorldClientDelivery, WorldWireDelivery {
     private final WorldDelivery worldDelivery;
     private final RealtimeConnections realtimeConnections;
+
+    @Override
+    public @org.jspecify.annotations.Nullable Fence fence(String connection) {
+        return worldDelivery.outbound().fence(new ConnectionId(connection));
+    }
+
+    @Override
+    public void direct(String connection, WorldWireDelivery.Fence fence, byte[] frame) {
+        worldDelivery.outbound().direct(new ConnectionId(connection), fence, message(frame));
+    }
 
     @Override
     public void open(String connection, String user) {

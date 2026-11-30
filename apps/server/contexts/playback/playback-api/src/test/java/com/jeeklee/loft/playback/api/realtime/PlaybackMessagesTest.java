@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.playback.api.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -47,8 +47,10 @@ class PlaybackMessagesTest {
                 List.of(song),
                 4,
                 2);
-        PlaybackState state =
-                ServerMessage.parseFrom(messages.state(view).toByteArray()).getPlaybackState();
+        PlaybackState state = ServerMessage.parseFrom(
+                        messages.state(com.jeeklee.loft.playback.application.dto.RealtimePlaybackState.of(view))
+                                .toByteArray())
+                .getPlaybackState();
         assertThat(state.getNowPlaying().getFromPlaylist()).isTrue();
         assertThat(state.getPlaylistNextList())
                 .extracting(PlaybackItem::getItemId)
@@ -89,7 +91,8 @@ class PlaybackMessagesTest {
                 List.of(video),
                 700);
 
-        ServerMessage message = messages.state(view);
+        ServerMessage message =
+                messages.state(com.jeeklee.loft.playback.application.dto.RealtimePlaybackState.of(view));
 
         assertThat(message.getSeq()).isZero();
         assertThat(message.getScope().getWorldId()).isEqualTo("loft");
@@ -122,7 +125,9 @@ class PlaybackMessagesTest {
     void broadcastsBothQueuePolicies() throws Exception {
         for (var policy : com.jeeklee.loft.playback.domain.model.channel.QueuePolicy.values()) {
             var view = new PlaybackStateView(ChannelId.studio("allocated"), 3, null, List.of(), 500, policy);
-            var wire = ServerMessage.parseFrom(messages.state(view).toByteArray());
+            var wire = ServerMessage.parseFrom(
+                    messages.state(com.jeeklee.loft.playback.application.dto.RealtimePlaybackState.of(view))
+                            .toByteArray());
             assertThat(wire.getPlaybackState().getQueuePolicy()).isEqualTo(policy.name());
         }
     }
@@ -141,7 +146,8 @@ class PlaybackMessagesTest {
                 false,
                 false,
                 "https://soundcloud.com/artist/track");
-        ServerMessage encoded = messages.state(new PlaybackStateView(ChannelId.HALL, 1, null, List.of(track), 500));
+        ServerMessage encoded = messages.state(com.jeeklee.loft.playback.application.dto.RealtimePlaybackState.of(
+                new PlaybackStateView(ChannelId.HALL, 1, null, List.of(track), 500)));
         PlaybackItem item = ServerMessage.parseFrom(encoded.toByteArray())
                 .getPlaybackState()
                 .getUpcoming(0);
@@ -153,7 +159,8 @@ class PlaybackMessagesTest {
 
     @Test
     void anIdleHallStateHasNoNowPlayingAndTheFloorOneScope() {
-        ServerMessage message = messages.state(new PlaybackStateView(ChannelId.HALL, 5, null, List.of(), 500));
+        ServerMessage message = messages.state(com.jeeklee.loft.playback.application.dto.RealtimePlaybackState.of(
+                new PlaybackStateView(ChannelId.HALL, 5, null, List.of(), 500)));
 
         assertThat(message.getSeq()).isZero();
         assertThat(message.getScope().getFloorId()).isEqualTo("1");

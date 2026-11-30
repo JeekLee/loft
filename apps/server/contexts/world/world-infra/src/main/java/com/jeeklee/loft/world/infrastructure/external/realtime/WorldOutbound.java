@@ -7,6 +7,7 @@ import com.jeeklee.loft.world.application.dto.AudibleSet;
 import com.jeeklee.loft.world.application.dto.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.WorldConnections;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
+import com.jeeklee.loft.world.application.port.WorldWireDelivery.Fence;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
 import com.jeeklee.loft.world.domain.model.common.ParticipantId;
@@ -89,6 +90,28 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
     private final Map<ConnectionId, Outlet> outlets = new ConcurrentHashMap<>();
     /** Old connection → the one that took it over (a second tab, 4409); see {@link #replace}. */
     private final Map<ConnectionId, ConnectionId> successors = new ConcurrentHashMap<>();
+
+    private final java.util.concurrent.atomic.AtomicLong generations = new java.util.concurrent.atomic.AtomicLong();
+
+    public @Nullable Fence fence(ConnectionId connection) {
+        Outlet outlet = outlets.get(connection);
+        if (outlet == null) return null;
+        synchronized (outlet.queue) {
+            return new Fence(outlet.generation, outlet.epoch, outlet.baselineScope);
+        }
+    }
+
+    /** Check the connection generation and baseline epoch in the same critical section as enqueue. */
+    public void direct(ConnectionId connection, Fence fence, ServerMessage message) {
+        Outlet outlet = outlets.get(connection);
+        if (outlet == null) return;
+        synchronized (outlet.queue) {
+            if (outlets.get(connection) == outlet
+                    && !successors.containsKey(connection)
+                    && outlet.generation == fence.generation()
+                    && outlet.epoch == fence.epoch()) outlet.offer(message, Kind.DIRECT);
+        }
+    }
 
     public WorldOutbound(
             WorldMessages messages, Sender sender, Executor io, int resyncDepth, int closeDepth, Listener listener) {
@@ -282,6 +305,12 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         final ParticipantId user;
         final ConnectionId connection;
         final RealtimeSendQueue<Entry> queue;
+        final long generation = generations.incrementAndGet();
+        long epoch;
+
+        @Nullable
+        String baselineScope;
+
         Mode mode = Mode.NORMAL;
         /** Floor events dropped since the snapshot was asked for; a lost request is asked again. */
         int droppedWhileAwaiting;
@@ -301,6 +330,14 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
             boolean overflow = false;
             boolean askAgain = false;
             synchronized (queue) {
+                if (kind == Kind.BASELINE) {
+                    epoch++;
+                    baselineScope = !message.getScope().getStudioId().isEmpty()
+                            ? "studio:" + message.getScope().getStudioId()
+                            : message.getScope().getFloorId().isEmpty()
+                                    ? null
+                                    : "floor:" + message.getScope().getFloorId();
+                }
                 if (overflowed) {
                     return;
                 }

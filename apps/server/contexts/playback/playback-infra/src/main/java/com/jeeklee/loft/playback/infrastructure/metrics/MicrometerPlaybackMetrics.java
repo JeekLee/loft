@@ -1,4 +1,4 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.playback.infrastructure.metrics;
 
 import com.jeeklee.loft.playback.application.port.PlaybackMetrics;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;

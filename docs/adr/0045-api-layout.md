@@ -52,3 +52,7 @@ World is the first BC with the realtime role. Identity, social, studio and world
 only for current callers. API domain isolation and API→other-BC-app/infra bans still apply. Outbound protobuf
 encoding and socket queue adapters live in world infrastructure. See CONTEXT_MAP and the exception register for
 the shrinking runnable allowance and exact protocol edges.
+
+Playback realtime PR 6 follows the same API inbound ownership: request/margin registrar, primitive DTO protobuf mapping and name/JSON baseline/occupancy consumers belong to playback-api; the publisher belongs to playback-infra. Its app owns state/membership decisions and ports; infra owns the bounded pool, metrics and world internal API adapters. WorldPlaybackAccess exposes primitive reply fences and stage/sign enqueue commands; playback API never imports world app/domain. PerformStageEvents remains a temporary runnable bridge to avoid splitting the existing social-presence-before-notification order before PRs 7/9.
+
+PlaybackEncoding is an app-owned pure byte-encoding contract supplied by the API PlaybackMessages mapper. The infra PlaybackPushes publisher uses that contract, so it never imports its own API. The old EMPTY-only runnable ServerMessages helper is test-only; its production owner is PlaybackMessages. API role checks allow a realtime *Requests class only when it implements RealtimeRouteRegistrar, with positive and negative fixtures.

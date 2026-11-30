@@ -3,9 +3,7 @@ package com.jeeklee.loft.playback.infrastructure.external.world;
 import com.jeeklee.loft.playback.application.port.ChannelAudience;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
 import com.jeeklee.loft.playback.domain.model.common.MemberId;
-import com.jeeklee.loft.world.application.dto.AudienceSpace;
-import com.jeeklee.loft.world.application.dto.RoomId;
-import com.jeeklee.loft.world.application.port.AudienceDirectory;
+import com.jeeklee.loft.world.api.internal.WorldAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -18,33 +16,27 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class WorldChannelAudience implements ChannelAudience {
 
-    private final AudienceDirectory audienceDirectory;
+    private final WorldAccess worldAccess;
 
     @Override
     public boolean isInside(MemberId member, ChannelId channel) {
-        return audienceDirectory
-                .spaceOfId(member.value())
+        return worldAccess
+                .spaceOf(member.value())
                 .map(space -> space.equals(spaceOf(channel)))
                 .orElse(false);
     }
 
     @Override
     public boolean isOccupied(ChannelId channel) {
-        return !audienceDirectory.members(spaceOf(channel)).isEmpty();
+        return !worldAccess.members(spaceOf(channel)).isEmpty();
     }
 
     /** The world space of {@code channel}. */
-    public static AudienceSpace spaceOf(ChannelId channel) {
-        return channel.studioId()
-                .<AudienceSpace>map(studio -> new AudienceSpace.Room(new RoomId(studio)))
-                .orElse(AudienceSpace.HALL);
+    public static WorldAccess.Space spaceOf(ChannelId channel) {
+        return new WorldAccess.Space(channel.studioId().orElse(null));
     }
 
-    /** The channel of a world space. */
-    public static ChannelId channelOf(AudienceSpace space) {
-        return switch (space) {
-            case AudienceSpace.Room room -> ChannelId.studio(room.room().studioId());
-            case AudienceSpace.Hall hall -> ChannelId.HALL;
-        };
+    public static ChannelId channelOf(WorldAccess.Space space) {
+        return space.studioId() == null ? ChannelId.HALL : ChannelId.studio(space.studioId());
     }
 }
