@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 public class WorldFriendPresence implements FriendPresence {
     private final WorldAccess worldAccess;
 
-    @org.springframework.beans.factory.annotation.Qualifier("worldLookupWait")
+    @org.springframework.beans.factory.annotation.Qualifier("socialWorldLookupWait")
     private final Duration wait;
 
     @Override

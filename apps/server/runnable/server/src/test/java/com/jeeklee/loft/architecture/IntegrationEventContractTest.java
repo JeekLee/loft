@@ -32,6 +32,54 @@ class IntegrationEventContractTest {
                 new ObjectMapper().findAndRegisterModules(),
                 List.of(
                         new IntegrationEventContracts.Producer(
+                                "world.stage-began",
+                                1,
+                                com.jeeklee.loft.world.application.event.StageFact.class,
+                                new com.jeeklee.loft.world.application.event.StageFact(
+                                        "studio",
+                                        "item",
+                                        "01890a5d-ac96-774b-bcce-b302099a8057",
+                                        1,
+                                        "epoch",
+                                        "STAGE_REMOVED")),
+                        new IntegrationEventContracts.Producer(
+                                "world.stage-ended",
+                                1,
+                                com.jeeklee.loft.world.application.event.StageFact.class,
+                                new com.jeeklee.loft.world.application.event.StageFact(
+                                        "studio",
+                                        "item",
+                                        "01890a5d-ac96-774b-bcce-b302099a8057",
+                                        1,
+                                        "epoch",
+                                        "STAGE_REMOVED")),
+                        new IntegrationEventContracts.Producer(
+                                "social.friends-changed",
+                                1,
+                                com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Friends
+                                        .class,
+                                new com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Friends(
+                                        java.util.Set.of("user"), "ACCEPTED")),
+                        new IntegrationEventContracts.Producer(
+                                "social.messages-changed",
+                                1,
+                                com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Message
+                                        .class,
+                                new com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Message(
+                                        "user",
+                                        new com.jeeklee.loft.social.application.dto.MessagesChange(
+                                                new com.jeeklee.loft.social.application.dto.ConversationSummary(
+                                                        "c",
+                                                        new com.jeeklee.loft.social.application.dto.Counterpart(
+                                                                java.util.UUID.randomUUID(), null, null, false, true),
+                                                        null,
+                                                        0,
+                                                        false,
+                                                        null),
+                                                java.util.List.of(),
+                                                null,
+                                                0))),
+                        new IntegrationEventContracts.Producer(
                                 "world.baseline-queued",
                                 1,
                                 com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Baseline.class,

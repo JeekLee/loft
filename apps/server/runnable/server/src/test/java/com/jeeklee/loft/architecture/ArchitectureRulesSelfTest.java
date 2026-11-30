@@ -654,7 +654,7 @@ class ArchitectureRulesSelfTest {
         void allowsTheRemainingRealtimeAdapterToUseApplicationTypes() {
             EvaluationResult result = evaluate(
                     RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
-                    com.jeeklee.loft.archfixture.api.realtime.PerformFriendPresence.class,
+                    com.jeeklee.loft.archfixture.api.realtime.WorldAnnouncementPusher.class,
                     AdminReport.class);
 
             assertThat(result.hasViolation()).isFalse();

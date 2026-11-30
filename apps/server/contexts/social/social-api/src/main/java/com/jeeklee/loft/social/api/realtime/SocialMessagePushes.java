@@ -1,13 +1,12 @@
-package com.jeeklee.loft.api.realtime;
+package com.jeeklee.loft.social.api.realtime;
 
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.shared.support.event.DeliveryContext;
+import com.jeeklee.loft.shared.support.event.IntegrationEventListener;
 import com.jeeklee.loft.social.application.dto.ConversationSummary;
 import com.jeeklee.loft.social.application.dto.MessageItem;
 import com.jeeklee.loft.social.application.dto.MessagesChange;
-import com.jeeklee.loft.social.application.port.MessagePusher;
-import com.jeeklee.loft.social.application.service.*;
-import com.jeeklee.loft.social.domain.model.common.UserId;
-import com.jeeklee.loft.world.api.internal.WorldAccess;
+import com.jeeklee.loft.social.application.port.SocialPushDelivery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -20,14 +19,20 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class WorldMessagePusher implements MessagePusher {
-    private final WorldAccess worldAccess;
+public class SocialMessagePushes {
+    private final SocialPushDelivery socialPushDelivery;
 
-    @Override
-    public void changed(UserId user, MessagesChange change) {
+    public record Message(String user, MessagesChange change) {}
+
+    @IntegrationEventListener(value = "social.messages-changed", consumer = "social.messages-push")
+    public void consume(Message event, DeliveryContext context) {
+        changed(event.user(), event.change());
+    }
+
+    public void changed(String user, MessagesChange change) {
 
         try {
-            worldAccess.toUser(
+            socialPushDelivery.toUser(
                     user.toString(),
                     ServerMessage.newBuilder()
                             .setMessagesChanged(proto(change))

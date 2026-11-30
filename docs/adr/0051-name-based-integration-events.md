@@ -128,3 +128,25 @@ registration recheck, session expiry checks and 4401/unauthenticated are unchang
 exercise deletion socket closure enable the dispatcher explicitly; integration tests are
 compiled but not run under the task's execution policy. Rollback images must retain this
 consumer or drain its durable backlog.
+
+## Realtime PR 7 catalog
+
+All contracts below are schema version 1. Stage transitions have one world app producer, one social API
+presence consumer and one notification API alert consumer. Delivery is bounded, in memory, one attempt per
+consumer (independent of durable retry settings), with no restart replay or stage journal. The existing
+notification end consumer still retries its app call once immediately; the boot sweep remains authoritative
+after a lost end. Graceful shutdown drains accepted best-effort work for at most five seconds after web shutdown
+and before world runtime shutdown.
+
+| Name | Producer JSON fields | Ordering key | Consumers and prerequisite |
+| --- | --- | --- | --- |
+| world.stage-began | studioId:string, itemId:string, performerId:string, stageVersion:long, worldEpoch:string, reason:string=ACCEPTED | stage:<studioId> | social.stage-began (performerId), then notification.stage-began (studioId,itemId,performerId), after=social.stage-began |
+| world.stage-ended | studioId:string, itemId:string, performerId:string, stageVersion:long, worldEpoch:string, reason:string=STAGE_REMOVED | stage:<studioId> | social.stage-ended (studioId), then notification.stage-ended (itemId), after=social.stage-ended |
+| social.friends-changed | users:string[], kind:string (existing FriendNotifier.Kind names) | synchronous existing after-commit caller | social.friends-push |
+| social.messages-changed | user:string, change:MessagesChange (existing primitive app DTO tree) | synchronous existing per-conversation delivery lock | social.messages-push |
+
+stageVersion increases within a fresh random worldEpoch for every accepted stage transition. The stage key
+serializes starts and ends across items in the same studio; no consumer treats the version as a durable cursor.
+The world currently reports all removal causes as a single accepted ENDED transition, so reason is
+STAGE_REMOVED rather than inventing a more specific cause. Social/message wire payloads and enqueue timing
+are unchanged. Each consumer owns its subset record; runnable discovers and checks all name/JSON contracts.
