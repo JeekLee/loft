@@ -1,0 +1,157 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRefreshCoordinator, RefreshRecoveryError, type RefreshChannel, type RefreshDependencies, type RefreshMessage } from "./refresh-coordinator";
+const failure = (code = "SEC-903", status = 401, marker = true) => new Response(JSON.stringify({ code }), {
+  status, headers: marker ? { "X-Loft-Auth-Failure": "pre-controller" } : {},
+});
+const ok = () => new Response(null, { status: 204 });
+function dependencies(overrides: Partial<RefreshDependencies> = {}): RefreshDependencies {
+  return { refresh: vi.fn(async () => ok()), now: () => Date.now(), random: () => 0,
+    onLogout: vi.fn(), locks: { request: async (_, _options, callback) => callback() }, ...overrides };
+}
+function bus() {
+  const listeners = new Set<(message: RefreshMessage) => void>();
+  return (): RefreshChannel => {
+    let own: ((message: RefreshMessage) => void) | undefined;
+    return { postMessage(message) { for (const listener of listeners) if (listener !== own) listener(message); },
+      subscribe(listener) { own = listener; listeners.add(listener); return () => { listeners.delete(listener); }; } };
+  };
+}
+describe("dormant refresh coordinator", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  it.each(["SEC-902", "SEC-907", "SEC-908", "SEC-909", "COM-401", "IDN-901"])("refuses %s", async (code) => {
+    const deps = dependencies(); const send = vi.fn(); const response = failure(code);
+    expect(await createRefreshCoordinator(deps).recover({ path: "/api/me", send }, response)).toBe(response);
+    expect(send).not.toHaveBeenCalled(); expect(deps.refresh).not.toHaveBeenCalled();
+  });
+  it.each([403, 409, 500, 503, 200])("refuses status %s", async (status) => {
+    const deps = dependencies(); const response = failure("SEC-903", status);
+    expect(await createRefreshCoordinator(deps).recover({ path: "/api/me", send: vi.fn() }, response)).toBe(response);
+    expect(deps.refresh).not.toHaveBeenCalled();
+  });
+  it("requires the pre-controller marker", async () => {
+    const deps = dependencies(); const response = failure("SEC-903", 401, false);
+    expect(await createRefreshCoordinator(deps).recover({ path: "/api/me", send: vi.fn() }, response)).toBe(response);
+    expect(deps.refresh).not.toHaveBeenCalled();
+  });
+  it.each(["/api/auth/refresh", "/api/logout", "/api/auth/csrf", "/oauth2/authorization/google", "/login/oauth2/code/google?code=ignored"])("never recurses for %s", async (path) => {
+    const deps = dependencies(); const send = vi.fn(); const response = failure();
+    expect(await createRefreshCoordinator(deps).recover({ path, send }, response)).toBe(response);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("coalesces same-tab requests and replays each successful controller exactly once", async () => {
+    let fresh = false;
+    const deps = dependencies({ refresh: vi.fn(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); fresh = true; return ok(); }) });
+    const send = vi.fn(async () => fresh ? ok() : failure());
+    const coordinator = createRefreshCoordinator(deps);
+    const first = coordinator.recover({ path: "/api/a", body: "{}", contentType: "application/json", send }, failure());
+    const second = coordinator.recover({ path: "/api/b", body: new Blob(["binary"]), send }, failure());
+    await vi.runAllTimersAsync();
+    expect((await first).status).toBe(204); expect((await second).status).toBe(204);
+    expect(deps.refresh).toHaveBeenCalledTimes(1); expect(send).toHaveBeenCalledTimes(3);
+  });
+  it("serializes two tabs with Web Locks and rechecks shared cookies", async () => {
+    let tail = Promise.resolve(); let fresh = false;
+    const names: string[] = [];
+    const locks: NonNullable<RefreshDependencies["locks"]> = { request<T>(name: string, _options: { signal: AbortSignal }, callback: () => Promise<T>): Promise<T> {
+      names.push(name); const result = tail.then(callback); tail = result.then(() => undefined); return result;
+    } };
+    const refresh = vi.fn(async () => { fresh = true; return ok(); });
+    const a = createRefreshCoordinator(dependencies({ locks, refresh }));
+    const b = createRefreshCoordinator(dependencies({ locks, refresh }));
+    const send = vi.fn(async () => fresh ? ok() : failure());
+    const responses = await Promise.all([a.recover({ path: "/api/a", send }, failure()), b.recover({ path: "/api/b", send }, failure())]);
+    expect(responses.map((response) => response.status)).toEqual([204, 204]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(names).toEqual(["loft-auth-refresh", "loft-auth-refresh"]);
+  });
+  it("coordinates two tabs with BroadcastChannel and jitter without Web Locks", async () => {
+    const channel = bus(); let fresh = false;
+    const refresh = vi.fn(async () => { fresh = true; return ok(); });
+    const a = createRefreshCoordinator(dependencies({ locks: undefined, channel: channel(), refresh }));
+    const b = createRefreshCoordinator(dependencies({ locks: undefined, channel: channel(), refresh, random: () => 1 }));
+    const send = async () => fresh ? ok() : failure();
+    const results = Promise.all([a.recover({ path: "/api/a", send }, failure()), b.recover({ path: "/api/b", send }, failure())]);
+    await vi.runAllTimersAsync(); expect((await results).map((response) => response.status)).toEqual([204, 204]);
+    expect(refresh).toHaveBeenCalledTimes(1); a.dispose(); b.dispose();
+  });
+  it("bounds 409 retry even without either browser primitive", async () => {
+    const deps = dependencies({ locks: undefined, refresh: vi.fn(async () => failure("IDN-903", 409)) });
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/a", send: async () => failure() }, failure());
+    const assertion = expect(pending).rejects.toMatchObject({ reason: "retry-manually" });
+    await vi.runAllTimersAsync(); await assertion; expect(deps.refresh).toHaveBeenCalledTimes(2);
+  });
+  it("does not retry a race past the three-second bearer grace", async () => {
+    let now = 0;
+    const deps = dependencies({ now: () => now, refresh: vi.fn(async () => { now = 3000; return failure("IDN-903", 409); }) });
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/a", send: async () => failure() }, failure());
+    const assertion = expect(pending).rejects.toMatchObject({ reason: "retry-manually" });
+    await vi.runAllTimersAsync(); await assertion; expect(deps.refresh).toHaveBeenCalledTimes(1);
+  });
+  it("uses cookies applied during 409 without another refresh", async () => {
+    let fresh = false;
+    const deps = dependencies({ refresh: vi.fn(async () => { fresh = true; return failure("IDN-903", 409); }) });
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/a", send: async () => fresh ? ok() : failure() }, failure());
+    await vi.runAllTimersAsync(); expect((await pending).status).toBe(204); expect(deps.refresh).toHaveBeenCalledTimes(1);
+  });
+  it.each(["503", "timeout", "network"])("preserves login on %s", async (kind) => {
+    const deps = dependencies({ refresh: vi.fn(async () => {
+      if (kind === "network") throw new TypeError("network");
+      if (kind === "timeout") return new Promise<Response>(() => {});
+      return failure("IDN-905", 503);
+    }) });
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/a", send: async () => failure() }, failure());
+    const assertion = expect(pending).rejects.toMatchObject({ reason: "unavailable" });
+    await vi.runAllTimersAsync(); await assertion; expect(deps.onLogout).not.toHaveBeenCalled();
+  });
+  it("fences late refresh results after cross-tab logout", async () => {
+    const channel = bus(); let finish: ((response: Response) => void) | undefined;
+    const deps = dependencies({ channel: channel(), refresh: () => new Promise((resolve) => { finish = resolve; }) });
+    const a = createRefreshCoordinator(deps); const b = createRefreshCoordinator(dependencies({ channel: channel() }));
+    const send = vi.fn(async () => failure());
+    const pending = a.recover({ path: "/api/a", send }, failure());
+    const assertion = expect(pending).rejects.toMatchObject({ reason: "logged-out" });
+    await vi.advanceTimersByTimeAsync(0); b.logout(); finish?.(ok()); await assertion;
+    expect(send).toHaveBeenCalledTimes(1); expect(deps.onLogout).toHaveBeenCalledTimes(1);
+  });
+  it("refuses streaming and non-JSON bodies without probing", async () => {
+    for (const body of [new ReadableStream(), new FormData(), "not json"]) {
+      const deps = dependencies(); const send = vi.fn();
+      await expect(createRefreshCoordinator(deps).recover({ path: "/api/a", body, send }, failure())).rejects.toBeInstanceOf(RefreshRecoveryError);
+      expect(send).not.toHaveBeenCalled(); expect(deps.refresh).not.toHaveBeenCalled();
+    }
+  });
+  it("does not recursively recover a second 401 after refresh", async () => {
+    const deps = dependencies(); const send = vi.fn(async () => failure());
+    expect((await createRefreshCoordinator(deps).recover({ path: "/api/a", send }, failure())).status).toBe(401);
+    expect(deps.refresh).toHaveBeenCalledTimes(1); expect(send).toHaveBeenCalledTimes(2);
+  });
+  it("fences logout while the initial failure body is still being checked", async () => {
+    const deps = dependencies(); const coordinator = createRefreshCoordinator(deps); const send = vi.fn();
+    const pending = coordinator.recover({ path: "/api/a", send }, failure());
+    coordinator.logout();
+    await expect(pending).rejects.toMatchObject({ reason: "logged-out" });
+    expect(send).not.toHaveBeenCalled(); expect(deps.refresh).not.toHaveBeenCalled();
+  });
+  it("bounds a stuck Web Lock without logging out or executing a late queued callback", async () => {
+    let queued: (() => Promise<unknown>) | undefined;
+    const deps = dependencies({ locks: { request: (_name, _options, callback) => {
+      queued = callback;
+      return new Promise(() => {});
+    } } });
+    const send = vi.fn();
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/a", send }, failure());
+    const assertion = expect(pending).rejects.toMatchObject({ reason: "unavailable" });
+    await vi.runAllTimersAsync(); await assertion;
+    await expect(queued?.()).rejects.toMatchObject({ reason: "unavailable" });
+    expect(send).not.toHaveBeenCalled(); expect(deps.onLogout).not.toHaveBeenCalled();
+  });
+  it("logs out on a definitive refresh 401 and broadcasts only fixed status", async () => {
+    const channel = { postMessage: vi.fn(), subscribe: () => () => {} };
+    const deps = dependencies({ channel, refresh: async () => failure("IDN-904") });
+    await expect(createRefreshCoordinator(deps).recover({ path: "/api/a", send: async () => failure() }, failure())).rejects.toMatchObject({ reason: "logged-out" });
+    expect(deps.onLogout).toHaveBeenCalledOnce();
+    expect(channel.postMessage).toHaveBeenCalledExactlyOnceWith({ type: "logout" });
+  });
+
+});

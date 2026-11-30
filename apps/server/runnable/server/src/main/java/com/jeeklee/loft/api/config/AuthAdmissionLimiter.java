@@ -1,0 +1,110 @@
+package com.jeeklee.loft.api.config;
+
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.time.Clock;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** Dormant, strictly bounded sliding TTL budgets; refused calls do not extend TTL. */
+public final class AuthAdmissionLimiter {
+    public enum Route {
+        GOOGLE_START(10),
+        GOOGLE_CALLBACK(20),
+        REFRESH(60);
+        private final int permits;
+
+        Route(int permits) {
+            this.permits = permits;
+        }
+    }
+
+    private record Key(String scope, String value) {}
+
+    private final Clock clock;
+    private final int capacity;
+    private final Set<String> trustedProxies;
+    private final Map<Key, ArrayDeque<Long>> windows = new HashMap<>();
+
+    public AuthAdmissionLimiter(Clock clock, int capacity, Set<String> trustedProxies) {
+        if (capacity < 1) throw new IllegalArgumentException("capacity");
+        this.clock = clock;
+        this.capacity = capacity;
+        this.trustedProxies = trustedProxies.stream()
+                .map(AuthAdmissionLimiter::literal)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    /** Caller must supply ORIGINAL socket peer, before any forwarding-header wrapper. */
+    public int acquireIp(Route route, String peer, String forwardedFor) {
+        String ip;
+        try {
+            ip = clientIp(peer, forwardedFor);
+        } catch (IllegalArgumentException ignored) {
+            return 60;
+        }
+        return acquire(new Key(route.name(), ip), route.permits);
+    }
+
+    /** Only invoke AFTER opaque bearer digest/generation verification; never trust a cookie fid alone. */
+    public int acquireVerifiedFamily(UUID family) {
+        return acquire(new Key("FAMILY", family.toString()), 10);
+    }
+
+    /** Returns Retry-After seconds, zero when admitted. One monitor makes capacity exact. */
+    private synchronized int acquire(Key key, int permits) {
+        long now = clock.millis();
+        ArrayDeque<Long> queue = windows.get(key);
+        if (queue == null) {
+            if (windows.size() >= capacity) {
+                windows.values().forEach(window -> trim(window, now));
+                windows.values().removeIf(ArrayDeque::isEmpty);
+            }
+            if (windows.size() >= capacity) return 60;
+            queue = new ArrayDeque<>();
+            windows.put(key, queue);
+        }
+        trim(queue, now);
+        if (queue.size() >= permits) return (int) Math.max(1, (queue.getFirst() + 60000 - now + 999) / 1000);
+        queue.addLast(now);
+        return 0;
+    }
+
+    private static void trim(ArrayDeque<Long> queue, long now) {
+        while (!queue.isEmpty() && queue.getFirst() <= now - 60000) queue.removeFirst();
+    }
+
+    String clientIp(String peer, String forwardedFor) {
+        String current = literal(peer);
+        if (!trustedProxies.contains(current) || forwardedFor.isBlank()) return current;
+        if (forwardedFor.length() > 2048) throw new IllegalArgumentException("forwarded chain");
+        String[] chain = forwardedFor.split(",", -1);
+        if (chain.length > 32) throw new IllegalArgumentException("forwarded chain");
+        for (int index = chain.length - 1; index >= 0 && trustedProxies.contains(current); index--) {
+            current = literal(chain[index].trim());
+        }
+        return current;
+    }
+
+    private static String literal(String value) {
+        // No DNS lookups: only numeric address literals, no zones, ports, or names.
+        if (value.contains(":")) {
+            if (!value.matches("[0-9a-fA-F:]+")) throw new IllegalArgumentException("IP literal");
+            try {
+                return InetAddress.getByName(value).getHostAddress();
+            } catch (UnknownHostException ignored) {
+                throw new IllegalArgumentException("IP literal");
+            }
+        }
+        String[] parts = value.split("\\.", -1);
+        if (parts.length != 4) throw new IllegalArgumentException("IP literal");
+        for (String part : parts) {
+            if (!part.matches("0|[1-9][0-9]{0,2}") || Integer.parseInt(part) > 255)
+                throw new IllegalArgumentException("IP literal");
+        }
+        return value;
+    }
+}
