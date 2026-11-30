@@ -3,12 +3,10 @@ package com.jeeklee.loft.identity.application.service;
 import static org.assertj.core.api.Assertions.*;
 
 import com.jeeklee.loft.identity.application.dto.OAuthContext;
-import com.jeeklee.loft.identity.application.port.OAuthContexts;
 import java.time.*;
-import java.util.*;
 import org.junit.jupiter.api.Test;
 
-class OAuthContextsTest {
+class OAuthContextTest {
     private Instant now = Instant.parse("2026-11-30T00:00:00Z");
 
     private OAuthContext context() {
@@ -20,36 +18,6 @@ class OAuthContextsTest {
                 "https://loft.test/login/oauth2/code/google",
                 now,
                 now.plusSeconds(600));
-    }
-
-    private final Map<String, OAuthContext> storage = new HashMap<>();
-    private final OAuthContexts fake = new OAuthContexts() {
-        @Override
-        public void create(OAuthContext c) {
-            storage.put(c.stateDigest(), c);
-        }
-
-        @Override
-        public synchronized Optional<OAuthContext> consume(String state, String binding) {
-            var c = storage.get(state);
-            if (c == null || !now.isBefore(c.expiresAt()) || !binding.equals(c.bindingDigest()))
-                return Optional.empty();
-            storage.remove(state);
-            return Optional.of(c);
-        }
-    };
-
-    @Test
-    void stateBindingExpiryAndSingleConsumeContract() {
-        var c = context();
-        fake.create(c);
-        assertThat(fake.consume("c".repeat(64), c.bindingDigest())).isEmpty();
-        assertThat(fake.consume(c.stateDigest(), "c".repeat(64))).isEmpty();
-        assertThat(fake.consume(c.stateDigest(), c.bindingDigest())).contains(c);
-        assertThat(fake.consume(c.stateDigest(), c.bindingDigest())).isEmpty();
-        fake.create(c);
-        now = now.plusSeconds(600);
-        assertThat(fake.consume(c.stateDigest(), c.bindingDigest())).isEmpty();
     }
 
     @Test

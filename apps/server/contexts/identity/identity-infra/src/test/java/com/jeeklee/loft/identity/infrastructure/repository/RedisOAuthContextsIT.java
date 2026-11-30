@@ -2,7 +2,6 @@ package com.jeeklee.loft.identity.infrastructure.repository;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.identity.application.dto.OAuthContext;
 import java.time.*;
 import java.util.*;
@@ -47,7 +46,10 @@ class RedisOAuthContextsIT {
         connectionFactory = new LettuceConnectionFactory(config);
         connectionFactory.afterPropertiesSet();
         template = new StringRedisTemplate(connectionFactory);
-        contexts = new RedisOAuthContexts(template, new ObjectMapper().findAndRegisterModules());
+        contexts = new RedisOAuthContexts(
+                template,
+                org.springframework.http.converter.json.Jackson2ObjectMapperBuilder.json()
+                        .build());
     }
 
     @AfterAll

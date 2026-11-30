@@ -17,8 +17,9 @@ class TokenIssuanceTest {
     private final RefreshFamilies families = mock(RefreshFamilies.class);
     private final AccessTokens tokens = mock(AccessTokens.class);
     private final Instant now = Instant.parse("2026-11-30T00:00:00Z");
+    private final AvatarService avatars = mock(AvatarService.class);
     private final TokenIssuance service =
-            new TokenIssuance(accounts, families, tokens, Clock.fixed(now, ZoneOffset.UTC));
+            new TokenIssuance(accounts, families, tokens, Clock.fixed(now, ZoneOffset.UTC), avatars);
     private final String id = UUID.randomUUID().toString();
 
     @Test
@@ -86,7 +87,6 @@ class TokenIssuanceTest {
 
     @Test
     void completionCommitsBeforeIssueAndRecoversSameAvatar() {
-        AvatarService avatars = mock(AvatarService.class);
         var avatar = new UserData.AvatarData("s", "h", "c", "o", "a");
         var saved = new UserData(id, "fixture@example.test", "USER", null, avatar, "COMPLETE");
         when(avatars.setAvatar(id, avatar)).thenReturn(saved);
@@ -96,13 +96,10 @@ class TokenIssuanceTest {
                 .doNothing()
                 .when(families)
                 .create(any());
-        assertThatThrownBy(() -> service.completeAvatar(avatars, id, avatar, true))
-                .isInstanceOf(AbstractException.class);
-        assertThat(service.completeAvatar(avatars, id, avatar, true).tokensIfIssued())
-                .isPresent();
+        assertThatThrownBy(() -> service.completeAvatar(id, avatar, true)).isInstanceOf(AbstractException.class);
+        assertThat(service.completeAvatar(id, avatar, true).tokensIfIssued()).isPresent();
         // A response can be lost too: the same committed look still permits another TEMP completion.
-        assertThat(service.completeAvatar(avatars, id, avatar, true).tokensIfIssued())
-                .isPresent();
+        assertThat(service.completeAvatar(id, avatar, true).tokensIfIssued()).isPresent();
         var order = inOrder(avatars, accounts, families);
         for (int n = 0; n < 3; n++) {
             order.verify(avatars).setAvatar(id, avatar);
@@ -113,15 +110,13 @@ class TokenIssuanceTest {
 
     @Test
     void accessAvatarEditCreatesNoFamilyAndAmbientTransactionIsRejected() {
-        AvatarService avatars = mock(AvatarService.class);
         var avatar = new UserData.AvatarData("s", "h", "c", "o", "a");
         when(avatars.setAvatar(id, avatar)).thenReturn(new UserData(id, "e", "USER", null, avatar, "COMPLETE"));
-        assertThat(service.completeAvatar(avatars, id, avatar, false).tokensIfIssued())
-                .isEmpty();
+        assertThat(service.completeAvatar(id, avatar, false).tokensIfIssued()).isEmpty();
         verifyNoInteractions(families, accounts, tokens);
         org.springframework.transaction.support.TransactionSynchronizationManager.setActualTransactionActive(true);
         try {
-            assertThatThrownBy(() -> service.completeAvatar(avatars, id, avatar, true))
+            assertThatThrownBy(() -> service.completeAvatar(id, avatar, true))
                     .isInstanceOf(IllegalStateException.class);
         } finally {
             org.springframework.transaction.support.TransactionSynchronizationManager.clear();
@@ -159,7 +154,7 @@ class TokenIssuanceTest {
                 users, new com.jeeklee.loft.identity.application.support.FakeAvatarCatalog(), events::add);
         AuthAccounts stored = raw -> users.findById(new com.jeeklee.loft.identity.domain.model.user.UserId(raw))
                 .map(u -> new AuthAccount(raw, u.role().name(), 0, u.onboarded()));
-        var issuance = new TokenIssuance(stored, families, tokens, Clock.fixed(now, ZoneOffset.UTC));
+        var issuance = new TokenIssuance(stored, families, tokens, Clock.fixed(now, ZoneOffset.UTC), avatars);
         when(tokens.access(any(), any())).thenAnswer(call -> {
             assertThat(users.findById(user.id()).orElseThrow().onboarded()).isTrue();
             return new IssuedToken("fixture", now.plusSeconds(900));
@@ -169,13 +164,25 @@ class TokenIssuanceTest {
                 .when(families)
                 .create(any());
         var avatar = UserData.AvatarData.of(com.jeeklee.loft.identity.application.support.FakeAvatarCatalog.OTHER);
-        assertThatThrownBy(() -> issuance.completeAvatar(avatars, user.id().value(), avatar, true))
+        assertThatThrownBy(() -> issuance.completeAvatar(user.id().value(), avatar, true))
                 .isInstanceOf(AbstractException.class);
         int saves = users.saves();
-        var recovered = issuance.completeAvatar(avatars, user.id().value(), avatar, true);
+        var recovered = issuance.completeAvatar(user.id().value(), avatar, true);
         assertThat(recovered.user().onboarded()).isTrue();
         assertThat(recovered.tokensIfIssued()).isPresent();
         assertThat(users.saves()).isEqualTo(saves);
         assertThat(events).hasSize(1);
+    }
+
+    @Test
+    void temporaryIncompleteAvatarSaveReturnsViewerWithoutIssuance() {
+        var avatar = new UserData.AvatarData("s", "h", "c", "o", "a");
+        var saved = new UserData(id, "fixture@example.test", "USER", null, avatar, "NICKNAME");
+        when(avatars.setAvatar(id, avatar)).thenReturn(saved);
+        var result = service.completeAvatar(id, avatar, true);
+        assertThat(result.user()).isEqualTo(saved);
+        assertThat(result.tokensIfIssued()).isEmpty();
+        verify(avatars).setAvatar(id, avatar);
+        verifyNoInteractions(accounts, families, tokens);
     }
 }

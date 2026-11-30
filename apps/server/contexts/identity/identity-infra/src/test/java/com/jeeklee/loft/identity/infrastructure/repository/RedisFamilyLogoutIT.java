@@ -98,4 +98,13 @@ class RedisFamilyLogoutIT {
         assertThat(families.find(other.id())).isPresent();
         error(() -> families.rotate(family.id(), 1, "digest-1", "digest-2"), AuthErrorCode.REFRESH_EXPIRED);
     }
+
+    @Test
+    void olderLogoutBearerRevokesAsReuse() {
+        var family = create();
+        families.rotate(family.id(), 0, "digest-0", "digest-1");
+        families.rotate(family.id(), 1, "digest-1", "digest-2");
+        error(() -> families.revokeBearer(family.id(), 0, "digest-0"), AuthErrorCode.REFRESH_REUSED);
+        assertThat(families.find(family.id())).isEmpty();
+    }
 }

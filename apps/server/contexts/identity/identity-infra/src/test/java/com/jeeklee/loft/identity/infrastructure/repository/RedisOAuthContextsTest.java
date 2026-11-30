@@ -3,7 +3,6 @@ package com.jeeklee.loft.identity.infrastructure.repository;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.identity.application.enums.AuthErrorCode;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import org.junit.jupiter.api.Test;
@@ -13,7 +12,10 @@ class RedisOAuthContextsTest {
     @Test
     void boundedInputsDoNotReachRedis() {
         var redis = mock(StringRedisTemplate.class);
-        var contexts = new RedisOAuthContexts(redis, new ObjectMapper());
+        var contexts = new RedisOAuthContexts(
+                redis,
+                org.springframework.http.converter.json.Jackson2ObjectMapperBuilder.json()
+                        .build());
         assertThat(contexts.consume("raw state".repeat(10000), "b".repeat(64))).isEmpty();
         verifyNoInteractions(redis);
     }
@@ -21,7 +23,10 @@ class RedisOAuthContextsTest {
     @Test
     void failuresAreSanitized() {
         var redis = mock(StringRedisTemplate.class);
-        var contexts = new RedisOAuthContexts(redis, new ObjectMapper());
+        var contexts = new RedisOAuthContexts(
+                redis,
+                org.springframework.http.converter.json.Jackson2ObjectMapperBuilder.json()
+                        .build());
         when(redis.execute(
                         any(org.springframework.data.redis.core.script.RedisScript.class),
                         anyList(),

@@ -49,6 +49,9 @@ public final class RedisRefreshFamilies implements RefreshFamilies {
         local f=cjson.decode(raw)
         local generation=tonumber(ARGV[1])
         local current=tonumber(f.generation)
+        if generation<current-1 or (generation==current-1 and f.previousDigest~=ARGV[2]) then
+          redis.call('DEL',KEYS[1]); return 2
+        end
         if (generation==current and f.digest==ARGV[2]) or
            (generation==current-1 and f.previousDigest==ARGV[2]) then
           redis.call('DEL',KEYS[1]); return 1
@@ -144,6 +147,7 @@ public final class RedisRefreshFamilies implements RefreshFamilies {
             throw unavailable();
         }
         if (result == null) throw unavailable();
+        if (result == 2L) throw ExceptionCreator.create(AuthErrorCode.REFRESH_REUSED);
         if (result != 1L) throw ExceptionCreator.create(AuthErrorCode.REFRESH_INVALID);
     }
 

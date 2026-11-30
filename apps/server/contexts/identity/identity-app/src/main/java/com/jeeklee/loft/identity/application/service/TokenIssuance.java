@@ -16,6 +16,7 @@ public final class TokenIssuance {
     private final RefreshFamilies refreshFamilies;
     private final AccessTokens accessTokens;
     private final Clock clock;
+    private final AvatarService avatarService;
     private final SecureRandom random = new SecureRandom();
 
     public IssuedToken temporary(String userId) {
@@ -70,11 +71,10 @@ public final class TokenIssuance {
      * Save returns only after its repository transaction commits. Never join an outer transaction.
      * The future API caller derives temporaryCaller exclusively from the verified token kind.
      */
-    public AvatarCompletion completeAvatar(
-            AvatarService avatars, String userId, UserData.AvatarData avatar, boolean temporaryCaller) {
+    public AvatarCompletion completeAvatar(String userId, UserData.AvatarData avatar, boolean temporaryCaller) {
         if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
             throw new IllegalStateException("Issuance completion requires a committed avatar save");
-        UserData saved = avatars.setAvatar(userId, avatar);
+        UserData saved = avatarService.setAvatar(userId, avatar);
         // Includes TEMP+COMPLETE same-avatar recovery after issuance failure or response loss.
         return new AvatarCompletion(saved, temporaryCaller && saved.onboarded() ? issue(userId) : null);
     }

@@ -16,7 +16,7 @@ public final class RedisOAuthContexts implements OAuthContexts {
         local t=redis.call('TIME')
         local now=t[1]*1000+math.floor(t[2]/1000)
         local expiry=tonumber(ARGV[2])
-        if expiry<=now or expiry-now>600000 then return 0 end
+        if expiry<=now or expiry-now>630000 then return 0 end
         if redis.call('SET',KEYS[1],ARGV[1],'NX','PXAT',ARGV[2]) then return 1 end
         return 0
         """, Long.class);
@@ -29,17 +29,18 @@ public final class RedisOAuthContexts implements OAuthContexts {
         return raw
         """, String.class);
     private final StringRedisTemplate redis;
-    private final ObjectMapper mapper;
+    private final ObjectMapper objectMapper;
 
-    public RedisOAuthContexts(StringRedisTemplate redis, ObjectMapper mapper) {
+    /** Supply the Spring-managed ObjectMapper (including Java time support) at cutover. */
+    public RedisOAuthContexts(StringRedisTemplate redis, ObjectMapper objectMapper) {
         this.redis = redis;
-        this.mapper = mapper;
+        this.objectMapper = objectMapper;
     }
 
     @Override
     public void create(OAuthContext context) {
         try {
-            String raw = mapper.writeValueAsString(context);
+            String raw = objectMapper.writeValueAsString(context);
             if (!Long.valueOf(1)
                     .equals(redis.execute(
                             CREATE,
@@ -56,7 +57,7 @@ public final class RedisOAuthContexts implements OAuthContexts {
         if (!valid(stateDigest) || !valid(bindingDigest)) return Optional.empty();
         try {
             String raw = redis.execute(CONSUME, List.of(key(stateDigest)), bindingDigest);
-            return raw == null ? Optional.empty() : Optional.of(mapper.readValue(raw, OAuthContext.class));
+            return raw == null ? Optional.empty() : Optional.of(objectMapper.readValue(raw, OAuthContext.class));
         } catch (Exception e) {
             throw ExceptionCreator.create(AuthErrorCode.AUTH_UNAVAILABLE);
         }
