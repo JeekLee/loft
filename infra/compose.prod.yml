@@ -242,3 +242,5 @@ networks:
     ipam:
       config:
         - subnet: 172.30.80.0/24
+          # Keep dynamic peers away from web’s reserved static .10.
+          ip_range: 172.30.80.128/25

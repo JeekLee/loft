@@ -51,21 +51,21 @@ import org.springframework.web.socket.handler.WebSocketSessionDecorator;
 @org.springframework.test.context.TestPropertySource(properties = "loft.events.dispatcher-enabled=true")
 class RealtimeAuthIT {
 
-    /** What a {@link LoginLogoutListener} saw: the session id and whether that session still existed. */
-    record LogoutCall(String sessionId, boolean sessionExisted) {}
+    /** What a {@link LoginLogoutListener} saw: the family id and whether that family still existed. */
+    record LogoutCall(String familyId, boolean familyExisted) {}
 
     static final List<LogoutCall> LOGOUT_CALLS = new CopyOnWriteArrayList<>();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class RecordingLogoutListenerConfig {
         @Bean
-        LoginLogoutListener recordingLogoutListener(RefreshFamilies sessions) {
-            return id -> LOGOUT_CALLS.add(new LogoutCall(id, sessions.find(id).isPresent()));
+        LoginLogoutListener recordingLogoutListener(RefreshFamilies families) {
+            return id -> LOGOUT_CALLS.add(new LogoutCall(id, families.find(id).isPresent()));
         }
     }
 
     @Autowired
-    RefreshFamilies sessions;
+    RefreshFamilies families;
 
     @LocalServerPort
     int port;
@@ -169,7 +169,7 @@ class RealtimeAuthIT {
     }
 
     @Test
-    void logoutClosesTheSocketsOfThatSessionOnly() throws Exception {
+    void logoutClosesTheSocketsOfThatFamilyOnly() throws Exception {
         String loggingOut = http().devLogin("luna@example.com", "루나");
         String otherDevice = http().devLogin("luna@example.com", null);
         Client tab = connect(loggingOut);
@@ -187,11 +187,11 @@ class RealtimeAuthIT {
     @Test
     void deletingTheAccountClosesEverySocketOfThatUser() throws Exception {
         String session = http().devLogin("luna@example.com", "루나");
-        String secondSession = http().devLogin("luna@example.com", null);
+        String secondFamilyCookies = http().devLogin("luna@example.com", null);
         String someoneElse = http().devLogin("sol@example.com", "솔라");
         Client tab1 = connect(session);
         Client tab2 = connect(session);
-        Client tab3 = connect(secondSession);
+        Client tab3 = connect(secondFamilyCookies);
         Client bystander = connect(someoneElse);
 
         accounts.delete(userId("luna@example.com"));
@@ -209,22 +209,22 @@ class RealtimeAuthIT {
     }
 
     /**
-     * Review U5 r1: logout listeners (the socket close among them) run after the session row is deleted, so a
-     * handshake on the same cookie cannot pass its "session still exists" re-check after the close.
+     * Review U5 r1: logout listeners (the socket close among them) run after the refresh family is revoked, so a
+     * handshake on the same cookie cannot pass its family-generation re-check after the close.
      */
     @Test
-    void logoutListenersRunAfterTheSessionIsDeleted() {
+    void logoutListenersRunAfterTheFamilyIsRevoked() {
         LOGOUT_CALLS.clear();
         String cookie = http().devLogin("luna@example.com", "루나");
-        String sessionId = sessionId(cookie);
-        assertThat(sessions.find(sessionId).orElse(null))
-                .as("session exists before logout")
+        String familyId = familyId(cookie);
+        assertThat(families.find(familyId).orElse(null))
+                .as("family exists before logout")
                 .isNotNull();
 
         assertThat(http().send("POST", "/api/logout", cookie, null, true).statusCode())
                 .isEqualTo(204);
 
-        assertThat(LOGOUT_CALLS).containsExactly(new LogoutCall(sessionId, false));
+        assertThat(LOGOUT_CALLS).containsExactly(new LogoutCall(familyId, false));
     }
 
     /** Deletion commits independently of remaining Redis family keys; refresh cannot resurrect the account. */
@@ -264,7 +264,7 @@ class RealtimeAuthIT {
     @Test
     void accessExpiryTimerCloses4410WithoutWaitingForTheSweep() throws Exception {
         String cookies = http().devLogin("timer@example.com", "타이머");
-        String family = sessionId(cookies);
+        String family = familyId(cookies);
         var issuer = new com.jeeklee.loft.identity.api.auth.JwtProvider(
                 jwtProperties, java.time.Clock.offset(java.time.Clock.systemUTC(), java.time.Duration.ofSeconds(-898)));
         var token = issuer.access(
@@ -310,7 +310,7 @@ class RealtimeAuthIT {
         assertThat(tab.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
     }
 
-    private static String sessionId(String cookies) {
+    private static String familyId(String cookies) {
         return java.util.Arrays.stream(cookies.split(";\\s*"))
                 .filter(pair -> pair.startsWith("LOFT_REFRESH="))
                 .map(pair -> pair.substring("LOFT_REFRESH=".length()).split("\\.")[0])

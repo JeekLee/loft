@@ -64,7 +64,7 @@ class RealtimeConnectionsTest {
     }
 
     @Test
-    void closesOnlyTheSocketsOpenedWithThatHttpSession() throws Exception {
+    void closesOnlyTheSocketsOpenedWithThatFamily() throws Exception {
         WebSocketSession sameSession1 = socket("s1", ALICE, "http-a");
         WebSocketSession sameSession2 = socket("s2", ALICE, "http-a");
         WebSocketSession otherSession = socket("s3", ALICE, "http-b");

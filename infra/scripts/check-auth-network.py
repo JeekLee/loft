@@ -11,7 +11,7 @@ TARGET = ipaddress.ip_network("172.30.80.0/24")
 def conflicts(networks, routes, addresses):
     allowed_devices = set()
     for network in networks:
-        subnets = [ipaddress.ip_network(c["Subnet"], strict=False) for c in network.get("IPAM", {}).get("Config", []) if c.get("Subnet")]
+        subnets = [ipaddress.ip_network(c["Subnet"], strict=False) for c in ((network.get("IPAM") or {}).get("Config") or []) if c.get("Subnet")]
         if not any(s.version == TARGET.version and s.overlaps(TARGET) for s in subnets):
             continue
         labels = network.get("Labels") or {}
@@ -45,7 +45,7 @@ def main():
             print("deploy: auth backend subnet overlaps another Docker or host/VCN network; stopping before container changes", file=sys.stderr)
             return 1
         return 0
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError):
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError):
         print("deploy: cannot verify auth backend subnet availability; stopping before container changes", file=sys.stderr)
         return 1
 
