@@ -57,7 +57,7 @@ export function session(baseURL: string) {
     now: Date.now, random: Math.random, onLogout: () => {},
   });
   const call = async (method: string, path: string, body?: unknown) => {
-    const send = () => rawCall(method, path, body);
+    const send = (signal?: AbortSignal) => rawCall(method, path, body, signal);
     return coordinator.recover({ path, body: body === undefined ? undefined : JSON.stringify(body), contentType: "application/json", send }, await send());
   };
   /** `call` that must answer 2xx; the JSON body (null for 204). */

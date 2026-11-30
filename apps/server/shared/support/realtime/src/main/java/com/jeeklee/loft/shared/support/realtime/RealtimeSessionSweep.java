@@ -11,15 +11,7 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.WebSocketSession;
 
-/**
- * Periodic check of every open socket (KI-006, M1 review m7): a socket whose HTTP session expired (30 days idle)
- * or whose account is gone is closed with {@link RealtimeConnections#UNAUTHENTICATED}. Logout and deletion already
- * close their sockets at once; this catches what emits no event — Spring Session JDBC does not announce expiry.
- *
- * <p>Runs every {@code loft.realtime.session-check-interval} (default 60s) on its own thread. The judgement is
- * {@link RealtimeLoginValidator} (injected {@link java.time.Clock}); tests call {@link #sweep()} directly. A lookup that
- * fails (database down) closes nothing: only a positive "gone" closes a socket.
- */
+/** Periodic backup for verified ACCESS expiry; timer/frame guards enforce the exact deadline without storage lookups. */
 @Slf4j
 @Component
 @RequiredArgsConstructor

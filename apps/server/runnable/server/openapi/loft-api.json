@@ -5203,12 +5203,18 @@
                 }
               }
             },
-            "description" : "IDN-901 invalid bearer; IDN-904 reused bearer",
+            "description" : "IDN-901 invalid bearer; IDN-904 reused bearer; browser auth cookies still cleared",
             "headers" : {
               "Cache-Control" : {
                 "schema" : {
                   "type" : "string",
                   "default" : "no-store"
+                }
+              },
+              "Set-Cookie" : {
+                "description" : "Invalid/reused bearer still clears browser auth cookies and regenerates CSRF",
+                "schema" : {
+                  "type" : "string"
                 }
               }
             }
@@ -5222,6 +5228,24 @@
               }
             },
             "description" : "COM-403: CSRF or external/missing Origin/Referer",
+            "headers" : {
+              "Cache-Control" : {
+                "schema" : {
+                  "type" : "string",
+                  "default" : "no-store"
+                }
+              }
+            }
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "IDN-903: matching predecessor within 3 seconds; retry with current shared cookies",
             "headers" : {
               "Cache-Control" : {
                 "schema" : {
@@ -5317,6 +5341,13 @@
             },
             "description" : "The viewer",
             "headers" : {
+              "X-Loft-Access-Expires-At" : {
+                "description" : "Verified ACCESS expiry (ISO instant); socket renewal probes skip rotation only while strictly unexpired",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "date-time"
+                }
+              },
               "X-Loft-Token-Kind" : {
                 "schema" : {
                   "type" : "string",

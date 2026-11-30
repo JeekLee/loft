@@ -41,7 +41,12 @@ public interface AuthApi {
             description =
                     "CSRF and same-origin required. Missing/already-revoked family and TEMP cleanup are idempotent. Other families and their voice remain active.")
     @ApiResponse(responseCode = "204", description = "Family revoked; auth cookies cleared; CSRF regenerated")
-    @ApiResponse(responseCode = "401", description = "IDN-901 invalid bearer; IDN-904 reused bearer")
+    @ApiResponse(
+            responseCode = "401",
+            description = "IDN-901 invalid bearer; IDN-904 reused bearer; browser auth cookies still cleared")
+    @ApiResponse(
+            responseCode = "409",
+            description = "IDN-903: matching predecessor within 3 seconds; retry with current shared cookies")
     @ApiResponse(responseCode = "403", description = "COM-403: CSRF or external/missing Origin/Referer")
     @ApiResponse(responseCode = "503", description = "IDN-905: revocation unavailable; logout has not succeeded, retry")
     ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response);

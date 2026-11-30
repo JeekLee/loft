@@ -138,6 +138,8 @@ class MeControllerWebTest {
 
         mvc.perform(get("/api/me").with(session))
                 .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .exists("X-Loft-Access-Expires-At"))
                 .andExpect(jsonPath("$.nickname.name").value("루나"))
                 .andExpect(jsonPath("$.nickname.tag").value(tag))
                 .andExpect(jsonPath("$.nickname.display").value("루나#" + tag))

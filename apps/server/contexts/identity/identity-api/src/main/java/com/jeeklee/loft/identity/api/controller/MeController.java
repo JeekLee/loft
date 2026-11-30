@@ -36,6 +36,9 @@ public class MeController implements MeApi {
     @Override
     public ViewerResponse getMe(@CurrentUserId String callerId) {
         httpServletResponse.setHeader("X-Loft-Token-Kind", principal().kind().name());
+        if (principal().kind() == com.jeeklee.loft.shared.support.security.jwt.TokenKind.ACCESS)
+            httpServletResponse.setHeader(
+                    "X-Loft-Access-Expires-At", principal().expiresAt().toString());
         return viewer(accountPresentationService.getUser(callerId));
     }
 

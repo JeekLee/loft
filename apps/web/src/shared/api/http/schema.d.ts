@@ -7217,10 +7217,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description IDN-901 invalid bearer; IDN-904 reused bearer */
+            /** @description IDN-901 invalid bearer; IDN-904 reused bearer; browser auth cookies still cleared */
             401: {
                 headers: {
                     "Cache-Control"?: string;
+                    /** @description Invalid/reused bearer still clears browser auth cookies and regenerates CSRF */
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7229,6 +7231,16 @@ export interface operations {
             };
             /** @description COM-403: CSRF or external/missing Origin/Referer */
             403: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-903: matching predecessor within 3 seconds; retry with current shared cookies */
+            409: {
                 headers: {
                     "Cache-Control"?: string;
                     [name: string]: unknown;
@@ -7261,6 +7273,8 @@ export interface operations {
             /** @description The viewer */
             200: {
                 headers: {
+                    /** @description Verified ACCESS expiry (ISO instant); socket renewal probes skip rotation only while strictly unexpired */
+                    "X-Loft-Access-Expires-At"?: string;
                     "X-Loft-Token-Kind"?: "TEMP" | "ACCESS";
                     [name: string]: unknown;
                 };

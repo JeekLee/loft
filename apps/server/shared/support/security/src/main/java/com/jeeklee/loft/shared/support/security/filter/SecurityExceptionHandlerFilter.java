@@ -32,8 +32,7 @@ public class SecurityExceptionHandlerFilter extends OncePerRequestFilter {
     public void handle(HttpServletRequest request, HttpServletResponse response, AbstractException exception)
             throws IOException {
         securityExceptionObservers.forEach(observer -> observer.onException(request, exception));
-        // Account-session cleanup still runs before responding, as in the original guard. Once
-        // downstream has committed a response, preserve it and propagate the original failure.
+        // Preserve a committed downstream response and propagate its original failure.
         if (response.isCommitted()) {
             throw exception;
         }

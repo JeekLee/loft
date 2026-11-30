@@ -85,6 +85,7 @@ me_body="$(curl -s --max-time 10 "$base/api/me")"
 grep -q '"code":"COM-401"' <<<"$me_body" && pass "/api/me body has COM-401" || fail "/api/me body: $me_body"
 header_value content-type <<<"$me_headers" | grep -qi 'application/json' && pass "/api/me 401 is JSON" || fail "/api/me 401 is not JSON"
 grep -qi '^set-cookie: LOFT_SESSION=' <<<"$me_headers" && fail "/api/me anonymous created a session" || pass "/api/me anonymous creates no session"
+grep -Eqi '^set-cookie: __Host-LOFT_(ACCESS|TEMP|REFRESH|OAUTH)=' <<<"$me_headers" && fail "anonymous response issued an auth cookie" || pass "anonymous response has no auth cookie"
 xsrf="$(grep -i '^set-cookie: XSRF-TOKEN=' <<<"$me_headers" | head -n 1 | sed -e 's/^[^=]*=//' -e 's/;.*//' || true)"
 [ -n "$xsrf" ] && pass "/api/me issues XSRF-TOKEN" || fail "/api/me did not issue XSRF-TOKEN"
 
@@ -211,8 +212,10 @@ else
 fi
 cookie="$(grep -i '^set-cookie: __Host-LOFT_OAUTH=' <<<"$oauth" | head -n 1 || true)"
 for attr in HttpOnly Secure "SameSite=Lax" "Path=/" "Max-Age=600"; do
-  grep -qi "; *$attr" <<<"$cookie" && pass "OAUTH has $attr" || fail "OAUTH lacks $attr"
+  grep -Eqi ";[[:space:]]*$attr([[:space:]]*;|[[:space:]]*$)" <<<"$cookie" && pass "OAUTH has $attr" || fail "OAUTH lacks $attr"
 done
+
+grep -Eqi ';[[:space:]]*Domain=' <<<"$cookie" && fail "OAUTH must have no Domain" || pass "OAUTH is host-only"
 
 # Review Focus 5: forged forwarding headers do not move the redirect_uri or the post-login redirects.
 forged=(-H 'X-Forwarded-Host: evil.example' -H 'Forwarded: for=6.6.6.6;host=evil.example;proto=https'

@@ -12,7 +12,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Dormant primitive: neither a bean nor registered in the session chain. J2 supplies bypass matchers. */
+/** Verifies JWT cookies in the stateless chain using exact public-route bypass matchers. */
 public final class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtResolver resolver;
     private final CookieUtil cookies;

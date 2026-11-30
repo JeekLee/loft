@@ -7,11 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/**
- * Dormant: NO bean or servlet/security registration. PR 4 must place before OAuth
- * entry points, using the original peer before ForwardedHeaderFilter wraps it.
- * The identity refresh boundary separately applies the VERIFIED family budget.
- */
+/** Auth route budgets run before forwarding wrappers; verified-family admission is applied by identity. */
 public final class AuthAdmissionFilter extends OncePerRequestFilter {
     private final AuthAdmissionLimiter authAdmissionLimiter;
 

@@ -9,7 +9,7 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
-/** The common snapshot/current-state policy, also usable before identity's onboarding filter. */
+/** Authority checks use only the verified principal snapshot. */
 @Component
 @RequiredArgsConstructor
 public class AuthorityChecks {

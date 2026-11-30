@@ -31,8 +31,8 @@ Redis stores SHA-256 digests only at `loft:auth:v1:family:<uuid>`. A single boun
 current generation/digest, previous digest, last rotation time, user/version and absolute expiry.
 Creation uses SET NX PXAT; rotation checks and replaces the record with one Lua SET XX KEEPTTL.
 Redis TIME determines the three-second grace: only the immediately previous matching digest gets
-409, without tokens. Older generations or previous reuse outside grace delete the family; future
-generations and wrong current digests fail without mutation. No successor bearer is cached.
+409, without tokens. A matching recorded predecessor outside grace deletes the family. Unverifiable older generations, future
+generations and wrong current/previous digests fail without mutation. Logout uses the same proof/grace rules. No successor bearer is cached.
 One mutation per successful rotation prevents partial multi-write state; storage failures become 503.
 Lost successful responses require login if the browser never received the successor.
 The family expires 30 days after initial issuance, never extended. Storage is O(1) per family.

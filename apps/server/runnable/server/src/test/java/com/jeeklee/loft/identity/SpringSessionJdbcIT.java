@@ -29,7 +29,7 @@ class SpringSessionJdbcIT {
                     .isZero();
         }
         assertThat(jdbc.queryForObject(
-                        "select count(*) from loft.flyway_schema_history where version in ('3', '4', '39') and success",
+                        "select count(*) from loft.flyway_schema_history where version in ('3', '4', '44') and success",
                         Integer.class))
                 .isEqualTo(3);
     }

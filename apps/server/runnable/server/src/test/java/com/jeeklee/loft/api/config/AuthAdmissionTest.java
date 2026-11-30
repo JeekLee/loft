@@ -12,6 +12,40 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 class AuthAdmissionTest {
     @Test
+    void composeCidrSeparatesRealClientsAndNeverTrustsAnOutsidePeersHeader() {
+        var limiter = new AuthAdmissionLimiter(Clock.systemUTC(), 100, Set.of("172.30.80.0/24", "2001:db8:1234::/48"));
+        assertThat(limiter.clientIp("172.30.80.7", "198.51.100.1")).isEqualTo("198.51.100.1");
+        assertThat(limiter.clientIp("172.30.81.7", "198.51.100.1")).isEqualTo("172.30.81.7");
+        assertThat(limiter.clientIp("2001:db8:1234::7", "198.51.100.1")).isEqualTo("198.51.100.1");
+        for (int i = 0; i < 10; i++)
+            assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "172.30.80.7", "198.51.100.1"))
+                    .isZero();
+        assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "172.30.80.7", "198.51.100.1"))
+                .isPositive();
+        assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "172.30.80.7", "198.51.100.2"))
+                .isZero();
+        for (int i = 0; i < 10; i++)
+            assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "192.0.2.1", "198.51.100." + i))
+                    .isZero();
+        assertThat(limiter.acquireIp(AuthAdmissionLimiter.Route.GOOGLE_START, "192.0.2.1", "198.51.100.99"))
+                .isPositive();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void productionServerIsOnlyOnThePinnedLoftBackendAndPublishesNoPort() throws Exception {
+        var compose = (java.util.Map<String, Object>) new org.yaml.snakeyaml.Yaml()
+                .load(java.nio.file.Files.readString(java.nio.file.Path.of(System.getProperty("loft.prodCompose"))));
+        var services = (java.util.Map<String, java.util.Map<String, Object>>) compose.get("services");
+        assertThat(services.get("server").get("networks")).isEqualTo(java.util.List.of("auth_backend"));
+        assertThat(services.get("server")).doesNotContainKeys("ports", "network_mode");
+        assertThat((java.util.Map<String, Object>) services.get("server").get("environment"))
+                .containsEntry("LOFT_AUTH_TRUSTED_PROXIES", "172.30.80.0/24");
+        assertThat(java.nio.file.Files.readString(java.nio.file.Path.of(System.getProperty("loft.prodCompose"))))
+                .contains("subnet: 172.30.80.0/24");
+    }
+
+    @Test
     void legacyCookieExpiresBeforeRejectedAdmissionAndForwarding() throws Exception {
         var config = new AuthCutoverConfig();
         var legacy = config.legacySessionCookie(new com.jeeklee.loft.shared.support.security.utils.CookieUtil(true));

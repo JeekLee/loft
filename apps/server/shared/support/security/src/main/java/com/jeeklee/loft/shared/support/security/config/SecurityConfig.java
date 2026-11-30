@@ -16,7 +16,7 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 
-/** Shared HTTP security mechanism. BCs contribute decisions and login providers through SPIs. */
+/** Stateless HTTP security: verified claims decide access; identity contributes login wiring. */
 @Configuration(proxyBeanMethods = false)
 @org.springframework.context.annotation.Import(SecuritySupportConfig.class)
 public class SecurityConfig {

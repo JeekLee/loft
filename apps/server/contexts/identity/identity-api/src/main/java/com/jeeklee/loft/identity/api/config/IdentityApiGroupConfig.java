@@ -89,6 +89,16 @@ public class IdentityApiGroupConfig {
                                                     .schema(new io.swagger.v3.oas.models.media.StringSchema()
                                                             ._enum(List.of("TEMP", "ACCESS"))));
                         }
+                        if (route.equals("/api/me") && method == PathItem.HttpMethod.GET)
+                            java.util.Objects.requireNonNull(
+                                            operation.getResponses().get("200"))
+                                    .addHeaderObject(
+                                            "X-Loft-Access-Expires-At",
+                                            new io.swagger.v3.oas.models.headers.Header()
+                                                    .description(
+                                                            "Verified ACCESS expiry (ISO instant); socket renewal probes skip rotation only while strictly unexpired")
+                                                    .schema(new io.swagger.v3.oas.models.media.StringSchema()
+                                                            .format("date-time")));
                         if (operation.getResponses().containsKey("401")
                                 && !Set.of("/api/auth/refresh", "/api/logout").contains(route)) {
                             operation
@@ -141,6 +151,15 @@ public class IdentityApiGroupConfig {
                                                 .schema(new io.swagger.v3.oas.models.media.StringSchema()));
                             });
                         }
+                        if (route.equals("/api/logout"))
+                            java.util.Objects.requireNonNull(
+                                            operation.getResponses().get("401"))
+                                    .addHeaderObject(
+                                            "Set-Cookie",
+                                            new io.swagger.v3.oas.models.headers.Header()
+                                                    .description(
+                                                            "Invalid/reused bearer still clears browser auth cookies and regenerates CSRF")
+                                                    .schema(new io.swagger.v3.oas.models.media.StringSchema()));
                     }));
             // Viewer.nickname / Viewer.avatar: present and either the object or null (null = that onboarding step
             // is not done yet).

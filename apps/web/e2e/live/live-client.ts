@@ -45,7 +45,7 @@ export class ApiSession {
   }
 
   async call(method: string, path: string, body?: unknown): Promise<Response> {
-    const send = () => this.rawCall(method, path, body);
+    const send = (signal?: AbortSignal) => this.rawCall(method, path, body, signal);
     return this.coordinator.recover({path, body: body === undefined ? undefined : JSON.stringify(body), contentType: "application/json", send}, await send());
   }
 

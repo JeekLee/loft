@@ -3,6 +3,7 @@ import { createRefreshCoordinator, RefreshRecoveryError, type RefreshChannel, ty
 const failure = (code = "SEC-903", status = 401, marker = true) => new Response(JSON.stringify({ code }), {
   status, headers: marker ? { "X-Loft-Auth-Failure": "pre-controller" } : {},
 });
+const delayForTest = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const ok = () => new Response(null, { status: 204 });
 function dependencies(overrides: Partial<RefreshDependencies> = {}): RefreshDependencies {
   return { refresh: vi.fn(async () => ok()), now: () => Date.now(), random: () => 0,
@@ -19,6 +20,44 @@ function bus() {
 describe("dormant refresh coordinator", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+  it("aborts timed-out probes and releases the lock within its wait budget", async () => {
+    let captured: AbortSignal | undefined; let held = false;
+    const deps = dependencies({ locks: { request: async (_name, _options, callback) => { held = true; try { return await callback(); } finally { held = false; } } } });
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/a", send: signal => { captured = signal; return new Promise(() => {}); } }, failure());
+    const rejected = expect(pending).rejects.toMatchObject({ reason: "unavailable" });
+    await vi.advanceTimersByTimeAsync(2499); await rejected;
+    expect(captured?.aborted).toBe(true); expect(held).toBe(false);
+  });
+
+  it("a slow final replay runs outside the lock and keeps its caller-controlled lifetime", async () => {
+    let held = false; let sends = 0;
+    const deps = dependencies({ locks: { request: async (_name, _options, callback) => { held = true; try { return await callback(); } finally { held = false; } } } });
+    const send = vi.fn(async () => { if (++sends === 1) return failure(); expect(held).toBe(false); await delayForTest(5000); return ok(); });
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/a", send }, failure());
+    await vi.runAllTimersAsync(); expect((await pending).status).toBe(204);
+  });
+
+  it("twelve renewing tabs probe shared fresh cookies and rotate only once without a channel", async () => {
+    let tail = Promise.resolve(); let fresh = false; const refresh = vi.fn(async () => { fresh = true; return ok(); });
+    const locks: NonNullable<RefreshDependencies["locks"]> = { request: (_name, _options, callback) => {
+      const work = tail.then(callback); tail = work.then(() => {}, () => {}); return work;
+    } };
+    const probe = vi.fn(async () => new Response(null, { status: 200, headers: { "X-Loft-Access-Expires-At": new Date(Date.now() + (fresh ? 900000 : -1)).toISOString() } }));
+    const tabs = Array.from({ length: 12 }, () => createRefreshCoordinator(dependencies({ locks, refresh, probe })));
+    await Promise.all(tabs.map(tab => tab.renew())); expect(refresh).toHaveBeenCalledTimes(1); expect(probe).toHaveBeenCalledTimes(12);
+  });
+
+  it("failed logout neither invalidates pending auth nor broadcasts; successful logout waits for the refresh lock", async () => {
+    let held = false; const posts: unknown[] = [];
+    const deps = dependencies({ locks: { request: async (_name, _options, callback) => { held = true; try { return await callback(); } finally { held = false; } } },
+      channel: { subscribe: () => () => {}, postMessage: value => posts.push(value) } });
+    const tab = createRefreshCoordinator(deps); const generation = tab.generation();
+    const failed = await tab.logoutRequest(async () => { expect(held).toBe(true); return new Response(null, { status: 503 }); });
+    expect(failed.status).toBe(503); expect(tab.generation()).toBe(generation); expect(posts).toEqual([]);
+    await tab.logoutRequest(async () => { expect(held).toBe(true); return new Response(null, { status: 401 }); });
+    expect(tab.generation()).toBe(generation + 1); expect(posts).toEqual([{ type: "logout" }]);
+  });
+
   it("shares socket renewal with pending HTTP recovery and fences logout", async () => {
     let finish: ((response: Response) => void) | undefined;
     const deps = dependencies({ refresh: vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; })) });

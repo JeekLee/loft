@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Dormant, strictly bounded sliding TTL budgets; refused calls do not extend TTL. */
+/** Strictly bounded sliding TTL budgets; refused calls do not extend TTL. */
 public final class AuthAdmissionLimiter {
     public enum Route {
         GOOGLE_START(10),
@@ -26,16 +26,14 @@ public final class AuthAdmissionLimiter {
 
     private final Clock clock;
     private final int capacity;
-    private final Set<String> trustedProxies;
+    private final java.util.List<Network> trustedProxies;
     private final Map<String, java.util.LinkedHashMap<Key, ArrayDeque<Long>>> scopes = new HashMap<>();
 
     public AuthAdmissionLimiter(Clock clock, int capacity, Set<String> trustedProxies) {
         if (capacity < 1) throw new IllegalArgumentException("capacity");
         this.clock = clock;
         this.capacity = capacity;
-        this.trustedProxies = trustedProxies.stream()
-                .map(AuthAdmissionLimiter::literal)
-                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        this.trustedProxies = trustedProxies.stream().map(Network::parse).toList();
     }
 
     /** Caller must supply ORIGINAL socket peer, before any forwarding-header wrapper. */
@@ -88,14 +86,47 @@ public final class AuthAdmissionLimiter {
 
     String clientIp(String peer, String forwardedFor) {
         String current = literal(peer);
-        if (!trustedProxies.contains(current) || forwardedFor.isBlank()) return current;
+        if (!trusted(current) || forwardedFor.isBlank()) return current;
         if (forwardedFor.length() > 2048) throw new IllegalArgumentException("forwarded chain");
         String[] chain = forwardedFor.split(",", -1);
         if (chain.length > 32) throw new IllegalArgumentException("forwarded chain");
-        for (int index = chain.length - 1; index >= 0 && trustedProxies.contains(current); index--) {
+        for (int index = chain.length - 1; index >= 0 && trusted(current); index--) {
             current = literal(chain[index].trim());
         }
         return current;
+    }
+
+    private boolean trusted(String address) {
+        return trustedProxies.stream().anyMatch(network -> network.contains(address));
+    }
+
+    private record Network(byte[] address, int bits) {
+        static Network parse(String value) {
+            String[] parts = value.split("/", -1);
+            if (parts.length > 2) throw new IllegalArgumentException("proxy CIDR");
+            try {
+                byte[] address = InetAddress.getByName(literal(parts[0])).getAddress();
+                int bits = parts.length == 1 ? address.length * 8 : Integer.parseInt(parts[1]);
+                if (bits < 0 || bits > address.length * 8) throw new IllegalArgumentException("proxy CIDR");
+                return new Network(address, bits);
+            } catch (UnknownHostException | NumberFormatException failure) {
+                throw new IllegalArgumentException("proxy CIDR");
+            }
+        }
+
+        boolean contains(String value) {
+            try {
+                byte[] candidate = InetAddress.getByName(value).getAddress();
+                if (candidate.length != address.length) return false;
+                for (int bit = 0; bit < bits; bit++) {
+                    int mask = 1 << (7 - bit % 8);
+                    if ((candidate[bit / 8] & mask) != (address[bit / 8] & mask)) return false;
+                }
+                return true;
+            } catch (UnknownHostException failure) {
+                return false;
+            }
+        }
     }
 
     private static String subnet(String value) {

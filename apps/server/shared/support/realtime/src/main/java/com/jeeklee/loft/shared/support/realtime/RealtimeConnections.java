@@ -51,8 +51,7 @@ import org.springframework.web.socket.handler.WebSocketSessionDecorator;
  * response does not wait for the client.
  *
  * <p><b>Revocation.</b> A socket is closed with {@link #UNAUTHENTICATED} when what admitted it is gone: the account
- * (deletion closes every socket of the {@link String}, all tabs and devices), the HTTP session (logout closes the
- * sockets opened with that session only), or — found by {@link RealtimeSessionSweep} — an expired session.
+ * (deletion closes every socket of the {@link String}, all tabs and devices), the refresh family (logout closes its sockets only). ACCESS expiry uses 4410 through timer/frame guards and the backup sweep.
  */
 @Slf4j
 @Component
@@ -63,8 +62,8 @@ public class RealtimeConnections implements DisposableBean {
     public static final CloseStatus LEAVING = new CloseStatus(4000, "leaving");
 
     /**
-     * Close code for "the login behind this socket is gone" (logout, account deleted, session expired). 4401 mirrors
-     * HTTP 401 in the application range 4000–4999. The client must not reconnect on it; it re-checks the session
+     * Close code for "the login behind this socket is gone" (logout or account deleted). 4401 mirrors
+     * HTTP 401 in the application range 4000–4999. The client must not reconnect on it; it re-checks browser authentication
      * instead.
      */
     public static final CloseStatus UNAUTHENTICATED = new CloseStatus(4401, "unauthenticated");
@@ -316,10 +315,10 @@ public class RealtimeConnections implements DisposableBean {
         close(targets);
     }
 
-    public void closeFamily(String httpSessionId) {
-        fence.closeFamily(httpSessionId);
+    public void closeFamily(String familyId) {
+        fence.closeFamily(familyId);
         close(sockets.values().stream()
-                .filter(s -> Objects.equals(httpSessionId, RealtimeSessionAttributes.familyId(s.raw)))
+                .filter(s -> Objects.equals(familyId, RealtimeSessionAttributes.familyId(s.raw)))
                 .toList());
     }
 

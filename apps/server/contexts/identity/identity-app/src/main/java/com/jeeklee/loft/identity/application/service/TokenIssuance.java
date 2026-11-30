@@ -9,7 +9,7 @@ import java.security.*;
 import java.time.*;
 import java.util.*;
 
-/** Dormant J1 use case; no public controller or production bean calls it yet. */
+/** Identity issuance and refresh orchestration; account policy is checked at refresh. */
 @lombok.RequiredArgsConstructor
 @org.springframework.stereotype.Service
 public class TokenIssuance {

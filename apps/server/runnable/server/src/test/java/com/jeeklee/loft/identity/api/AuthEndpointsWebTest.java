@@ -86,7 +86,9 @@ class AuthEndpointsWebTest {
     void csrfAndSameOriginAreRequiredForRefreshAndLogout() throws Exception {
         var browser = login();
         for (String path : new String[] {"/api/auth/refresh", "/api/logout"}) {
-            mvc.perform(post(path).with(browser)).andExpect(status().isForbidden());
+            mvc.perform(post(path).with(browser).header("Origin", "http://localhost"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("COM-403"));
             mvc.perform(post(path).with(browser).with(TestBrowser.xsrf()).with(request -> {
                         request.removeHeader("Origin");
                         return request;
@@ -110,6 +112,17 @@ class AuthEndpointsWebTest {
                             return request;
                         }))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void invalidRefreshLogoutStillClearsBrowserCookiesAndRegeneratesCsrf() throws Exception {
+        mvc.perform(post("/api/logout").with(TestBrowser.xsrf()).cookie(new Cookie("LOFT_REFRESH", "invalid")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("IDN-901"))
+                .andExpect(cookie().maxAge("LOFT_ACCESS", 0))
+                .andExpect(cookie().maxAge("LOFT_REFRESH", 0))
+                .andExpect(cookie().maxAge("LOFT_TEMP", 0))
+                .andExpect(cookie().exists("XSRF-TOKEN"));
     }
 
     private TestBrowser login() throws Exception {

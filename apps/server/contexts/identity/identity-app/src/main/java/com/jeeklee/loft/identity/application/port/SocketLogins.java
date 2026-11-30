@@ -1,9 +1,9 @@
 package com.jeeklee.loft.identity.application.port;
 
-/** Outbound revocation of the sockets admitted by an account or HTTP session. */
+/** Outbound revocation of sockets admitted by an account or refresh family. */
 public interface SocketLogins {
-    /** Deleted account only; ordinary session logout uses closeFamily. */
+    /** Deleted account only; ordinary family logout uses closeFamily. */
     void closeUser(String userId);
 
-    void closeFamily(String sessionId);
+    void closeFamily(String familyId);
 }

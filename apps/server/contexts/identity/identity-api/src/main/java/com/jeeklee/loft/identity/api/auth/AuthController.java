@@ -39,10 +39,16 @@ public class AuthController implements AuthApi {
     @Override
     public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
-        String token = refresh(request);
-        if (token != null) {
-            String family = tokenIssuance.logout(token);
-            loginLogoutListeners.forEach(listener -> listener.onLogout(family));
+        try {
+            String token = refresh(request);
+            if (token != null) {
+                String family = tokenIssuance.logout(token);
+                loginLogoutListeners.forEach(listener -> listener.onLogout(family));
+            }
+        } catch (com.jeeklee.loft.shared.exception.AbstractException failure) {
+            if (failure.errorCode() == AuthErrorCode.REFRESH_INVALID
+                    || failure.errorCode() == AuthErrorCode.REFRESH_REUSED) loginLogout.cleanup(request, response);
+            throw failure;
         }
         loginLogout.cleanup(request, response);
         return ResponseEntity.noContent().build();

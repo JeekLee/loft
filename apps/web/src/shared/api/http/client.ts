@@ -38,6 +38,7 @@ function decodeCookieValue(value: string): string {
 let coordinator: ReturnType<typeof createRefreshCoordinator> | undefined;
 export function authCoordinator() {
   coordinator ??= createRefreshCoordinator({
+    probe: (signal) => fetch(new URL("/api/me", location.origin), { credentials: "include", signal }),
     refresh: (signal) => rawRefresh(signal), now: Date.now, random: Math.random,
     locks: typeof navigator !== "undefined" ? navigator.locks : undefined,
     channel: browserRefreshChannel(),
@@ -77,19 +78,20 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     if (token !== null) headers.set(CSRF_HEADER, token);
   }
 
-  const send = () => {
+  const send = (recoverySignal?: AbortSignal) => {
     const nextHeaders = new Headers(headers);
     if (!SAFE_METHODS.has(method)) {
       const token = readCookie(CSRF_COOKIE);
       if (token !== null) nextHeaders.set(CSRF_HEADER, token);
       else nextHeaders.delete(CSRF_HEADER);
     }
-    return fetch(new URL(path, location.origin), { method, headers: nextHeaders, body, credentials: "include", signal: options.signal });
+    return fetch(new URL(path, location.origin), { method, headers: nextHeaders, body, credentials: "include", signal: recoverySignal && options.signal ? AbortSignal.any([recoverySignal, options.signal]) : recoverySignal ?? options.signal });
   };
-  if (path === "/api/logout") authCoordinator().beginLogout();
-  const failed = await send();
-  const response = await authCoordinator().recover({ path, body, contentType: headers.get("Content-Type") ?? undefined, send }, failed);
-  if (path === "/api/logout" && response.ok) authCoordinator().logout();
+  const response = path === "/api/logout" ? await authCoordinator().logoutRequest(send)
+    : await (async () => {
+      const failed = await send();
+      return authCoordinator().recover({ path, body, contentType: headers.get("Content-Type") ?? undefined, send }, failed);
+    })();
   options.onResponse?.(response);
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;

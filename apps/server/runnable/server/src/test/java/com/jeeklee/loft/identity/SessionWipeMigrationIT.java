@@ -71,7 +71,7 @@ class SessionWipeMigrationIT {
         assertThat(count(jdbc, "spring_session_attributes")).isZero();
         assertThat(count(jdbc, "studios")).isEqualTo(studios);
         assertThat(jdbc.queryForObject(
-                        "select count(*) from loft.flyway_schema_history where version in ('3', '4', '38', '39') and success",
+                        "select count(*) from loft.flyway_schema_history where version in ('3', '4', '38', '44') and success",
                         Integer.class))
                 .isEqualTo(4);
         assertThat(jdbc.queryForObject(

@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.web.socket.CloseStatus;
 
-/** Dormant: PR 4 must arm after registration, cancel on close, and guard every inbound frame. */
+/** Armed after registration, canceled on close, and checked before every inbound frame. */
 public final class AuthSocketExpiry implements AutoCloseable {
     public static final CloseStatus AUTH_EXPIRED = new CloseStatus(4410, "AUTH_EXPIRED");
     private final Clock clock;

@@ -60,40 +60,58 @@ class AuthLuaScriptsTest {
     }
 
     @Test
-    void actualLogoutScriptAcceptsCurrentPreviousAndAbsence() {
-        for (long generation : new long[] {4, 3}) {
+    void refreshAndLogoutShareTheProofAndGraceDecisionTable() {
+        for (boolean logout : new boolean[] {false, true}) {
+            for (long generation : new long[] {2, 3, 4, 5}) {
+                seedFamily();
+                String original = lua.values.get(familyKey);
+                error(
+                        () -> {
+                            if (logout) families.revokeBearer(fid, generation, "wrong");
+                            else families.rotate(fid, generation, "wrong", "next");
+                        },
+                        AuthErrorCode.REFRESH_INVALID);
+                assertThat(lua.values.get(familyKey)).isEqualTo(original);
+            }
             seedFamily();
-            families.revokeBearer(fid, generation, generation == 4 ? "current" : "previous");
-            assertThat(lua.values).doesNotContainKey(familyKey);
-            families.revokeBearer(fid, generation, "no-longer-stored");
-        }
-    }
-
-    @Test
-    void actualLogoutScriptRejectsWrongCurrentAndFutureWithoutMutation() {
-        for (long generation : new long[] {4, 5}) {
-            seedFamily();
-            String original = lua.values.get(familyKey);
             error(
-                    () -> families.revokeBearer(fid, generation, generation == 4 ? "wrong" : "current"),
+                    () -> {
+                        if (logout) families.revokeBearer(fid, 2, "previous");
+                        else families.rotate(fid, 2, "previous", "next");
+                    },
                     AuthErrorCode.REFRESH_INVALID);
-            assertThat(lua.values.get(familyKey)).isEqualTo(original);
+            assertThat(lua.values).containsKey(familyKey);
+            lua.now = 1_002_999;
+            error(
+                    () -> {
+                        if (logout) families.revokeBearer(fid, 3, "previous");
+                        else families.rotate(fid, 3, "previous", "next");
+                    },
+                    AuthErrorCode.REFRESH_RACE);
+            assertThat(lua.values).containsKey(familyKey);
+            lua.now = 1_003_000;
+            lua.values.put("other-family", "untouched");
+            error(
+                    () -> {
+                        if (logout) families.revokeBearer(fid, 3, "previous");
+                        else families.rotate(fid, 3, "previous", "next");
+                    },
+                    AuthErrorCode.REFRESH_REUSED);
+            assertThat(lua.values).doesNotContainKey(familyKey).containsEntry("other-family", "untouched");
+            lua.now = 1_000_000;
         }
-    }
-
-    @Test
-    void actualLogoutScriptRevokesOlderOrMismatchedPreviousReuseOnlyInThatFamily() {
-        for (long generation : new long[] {2, 3}) {
-            seedFamily();
-            lua.values.put("another-family", "untouched");
-            error(() -> families.revokeBearer(fid, generation, "wrong"), AuthErrorCode.REFRESH_REUSED);
-            assertThat(lua.values).doesNotContainKey(familyKey).containsEntry("another-family", "untouched");
-            families.revokeBearer(fid, generation, "wrong"); // Retry after revocation is idempotent.
-        }
+        seedFamily();
+        families.rotate(fid, 4, "current", "next");
+        assertThat(lua.values).containsKey(familyKey);
+        families.revokeBearer(fid, 5, "next");
+        families.revokeBearer(fid, 5, "next");
+        assertThat(lua.values).doesNotContainKey(familyKey);
     }
 
     private void seedFamily() {
-        lua.values.put(familyKey, "{\"generation\":\"4\",\"digest\":\"current\",\"previousDigest\":\"previous\"}");
+        lua.values.put(
+                familyKey,
+                "{\"absoluteExpiresAt\":\"2000000\",\"rotatedAt\":\"1000000\",\"generation\":\"4\",\"digest\":\"current\",\"previousDigest\":\"previous\"}");
     }
 
     @Test

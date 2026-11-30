@@ -26,7 +26,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.WebSocketHandler;
 
-/** Admits and binds sockets using current BC account decisions, independently of HTTP routing. */
+/** Admits sockets from verified ACCESS/USER claims and binds primitive expiry/family metadata. */
 @Component
 @RequiredArgsConstructor
 public class SecurityRealtimeHandshake implements RealtimeHandshakePolicy {

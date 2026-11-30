@@ -17,7 +17,7 @@ public class RealtimeSocketLogins implements SocketLogins {
     }
 
     @Override
-    public void closeFamily(String sessionId) {
-        realtimeConnections.closeFamily(sessionId);
+    public void closeFamily(String familyId) {
+        realtimeConnections.closeFamily(familyId);
     }
 }

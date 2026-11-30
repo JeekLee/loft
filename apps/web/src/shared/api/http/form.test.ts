@@ -17,6 +17,30 @@ afterEach(() => {
 afterAll(() => server.close());
 
 describe("sendForm", () => {
+  it("recovers a pre-controller upload 401 and replays buffered files once with fresh CSRF", async () => {
+    document.cookie = "XSRF-TOKEN=before; path=/";
+    let fresh = false; let writes = 0; let refreshes = 0; const csrf: string[] = [];
+    server.use(mswHttp.post("*/api/auth/refresh", () => {
+      refreshes++; fresh = true; document.cookie = "XSRF-TOKEN=after; path=/"; return new HttpResponse(null, { status: 204 });
+    }), mswHttp.post("*/api/uploads", async ({ request }) => {
+      csrf.push(request.headers.get("X-XSRF-TOKEN") ?? "");
+      if (!fresh) return HttpResponse.json({ code: "SEC-901" }, { status: 401, headers: { "X-Loft-Auth-Failure": "pre-controller" } });
+      const parts = await readMultipart(request); expect(parts.get("title")).toMatchObject({ value: "buffered" });
+      writes++; return HttpResponse.json({ id: "recovered" }, { status: 201 });
+    }));
+    const form = new FormData(); form.append("title", "buffered"); form.append("file", new Blob(["bytes"]), "song.mp3");
+    await expect(sendForm("/api/uploads", form)).resolves.toEqual({ id: "recovered" });
+    expect(refreshes).toBe(1); expect(writes).toBe(1); expect(csrf).toEqual(["before", "before", "after"]);
+  });
+
+  it("an upload refresh outage stays retryable instead of emitting a final authentication 401", async () => {
+    document.cookie = "XSRF-TOKEN=present; path=/";
+    server.use(mswHttp.post("*/api/uploads", () => HttpResponse.json({ code: "SEC-903" }, { status: 401, headers: { "X-Loft-Auth-Failure": "pre-controller" } })),
+      mswHttp.post("*/api/auth/refresh", () => new HttpResponse(null, { status: 503 })));
+    const error = await sendForm("/api/uploads", new FormData()).catch((failure: unknown) => failure);
+    expect(error).toMatchObject({ reason: "unavailable" }); expect(error).not.toBeInstanceOf(ApiError);
+  });
+
   it("posts multipart form data with the CSRF header and reads the JSON reply", async () => {
     document.cookie = "XSRF-TOKEN=tok%2Ben; path=/";
     let seen: { csrf: string | null; title: string | null; file: string | null } | null = null;

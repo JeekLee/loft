@@ -11,7 +11,7 @@ import java.util.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 
-/** One bounded JSON value per family. No bearer, user index, or unbounded tombstones. Not auto-registered. */
+/** One bounded JSON value per family. No bearer, user index, or unbounded tombstones; wired by IdentityAuthStorageConfig. */
 public final class RedisRefreshFamilies implements RefreshFamilies {
     private static final String PREFIX = "loft:auth:v1:family:";
     private static final DefaultRedisScript<Long> CREATE = new DefaultRedisScript<>("""
@@ -31,7 +31,8 @@ public final class RedisRefreshFamilies implements RefreshFamilies {
         local generation=tonumber(ARGV[1])
         local current=tonumber(f.generation)
         if generation<current then
-          if generation==current-1 and f.previousDigest==ARGV[2] and now-tonumber(f.rotatedAt)<3000 then return 2 end
+          if generation~=current-1 or f.previousDigest~=ARGV[2] then return 4 end
+          if now-tonumber(f.rotatedAt)<3000 then return 2 end
           redis.call('DEL',KEYS[1]); return 3
         end
         if generation~=current or f.digest~=ARGV[2] then return 4 end
@@ -49,12 +50,14 @@ public final class RedisRefreshFamilies implements RefreshFamilies {
         local f=cjson.decode(raw)
         local generation=tonumber(ARGV[1])
         local current=tonumber(f.generation)
-        if generation<current-1 or (generation==current-1 and f.previousDigest~=ARGV[2]) then
-          redis.call('DEL',KEYS[1]); return 2
-        end
-        if (generation==current and f.digest==ARGV[2]) or
-           (generation==current-1 and f.previousDigest==ARGV[2]) then
+        if generation==current and f.digest==ARGV[2] then
           redis.call('DEL',KEYS[1]); return 1
+        end
+        if generation==current-1 and f.previousDigest==ARGV[2] then
+          local t=redis.call('TIME')
+          local now=t[1]*1000+math.floor(t[2]/1000)
+          if now-tonumber(f.rotatedAt)<3000 then return 3 end
+          redis.call('DEL',KEYS[1]); return 2
         end
         return 0
         """, Long.class);
@@ -168,6 +171,7 @@ public final class RedisRefreshFamilies implements RefreshFamilies {
             throw unavailable();
         }
         if (result == null) throw unavailable();
+        if (result == 3L) throw ExceptionCreator.create(AuthErrorCode.REFRESH_RACE);
         if (result == 2L) throw ExceptionCreator.create(AuthErrorCode.REFRESH_REUSED);
         if (result != 1L) throw ExceptionCreator.create(AuthErrorCode.REFRESH_INVALID);
     }

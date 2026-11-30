@@ -187,6 +187,7 @@ public class AuthObservationConfig {
                     authMetrics.revoke(
                             switch (code) {
                                 case "ok" -> AuthMetrics.RevokeResult.OK;
+                                case "IDN-903" -> AuthMetrics.RevokeResult.RACE;
                                 case "IDN-904" -> AuthMetrics.RevokeResult.REUSED;
                                 case "IDN-905" -> AuthMetrics.RevokeResult.DEPENDENCY_ERROR;
                                 default -> AuthMetrics.RevokeResult.INVALID;

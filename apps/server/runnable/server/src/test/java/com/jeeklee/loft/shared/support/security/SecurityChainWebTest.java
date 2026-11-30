@@ -87,12 +87,9 @@ class SecurityChainWebTest {
         "PUT,/api/me/avatar/extra,403"
     })
     void tempAllowlistIsExactByMethodAndPath(String method, String path, int expected) throws Exception {
-        var result = mvc.perform(
-                        request(org.springframework.http.HttpMethod.valueOf(method), path)
-                                .cookie(login())
-                                .with(org.springframework.security.test.web.servlet.request
-                                        .SecurityMockMvcRequestPostProcessors.csrf()
-                                        .asHeader()))
+        var result = mvc.perform(request(org.springframework.http.HttpMethod.valueOf(method), path)
+                        .cookie(login())
+                        .with(com.jeeklee.loft.support.TestBrowser.xsrf()))
                 .andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(expected);
         if (expected == 403)
@@ -127,14 +124,78 @@ class SecurityChainWebTest {
         assertThat(result.getResponse().getRedirectedUrl()).contains("code_challenge_method=S256", "nonce=");
     }
 
+    @Autowired
+    com.jeeklee.loft.identity.application.service.GoogleLoginPresentationService logins;
+
+    @Test
+    void successfulOAuthCallbackThroughTheActualLoginFilterNeverCreatesASession() throws Exception {
+        var user = logins.loginAccount("callback-sub", "callback@example.com", true, null);
+        var now = java.time.Instant.now();
+        var oidc = com.jeeklee.loft.identity.api.auth.LoftOidcUser.of(
+                user,
+                new org.springframework.security.oauth2.core.oidc.OidcIdToken(
+                        "fixture-id-token", now, now.plusSeconds(60), java.util.Map.of("sub", "callback-sub")),
+                null);
+        var filter = securityFilterChain.getFilters("/login/oauth2/code/google").stream()
+                .filter(
+                        org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter.class
+                                ::isInstance)
+                .map(org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter.class::cast)
+                .findFirst()
+                .orElseThrow();
+        var manager = (org.springframework.security.authentication.AuthenticationManager)
+                org.springframework.test.util.ReflectionTestUtils.getField(filter, "authenticationManager");
+        try {
+            // External provider authentication is stubbed; the real callback/filter/context/client/success wiring runs.
+            filter.setAuthenticationManager(authentication -> {
+                var input = (org.springframework.security.oauth2.client.authentication.OAuth2LoginAuthenticationToken)
+                        authentication;
+                return new org.springframework.security.oauth2.client.authentication.OAuth2LoginAuthenticationToken(
+                        input.getClientRegistration(),
+                        input.getAuthorizationExchange(),
+                        oidc,
+                        oidc.getAuthorities(),
+                        new org.springframework.security.oauth2.core.OAuth2AccessToken(
+                                org.springframework.security.oauth2.core.OAuth2AccessToken.TokenType.BEARER,
+                                "fixture-provider-access",
+                                now,
+                                now.plusSeconds(60)));
+            });
+            var start = mvc.perform(get("/oauth2/authorization/google")).andReturn();
+            String encoded = org.springframework.web.util.UriComponentsBuilder.fromUriString(
+                            start.getResponse().getRedirectedUrl())
+                    .build()
+                    .getQueryParams()
+                    .getFirst("state");
+            String state = java.net.URLDecoder.decode(encoded, java.nio.charset.StandardCharsets.UTF_8);
+            var callback = mvc.perform(get("/login/oauth2/code/google")
+                            .param("state", state)
+                            .param("code", "fixture-code")
+                            .cookie(start.getResponse().getCookie("LOFT_OAUTH")))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/onboarding"))
+                    .andExpect(cookie().exists("LOFT_TEMP"))
+                    .andExpect(cookie().doesNotExist("LOFT_SESSION"))
+                    .andReturn();
+            assertThat(callback.getRequest().getSession(false))
+                    .as(
+                            "session attributes: %s",
+                            callback.getRequest().getSession(false) == null
+                                    ? java.util.List.of()
+                                    : java.util.Collections.list(callback.getRequest()
+                                            .getSession(false)
+                                            .getAttributeNames()))
+                    .isNull();
+        } finally {
+            filter.setAuthenticationManager(manager);
+        }
+    }
+
     private Cookie[] login() throws Exception {
-        var result = mvc.perform(
-                        post("/api/dev/login")
-                                .with(org.springframework.security.test.web.servlet.request
-                                        .SecurityMockMvcRequestPostProcessors.csrf()
-                                        .asHeader())
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"email\":\"temp@example.com\"}"))
+        var result = mvc.perform(post("/api/dev/login")
+                        .with(com.jeeklee.loft.support.TestBrowser.xsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"temp@example.com\"}"))
                 .andExpect(status().isNoContent())
                 .andReturn();
         assertThat(result.getRequest().getSession(false)).isNull();

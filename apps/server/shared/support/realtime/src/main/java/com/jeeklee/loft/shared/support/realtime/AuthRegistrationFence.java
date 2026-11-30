@@ -5,7 +5,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Dormant transport generation fence. Capture at handshake BEGIN, register under this
+ * Transport generation fence. Capture at handshake BEGIN, register under this
  * boundary, release on failure/close. Events invalidate existing and pending tickets;
  * later handshakes remain claims-only. Callbacks only mutate registry/enqueue I/O.
  * Capture before verification, without trusting parsed claims. Pending tickets remember

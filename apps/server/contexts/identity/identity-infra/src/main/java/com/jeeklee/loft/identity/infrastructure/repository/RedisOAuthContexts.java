@@ -9,7 +9,7 @@ import java.util.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 
-/** Dormant, JSON-only bounded OAuth storage. No raw state or browser binding is stored. */
+/** JSON-only bounded OAuth storage; no raw state or browser binding is stored. */
 public final class RedisOAuthContexts implements OAuthContexts {
     private static final String PREFIX = "loft:auth:v1:oauth:";
     private static final DefaultRedisScript<Long> CREATE = new DefaultRedisScript<>("""
