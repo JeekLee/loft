@@ -436,14 +436,14 @@ class RealtimeConnectionsTest {
         }
     }
 
-    private static WebSocketSession socket(String id, @Nullable UserId user, @Nullable String httpSessionId) {
+    private static WebSocketSession socket(String id, @Nullable UserId user, @Nullable String familyId) {
         WebSocketSession session = mock(WebSocketSession.class);
         Map<String, Object> attributes = new HashMap<>();
         if (user != null) {
             attributes.put(RealtimeSessionAttributes.USER_ID, user.value());
         }
-        if (httpSessionId != null) {
-            attributes.put(RealtimeSessionAttributes.FAMILY_ID, httpSessionId);
+        if (familyId != null) {
+            attributes.put(RealtimeSessionAttributes.FAMILY_ID, familyId);
         }
         when(session.getId()).thenReturn(id);
         when(session.getAttributes()).thenReturn(attributes);

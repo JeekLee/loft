@@ -57,10 +57,11 @@ public class TokenIssuance {
                 .orElseThrow(() -> ExceptionCreator.create(AuthErrorCode.REFRESH_INVALID));
         if (!clock.instant().isBefore(family.absoluteExpiresAt()))
             throw ExceptionCreator.create(AuthErrorCode.REFRESH_EXPIRED);
-        if (refreshFamilies.verifies(family.id(), generation, digest(token))) authAdmission.requireFamily(family.id());
+        boolean verified = refreshFamilies.verifies(family.id(), generation, digest(token));
+        if (verified) authAdmission.requireFamily(family.id());
         AuthAccount account = authAccounts.find(family.userId()).orElse(null);
         if (account == null || account.authVersion() != family.authVersion() || !account.onboarded()) {
-            refreshFamilies.revoke(family.id());
+            if (verified) refreshFamilies.revoke(family.id());
             throw ExceptionCreator.create(
                     account != null && account.authVersion() != family.authVersion()
                             ? AuthErrorCode.REFRESH_VERSION_MISMATCH

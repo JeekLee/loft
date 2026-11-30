@@ -27,7 +27,7 @@ it("real HTTP wiring probes, refreshes, rereads CSRF and replays once before onR
   const onResponse = vi.fn();
   await expect(client.http.post("/api/things", { value: 1 }, { onResponse })).resolves.toEqual({ done: true });
   expect(fetcher).toHaveBeenCalledTimes(4); expect(mutations).toBe(1);
-  expect(csrf).toEqual(["first", "first", "rotated"]);
+  expect(csrf).toEqual(["first", "", "rotated"]);
   expect(onResponse).toHaveBeenCalledTimes(1);
   expect(onResponse.mock.calls[0]?.[0].headers.get("X-Result")).toBe("final");
   expect(posts).toContainEqual({ type: "refreshed" });

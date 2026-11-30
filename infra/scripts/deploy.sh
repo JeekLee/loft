@@ -115,6 +115,9 @@ tunnel_banner() {
 # first so a failed `up` cannot skip it, and every remote answer is checked: an ssh or compose failure stops the
 # deploy instead of reading as "nothing to stop" (fail closed, the stop half of R2).
 up_stack() {
+  # Read-only and fail-closed, before even stopping unarmed-profile containers.
+  remote python3 - < "$root/infra/scripts/check-auth-network.py" \
+    || die "auth backend subnet preflight failed; no containers replaced"
   local p base all only svc ids
   base="$(remote "$compose config --services")" || die "cannot list compose services on $host; stopping before up"
   base="$(sort <<<"$base")"

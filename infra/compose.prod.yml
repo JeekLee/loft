@@ -77,7 +77,7 @@ services:
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
       # Google login (ADR-0009). Required: compose stops here with this message instead of starting a server
       # that fails at boot (application.yml has no defaults). Values never appear in the repo or logs.
-      LOFT_AUTH_TRUSTED_PROXIES: 172.30.80.0/24
+      LOFT_AUTH_TRUSTED_PROXIES: 172.30.80.10
       LOFT_JWT_ACTIVE_KID: ${LOFT_JWT_ACTIVE_KID:?set LOFT_JWT_ACTIVE_KID}
       LOFT_JWT_ACTIVE_SECRET_B64: ${LOFT_JWT_ACTIVE_SECRET_B64:?set LOFT_JWT_ACTIVE_SECRET_B64}
       LOFT_JWT_PREVIOUS_KID: ${LOFT_JWT_PREVIOUS_KID:-}
@@ -125,7 +125,10 @@ services:
     restart: unless-stopped
 
   web:
-    networks: [default, auth_backend]
+    networks:
+      default: {}
+      auth_backend:
+        ipv4_address: 172.30.80.10
     build:
       context: ..
       dockerfile: apps/web/Dockerfile

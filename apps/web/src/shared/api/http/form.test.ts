@@ -20,7 +20,7 @@ describe("sendForm", () => {
   it("recovers a pre-controller upload 401 and replays buffered files once with fresh CSRF", async () => {
     document.cookie = "XSRF-TOKEN=before; path=/";
     let fresh = false; let writes = 0; let refreshes = 0; const csrf: string[] = [];
-    server.use(mswHttp.post("*/api/auth/refresh", () => {
+    server.use(mswHttp.get("*/api/me", () => new HttpResponse(null, { status: 401 })), mswHttp.post("*/api/auth/refresh", () => {
       refreshes++; fresh = true; document.cookie = "XSRF-TOKEN=after; path=/"; return new HttpResponse(null, { status: 204 });
     }), mswHttp.post("*/api/uploads", async ({ request }) => {
       csrf.push(request.headers.get("X-XSRF-TOKEN") ?? "");
@@ -30,12 +30,12 @@ describe("sendForm", () => {
     }));
     const form = new FormData(); form.append("title", "buffered"); form.append("file", new Blob(["bytes"]), "song.mp3");
     await expect(sendForm("/api/uploads", form)).resolves.toEqual({ id: "recovered" });
-    expect(refreshes).toBe(1); expect(writes).toBe(1); expect(csrf).toEqual(["before", "before", "after"]);
+    expect(refreshes).toBe(1); expect(writes).toBe(1); expect(csrf).toEqual(["before", "after"]);
   });
 
   it("an upload refresh outage stays retryable instead of emitting a final authentication 401", async () => {
     document.cookie = "XSRF-TOKEN=present; path=/";
-    server.use(mswHttp.post("*/api/uploads", () => HttpResponse.json({ code: "SEC-903" }, { status: 401, headers: { "X-Loft-Auth-Failure": "pre-controller" } })),
+    server.use(mswHttp.get("*/api/me", () => new HttpResponse(null, { status: 401 })), mswHttp.post("*/api/uploads", () => HttpResponse.json({ code: "SEC-903" }, { status: 401, headers: { "X-Loft-Auth-Failure": "pre-controller" } })),
       mswHttp.post("*/api/auth/refresh", () => new HttpResponse(null, { status: 503 })));
     const error = await sendForm("/api/uploads", new FormData()).catch((failure: unknown) => failure);
     expect(error).toMatchObject({ reason: "unavailable" }); expect(error).not.toBeInstanceOf(ApiError);
@@ -95,7 +95,7 @@ describe("sendForm", () => {
   });
 
   it("reports upload progress as a fraction and ends at 1", async () => {
-    server.use(mswHttp.post("*/api/uploads", () => HttpResponse.json({ id: "u1" }, { status: 201 })));
+    server.use(mswHttp.get("*/api/me", () => new HttpResponse(null, { status: 401 })), mswHttp.post("*/api/uploads", () => HttpResponse.json({ id: "u1" }, { status: 201 })));
     const seen: number[] = [];
     const form = new FormData();
     form.append("file", new File([new Uint8Array(1024)], "song.mp3", { type: "audio/mpeg" }));
@@ -127,7 +127,7 @@ describe("sendForm", () => {
   });
 
   it("turns a network failure into a status-0 ApiError", async () => {
-    server.use(mswHttp.post("*/api/uploads", () => HttpResponse.error()));
+    server.use(mswHttp.get("*/api/me", () => new HttpResponse(null, { status: 401 })), mswHttp.post("*/api/uploads", () => HttpResponse.error()));
     await expect(sendForm("/api/uploads", new FormData())).rejects.toMatchObject({ status: 0, code: null });
   });
 });

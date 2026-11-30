@@ -40,9 +40,12 @@ class AuthAdmissionTest {
         assertThat(services.get("server").get("networks")).isEqualTo(java.util.List.of("auth_backend"));
         assertThat(services.get("server")).doesNotContainKeys("ports", "network_mode");
         assertThat((java.util.Map<String, Object>) services.get("server").get("environment"))
-                .containsEntry("LOFT_AUTH_TRUSTED_PROXIES", "172.30.80.0/24");
+                .containsEntry("LOFT_AUTH_TRUSTED_PROXIES", "172.30.80.10");
         assertThat(java.nio.file.Files.readString(java.nio.file.Path.of(System.getProperty("loft.prodCompose"))))
-                .contains("subnet: 172.30.80.0/24");
+                .contains("subnet: 172.30.80.0/24", "ipv4_address: 172.30.80.10");
+        var limiter = new AuthAdmissionLimiter(Clock.systemUTC(), 100, Set.of("172.30.80.10"));
+        assertThat(limiter.clientIp("172.30.80.10", "198.51.100.1")).isEqualTo("198.51.100.1");
+        assertThat(limiter.clientIp("172.30.80.1", "198.51.100.1")).isEqualTo("172.30.80.1");
     }
 
     @Test

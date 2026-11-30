@@ -82,14 +82,14 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try { return await Promise.race([request.send(signal), new Promise<never>((_, reject) => {
       timer = setTimeout(() => { controller.abort(); reject(new RefreshRecoveryError("unavailable")); }, deps.timeoutMs ?? 2000);
-    })]); } finally { clearTimeout(timer); }
+    })]); } catch (error) { if (signal.aborted) throw new RefreshRecoveryError("unavailable"); throw error; } finally { clearTimeout(timer); }
   }
   async function hold(work: (signal: AbortSignal) => Promise<void>) {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try { await Promise.race([work(controller.signal), new Promise<never>((_, reject) => {
       timer = setTimeout(() => { controller.abort(); reject(new RefreshRecoveryError("unavailable")); }, Math.max(1, (deps.lockWaitMs ?? 2500) - 1));
-    })]); } finally { clearTimeout(timer); }
+    })]); } catch (error) { if (controller.signal.aborted) throw new RefreshRecoveryError("unavailable"); throw error; } finally { clearTimeout(timer); }
   }
   async function recover(request: RecoverableRequest, failed: Response): Promise<Response> {
     const expected = generation;
@@ -111,9 +111,20 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
       assertGeneration(expected);
       // A safe pre-controller refusal proves the controller did not run. If this check
       // succeeds, it IS the one replay: return it, never execute the controller twice.
-      response = await send(request, scope);
-      assertGeneration(expected);
-      if (!await isRefreshableFailure(response)) return;
+      const bodyProbe = request.body != null;
+      if (bodyProbe) {
+        // Never upload a body under the cross-tab lock: nginx may buffer it before authentication.
+        if (deps.probe) {
+          const probe = await send({ path: "/api/me", send: signal => deps.probe!(signal!) }, scope);
+          assertGeneration(expected);
+          if (probe.ok) { replay = true; return; }
+          if (probe.status !== 401) throw new RefreshRecoveryError("unavailable");
+        }
+      } else {
+        response = await send(request, scope);
+        assertGeneration(expected);
+        if (!await isRefreshableFailure(response)) return;
+      }
       const deadline = deps.now() + 2500;
       for (let attempt = 0; attempt < 2; attempt++) {
         if (attempt > 0 && deps.now() >= deadline) throw new RefreshRecoveryError("retry-manually");
@@ -129,9 +140,18 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
           if (attempt === 1) throw new RefreshRecoveryError("retry-manually");
           await delay(100 + deps.random() * 100);
           assertGeneration(expected);
-          response = await send(request, scope);
-          assertGeneration(expected);
-          if (!await isRefreshableFailure(response)) return;
+          if (bodyProbe) {
+            if (deps.probe) {
+              const probe = await send({ path: "/api/me", send: signal => deps.probe!(signal!) }, scope);
+              assertGeneration(expected);
+              if (probe.ok) { replay = true; return; }
+              if (probe.status !== 401) throw new RefreshRecoveryError("unavailable");
+            }
+          } else {
+            response = await send(request, scope);
+            assertGeneration(expected);
+            if (!await isRefreshableFailure(response)) return;
+          }
           continue;
         }
         if (result.status === 401) {
@@ -177,7 +197,7 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
       // newly shared cookies. No bearer or family identifiers enter tab messages.
       await delay(100 + deps.random() * 150);
       assertGeneration(expected);
-      if (refreshed !== seen) {
+      if (refreshed !== seen && request.body == null) {
         response = await send(request);
         assertGeneration(expected);
         if (!await isRefreshableFailure(response)) return;
@@ -195,7 +215,7 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
       if (deps.probe) {
         const probe = await send({ path: "/api/me", send: signal => deps.probe!(signal ?? new AbortController().signal) }, scope);
         assertGeneration(expected);
-        if (probe.ok && Date.parse(probe.headers.get("X-Loft-Access-Expires-At") ?? "") > deps.now()) return;
+        if (probe.ok && Date.parse(probe.headers.get("X-Loft-Access-Expires-At") ?? "") - Date.parse(probe.headers.get("Date") ?? "") > 1000) return;
         if (!probe.ok && probe.status !== 401) throw new RefreshRecoveryError("unavailable");
       }
       const deadline = deps.now() + 2500;

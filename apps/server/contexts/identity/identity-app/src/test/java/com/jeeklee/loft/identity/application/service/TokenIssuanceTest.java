@@ -63,14 +63,28 @@ class TokenIssuanceTest {
         String refresh = fid + ".0." + "a".repeat(43);
         when(families.find(fid))
                 .thenReturn(Optional.of(new RefreshFamily(fid, id, 4, now, now.plusSeconds(300), 0, "digest")));
-        for (var current : List.of(Optional.<AuthAccount>empty(), Optional.of(new AuthAccount(id, "USER", 5, true)))) {
+        when(families.verifies(eq(fid), anyLong(), anyString())).thenReturn(true);
+        for (var current : List.of(
+                Optional.<AuthAccount>empty(),
+                Optional.of(new AuthAccount(id, "USER", 5, true)),
+                Optional.of(new AuthAccount(id, "USER", 4, false)))) {
             when(accounts.find(id)).thenReturn(current);
             assertThatThrownBy(() -> service.refresh(refresh))
                     .isInstanceOfSatisfying(
                             AbstractException.class,
                             e -> assertThat(e.errorCode().getCode()).isEqualTo("IDN-901"));
         }
-        verify(families, times(2)).revoke(fid);
+        verify(families, times(3)).revoke(fid);
+        clearInvocations(families);
+        when(families.verifies(eq(fid), anyLong(), anyString())).thenReturn(false);
+        for (var current : List.of(
+                Optional.<AuthAccount>empty(),
+                Optional.of(new AuthAccount(id, "USER", 5, true)),
+                Optional.of(new AuthAccount(id, "USER", 4, false)))) {
+            when(accounts.find(id)).thenReturn(current);
+            assertThatThrownBy(() -> service.refresh(refresh)).isInstanceOf(AbstractException.class);
+        }
+        verify(families, never()).revoke(anyString());
         verifyNoInteractions(tokens);
     }
 

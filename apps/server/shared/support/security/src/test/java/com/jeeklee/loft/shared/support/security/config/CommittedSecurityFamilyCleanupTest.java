@@ -16,7 +16,7 @@ import org.springframework.mock.web.*;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-class CommittedSecuritySessionCleanupTest {
+class CommittedSecurityFamilyCleanupTest {
     @AfterEach
     void clearContext() {
         SecurityContextHolder.clearContext();

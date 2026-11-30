@@ -20,6 +20,33 @@ function bus() {
 describe("dormant refresh coordinator", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+  it("uses a cheap probe instead of a three-second multipart probe and replays once outside the lock", async () => {
+    let held = false;
+    const deps = dependencies({ probe: vi.fn(async () => failure()), locks: { request: async (_n, _o, callback) => { held = true; try { return await callback(); } finally { held = false; } } } });
+    const send = vi.fn((signal?: AbortSignal) => new Promise<Response>((resolve, reject) => {
+      expect(held).toBe(false);
+      const timer = setTimeout(() => resolve(ok()), 3000);
+      signal?.addEventListener("abort", () => { clearTimeout(timer); reject(new DOMException("aborted", "AbortError")); });
+    }));
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/uploads", body: new FormData(), replayable: true, send }, failure());
+    await vi.runAllTimersAsync(); expect((await pending).ok).toBe(true);
+    expect(deps.probe).toHaveBeenCalledTimes(1); expect(deps.refresh).toHaveBeenCalledTimes(1); expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps its own synchronous abort rejection to retryable unavailable", async () => {
+    const deps = dependencies({ probe: signal => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))) });
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/uploads", body: new Blob(["file"]), send: vi.fn(async () => ok()) }, failure());
+    const rejected = expect(pending).rejects.toMatchObject({ reason: "unavailable" });
+    await vi.advanceTimersByTimeAsync(2000); await rejected;
+    expect(deps.refresh).not.toHaveBeenCalled();
+  });
+
+  it("uses server-relative expiry even when the browser clock is far behind", async () => {
+    const serverNow = Date.now() + 3600000;
+    const deps = dependencies({ probe: async () => new Response(null, { status: 200, headers: { Date: new Date(serverNow).toUTCString(), "X-Loft-Access-Expires-At": new Date(serverNow - 1).toISOString() } }) });
+    await createRefreshCoordinator(deps).renew(); expect(deps.refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("aborts timed-out probes and releases the lock within its wait budget", async () => {
     let captured: AbortSignal | undefined; let held = false;
     const deps = dependencies({ locks: { request: async (_name, _options, callback) => { held = true; try { return await callback(); } finally { held = false; } } } });
@@ -42,7 +69,7 @@ describe("dormant refresh coordinator", () => {
     const locks: NonNullable<RefreshDependencies["locks"]> = { request: (_name, _options, callback) => {
       const work = tail.then(callback); tail = work.then(() => {}, () => {}); return work;
     } };
-    const probe = vi.fn(async () => new Response(null, { status: 200, headers: { "X-Loft-Access-Expires-At": new Date(Date.now() + (fresh ? 900000 : -1)).toISOString() } }));
+    const probe = vi.fn(async () => new Response(null, { status: 200, headers: { Date: new Date().toUTCString(), "X-Loft-Access-Expires-At": new Date(Date.now() + (fresh ? 900000 : -1)).toISOString() } }));
     const tabs = Array.from({ length: 12 }, () => createRefreshCoordinator(dependencies({ locks, refresh, probe })));
     await Promise.all(tabs.map(tab => tab.renew())); expect(refresh).toHaveBeenCalledTimes(1); expect(probe).toHaveBeenCalledTimes(12);
   });
@@ -112,7 +139,7 @@ describe("dormant refresh coordinator", () => {
     const second = coordinator.recover({ path: "/api/b", body: new Blob(["binary"]), send }, failure());
     await vi.runAllTimersAsync();
     expect((await first).status).toBe(204); expect((await second).status).toBe(204);
-    expect(deps.refresh).toHaveBeenCalledTimes(1); expect(send).toHaveBeenCalledTimes(3);
+    expect(deps.refresh).toHaveBeenCalledTimes(1); expect(send).toHaveBeenCalledTimes(2);
   });
   it("serializes two tabs with Web Locks and rechecks shared cookies", async () => {
     let tail = Promise.resolve(); let fresh = false;
