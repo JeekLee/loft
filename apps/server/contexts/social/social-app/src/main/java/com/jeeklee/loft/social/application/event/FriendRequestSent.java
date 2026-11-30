@@ -3,7 +3,7 @@ package com.jeeklee.loft.social.application.event;
 import com.jeeklee.loft.social.domain.model.common.UserId;
 import java.time.Instant;
 
-/** Published inside the social mutation transaction for atomic notification storage. */
+/** Recorded as a durable producer fact inside the social mutation transaction. */
 public record FriendRequestSent(UserId requester, UserId addressee, Instant requestCreatedAt) {
     public java.util.UUID requesterId() {
         return requester.value();

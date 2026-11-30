@@ -105,6 +105,143 @@ The support/event foundation PR had no business producer/consumer. Once events a
 consumers or drain pending work. No broker, business-listener migration, notification change,
 protocol or HTTP contract change is included.
 
+## Realtime PR 13 — durable notification facts and consumer groups
+
+Decision 10 moves the eleven DB-backed notification writers out of the producer transaction.
+Social and studio explicitly publish through their own app `IntegrationEvents` ports; their infra
+adapters write the outbox with MANDATORY propagation. Notification API owns independent subset
+records, calls its own app, and joins the delivery transaction. A notification failure now retries
+without rolling back the original social/studio operation. No submitted/allocated/returned notification
+is invented: only the base notifications in the catalog below are produced.
+
+`@IntegrationEventListener.group` is an optional stable durable ordering domain. Each named handler
+still has a globally unique consumer ID and a single name/version; several such subscriptions share
+one group. Duplicate consumer IDs, duplicate name subscriptions within a group, and reassignment of a
+persisted ID's name or group fail registration. The V39 migration adds nullable `ordering_group` to
+the existing consumer table plus a unique partial group/name index. Existing consumers default to NULL
+and retain exactly their previous per-consumer FIFO. Group IDs do not reuse consumer-ID identity.
+
+Claim and blocked-backlog queries compare the group as well as the individual consumer: for one key,
+every smaller sequence in that group must be COMPLETED before any later named handler is claimed.
+PENDING, IN_FLIGHT, RETRY and FAILED predecessors all block only that key. A successor does not spend
+attempts waiting for its predecessor; unrelated keys and consumers continue. Receipts, leases, fencing,
+atomic handler/completion transactions, retry defaults and audited redelivery are unchanged. Group
+membership spans only deliveries actually present, so unrelated names sharing a key introduce no gap.
+This was chosen over a notification-owned sequence cursor: keys sequence all names, including names
+notification might not consume, and retry-until-predecessor could exhaust twelve attempts.
+
+All consumers below have group `notification.business`, schema version 1. Types: s=string, u=UUID,
+t=ISO Instant, i=int, b=boolean, []=array; producer records live only in producer infra/app.
+
+| Fact | Producer JSON fields | Ordering key | Consumer ID suffix after `notification.` |
+|---|---|---|---|
+| social.friend-request-sent | requesterId:u, addresseeId:u, requestCreatedAt:t | social:friendships | friend-request-sent |
+| social.friend-request-accepted | requesterId:u, addresseeId:u, friendshipCreatedAt:t | social:friendships | friend-request-accepted |
+| social.friend-request-closed | requesterId:u, addresseeId:u, requestCreatedAt:t, outcome:s | social:friendships | friend-request-closed |
+| social.friendship-ended | aId:u, bId:u | social:friendships | friendship-ended |
+| social.message-sent | messageId:s, conversationId:s, senderId:u, recipientId:u, preview:s, sentAt:t | conversation:conversationId | message-sent |
+| social.conversation-read | conversationId:s, readerId:u, counterpartId:u, upToMessageId:s, readToLatest:b | conversation:conversationId | conversation-read |
+| social.messages-redacted | messageIds:[s], recipientIds:[u], actorIds:[u], preview:s | NULL (redaction markers) | messages-redacted |
+| social.messages-forgotten | userId:u | social:forgotten:userId | messages-forgotten |
+| studio.application-approved | applicationId:s, applicantId:s, studioId:s, name:s, floor:i, slot:i | studio:decisions:applicantId | application-approved |
+| studio.application-rejected | applicationId:s, applicantId:s, name:s, reason:s | studio:decisions:applicantId | application-rejected |
+| studio.revoked | studioId:s, ownerId:s, name:s, floor:i, slot:i, reason:s | studio:decisions:ownerId | studio-revoked |
+
+The existing social mutation lock is global; its durable friendship stream keeps that same order.
+Studio results use one owner stream so approval and revocation cannot overtake each other on unrelated
+application/allocation keys. A redaction retains the original multi-conversation ID/recipient batch,
+preserving the single after-commit push containing all changed items for each recipient. It is unordered:
+notification stores per-message neutral-preview markers before changing existing rows, and every later
+send checks those markers under the same actor/recipient locks. Thus redact-before-send and send-before-
+redact converge without splitting the base push. Markers retain only message IDs and the generic neutral
+replacement, never the original text. They survive as long as arbitrarily old retained FAILED facts can
+be replayed. No callback retries are needed for missing predecessors and no sequence cursor is used.
+
+The delivery receipt prevents a replay from incrementing a message aggregate twice. Existing business
+dedupe keys still protect friend/studio creation. Publication time drives notification creation IDs and
+timestamps, message inbox-age decisions and conversation read timestamps, rather than delivery lag.
+V40 adds permanent deleted-user fences. Notification-local user locks use shared `PgAdvisoryLocks`
+with the `NOTIFICATION_USER` namespace and computed-key ordering; deletion and durable writers take
+the same locks. Late facts cannot recreate a deleted recipient's inbox or restore a deleted actor's
+message preview. Redaction also takes actor locks and excludes deleted actors.
+
+Explicit notification-ID reads take the recipient fence too. Their UPDATE captures `read_xid` and
+`read_snapshot=pg_current_snapshot()` inside the actual reader transaction (V43). V42 records
+`producer_xid=pg_current_xact_id()` and `producer_snapshot=pg_current_snapshot()` by outbox INSERT
+defaults, in the producer transaction. These native xid8/pg_snapshot values travel as optional text
+metadata on DeliveryContext; its old two-argument constructor and singleton consumers are unchanged.
+No signed Java long conversion, publication timestamp, elapsed time or delivery clock decides visibility.
+
+Delayed message delivery merges into a retained read aggregate only when
+`pg_visible_in_snapshot(producer_xid,read_snapshot)` says that producer was already committed for
+the reader. If publication T1 is uncommitted while the explicit read completes at T2 and producer
+commit follows at T3, it is not visible: m2 starts a new unread row, exactly as the base BEFORE_COMMIT
+writer. Committed-before-read delivery retains the original read ID/count and zero unread effect.
+The earliest eligible boundary is selected by reader-transaction visibility between snapshots,
+not by comparing clocks; the producer's own reader transaction is not treated as already committed.
+V41's message_started_at remains for compatibility, but is not a commit-order predicate.
+
+Conversation-read facts also carry the original producer snapshot and xid. An overtaken earlier
+read restores its boundary only if that producer was committed in the existing boundary's snapshot;
+an open producer whose read commits later cannot backdate a completed explicit read. An aggregate's
+message_producer_xid determines whether it existed in that logical source read (including own prior
+facts, whose order is already guaranteed by the delivery group). Updates preserve locked read state;
+receipts still prevent duplicate increments. A trigger captures snapshots for older SQL that updates
+only read_at, and message birth xid defaults preserve older inserts. Old pre-migration read snapshots
+are never fabricated from timestamps.
+
+V43 takes table locks to stabilize the cutover and refuses any unfinished message-sent/conversation-read
+delivery. Before upgrading an earlier candidate image, quiesce producers **and explicit notification
+reads**, then drain these deliveries with compatible consumers. This includes rows written before
+V42 without producer metadata and rows whose reads predate snapshot capture. Never backfill an old
+event with the migration xid, delete pending rows, or guess its visibility. If the guard refuses,
+the old image can still boot on V42 and drain the retained backlog before migration is retried.
+Production before PR 13 has no such named message facts. Historical notification births with NULL
+xid predate the locked V43 barrier; new inserts have real transaction identities. New read snapshots
+and nullable additive columns leave the previous image's existing SQL valid.
+
+Decision 11's stage best-effort transport, social prerequisite, epoch checks, boot sweep, suppression,
+throttle and pushes stay in place. Stage start/repoint records the current friendship's persisted
+createdAt as `perform_friendship_started_at` (V41), through the social internal query contract. The
+stage transaction takes notification-user fences for its audience, then checks current friendship
+membership/generation before inserting/repointing. Ending delivery takes the same fences: no current
+friendship means end every live item between the pair; a renewed friendship preserves only alerts
+tagged with its generation and ends old/unknown generations. This also ends a stage that saw the old
+MVCC friendship during an uncommitted unfriend, regardless of when its alert was inserted. Repointing
+updates the relationship generation even when throttling retains the notification ID. The old V40
+`perform_changed_at` column is retained for schema compatibility but is no longer consulted or updated.
+No publication-time-versus-alert-time predicate is used. These fields change no public payload. NotificationChanges
+still coalesces within its own transaction and emits the same full DTO/unread push after its commit.
+
+### PR 13 cutover and rollback
+
+Deploy producers and consumers together. Quiesce every producer of these mutations, including
+identity-deletion cleanup and studio invitation takedown as well as direct social/studio routes, finish old-image producer
+transactions, then route those mutations to the new image with its registered group consumers; do not
+mix legacy in-transaction readers/writers with pending new durable facts. Outbox publication and business
+work commit together, so an accepted new request always has retained delivery work. Resume admission
+only after group registration and outbox health are good. No historical fact backfill is needed.
+
+Before rolling back, quiesce those mutations again and keep the new image running until its group has
+zero non-COMPLETED deliveries and all delivery workers/after-commit pushes finish. Check:
+
+```sql
+SELECT d.consumer_id, d.status, count(*)
+FROM loft.integration_event_delivery d
+JOIN loft.integration_event_consumer c USING (consumer_id)
+WHERE c.ordering_group = 'notification.business' AND d.status <> 'COMPLETED'
+GROUP BY d.consumer_id, d.status;
+```
+
+Any result blocks rollback. Repair failures while compatible consumers still run; use the existing
+audited `EventStore.redeliver(eventId, consumerId, actor, reason)` for retained FAILED heads. Never skip,
+mark complete by hand, TRUNCATE, or delete unprocessed rows. Recheck the empty backlog under quiescence,
+then start the older image and resume its legacy writers. Retain V39/V40/V41/V42/V43, registrations, receipts,
+tombstones, redaction markers and sequence rows: both migrations are additive and old SQL remains valid. The older image
+does not know the new handlers and would mark retained unfinished deliveries UNRESOLVED_CONSUMER;
+therefore an emergency rollback with pending work requires a compatible consumer image to drain it,
+not deletion of the rows. A rollback is not safe merely because an HTTP response succeeded.
+
 ## First producer: identity account deletion
 
 Identity's `AccountService.delete` explicitly calls its app-owned `IntegrationEvents` port in

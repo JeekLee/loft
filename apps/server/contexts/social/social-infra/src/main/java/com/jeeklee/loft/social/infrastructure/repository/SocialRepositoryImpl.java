@@ -66,6 +66,15 @@ class SocialRepositoryImpl implements SocialRepository {
     }
 
     @Override
+    public Optional<Instant> friendshipStartedAt(UserId a, UserId b) {
+        var f = QSocialFriendshipJpaEntity.socialFriendshipJpaEntity;
+        return Optional.ofNullable(JPAQueryFactory.select(f.createdAt)
+                .from(f)
+                .where(f.id.userLow.eq(low(a, b)), f.id.userHigh.eq(high(a, b)))
+                .fetchFirst());
+    }
+
+    @Override
     public List<FriendRequest> requests(UserId me) {
         var r = QSocialFriendRequestJpaEntity.socialFriendRequestJpaEntity;
         // Project fresh rows: native upserts must be visible even inside the same persistence context.

@@ -23,6 +23,7 @@ public class NotificationTransactions {
     private final NotificationDao notificationDao;
     private final NotificationViews notificationViews;
     private final NotificationChanges notificationChanges;
+    private final com.jeeklee.loft.notification.application.port.NotificationDeliveryState notificationDeliveryState;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -77,6 +78,7 @@ public class NotificationTransactions {
     public ReadResult markRead(UUID recipient, @Nullable List<String> ids) {
         if (ids == null || ids.isEmpty() || ids.size() > 100 || ids.stream().anyMatch(Objects::isNull))
             throw ExceptionCreator.create(NotificationErrorCode.INVALID_IDS);
+        notificationDeliveryState.lockUsers(List.of(recipient));
         var changedIds = notificationRepository.markRead(recipient, ids, clock.instant());
         notificationChanges.changed(recipient, changedIds);
         return new ReadResult(notificationDao.unreadCount(recipient, cutoff()));

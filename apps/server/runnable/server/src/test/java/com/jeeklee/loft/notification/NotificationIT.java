@@ -41,6 +41,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 @IntegrationTest
+@org.junit.jupiter.api.extension.ExtendWith(com.jeeklee.loft.support.NotificationOutboxTestDelivery.class)
 class NotificationIT {
     @Autowired
     StudioApplicationService applications;
@@ -65,6 +66,9 @@ class NotificationIT {
 
     @Autowired
     ApplicationEventPublisher events;
+
+    @Autowired
+    com.jeeklee.loft.studio.application.port.IntegrationEvents facts;
 
     @Autowired
     PlatformTransactionManager manager;
@@ -114,6 +118,15 @@ class NotificationIT {
     @Autowired
     CommittedEventRecorder committed;
 
+    private void publishDecision(Object event) {
+        switch (event) {
+            case StudioApplicationApproved e -> facts.publish(e);
+            case StudioApplicationRejected e -> facts.publish(e);
+            case StudioRevoked e -> facts.publish(e);
+            default -> throw new IllegalArgumentException("Not a studio decision");
+        }
+    }
+
     @Test
     void approveRejectRevokeInsertOnceAndPushOnlyAfterCommit() {
         var application = apply(user);
@@ -121,6 +134,7 @@ class NotificationIT {
             allocation.approve(application, admin);
             verifyNoInteractions(pusher);
         });
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
         var approved = service.page(user, null, 20);
         assertThat(approved.items()).hasSize(1);
         assertThat(approved.items().getFirst().kind()).isEqualTo(NotificationKind.STUDIO_APPROVED);
@@ -130,6 +144,7 @@ class NotificationIT {
         String studio = jdbc.queryForObject(
                 "select studio_id from loft.studio_application where id=?", String.class, application.value());
         allocation.revoke(new StudioId(studio), admin, "회수 이유");
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
         verify(pusher)
                 .changed(
                         eq(user),
@@ -139,6 +154,7 @@ class NotificationIT {
         reset(pusher);
         UUID rejected = UUID.randomUUID();
         allocation.reject(apply(rejected), admin, "거절 이유");
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
         assertThat(service.page(rejected, null, 20).items().getFirst().studio().reason())
                 .isEqualTo("거절 이유");
         verify(pusher).changed(eq(rejected), argThat(items -> items.size() == 1), eq(1L));
@@ -151,9 +167,10 @@ class NotificationIT {
                 .toList();
         reset(pusher);
         tx().executeWithoutResult(status -> decisions.forEach(event -> {
-            events.publishEvent(event);
-            events.publishEvent(event);
+            publishDecision(event);
+            publishDecision(event);
         }));
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
         assertThat(service.page(user, null, 20).items())
                 .hasSize(2)
                 .extracting(NotificationItem::kind)
@@ -196,7 +213,7 @@ class NotificationIT {
     }
 
     @Test
-    void rollbackSendsNothingAndInsertFailureRollsBackApproval() {
+    void rollbackSendsNothingAndNotificationFailureDoesNotRollBackApproval() {
         var application = apply(user);
         tx().executeWithoutResult(s -> {
             allocation.approve(application, admin);
@@ -207,10 +224,15 @@ class NotificationIT {
         jdbc.execute(
                 "alter table loft.notification add constraint notification_forced_failure check (kind <> 'STUDIO_APPROVED')");
         try {
-            assertThatThrownBy(() -> allocation.approve(application, admin)).isInstanceOf(RuntimeException.class);
+            assertThatCode(() -> allocation.approve(application, admin)).doesNotThrowAnyException();
+            await().atMost(Duration.ofSeconds(10))
+                    .until(() -> jdbc.queryForObject(
+                                    "select count(*) from loft.integration_event_delivery where consumer_id='notification.application-approved' and attempts>0",
+                                    Integer.class)
+                            > 0);
             assertThat(jdbc.queryForObject(
                             "select status from loft.studio_application where id=?", String.class, application.value()))
-                    .isEqualTo("PENDING");
+                    .isEqualTo("APPROVED");
 
             assertThat(jdbc.queryForObject("select count(*) from loft.notification", Integer.class))
                     .isZero();
@@ -230,10 +252,11 @@ class NotificationIT {
                 StudioName.of("음악방"),
                 Reason.of("이유"));
         tx().executeWithoutResult(s -> {
-            events.publishEvent(event);
-            events.publishEvent(event);
+            publishDecision(event);
+            publishDecision(event);
         });
-        tx().executeWithoutResult(s -> events.publishEvent(event));
+        tx().executeWithoutResult(s -> publishDecision(event));
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
         assertThat(service.page(user, null, 20).items()).hasSize(1);
         verify(pusher, times(1)).changed(eq(user), argThat(items -> items.size() == 1), eq(1L));
         assertThat(jdbc.queryForList("select dedupe_key from loft.notification", String.class))

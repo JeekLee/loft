@@ -76,7 +76,8 @@ class SocialServiceTest {
             },
             (ids, kind) -> notices.add(new Notice(ids, kind)),
             clock,
-            events::add));
+            events::add,
+            org.mockito.Mockito.mock(IntegrationEvents.class)));
 
     <T> T commit(Supplier<T> work) {
         TransactionSynchronizationManager.initSynchronization();
@@ -430,6 +431,13 @@ class SocialServiceTest {
 
     static class Memory implements SocialRepository {
         Map<UserId, Set<UserId>> friends = new HashMap<>();
+        Map<Set<UserId>, Instant> generations = new HashMap<>();
+
+        @Override
+        public Optional<Instant> friendshipStartedAt(UserId a, UserId b) {
+            return Optional.ofNullable(generations.get(Set.of(a, b)));
+        }
+
         List<FriendRequest> requests = new ArrayList<>();
         Map<UserId, Boolean> settings = new HashMap<>();
 
@@ -463,17 +471,20 @@ class SocialServiceTest {
         }
 
         public void befriend(UserId a, UserId b, Instant at) {
+            generations.put(Set.of(a, b), at);
             friends.computeIfAbsent(a, k -> new HashSet<>()).add(b);
             friends.computeIfAbsent(b, k -> new HashSet<>()).add(a);
         }
 
         public boolean unfriend(UserId a, UserId b) {
+            generations.remove(Set.of(a, b));
             boolean had = friends.computeIfAbsent(a, k -> new HashSet<>()).remove(b);
             friends.computeIfAbsent(b, k -> new HashSet<>()).remove(a);
             return had;
         }
 
         public void forget(UserId id) {
+            generations.keySet().removeIf(pair -> pair.contains(id));
             friends.remove(id);
             friends.values().forEach(v -> v.remove(id));
             requests.removeIf(r -> r.requester().equals(id) || r.addressee().equals(id));

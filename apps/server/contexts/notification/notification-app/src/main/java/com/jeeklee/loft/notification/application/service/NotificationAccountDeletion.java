@@ -13,6 +13,7 @@ public class NotificationAccountDeletion {
     private final NotificationRepository notificationRepository;
     private final NotificationPreferenceRepository notificationPreferenceRepository;
     private final MessageNotifications messageNotifications;
+    private final com.jeeklee.loft.notification.application.port.NotificationDeliveryState notificationDeliveryState;
 
     /**
      * The deleted user's own inbox and preferences go. Items about them in other inboxes stay and render neutral
@@ -22,6 +23,7 @@ public class NotificationAccountDeletion {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void delete(UUID user) {
+        notificationDeliveryState.deleteUser(user);
         notificationRepository.deleteInbox(user);
         notificationPreferenceRepository.delete(user);
         messageNotifications.forgetPreviews(user);

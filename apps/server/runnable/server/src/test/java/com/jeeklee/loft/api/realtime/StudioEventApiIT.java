@@ -37,6 +37,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @IntegrationTest
+@org.junit.jupiter.api.extension.ExtendWith(com.jeeklee.loft.support.NotificationOutboxTestDelivery.class)
 @ActiveProfiles("e2e")
 @TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
 class StudioEventApiIT {

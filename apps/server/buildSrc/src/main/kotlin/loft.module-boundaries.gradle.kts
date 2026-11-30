@@ -68,6 +68,7 @@ fun allowed(target: String, configuration: String, contextMap: Map<String, Set<S
         if (target == ":shared:kernel") return true
         val sameBc = other != null && other.groupValues[1] == bc
         val otherLayer = other?.groupValues?.get(2)
+        if (bc == "notification" && !sameBc && target == ":social:social-app") return false
         // PR 12: deletion consumers use name/JSON; remaining identity queries use api.internal.
         if (layer == "infra" && bc in setOf("studio", "social", "notification", "bulletin", "track") &&
             target == ":identity:identity-app" && configuration != "testImplementation") return false

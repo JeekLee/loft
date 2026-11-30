@@ -43,6 +43,7 @@ final class MessageFixture {
     final Set<Set<UserId>> friendships = new HashSet<>();
     final Set<List<UserId>> blocks = new HashSet<>();
     final List<Object> events = new ArrayList<>();
+    final IntegrationEvents integrationEvents = mock(IntegrationEvents.class);
     final MessageChanges changes = mock(MessageChanges.class);
     final ApplicationEventPublisher publisher = events::add;
     final SocialMembers memberPort = new SocialMembers() {
@@ -92,8 +93,8 @@ final class MessageFixture {
     final MessageRateLimits limits = new MessageRateLimits(clock);
     final MessageIds ids = new MessageIds(clock);
     final MessageViews views = new MessageViews(store, memberPort, friendPort, blockPort, clock);
-    final MessageService service =
-            new MessageService(new MessageTransactions(store, store, views, changes, limits, ids, publisher, clock));
+    final MessageService service = new MessageService(
+            new MessageTransactions(store, store, views, changes, limits, ids, publisher, integrationEvents, clock));
     final MessageQueries queries = new MessageQueries(new MessageQueriesTransactions(store, views, memberPort, limits));
     final MessageSettingsService settings =
             new MessageSettingsService(new MessageSettingsTransactions(store, store, clock));

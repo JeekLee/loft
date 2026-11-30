@@ -50,6 +50,7 @@ import org.springframework.test.context.ActiveProfiles;
  * after-commit push.
  */
 @IntegrationTest
+@org.junit.jupiter.api.extension.ExtendWith(com.jeeklee.loft.support.NotificationOutboxTestDelivery.class)
 @ActiveProfiles("e2e")
 class FriendPerformAlertIT {
     private static final com.jeeklee.loft.studio.domain.model.common.MemberId ADMIN =

@@ -29,6 +29,16 @@ for configuration in implementation runtimeOnly; do
     rg -F ":voice:voice-api must not depend on :identity:identity-app ('$configuration')" "$log" || { cat "$log"; exit 1; }
     echo "PASS: voice API rejects identity application in $configuration"
 done
+for configuration in implementation runtimeOnly testImplementation; do
+    if ./gradlew --console=plain --init-script buildSrc/src/testFixtures/notification-social-ban.gradle \
+        -PnotificationBoundaryConfiguration="$configuration" help >"$log" 2>&1; then
+        cat "$log"
+        echo "FAIL: notification infrastructure accepted social application in $configuration" >&2
+        exit 1
+    fi
+    rg -F ":notification:notification-infra must not depend on :social:social-app ('$configuration')" "$log" || { cat "$log"; exit 1; }
+    echo "PASS: notification infrastructure rejects social application in $configuration"
+done
 for context in studio social notification bulletin track; do
     for configuration in implementation runtimeOnly; do
         if ./gradlew --console=plain --init-script buildSrc/src/testFixtures/user-deleted-identity-ban.gradle \

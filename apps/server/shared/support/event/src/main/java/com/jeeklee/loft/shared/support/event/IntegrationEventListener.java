@@ -12,6 +12,9 @@ public @interface IntegrationEventListener {
 
     String consumer();
 
+    /** Stable durable ordering domain spanning several named consumers; empty preserves per-consumer FIFO. */
+    String group() default "";
+
     int schemaVersion() default 1;
     /** Best-effort dependencies only; all must listen to this same name/version. */
     String[] after() default {};

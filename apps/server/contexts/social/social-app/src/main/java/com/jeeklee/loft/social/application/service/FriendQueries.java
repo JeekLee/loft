@@ -21,6 +21,10 @@ public class FriendQueries {
         return blockedEitherWay(new UserId(a), new UserId(b));
     }
 
+    public java.util.Optional<java.time.Instant> friendshipStartedAt(UUID a, UUID b) {
+        return friendQueriesTransactions.friendshipStartedAt(new UserId(a), new UserId(b));
+    }
+
     public Set<UserId> friendsOf(UserId user) {
         return friendQueriesTransactions.friendsOf(user);
     }

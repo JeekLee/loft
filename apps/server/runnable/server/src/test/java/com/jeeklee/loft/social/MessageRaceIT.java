@@ -35,6 +35,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * appends behind a read cursor (M4), appends into a quiet conversation while the purge runs (M5).
  */
 @IntegrationTest
+@org.junit.jupiter.api.extension.ExtendWith(com.jeeklee.loft.support.NotificationOutboxTestDelivery.class)
 @ActiveProfiles("e2e")
 class MessageRaceIT {
     @LocalServerPort
@@ -275,6 +276,7 @@ class MessageRaceIT {
                         conversation,
                         sol.id()))
                 .isEqualTo(1);
+        com.jeeklee.loft.support.NotificationOutboxTestDelivery.awaitSettled(jdbc);
         assertThat(jdbc.queryForObject(
                         "select count(*) from loft.notification where recipient_id=? and kind='MESSAGE_RECEIVED' and read_at is null",
                         Integer.class,

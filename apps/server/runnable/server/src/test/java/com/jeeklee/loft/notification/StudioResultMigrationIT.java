@@ -36,6 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Exercises an upgraded inbox and new producer events in the same isolated database. */
 @IntegrationTest
+@org.junit.jupiter.api.extension.ExtendWith(com.jeeklee.loft.support.NotificationOutboxTestDelivery.class)
 @Import(StudioResultMigrationIT.UpgradeConfig.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class StudioResultMigrationIT {
@@ -55,10 +56,22 @@ class StudioResultMigrationIT {
     ApplicationEventPublisher events;
 
     @Autowired
+    com.jeeklee.loft.studio.application.port.IntegrationEvents facts;
+
+    @Autowired
     PlatformTransactionManager manager;
 
     @MockitoBean
     NotificationPusher pusher;
+
+    private void publishDecision(Object event) {
+        switch (event) {
+            case com.jeeklee.loft.studio.application.event.StudioApplicationApproved e -> facts.publish(e);
+            case StudioApplicationRejected e -> facts.publish(e);
+            case com.jeeklee.loft.studio.application.event.StudioRevoked e -> facts.publish(e);
+            default -> throw new IllegalArgumentException("Not a studio decision");
+        }
+    }
 
     @Test
     void migratedResultSurvivesDropAndCoexistsWithOneReplaySafeNewDecision() {
@@ -79,10 +92,11 @@ class StudioResultMigrationIT {
                 Reason.of("새 이유"));
         var tx = new TransactionTemplate(manager);
         tx.executeWithoutResult(status -> {
-            events.publishEvent(event);
-            events.publishEvent(event);
+            publishDecision(event);
+            publishDecision(event);
             verifyNoInteractions(pusher);
         });
+        com.jeeklee.loft.support.NotificationOutboxTestDelivery.awaitSettled(jdbc);
         assertThat(notifications.page(RECIPIENT, null, 20).items()).hasSize(2);
         assertThat(jdbc.queryForList("select dedupe_key from loft.notification", String.class))
                 .containsExactlyInAnyOrder(
@@ -95,7 +109,8 @@ class StudioResultMigrationIT {
                                 && items.getFirst().studio().name().equals("새 결정")),
                         eq(2L));
         reset(pusher);
-        tx.executeWithoutResult(status -> events.publishEvent(event));
+        tx.executeWithoutResult(status -> publishDecision(event));
+        com.jeeklee.loft.support.NotificationOutboxTestDelivery.awaitSettled(jdbc);
         assertThat(notifications.page(RECIPIENT, null, 20).items()).hasSize(2);
         assertThat(jdbc.queryForObject("select count(*) from loft.notification where id=?", Integer.class, ELIGIBLE))
                 .isEqualTo(1);

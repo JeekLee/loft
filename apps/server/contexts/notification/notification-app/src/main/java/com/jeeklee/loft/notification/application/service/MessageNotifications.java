@@ -19,8 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Message inbox items (M22 R15, ADR-0030 "알림"). Unread messages from one sender are one MESSAGE_RECEIVED item: a new
  * message collapses into the unread item of (recipient, sender) or starts a new one. Reading the conversation up to
- * the latest message marks that item read. Both run inside the message BC's transaction, so a rollback leaves nothing
- * and {@link NotificationChanges} pushes once after commit.
+ * the latest message marks that item read. Durable consumers run in notification's delivery transaction; the producer records only an outbox fact.
+ * A failed delivery rolls back its rows/receipt and {@link NotificationChanges} pushes only after notification commit.
  */
 @Service
 @RequiredArgsConstructor
@@ -35,8 +35,40 @@ public class MessageNotifications {
     @Transactional(propagation = Propagation.MANDATORY)
     public void received(
             UUID recipient, UUID sender, String conversationId, String messageId, String preview, Instant sentAt) {
-        Instant now = clock.instant();
+        receivedAt(recipient, sender, conversationId, messageId, preview, sentAt, clock.instant());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void receivedAt(
+            UUID recipient,
+            UUID sender,
+            String conversationId,
+            String messageId,
+            String preview,
+            Instant sentAt,
+            Instant now) {
+        receivedAt(recipient, sender, conversationId, messageId, preview, sentAt, now, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void receivedAt(
+            UUID recipient,
+            UUID sender,
+            String conversationId,
+            String messageId,
+            String preview,
+            Instant sentAt,
+            Instant now,
+            @org.jspecify.annotations.Nullable String producerTransactionId) {
         Instant inboxStart = now.minus(Duration.ofDays(30));
+        var read = notificationRepository
+                .lockMessageReadAfter(recipient, sender, now, producerTransactionId)
+                .orElse(null);
+        if (read != null) {
+            notificationRepository.updateMessage(read.mergeMessage(messageId, conversationId, preview, sentAt));
+            notificationChanges.changed(recipient, List.of(read.id().value()));
+            return;
+        }
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
             Notification unread =
                     notificationRepository.lockUnreadMessage(recipient, sender).orElse(null);
@@ -52,7 +84,7 @@ public class MessageNotifications {
                 return;
             }
             var item = new Notification(
-                    new NotificationId(NotificationWriter.newId(clock)),
+                    new NotificationId(NotificationWriter.newId(Clock.fixed(now, java.time.ZoneOffset.UTC))),
                     new UserId(recipient),
                     NotificationKind.MESSAGE_RECEIVED,
                     new UserId(sender),
@@ -60,7 +92,7 @@ public class MessageNotifications {
                     "message:" + messageId,
                     sentAt,
                     null);
-            if (notificationRepository.insertUnreadMessage(item)) {
+            if (notificationRepository.insertUnreadMessage(item, now, producerTransactionId)) {
                 notificationChanges.changed(recipient, List.of(item.id().value()));
                 return;
             }
@@ -72,7 +104,23 @@ public class MessageNotifications {
     /** {@code reader} read the conversation with {@code counterpart} up to its latest message. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void conversationRead(UUID reader, UUID counterpart) {
-        var changed = notificationRepository.markUnreadMessagesRead(reader, counterpart, clock.instant());
+        conversationReadAt(reader, counterpart, clock.instant());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void conversationReadAt(UUID reader, UUID counterpart, Instant at) {
+        conversationReadAt(reader, counterpart, at, null, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void conversationReadAt(
+            UUID reader,
+            UUID counterpart,
+            Instant at,
+            @org.jspecify.annotations.Nullable String producerTransactionId,
+            @org.jspecify.annotations.Nullable String producerSnapshot) {
+        var changed = notificationRepository.markUnreadMessagesRead(
+                reader, counterpart, at, producerTransactionId, producerSnapshot);
         if (!changed.isEmpty()) notificationChanges.changed(reader, changed);
     }
 
@@ -97,7 +145,7 @@ public class MessageNotifications {
     }
 
     /**
-     * The message BC forgot every message of {@code user} (account deletion, under that user's message locks; rulings
+     * The message BC forgot every message of {@code user} (account deletion; rulings
      * R30/R32): their own inbox goes (M20 R10; a send to them that was in flight has committed its item by now) and
      * the previews of items about them in other inboxes are blanked.
      */

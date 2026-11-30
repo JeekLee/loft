@@ -90,149 +90,136 @@ class IntegrationEventContractTest {
                         annotation.schemaVersion(),
                         Class.forName(method.getRawParameterTypes().getFirst().getName())));
             }
-        IntegrationEventContracts.check(
-                new ObjectMapper().findAndRegisterModules(),
-                List.of(
-                        new IntegrationEventContracts.Producer(
-                                "notification.view-changed",
-                                1,
-                                com.jeeklee.loft.notification.infrastructure.external.realtime.NotificationChangePushes
-                                        .Changed.class,
-                                new com.jeeklee.loft.notification.infrastructure.external.realtime
-                                        .NotificationChangePushes.Changed("user", java.util.List.of(), 1)),
-                        new IntegrationEventContracts.Producer(
-                                "studio.announcements-changed",
-                                1,
-                                com.jeeklee.loft.studio.api.event.LegacyAnnouncementEvents.Announcements.class,
-                                new com.jeeklee.loft.studio.api.event.LegacyAnnouncementEvents.Announcements("studio")),
-                        new IntegrationEventContracts.Producer(
-                                "studio.gatherings-changed",
-                                1,
-                                com.jeeklee.loft.studio.infrastructure.external.realtime.StudioGatheringChanges
-                                        .Gatherings.class,
-                                new com.jeeklee.loft.studio.infrastructure.external.realtime.StudioGatheringChanges
-                                        .Gatherings(true)),
-                        new IntegrationEventContracts.Producer(
-                                "world.stage-began",
-                                1,
-                                com.jeeklee.loft.world.application.event.StageFact.class,
-                                new com.jeeklee.loft.world.application.event.StageFact(
-                                        "studio",
-                                        "item",
-                                        "01890a5d-ac96-774b-bcce-b302099a8057",
-                                        1,
-                                        "epoch",
-                                        "STAGE_REMOVED")),
-                        new IntegrationEventContracts.Producer(
-                                "world.stage-ended",
-                                1,
-                                com.jeeklee.loft.world.application.event.StageFact.class,
-                                new com.jeeklee.loft.world.application.event.StageFact(
-                                        "studio",
-                                        "item",
-                                        "01890a5d-ac96-774b-bcce-b302099a8057",
-                                        1,
-                                        "epoch",
-                                        "STAGE_REMOVED")),
-                        new IntegrationEventContracts.Producer(
-                                "social.friends-changed",
-                                1,
-                                com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Friends
-                                        .class,
-                                new com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Friends(
-                                        java.util.Set.of("user"), "ACCEPTED")),
-                        new IntegrationEventContracts.Producer(
-                                "social.messages-changed",
-                                1,
-                                com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Message
-                                        .class,
-                                new com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Message(
-                                        "user",
-                                        new com.jeeklee.loft.social.application.dto.MessagesChange(
-                                                new com.jeeklee.loft.social.application.dto.ConversationSummary(
-                                                        "c",
-                                                        new com.jeeklee.loft.social.application.dto.Counterpart(
-                                                                java.util.UUID.randomUUID(), null, null, false, true),
-                                                        null,
-                                                        0,
-                                                        false,
-                                                        null),
-                                                java.util.List.of(),
+        var producers = new ArrayList<>(List.of(
+                new IntegrationEventContracts.Producer(
+                        "notification.view-changed",
+                        1,
+                        com.jeeklee.loft.notification.infrastructure.external.realtime.NotificationChangePushes.Changed
+                                .class,
+                        new com.jeeklee.loft.notification.infrastructure.external.realtime.NotificationChangePushes
+                                .Changed("user", java.util.List.of(), 1)),
+                new IntegrationEventContracts.Producer(
+                        "studio.announcements-changed",
+                        1,
+                        com.jeeklee.loft.studio.api.event.LegacyAnnouncementEvents.Announcements.class,
+                        new com.jeeklee.loft.studio.api.event.LegacyAnnouncementEvents.Announcements("studio")),
+                new IntegrationEventContracts.Producer(
+                        "studio.gatherings-changed",
+                        1,
+                        com.jeeklee.loft.studio.infrastructure.external.realtime.StudioGatheringChanges.Gatherings
+                                .class,
+                        new com.jeeklee.loft.studio.infrastructure.external.realtime.StudioGatheringChanges.Gatherings(
+                                true)),
+                new IntegrationEventContracts.Producer(
+                        "world.stage-began",
+                        1,
+                        com.jeeklee.loft.world.application.event.StageFact.class,
+                        new com.jeeklee.loft.world.application.event.StageFact(
+                                "studio", "item", "01890a5d-ac96-774b-bcce-b302099a8057", 1, "epoch", "STAGE_REMOVED")),
+                new IntegrationEventContracts.Producer(
+                        "world.stage-ended",
+                        1,
+                        com.jeeklee.loft.world.application.event.StageFact.class,
+                        new com.jeeklee.loft.world.application.event.StageFact(
+                                "studio", "item", "01890a5d-ac96-774b-bcce-b302099a8057", 1, "epoch", "STAGE_REMOVED")),
+                new IntegrationEventContracts.Producer(
+                        "social.friends-changed",
+                        1,
+                        com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Friends.class,
+                        new com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Friends(
+                                java.util.Set.of("user"), "ACCEPTED")),
+                new IntegrationEventContracts.Producer(
+                        "social.messages-changed",
+                        1,
+                        com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Message.class,
+                        new com.jeeklee.loft.social.infrastructure.external.realtime.SocialChangePushes.Message(
+                                "user",
+                                new com.jeeklee.loft.social.application.dto.MessagesChange(
+                                        new com.jeeklee.loft.social.application.dto.ConversationSummary(
+                                                "c",
+                                                new com.jeeklee.loft.social.application.dto.Counterpart(
+                                                        java.util.UUID.randomUUID(), null, null, false, true),
                                                 null,
-                                                0))),
-                        new IntegrationEventContracts.Producer(
-                                "world.baseline-queued",
-                                1,
-                                com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Baseline.class,
-                                new com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Baseline(
-                                        "user", "connection", "hall", 1, 1)),
-                        new IntegrationEventContracts.Producer(
-                                "world.space-occupancy-changed",
-                                1,
-                                com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Occupancy.class,
-                                new com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Occupancy("studio", true)),
-                        new IntegrationEventContracts.Producer(
-                                com.jeeklee.loft.identity.application.event.AccountDeleted.NAME,
-                                1,
-                                com.jeeklee.loft.identity.application.event.AccountDeleted.class,
-                                new com.jeeklee.loft.identity.application.event.AccountDeleted(
-                                        "01890a5d-ac96-774b-bcce-b302099a8057", 1795737600000L)),
-                        new IntegrationEventContracts.Producer(
-                                "identity.nickname-changed",
-                                1,
-                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
-                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
-                        new IntegrationEventContracts.Producer(
-                                "identity.avatar-changed",
-                                1,
-                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
-                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
-                        new IntegrationEventContracts.Producer(
-                                "identity.user-deleted-before-sessions",
-                                1,
-                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
-                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
-                        new IntegrationEventContracts.Producer(
-                                "identity.user-deleting",
-                                1,
-                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
-                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
-                        new IntegrationEventContracts.Producer(
-                                "identity.user-deleted-cleanup",
-                                1,
-                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
-                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
-                        new IntegrationEventContracts.Producer(
-                                "identity.user-deleted",
-                                1,
-                                com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
-                                new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
-                        new IntegrationEventContracts.Producer(
-                                "social.user-blocked",
-                                1,
-                                com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block.class,
-                                new com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block("blocker", "blocked")),
-                        new IntegrationEventContracts.Producer(
-                                "social.user-unblocked",
-                                1,
-                                com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block.class,
-                                new com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block("blocker", "blocked")),
-                        new IntegrationEventContracts.Producer(
-                                "studio.directory-changed",
-                                1,
-                                com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio.class,
-                                new com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio("studio")),
-                        new IntegrationEventContracts.Producer(
-                                "studio.directory-closed",
-                                1,
-                                com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio.class,
-                                new com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio("studio")),
-                        new IntegrationEventContracts.Producer(
-                                "studio.floor-added",
-                                1,
-                                com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Floor.class,
-                                new com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Floor("3"))),
-                consumers);
+                                                0,
+                                                false,
+                                                null),
+                                        java.util.List.of(),
+                                        null,
+                                        0))),
+                new IntegrationEventContracts.Producer(
+                        "world.baseline-queued",
+                        1,
+                        com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Baseline.class,
+                        new com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Baseline(
+                                "user", "connection", "hall", 1, 1)),
+                new IntegrationEventContracts.Producer(
+                        "world.space-occupancy-changed",
+                        1,
+                        com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Occupancy.class,
+                        new com.jeeklee.loft.world.api.event.LegacyAudienceEvents.Occupancy("studio", true)),
+                new IntegrationEventContracts.Producer(
+                        com.jeeklee.loft.identity.application.event.AccountDeleted.NAME,
+                        1,
+                        com.jeeklee.loft.identity.application.event.AccountDeleted.class,
+                        new com.jeeklee.loft.identity.application.event.AccountDeleted(
+                                "01890a5d-ac96-774b-bcce-b302099a8057", 1795737600000L)),
+                new IntegrationEventContracts.Producer(
+                        "identity.nickname-changed",
+                        1,
+                        com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                        new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                new IntegrationEventContracts.Producer(
+                        "identity.avatar-changed",
+                        1,
+                        com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                        new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                new IntegrationEventContracts.Producer(
+                        "identity.user-deleted-before-sessions",
+                        1,
+                        com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                        new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                new IntegrationEventContracts.Producer(
+                        "identity.user-deleting",
+                        1,
+                        com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                        new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                new IntegrationEventContracts.Producer(
+                        "identity.user-deleted-cleanup",
+                        1,
+                        com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                        new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                new IntegrationEventContracts.Producer(
+                        "identity.user-deleted",
+                        1,
+                        com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User.class,
+                        new com.jeeklee.loft.identity.api.event.LegacyProfileEvents.User("user")),
+                new IntegrationEventContracts.Producer(
+                        "social.user-blocked",
+                        1,
+                        com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block.class,
+                        new com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block("blocker", "blocked")),
+                new IntegrationEventContracts.Producer(
+                        "social.user-unblocked",
+                        1,
+                        com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block.class,
+                        new com.jeeklee.loft.social.api.event.LegacyBlockEvents.Block("blocker", "blocked")),
+                new IntegrationEventContracts.Producer(
+                        "studio.directory-changed",
+                        1,
+                        com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio.class,
+                        new com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio("studio")),
+                new IntegrationEventContracts.Producer(
+                        "studio.directory-closed",
+                        1,
+                        com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio.class,
+                        new com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Studio("studio")),
+                new IntegrationEventContracts.Producer(
+                        "studio.floor-added",
+                        1,
+                        com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Floor.class,
+                        new com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.Floor("3"))));
+        producers.addAll(NotificationConsumerManifestTest.producers());
+        IntegrationEventContracts.check(new ObjectMapper().findAndRegisterModules(), producers, consumers);
     }
 
     public record Producer(long id, String ignored) {}

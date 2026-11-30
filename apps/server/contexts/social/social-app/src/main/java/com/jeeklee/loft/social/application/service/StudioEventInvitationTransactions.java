@@ -31,6 +31,7 @@ public class StudioEventInvitationTransactions {
     private final MessageChanges messageChanges;
     private final MessageIds messageIds;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final com.jeeklee.loft.social.application.port.IntegrationEvents integrationEvents;
     private final Clock clock;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -72,13 +73,17 @@ public class StudioEventInvitationTransactions {
                 MessageKind.GATHERING_INVITE,
                 gatheringId);
         conversationRepository.append(message, recipient, clock.instant().minus(Duration.ofDays(90)));
-        applicationEventPublisher.publishEvent(new MessageSent(
-                message.id().value(),
-                conversation.id().value(),
-                owner.value(),
-                recipient.value(),
-                message.preview(),
-                message.createdAt()));
+        {
+            var fact = new MessageSent(
+                    message.id().value(),
+                    conversation.id().value(),
+                    owner.value(),
+                    recipient.value(),
+                    message.preview(),
+                    message.createdAt());
+            integrationEvents.publish(fact);
+            applicationEventPublisher.publishEvent(fact);
+        }
         messageChanges.sent(conversation.id(), message.id());
         return true;
     }

@@ -35,6 +35,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * send; a rollback leaves nothing. Same context as {@code MessageRealtimeIT} (KI-008).
  */
 @IntegrationTest
+@org.junit.jupiter.api.extension.ExtendWith(com.jeeklee.loft.support.NotificationOutboxTestDelivery.class)
 @ActiveProfiles("e2e")
 class MessageNotificationIT {
     @LocalServerPort
@@ -82,7 +83,14 @@ class MessageNotificationIT {
         return tab;
     }
 
+    JsonNode sent(Login from, UUID to, String text) {
+        var result = api.sent(from, to, text);
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
+        return result;
+    }
+
     JsonNode inbox(Login user) {
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
         var response = http.get("/api/me/notifications", user.cookie());
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         return MessageItSupport.json(response);
@@ -106,6 +114,7 @@ class MessageNotificationIT {
     }
 
     int rows(UUID recipient) {
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
         return jdbc.queryForObject(
                 "select count(*) from loft.notification where recipient_id=? and kind='MESSAGE_RECEIVED'",
                 Integer.class,
@@ -121,7 +130,7 @@ class MessageNotificationIT {
         String conversation = null;
         String itemId = null;
         for (int i = 1; i <= 3; i++) {
-            var sent = api.sent(luna, sol.id(), "쪽지 " + i + "\n둘째 줄");
+            var sent = sent(luna, sol.id(), "쪽지 " + i + "\n둘째 줄");
             conversation = sent.path("conversation").path("id").asText();
             var pushed = nextItem(solTab);
             if (itemId == null) itemId = pushed.getId();
@@ -167,14 +176,14 @@ class MessageNotificationIT {
     void openingTheInboxMarksTheItemReadSoTheNextMessageStartsANewRow() throws Exception {
         Login luna = user("새줄루나");
         Login sol = user("새줄솔라");
-        api.sent(luna, sol.id(), "첫 쪽지");
-        api.sent(luna, sol.id(), "둘째 쪽지");
+        sent(luna, sol.id(), "첫 쪽지");
+        sent(luna, sol.id(), "둘째 쪽지");
         String first = messageItems(sol).getFirst().path("id").asText();
         var read = http.send("POST", "/api/me/notifications/read", sol.cookie(), "{\"ids\":[\"" + first + "\"]}", true);
         assertThat(read.statusCode()).as(read.body()).isEqualTo(200);
 
         var solTab = tab(sol);
-        api.sent(luna, sol.id(), "셋째 쪽지");
+        sent(luna, sol.id(), "셋째 쪽지");
         var pushed = nextItem(solTab);
         assertThat(pushed.getId()).isNotEqualTo(first);
         assertThat(pushed.getMessage().getCount()).isEqualTo(1);
@@ -193,8 +202,8 @@ class MessageNotificationIT {
     void readingTheConversationToTheLatestMessageMarksTheItemReadAndPushes() throws Exception {
         Login luna = user("읽음루나");
         Login sol = user("읽음솔라");
-        var one = api.sent(luna, sol.id(), "하나");
-        api.sent(luna, sol.id(), "둘");
+        var one = sent(luna, sol.id(), "하나");
+        sent(luna, sol.id(), "둘");
         String conversation = one.path("conversation").path("id").asText();
         String firstMessage = one.path("message").path("id").asText();
         String itemId = messageItems(sol).getFirst().path("id").asText();
@@ -229,7 +238,7 @@ class MessageNotificationIT {
         Login luna = user("동시루나");
         Login sol = user("동시솔라");
         var conversation =
-                api.sent(luna, sol.id(), "시작").path("conversation").path("id").asText();
+                sent(luna, sol.id(), "시작").path("conversation").path("id").asText();
         String read = messageItems(sol).getFirst().path("id").asText();
         http.send("POST", "/api/me/notifications/read", sol.cookie(), "{\"ids\":[\"" + read + "\"]}", true);
         // The message BC serialises one pair's sends (its advisory lock), so race the notification layer directly:
@@ -276,8 +285,8 @@ class MessageNotificationIT {
 
         // End-to-end sanity check, not race coverage: two REST sends at once are serialised by the message BC's
         // advisory locks before they reach the inbox, and still leave one unread row.
-        var a = pool.submit(() -> api.sent(luna, sol.id(), "동시 하나"));
-        var b = pool.submit(() -> api.sent(luna, sol.id(), "동시 둘"));
+        var a = pool.submit(() -> sent(luna, sol.id(), "동시 하나"));
+        var b = pool.submit(() -> sent(luna, sol.id(), "동시 둘"));
         a.get(20, TimeUnit.SECONDS);
         b.get(20, TimeUnit.SECONDS);
         assertThat(messageItems(sol).stream().filter(i -> !i.path("read").asBoolean()))
@@ -309,10 +318,10 @@ class MessageNotificationIT {
         Login luna = user("떠난루나");
         Login sol = user("남은솔라");
         Login eve = user("남은이브");
-        api.sent(luna, sol.id(), "잘 있어");
-        api.sent(luna, sol.id(), "정말로");
-        api.sent(eve, sol.id(), "나는 남아");
-        api.sent(sol, luna.id(), "솔라가 루나에게");
+        sent(luna, sol.id(), "잘 있어");
+        sent(luna, sol.id(), "정말로");
+        sent(eve, sol.id(), "나는 남아");
+        sent(sol, luna.id(), "솔라가 루나에게");
         var solTab = tab(sol);
         assertThat(http.send("DELETE", "/api/me", luna.cookie(), null, true).statusCode())
                 .isEqualTo(204);
@@ -392,6 +401,7 @@ class MessageNotificationIT {
         release.countDown();
         send.get(20, TimeUnit.SECONDS);
         forget.get(20, TimeUnit.SECONDS);
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
 
         assertThat(jdbc.queryForObject("select count(*) from loft.message", Integer.class))
                 .isZero();
@@ -444,6 +454,7 @@ class MessageNotificationIT {
         release.countDown();
         send.get(20, TimeUnit.SECONDS);
         forget.get(20, TimeUnit.SECONDS);
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
 
         assertThat(jdbc.queryForObject(
                         "select count(*) from loft.notification where recipient_id=?", Integer.class, luna.id()))

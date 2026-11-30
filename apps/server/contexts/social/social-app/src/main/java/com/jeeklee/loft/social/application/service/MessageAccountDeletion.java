@@ -19,12 +19,17 @@ public class MessageAccountDeletion {
     private final ConversationRepository conversationRepository;
     private final MessageChanges messageChanges;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final com.jeeklee.loft.social.application.port.IntegrationEvents integrationEvents;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void delete(UserId user) {
         for (var tombstone : conversationRepository.forget(user)) messageChanges.tombstone(tombstone.conversationId());
         // Still under the deleted user's message locks (taken by forget): a send that was in flight has committed its
         // inbox item by now, and every later send is refused, so dropping the previews here leaves no copy behind.
-        applicationEventPublisher.publishEvent(new MessagesForgotten(user.value()));
+        {
+            var fact = new MessagesForgotten(user.value());
+            integrationEvents.publish(fact);
+            applicationEventPublisher.publishEvent(fact);
+        }
     }
 }

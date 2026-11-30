@@ -38,6 +38,7 @@ public class MessageTransactions {
     private final MessageRateLimits messageRateLimits;
     private final MessageIds messageIds;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final com.jeeklee.loft.social.application.port.IntegrationEvents integrationEvents;
     private final Clock clock;
 
     /**
@@ -91,13 +92,17 @@ public class MessageTransactions {
                 facts.quota().wouldCount(),
                 stamp.at());
         conversationRepository.append(message, recipient, messageViews.cutoff());
-        applicationEventPublisher.publishEvent(new MessageSent(
-                message.id().value(),
-                conversation.id().value(),
-                sender.value(),
-                recipient.value(),
-                message.preview(),
-                message.createdAt()));
+        {
+            var fact = new MessageSent(
+                    message.id().value(),
+                    conversation.id().value(),
+                    sender.value(),
+                    recipient.value(),
+                    message.preview(),
+                    message.createdAt());
+            integrationEvents.publish(fact);
+            applicationEventPublisher.publishEvent(fact);
+        }
         messageChanges.sent(conversation.id(), message.id());
         Conversation stored = messageDao.conversation(conversation.id()).orElseThrow();
         return new Sent(MessageItem.of(message), messageViews.summary(sender, stored));
@@ -115,12 +120,16 @@ public class MessageTransactions {
         Participant before = messageDao.participant(conversation.id(), reader).orElseThrow();
         Participant after = conversationRepository.markRead(conversation.id(), reader, target, messageViews.cutoff());
         UserId counterpart = conversation.pair().counterpartOf(reader);
-        applicationEventPublisher.publishEvent(new ConversationRead(
-                conversation.id().value(),
-                reader.value(),
-                counterpart.value(),
-                Objects.requireNonNull(after.lastReadMessageId()).value(),
-                after.unreadCount() == 0));
+        {
+            var fact = new ConversationRead(
+                    conversation.id().value(),
+                    reader.value(),
+                    counterpart.value(),
+                    Objects.requireNonNull(after.lastReadMessageId()).value(),
+                    after.unreadCount() == 0);
+            integrationEvents.publish(fact);
+            applicationEventPublisher.publishEvent(fact);
+        }
         if (!Objects.equals(before.lastReadMessageId(), after.lastReadMessageId())
                 || before.unreadCount() != after.unreadCount()) messageChanges.read(conversation.id());
         return new ReadResult(
