@@ -424,7 +424,7 @@ public final class ArchitectureRules {
                         String role = relative.substring((bc + ".api").length());
                         String name = type.getSimpleName();
                         boolean feature = (bc.equals("identity")
-                                        && Set.of(".security", ".session", ".dev")
+                                        && Set.of(".security", ".auth", ".session", ".dev")
                                                 .contains(role))
                                 || (bc.equals("studio") && role.equals(".e2e"));
                         boolean valid = Set.of(
@@ -510,9 +510,12 @@ public final class ArchitectureRules {
                                         && type.getModifiers().contains(JavaModifier.PUBLIC)
                                         && !applicationBean(type)
                                         // Explicit exception: playback-infra WorldStudioSigns constructs this helper.
-                                        && !type.getName()
-                                                .equals(ROOT_PACKAGE
-                                                        + ".playback.application.service.StudioSignDebouncer")) {
+                                        && !Set.of(
+                                                        ROOT_PACKAGE
+                                                                + ".playback.application.service.StudioSignDebouncer",
+                                                        // ADR-0053: unregistered until J2 wires token adapters.
+                                                        ROOT_PACKAGE + ".identity.application.service.TokenIssuance")
+                                                .contains(type.getName())) {
                                     expected =
                                             "application.service Spring beans; data carriers belong in application.dto";
                                 }

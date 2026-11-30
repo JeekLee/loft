@@ -1,6 +1,8 @@
 plugins { id("loft.infra") }
 
 dependencies {
+    implementation(project(":shared:setting:redis"))
+    testImplementation(libs.testcontainers)
     implementation(project(":shared:support:realtime"))
     implementation(project(":shared:support:event"))
     testImplementation(libs.spring.boot.starter.test)

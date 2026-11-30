@@ -1,5 +1,12 @@
 # Architecture exceptions register
 
+JWT J1 (ADR-0053): identity.api.auth is an identity-only API feature package for dormant token
+issuance. Existing identity.api.security session classes remain until J2. No dependency edge or
+production chain changes; support/security verification has no bounded-context dependency.
+TokenIssuance is the one additional constructor-created application.service exception in J1;
+it cannot be a lazy bean because EventRegistry eagerly resolves every bean. Remove this exact
+exception when J2 registers the signing/storage/account adapters and the service.
+
 Living register of explicit exceptions and rule boundaries across server ArchUnit and Gradle
 module rules. Update this table in the same change as an exception list. Ordinary allowed
 dependencies remain defined by [CONTEXT_MAP](CONTEXT_MAP.md); this register explains rule

@@ -13,6 +13,26 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 class SecurityExceptionHandlerFilterTest {
     @ParameterizedTest
+    @EnumSource(com.jeeklee.loft.shared.support.security.exception.SecurityErrorCode.class)
+    void jwtFailuresUseTheExistingErrorWriter(com.jeeklee.loft.shared.support.security.exception.SecurityErrorCode code)
+            throws Exception {
+        var response = new MockHttpServletResponse();
+        var filter = new SecurityExceptionHandlerFilter(
+                (res, status, actual, failure) -> {
+                    assertThat(actual).isSameAs(code);
+                    res.setStatus(status);
+                    res.getWriter().write(actual.getCode());
+                },
+                List.of());
+        filter.doFilter(new MockHttpServletRequest(), response, (request, res) -> {
+            throw ExceptionCreator.create(code);
+        });
+        assertThat(response.getStatus()).isEqualTo(code.getType().status());
+        assertThat(response.getContentAsString()).isEqualTo(code.getCode());
+        assertThat(response.getHeaders("Set-Cookie")).isEmpty();
+    }
+
+    @ParameterizedTest
     @EnumSource(ErrorType.class)
     void mapsEveryExceptionTypeAndRunsSideEffectsBeforeWriting(ErrorType type) throws Exception {
         ErrorCode code = new ErrorCode() {
