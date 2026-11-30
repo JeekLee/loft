@@ -361,12 +361,11 @@ public final class ArchitectureRules {
     public static final ArchRule JPA_CONFIG_PER_BC = PRODUCTION.jpaConfigPerBoundedContext();
 
     /**
-     * runnable:server may depend on {@code <bc>-app} (Gradle) only for the realtime adapter: composition-root code
-     * outside {@code api.realtime} uses a BC through its {@code <bc>.api} types only, never its application, domain
+     * Runnable production source has no BC-internals exception; composition-root code
+     * uses a BC through its {@code <bc>.api} types only, never its application, domain
      * or infrastructure (ADR-0011, CONTEXT_MAP "BC 가 아닌 최상위 패키지").
      */
-    public static final ArchRule COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME =
-            PRODUCTION.compositionRootUsesBcInternalsOnlyInRealtime();
+    public static final ArchRule COMPOSITION_ROOT_USES_NO_BC_INTERNALS = PRODUCTION.compositionRootUsesNoBcInternals();
 
     /** Shared storage is independent of BCs and usable only by infrastructure and the composition root. */
     public static final ArchRule STORAGE_IS_INFRASTRUCTURE = PRODUCTION.storageIsInfrastructure();
@@ -646,7 +645,7 @@ public final class ArchitectureRules {
             ArchRule applicationDoesNotDependOnInfrastructure,
             ArchRule topLevelPackagesAreKnown,
             ArchRule jpaConfigPerBoundedContext,
-            ArchRule compositionRootUsesBcInternalsOnlyInRealtime) {}
+            ArchRule compositionRootUsesNoBcInternals) {}
 
     public static RuleSet forRoot(String rootPackage) {
         return new RuleSet(
@@ -659,7 +658,7 @@ public final class ArchitectureRules {
                 applicationDoesNotDependOnInfrastructure(rootPackage),
                 topLevelPackagesAreKnown(rootPackage),
                 jpaConfigPerBoundedContext(rootPackage),
-                compositionRootUsesBcInternalsOnlyInRealtime(rootPackage));
+                compositionRootUsesNoBcInternals(rootPackage));
     }
 
     private static ArchRule infrastructureLayout(String root) {
@@ -740,27 +739,15 @@ public final class ArchitectureRules {
         }
     }
 
-    static final Set<String> RUNNABLE_REALTIME_ADAPTERS = Set.of("VoiceAccountRemoval");
-
-    private static ArchRule compositionRootUsesBcInternalsOnlyInRealtime(String root) {
+    private static ArchRule compositionRootUsesNoBcInternals(String root) {
         return noClasses()
                 .that()
                 .resideInAPackage(root + ".api..")
-                .and(not(new DescribedPredicate<JavaClass>("remaining enumerated realtime adapters") {
-                    @Override
-                    public boolean test(JavaClass type) {
-                        String prefix = root + ".api.realtime.";
-                        return type.getName().startsWith(prefix)
-                                && RUNNABLE_REALTIME_ADAPTERS.contains(type.getName()
-                                        .substring(prefix.length())
-                                        .split("\\$")[0]);
-                    }
-                }))
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(root + ".*.application..", root + ".*.domain..", root + ".*.infrastructure..")
-                .allowEmptyShould(true)
-                .because("only the realtime adapter uses BC application/domain types from runnable:server (ADR-0011)");
+                .because(
+                        "runnable production code uses BC API contracts; infrastructure modules are assembled at runtime");
     }
 
     private static ArchRule bcSlicesRespectContextMap(String root) {

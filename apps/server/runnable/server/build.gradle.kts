@@ -59,8 +59,8 @@ dependencies {
     implementation(project(":moderation:moderation-app"))
     // Voice (M3): POST /api/voice/token
     implementation(project(":voice:voice-api"))
-    // The account-delete listener (api.realtime.VoiceAccountRemoval) calls voice's use case.
-    implementation(project(":voice:voice-app"))
+    // Cross-context deletion delivery regression constructs the voice application boundary.
+    testImplementation(project(":voice:voice-app"))
     // Playback (M5): queues, the hall playlist and the timeline
     implementation(project(":playback:playback-api"))
     // The realtime adapter (api.realtime) publishes PlaybackState and answers RequestPlayback over playback-app (M5 P6).

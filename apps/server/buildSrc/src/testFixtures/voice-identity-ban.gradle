@@ -1,0 +1,10 @@
+// Name/JSON consumers must never depend on the producer application.
+gradle.beforeProject { p ->
+    def source = gradle.startParameter.projectProperties.getOrDefault('voiceBoundarySource', ':voice:voice-api')
+    def configuration = gradle.startParameter.projectProperties.getOrDefault('voiceBoundaryConfiguration', 'implementation')
+    if (p.path == source) {
+        p.plugins.withId('loft.bc-api') {
+            p.dependencies.add(configuration, p.project(':identity:identity-app'))
+        }
+    }
+}

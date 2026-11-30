@@ -19,6 +19,16 @@ rg -F ":world:world-api must not depend on :world:world-infra ('runtimeOnly')" "
 echo 'PASS: API production runtime infra edge rejected'
 ./gradlew --console=plain --init-script buildSrc/src/testFixtures/realtime-api-allow.gradle help >"$log" 2>&1 || { cat "$log"; exit 1; }
 echo 'PASS: BC API may depend on support/realtime'
+for configuration in implementation runtimeOnly; do
+    if ./gradlew --console=plain --init-script buildSrc/src/testFixtures/voice-identity-ban.gradle \
+        -PvoiceBoundaryConfiguration="$configuration" help >"$log" 2>&1; then
+        cat "$log"
+        echo "FAIL: voice API accepted identity application in $configuration" >&2
+        exit 1
+    fi
+    rg -F ":voice:voice-api must not depend on :identity:identity-app ('$configuration')" "$log" || { cat "$log"; exit 1; }
+    echo "PASS: voice API rejects identity application in $configuration"
+done
 if ./gradlew --console=plain --init-script buildSrc/src/testFixtures/project-cycle.gradle verifyProjectDependencyCycles >"$log" 2>&1; then
     cat "$log"
     echo 'FAIL: project SCC accepted' >&2

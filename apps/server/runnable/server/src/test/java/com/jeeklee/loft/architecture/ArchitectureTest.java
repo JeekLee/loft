@@ -80,6 +80,21 @@ class ArchitectureTest {
                 .check(PRODUCTION_CLASSES);
     }
 
+    @Test
+    void voiceHasNoIdentityCompileDependency() {
+        Set<String> edges = new TreeSet<>();
+        for (var type : PRODUCTION_CLASSES) {
+            if (!type.getPackageName().startsWith("com.jeeklee.loft.voice.")) continue;
+            for (var dependency : type.getDirectDependenciesFromSelf()) {
+                if (dependency.getTargetClass().getPackageName().startsWith("com.jeeklee.loft.identity.")) {
+                    edges.add(type.getName() + " -> "
+                            + dependency.getTargetClass().getName());
+                }
+            }
+        }
+        assertThat(edges).isEmpty();
+    }
+
     // Keep package-info.class imports: runtime-visible @NullMarked is the package default (ADR-0050).
     // DO_NOT_INCLUDE_TESTS filters locations only; no package-info exclusion is applied.
     /** Production classes only: test sources, the self-test fixtures and java-test-fixtures source sets are excluded. */
@@ -297,16 +312,10 @@ class ArchitectureTest {
     }
 
     @Test
-    void compositionRootUsesBcInternalsOnlyInRealtime() {
-        org.assertj.core.api.Assertions.assertThat(PRODUCTION_CLASSES.stream()
-                        .filter(type -> type.getPackageName().equals("com.jeeklee.loft.api.realtime"))
-                        .filter(type -> !type.getName().contains("$")
-                                && !type.getSimpleName().equals("package-info"))
-                        .map(type -> type.getSimpleName())
-                        .collect(java.util.stream.Collectors.toSet()))
-                .isNotEmpty()
-                .isEqualTo(ArchitectureRules.RUNNABLE_REALTIME_ADAPTERS);
-        ArchitectureRules.COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME.check(PRODUCTION_CLASSES);
+    void compositionRootUsesNoBcInternals() {
+        assertThat(PRODUCTION_CLASSES.stream().filter(type -> type.getName().startsWith("com.jeeklee.loft.api.")))
+                .isNotEmpty();
+        ArchitectureRules.COMPOSITION_ROOT_USES_NO_BC_INTERNALS.check(PRODUCTION_CLASSES);
     }
 
     @Test

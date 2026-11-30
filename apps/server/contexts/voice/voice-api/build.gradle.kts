@@ -2,6 +2,7 @@ plugins { id("loft.bc-api") }
 
 dependencies {
     implementation(project(":voice:voice-app"))
+    implementation(project(":shared:support:event"))
 
     implementation(libs.spring.boot.starter.web)
     // OpenAPI annotations on VoiceApi (springdoc itself is switched on in runnable:server, dev only).
