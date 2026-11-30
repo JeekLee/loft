@@ -10,9 +10,11 @@ The narrow API layout rule allows identity `.auth`; no dependency direction is r
 
 `JwtResolver` accepts only kid-selected HS256, `loft` issuer, sole `loft-web` audience, canonical UUID
 subject/family/jti, integer nonnegative authVersion, and known roles. Access requires ROLE_USER;
-TEMP requires only ROLE_TEMP with a distinct `temp+jwt` type. Both expire after 15 minutes.
-Allowed skew is configurable from zero through 30 seconds: effective access validity is at most
-15 minutes plus skew. No email, nickname, provider subject, or onboarding snapshot is embedded.
+TEMP requires only ROLE_TEMP with a distinct `temp+jwt` type. The verifier requires
+`0 < exp - iat <= 900 seconds` for both token kinds. Allowed skew is configurable from zero
+through 30 seconds: effective validity is at most 15 minutes plus skew for either kind.
+Future iat is accepted through the skew boundary; expiry is rejected exactly at exp + skew.
+No email, nickname, provider subject, or onboarding snapshot is embedded.
 Keys and token result objects redact their string representation; parser causes never escape.
 The active key signs, while active and optional previous keys verify. Deploy verification keys first,
 switch active kid, wait the last old issuance + 15 minutes + skew + deployment margin, then remove

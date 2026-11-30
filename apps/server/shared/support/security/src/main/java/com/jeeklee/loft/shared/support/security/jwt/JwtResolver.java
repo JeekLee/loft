@@ -60,6 +60,7 @@ public final class JwtResolver {
             if (issued == null
                     || expires == null
                     || !expires.toInstant().isAfter(issued.toInstant())
+                    || Duration.between(issued.toInstant(), expires.toInstant()).compareTo(Duration.ofSeconds(900)) > 0
                     || issued.toInstant().isAfter(clock.instant().plus(properties.skew()))
                     || claims.getNotBeforeTime() != null) throw new IllegalArgumentException();
             principal = new JwtPrincipal(

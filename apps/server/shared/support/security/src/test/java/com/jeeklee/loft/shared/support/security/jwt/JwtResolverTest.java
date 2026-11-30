@@ -118,6 +118,61 @@ class JwtResolverTest {
     }
 
     @Test
+    void lifetimeAndTimeBoundariesApplyToBothKinds() throws Exception {
+        for (TokenKind kind : TokenKind.values()) {
+            String type = kind == TokenKind.TEMP ? "temp+jwt" : "at+jwt";
+            List<String> roles = List.of(kind == TokenKind.TEMP ? "ROLE_TEMP" : "ROLE_USER");
+            for (long lifetime : List.of(0L, -1L, 900L, 901L)) {
+                String signed = token(
+                        c -> c.claim("roles", roles)
+                                .issueTime(Date.from(NOW))
+                                .expirationTime(Date.from(NOW.plusSeconds(lifetime))),
+                        "active",
+                        type,
+                        JWSAlgorithm.HS256,
+                        KEY);
+                if (lifetime == 900) resolver.resolve(signed, kind);
+                else
+                    assertThatThrownBy(() -> resolver.resolve(signed, kind))
+                            .isInstanceOfSatisfying(
+                                    AbstractException.class,
+                                    e -> assertThat(e.errorCode()).isEqualTo(kind.invalid()));
+            }
+            for (long future : List.of(30L, 31L)) {
+                String signed = token(
+                        c -> c.claim("roles", roles)
+                                .issueTime(Date.from(NOW.plusSeconds(future)))
+                                .expirationTime(Date.from(NOW.plusSeconds(future + 900))),
+                        "active",
+                        type,
+                        JWSAlgorithm.HS256,
+                        KEY);
+                if (future == 30) resolver.resolve(signed, kind);
+                else
+                    assertThatThrownBy(() -> resolver.resolve(signed, kind))
+                            .isInstanceOfSatisfying(
+                                    AbstractException.class,
+                                    e -> assertThat(e.errorCode()).isEqualTo(kind.invalid()));
+            }
+            String signed = token(
+                    c -> c.claim("roles", roles)
+                            .issueTime(Date.from(NOW.minusSeconds(900)))
+                            .expirationTime(Date.from(NOW)),
+                    "active",
+                    type,
+                    JWSAlgorithm.HS256,
+                    KEY);
+            new JwtResolver(properties, Clock.fixed(NOW.plusSeconds(30).minusNanos(1), ZoneOffset.UTC))
+                    .resolve(signed, kind);
+            assertThatThrownBy(() -> new JwtResolver(properties, Clock.fixed(NOW.plusSeconds(30), ZoneOffset.UTC))
+                            .resolve(signed, kind))
+                    .isInstanceOfSatisfying(
+                            AbstractException.class,
+                            e -> assertThat(e.errorCode()).isEqualTo(kind.expired()));
+        }
+    }
+
+    @Test
     void tempAndAccessCannotBeInterchanged() throws Exception {
         String temp = token(c -> c.claim("roles", List.of("ROLE_TEMP")), "active", "temp+jwt", JWSAlgorithm.HS256, KEY);
         assertThat(resolver.resolve(temp, TokenKind.TEMP).getAuthorities())
