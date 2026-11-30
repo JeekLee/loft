@@ -654,7 +654,7 @@ class ArchitectureRulesSelfTest {
         void allowsTheRemainingRealtimeAdapterToUseApplicationTypes() {
             EvaluationResult result = evaluate(
                     RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
-                    com.jeeklee.loft.archfixture.api.realtime.VoiceAccountRemoval.class,
+                    com.jeeklee.loft.archfixture.api.realtime.WorldAudienceBeans.class,
                     AdminReport.class);
 
             assertThat(result.hasViolation()).isFalse();

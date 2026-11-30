@@ -117,7 +117,7 @@ public final class ArchitectureRules {
             Map.entry("admin", Set.of("studio", "identity", "playback")),
             Map.entry("studio", Set.of("identity", "social", "world")),
             Map.entry("playback", Set.of("studio", "track", "identity", "world")),
-            Map.entry("voice", Set.of("world", "studio")),
+            Map.entry("voice", Set.of("world", "studio", "identity")),
             Map.entry("moderation", Set.of("identity", "studio", "world")),
             Map.entry("world", Set.of("identity", "studio", "social")),
             Map.entry("bulletin", Set.of("identity")),
@@ -740,7 +740,7 @@ public final class ArchitectureRules {
         }
     }
 
-    static final Set<String> RUNNABLE_REALTIME_ADAPTERS = Set.of("VoiceAccountRemoval");
+    static final Set<String> RUNNABLE_REALTIME_ADAPTERS = Set.of("WorldAudienceBeans");
 
     private static ArchRule compositionRootUsesBcInternalsOnlyInRealtime(String root) {
         return noClasses()

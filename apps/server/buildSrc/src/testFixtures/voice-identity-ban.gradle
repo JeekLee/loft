@@ -1,0 +1,10 @@
+// The legacy listener exception must not cover runtimeOnly or another context's API.
+gradle.beforeProject { p ->
+    def source = gradle.startParameter.projectProperties.getOrDefault('voiceBoundarySource', ':voice:voice-api')
+    def configuration = gradle.startParameter.projectProperties.getOrDefault('voiceBoundaryConfiguration', 'runtimeOnly')
+    if (p.path == source) {
+        p.plugins.withId('loft.bc-api') {
+            p.dependencies.add(configuration, p.project(':identity:identity-app'))
+        }
+    }
+}

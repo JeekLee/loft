@@ -35,7 +35,7 @@ Infra 내부 패키지는 ADR-0037의 기술 역할(`config`, `entity`, `mapper`
 | `admin` | `studio`, `identity`, `playback` |
 | `studio` | `identity`, `social`, `world` |
 | `playback` | `studio`, `track`, `identity`, `world` |
-| `voice` | `world`, `studio` |
+| `voice` | `world`, `studio`, `identity` |
 | `moderation` | `identity`, `studio`, `world` |
 | `world` | `identity`, `studio`, `social` |
 | `identity` | (없음) |
@@ -51,14 +51,14 @@ Infra 내부 패키지는 ADR-0037의 기술 역할(`config`, `entity`, `mapper`
 
 ## Gradle 모듈 간선 (ADR-0011)
 
-BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). 전환한 BC 간 호출은 **호출하는 app 포트 → 자기 infra adapter → 상대 `api.internal`의 primitive interface**를 따른다. 아직 전환하지 않은 기존 infra → 상대 app 간선은 각 후속 PR까지 유지한다. API → 상대 app과 API → infra는 금지한다. 위 표에 없는 간선은 Gradle 설정 단계에서 실패한다(`apps/server/buildSrc/src/main/kotlin/loft.module-boundaries.gradle.kts`).
+BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). 전환한 BC 간 호출은 **호출하는 app 포트 → 자기 infra adapter → 상대 `api.internal`의 primitive interface**를 따른다. 아직 전환하지 않은 기존 infra → 상대 app 간선은 각 후속 PR까지 유지한다. API → 상대 app과 API → infra는 금지한다(예외: PR 12까지 voice-api → identity-app의 legacy 삭제 listener만 유지). 위 표에 없는 간선은 Gradle 설정 단계에서 실패한다(`apps/server/buildSrc/src/main/kotlin/loft.module-boundaries.gradle.kts`).
 
 | 모듈 | 의존할 수 있는 loft 모듈 |
 |---|---|
 | `<bc>-domain` | `shared-kernel` |
 | `<bc>-app` | `shared-kernel`, 자기 `-domain` (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: `implementation`, ADR-0049) |
 | `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `support:*`, 위 표가 허용한 BC 의 `-api` (기존 `-app` 간선은 후속 전환까지 유지); world infra는 `shared:protocol`도 사용; infra → 자기 API 간선은 금지 |
-| `<bc>-api` | `shared-kernel`, `shared:support:security`, `shared:support:realtime`, `shared:support:event`, 자기 `-app`; world/playback/social/studio/notification API는 `shared:protocol`도 사용 (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), infra 의존 금지; production 조립은 runnable |
+| `<bc>-api` | `shared-kernel`, `shared:support:security`, `shared:support:realtime`, `shared:support:event`, 자기 `-app`; world/playback/social/studio/notification API는 `shared:protocol`도 사용 (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), infra 의존 금지; voice-api → identity-app legacy 삭제 listener만 PR 12까지 예외; production 조립은 runnable |
 | `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:setting:redis`, `shared:support:concurrency`, `shared:support:security`, `shared:support:realtime`, `protocol`, 모든 `<bc>-infra`(`runtimeOnly`), 모든 `<bc>-api`, `<bc>-app`, identity/studio/social/notification/moderation/playback/world/voice `-domain`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `protocol` | 없음 |
 | `shared:setting:*` | `shared:kernel`, 다른 `shared:setting:*` |
@@ -223,8 +223,8 @@ BC 슬라이스는 위 **10개 BC 패키지 + `admin` + `shared`** 만 대상으
 - **social·voice 배선(M3 V5, ADR-0033)**: world app/domain은 social 타입을 모르며 world infra → social API primitive 조회와 world API event records로 차단 상태를 전달한다. voice의 LiveKit 제거 bridge는 후속 PR까지 runnable에 남는다.
   - 차단 → 액터(판정 R4): `WorldBlocks` 가 입장 때 소켓 스레드에서 자기 Source 포트 → world infra → `social.api.internal.WorldSocial.blockedBy`(그 사람이 한 차단, 한 방향)를 읽고 `WorldSessionService` 가 그 목록을 **`Join` 명령 안에** 담는다(메일박스 한 칸: 그 사이에 유예 만료가 끼어 차단을 지울 수 없다). 못 읽으면 입장시키지 않고 소켓을 1011 로 닫는다. 다른 사람이 한 차단은 그 사람의 입장·이벤트로 이미 액터에 있다. `UserBlocked`/`UserUnblocked`(AFTER_COMMIT) → `AddBlock`/`RemoveBlock`(액터는 월드에 없는 차단자의 `AddBlock` 을 버린다: 그 사람의 다음 입장이 다시 읽는다). 입장의 읽기 뒤에 커밋된 차단은 사용자별 세대 번호로 알아채 입장 뒤 다시 읽어 `SetBlocks` 로 보낸다.
   - 듣기 집합 → 와이어: `WorldOutbound.audibleSet` 이 `ServerMessage.voice_audible_set`(seq 0, 범위 = 월드 + 듣는 사람의 층, 작업실 안이면 작업실 범위, 반경은 `WorldSettings.hearing`)을 그 사람의 소켓 큐에만 넣는다. 항상 전달한다(ADR-0042). 큐가 소켓마다 FIFO 이고 액터가 집합을 기준점(Snapshot·FloorChanged·StudioEntered)을 보낸 명령보다 뒤의 틱에서만 만들므로 와이어에서 항상 기준점 뒤에 온다.
-  - 신고 맥락(판정 R12): moderation infra `WorldReportContextSource`가 `WorldAccess.locate` → world app의 `WorldCommand.Locate`(액터 스레드에서 `CompletableFuture` 를 채운다)를 보내고 요청 스레드에서 최대 500ms 기다린다. 둘이 같은 층(또는 같은 작업실, `studio:<id>`)에 있을 때만 층과 두 사람 위치를 담고, 상대가 월드에 없거나 다른 곳이거나 답이 늦으면 위치 없이 닉네임·시각만 담는다.
-  - 탈퇴 → LiveKit 참가자 제거는 `VoiceAccountRemoval`(V4).
+  - 신고 맥락(판정 R12): moderation infra `@Primary WorldReportContextSource`가 `WorldAccess.locate` → world app의 `WorldCommand.Locate`(액터 스레드에서 `CompletableFuture` 를 채운다)를 보내고 요청 스레드에서 최대 500ms 기다린다. 둘이 같은 층(또는 같은 작업실, `studio:<id>`)에 있을 때만 층과 두 사람 위치를 담고, 상대가 월드에 없거나 다른 곳이거나 답이 늦으면 위치 없이 닉네임·시각만 담는다.
+  - 탈퇴 → LiveKit 참가자 제거는 voice API `event.VoiceAccountRemoval`(V4), legacy AFTER_COMMIT 경로 유지.
 - 최상위 패키지를 새로 만들려면 BC 로 추가(위 표 갱신)하거나 이 표에 넣는다. 어느 쪽에도 없는 최상위 패키지는 두지 않는다. `ArchitectureRules.TOP_LEVEL_PACKAGES_ARE_KNOWN` 이 강제한다.
 
 ```mermaid
@@ -477,7 +477,7 @@ world api.internal WorldAccess for membership. Announcement push does not filter
 
 Only studio.api.realtime gains the protocol exception. API → infra and API → another BC app remain forbidden,
 and no API runtimeOnly edge is added; the all-configuration SCC gate continues to cover studio ↔ world.
-Runnable retains exactly VoiceAccountRemoval for PR 11; PR 10 removes WorldAudienceBeans.
+After PR 11, runnable retains only WorldAudienceBeans for PR 10.
 
 ## Notification realtime (PR 9)
 
@@ -496,15 +496,23 @@ infra SocialNotificationFriends → social api.internal.NotificationSocial → e
 The notification → world and notification → social relations remain explicit; all-configuration SCC
 verification includes these edges. Social app remains a dependency solely for the retained business
 event consumers; this PR does not migrate their transaction contracts. No other notification push/query
-adapter remains in runnable, world or social. PR 10 moves the moderation 500 ms setting into moderation infra ReportContextBeans and removes
-WorldAudienceBeans; VoiceAccountRemoval stays for PR 11. The exact nonempty runnable allowlist
-is one class, with VoiceAccountRemoval as the positive fixture and restored WorldAudienceBeans rejected.
+adapter remains in runnable, world or social. WorldAudienceBeans already contains only the moderation
+500 ms setting for PR 10; VoiceAccountRemoval moved to voice API in PR 11. The exact nonempty runnable allowlist
+is one class, with WorldAudienceBeans as the positive fixture and restored voice/notification adapters rejected.
 
-Realtime moderation PR 10: ReportContexts in moderation app composes the target nickname/time snapshot
-before querying its ReportLocations port, then records both coordinates only for the same floor and room.
-Moderation infra WorldReportContextSource implements that port through world.api.internal.WorldAccess:
-one Locate batch for both users, a 500 ms wait on the caller thread, timeout/exceptional completion/interruption
-omit location, and interruption restores the flag. Synchronous Locate submission failures still propagate as on base.
-ReportContextBeans owns the unchanged worldLookupWait bean (no base property key); no event is introduced.
-The existing moderation → world edge is retained; world → moderation is not added. All-configuration SCC
-verification includes both contexts and their production/runtime/test edges, with API → infra still forbidden.
+## Voice account removal ownership (realtime PR 11)
+
+Voice API `event.VoiceAccountRemoval` owns the legacy typed `UserDeletedEvent`
+AFTER_COMMIT listener; voice app still delegates to the unchanged asynchronous LiveKit
+adapter in voice infra. This is deliberately not a durable `identity.account-deleted`
+consumer: retries, dispatch delay and per-consumer transactions would change base behavior.
+The temporary voice → identity edge permits only voice-api → identity-app implementation
+for this listener, using the existing primitive `userIdValue()` accessor (no domain import).
+It expires with the legacy listener migration in PR 12. Identity has no reverse voice edge;
+the all-configuration project SCC gate remains enabled.
+
+Runnable now retains only `WorldAudienceBeans` (moderation lookup duration) in the exact
+realtime allowlist. It is the positive fixture; restored `VoiceAccountRemoval` is a negative
+fixture. After PR 10 also lands, remove this final realtime exception in favor of a plain
+runnable prohibition on BC internals. Existing runnable protocol/transport regression
+fixtures stay in tests; no voice account-removal production adapter remains there.

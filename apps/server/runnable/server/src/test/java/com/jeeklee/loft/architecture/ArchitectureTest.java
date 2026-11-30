@@ -80,6 +80,23 @@ class ArchitectureTest {
                 .check(PRODUCTION_CLASSES);
     }
 
+    @Test
+    void voiceIdentityExceptionIsOnlyTheLegacyDeletionEvent() {
+        Set<String> edges = new TreeSet<>();
+        for (var type : PRODUCTION_CLASSES) {
+            if (!type.getPackageName().startsWith("com.jeeklee.loft.voice.")) continue;
+            for (var dependency : type.getDirectDependenciesFromSelf()) {
+                if (dependency.getTargetClass().getPackageName().startsWith("com.jeeklee.loft.identity.")) {
+                    edges.add(type.getName() + " -> "
+                            + dependency.getTargetClass().getName());
+                }
+            }
+        }
+        assertThat(edges)
+                .containsExactly("com.jeeklee.loft.voice.api.event.VoiceAccountRemoval"
+                        + " -> com.jeeklee.loft.identity.application.event.UserDeletedEvent");
+    }
+
     // Keep package-info.class imports: runtime-visible @NullMarked is the package default (ADR-0050).
     // DO_NOT_INCLUDE_TESTS filters locations only; no package-info exclusion is applied.
     /** Production classes only: test sources, the self-test fixtures and java-test-fixtures source sets are excluded. */

@@ -2,7 +2,7 @@ package com.jeeklee.loft.archfixture.api.realtime;
 
 import com.jeeklee.loft.archfixture.admin.application.AdminReport;
 
-/** Allowed: the realtime adapter may use a BC's application (and domain) types. */
+/** Forbidden: voice account removal is owned by voice API. */
 public final class VoiceAccountRemoval {
     private VoiceAccountRemoval() {}
 
