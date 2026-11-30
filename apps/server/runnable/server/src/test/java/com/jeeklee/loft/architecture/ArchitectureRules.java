@@ -737,7 +737,7 @@ public final class ArchitectureRules {
         }
     }
 
-    static final Set<String> RUNNABLE_REALTIME_ADAPTERS = Set.of("VoiceAccountRemoval", "WorldAudienceBeans");
+    static final Set<String> RUNNABLE_REALTIME_ADAPTERS = Set.of("VoiceAccountRemoval");
 
     private static ArchRule compositionRootUsesBcInternalsOnlyInRealtime(String root) {
         return noClasses()

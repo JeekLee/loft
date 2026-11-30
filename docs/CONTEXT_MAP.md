@@ -138,10 +138,10 @@ M12 K1/K2 추가:
 
 허용 방향 `moderation → identity`, `moderation → studio`: 사용자는 moderation 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 존재·현재 역할·닉네임은 `moderation-app` 의 포트 `port.Members` 를 `moderation-infra` 의 `IdentityMembers` 가 identity-app(`UserRepository.findById`·`findAllById`)으로 구현한다. 역할은 매번 다시 읽는다(KI-005).
 
-- **모듈** `:moderation:moderation-{domain,app,infra,api}`. infra는 자기 app·domain, `setting:database`, identity-app, studio-app을 사용하며 Runnable이 infra를 `runtimeOnly`로 조립한다. `runnable:server → moderation-api`, `→ moderation-app`은 신고 API와 조립 루트의 신고 맥락 배선이다. 사용자 간 차단은 social 소유다([ADR-0033](adr/0033-social-absorbs-message-and-blocks.md)).
+- **모듈** `:moderation:moderation-{domain,app,infra,api}`. infra는 자기 app·domain, `setting:database`, identity-app, studio-app, world-api를 사용하며 Runnable이 infra를 `runtimeOnly`로 조립한다. `runnable:server → moderation-api`는 신고 API를 조립하고 신고 맥락 배선은 moderation 내부에 있다. 사용자 간 차단은 social 소유다([ADR-0033](adr/0033-social-absorbs-message-and-blocks.md)).
 - **domain** `moderation.domain`(불변 record, `@CheckReturnValue`): `Report`(대상 `ReportSubject` = `MEMBER` / `DOOR_PHOTO` / `MESSAGE`, `ReportStudioId`, 사진 버전 또는 `ReportedMessage` 스냅샷, `ReportId` UUID v7), `ReportReason`(`HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`), `ReportContext`(상대 닉네임·시각·선택적 위치). `OTHER` 설명 필수 `MOD-005`, 설명 500 코드 포인트 상한 `MOD-006`, 자기 신고 `MOD-004`. `ModerationErrorCode`는 MOD-002와 MOD-004–009를 유지하고 MOD-001/003 번호를 재사용하지 않는다.
-- **application** `moderation.application`: `repository.ReportRepository`, 읽기 전용 `dao.ReportDao`(최신순 키셋 `ReportCursor`), `port.Members`, `port.ReportContextSource`, `port.ReportableDoorPhotos`. `ReportService.file/fileDoorPhoto/fileMessage`가 신고를 접수하며, `ReportAdminService.page`는 현재 ADMIN만 허용한다(기본 20·최대 100).
-- **infrastructure** `moderation.infrastructure`: `reports` 테이블(Flyway V7/V17/V29, BC 간 FK 없음), `entity.ReportJpaEntity`, `ModerationJpaConfig`, `ReportRepositoryImpl`·`ReportEntityMapper`(jsonb 맥락), `external.identity.IdentityMembers`, `external.context.SnapshotReportContextSource`. 운영의 `@Primary moderation.infrastructure.external.world.WorldReportContextSource`가 층·위치를 더한다. 계정이 지워져도 신고는 남긴다.
+- **application** `moderation.application`: `repository.ReportRepository`, 읽기 전용 `dao.ReportDao`(최신순 키셋 `ReportCursor`), `port.Members`, `port.ReportContextSource`, `port.ReportLocations`, `port.ReportableDoorPhotos`. `ReportService.file/fileDoorPhoto/fileMessage`가 신고를 접수하며, `ReportAdminService.page`는 현재 ADMIN만 허용한다(기본 20·최대 100).
+- **infrastructure** `moderation.infrastructure`: `reports` 테이블(Flyway V7/V17/V29, BC 간 FK 없음), `entity.ReportJpaEntity`, `ModerationJpaConfig`, `ReportRepositoryImpl`·`ReportEntityMapper`(jsonb 맥락), `external.identity.IdentityMembers`, `external.world.WorldReportContextSource`가 app port `ReportLocations`를 world API `WorldAccess.locate`로 구현한다. app `ReportContexts`가 닉네임·시각·동일 공간 위치를 결합한다. 계정이 지워져도 신고는 남긴다.
 - **api** `moderation.api`: `ReportApi` ← `ReportController`(`POST /api/reports` → 201 `{id}`), `AdminReportApi` ← `AdminReportController`(`GET /api/admin/reports?cursor=&limit=`), `ModerationApiGroupConfig`. 두 컨트롤러는 항상 등록된다(ADR-0042). 로그인·온보딩·CSRF는 다른 `/api/**`와 같고, 신고 속도 제한은 5/10분이다.
 
 M12 K5의 `V17__moderation_report_subject.sql`은 `reports.subject_kind`·`subject_studio_id`·`subject_photo_version`와 대상 조합 체크를 추가한다. 기존 nullable kind는 `MEMBER`로 읽는다. 사진 신고 요청은 `subject: {kind: "DOOR_PHOTO", studioId}`이며 주인·버전은 서버가 조회한다. `ReportSubjectView`는 신고 당시 버전과 현재 버전을 함께 반환한다. 현재 사진만 제공하며 교체된 사진의 증거 보관은 하지 않는다(TD-035). 사진 삭제는 moderation이 수행하지 않고 studio의 관리자 API가 맡는다.
@@ -223,7 +223,7 @@ BC 슬라이스는 위 **10개 BC 패키지 + `admin` + `shared`** 만 대상으
 - **social·voice 배선(M3 V5, ADR-0033)**: world app/domain은 social 타입을 모르며 world infra → social API primitive 조회와 world API event records로 차단 상태를 전달한다. voice의 LiveKit 제거 bridge는 후속 PR까지 runnable에 남는다.
   - 차단 → 액터(판정 R4): `WorldBlocks` 가 입장 때 소켓 스레드에서 자기 Source 포트 → world infra → `social.api.internal.WorldSocial.blockedBy`(그 사람이 한 차단, 한 방향)를 읽고 `WorldSessionService` 가 그 목록을 **`Join` 명령 안에** 담는다(메일박스 한 칸: 그 사이에 유예 만료가 끼어 차단을 지울 수 없다). 못 읽으면 입장시키지 않고 소켓을 1011 로 닫는다. 다른 사람이 한 차단은 그 사람의 입장·이벤트로 이미 액터에 있다. `UserBlocked`/`UserUnblocked`(AFTER_COMMIT) → `AddBlock`/`RemoveBlock`(액터는 월드에 없는 차단자의 `AddBlock` 을 버린다: 그 사람의 다음 입장이 다시 읽는다). 입장의 읽기 뒤에 커밋된 차단은 사용자별 세대 번호로 알아채 입장 뒤 다시 읽어 `SetBlocks` 로 보낸다.
   - 듣기 집합 → 와이어: `WorldOutbound.audibleSet` 이 `ServerMessage.voice_audible_set`(seq 0, 범위 = 월드 + 듣는 사람의 층, 작업실 안이면 작업실 범위, 반경은 `WorldSettings.hearing`)을 그 사람의 소켓 큐에만 넣는다. 항상 전달한다(ADR-0042). 큐가 소켓마다 FIFO 이고 액터가 집합을 기준점(Snapshot·FloorChanged·StudioEntered)을 보낸 명령보다 뒤의 틱에서만 만들므로 와이어에서 항상 기준점 뒤에 온다.
-  - 신고 맥락(판정 R12): moderation infra `@Primary WorldReportContextSource`가 `WorldAccess.locate` → world app의 `WorldCommand.Locate`(액터 스레드에서 `CompletableFuture` 를 채운다)를 보내고 요청 스레드에서 최대 500ms 기다린다. 둘이 같은 층(또는 같은 작업실, `studio:<id>`)에 있을 때만 층과 두 사람 위치를 담고, 상대가 월드에 없거나 다른 곳이거나 답이 늦으면 위치 없이 닉네임·시각만 담는다.
+  - 신고 맥락(판정 R12): moderation infra `WorldReportContextSource`가 `WorldAccess.locate` → world app의 `WorldCommand.Locate`(액터 스레드에서 `CompletableFuture` 를 채운다)를 보내고 요청 스레드에서 최대 500ms 기다린다. 둘이 같은 층(또는 같은 작업실, `studio:<id>`)에 있을 때만 층과 두 사람 위치를 담고, 상대가 월드에 없거나 다른 곳이거나 답이 늦으면 위치 없이 닉네임·시각만 담는다.
   - 탈퇴 → LiveKit 참가자 제거는 `VoiceAccountRemoval`(V4).
 - 최상위 패키지를 새로 만들려면 BC 로 추가(위 표 갱신)하거나 이 표에 넣는다. 어느 쪽에도 없는 최상위 패키지는 두지 않는다. `ArchitectureRules.TOP_LEVEL_PACKAGES_ARE_KNOWN` 이 강제한다.
 
@@ -425,7 +425,7 @@ snapshot before buffered changes. Readiness waits for every covered delta and it
 commands and waits on a FIFO actor acknowledgement before opening; exhaustion fails startup. The acknowledgement wait is on the lifecycle caller only. Live deltas retain the existing five retry delays and five-minute
 reconcile. Runtime/directory phases remain `DEFAULT_PHASE - 4096` / `DEFAULT_PHASE - 4000`.
 
-Playback realtime (PR 6): playback API owns request/margin routes, primitive protobuf mapping; PlaybackRealtime publishing is implemented in playback infra. PlaybackRealtimeService owns baseline state reads, EMPTY fallback, margin membership and occupancy delegation; PlaybackPublications converts committed channel views while still under the channel lock. PlaybackAudience and ChannelAudience are caller-owned ports implemented by playback infra through world API WorldAccess / WorldPlaybackAccess. No playback production source imports world app/domain. Baseline and occupancy facts use world LegacyAudienceEvents → existing synchronous name/JSON delivery → playback.api.event.PlaybackWorldEvents, preserving actor versus occupancy executor placement, no outbox and no replay. WorldPlaybackAccess also enqueues stage/sign commands. Playback-push stays single-thread bounded at 4096; the world reply fence checks connection generation plus baseline epoch immediately before enqueue. WorldAudienceBeans retains only the 500 ms lookup setting needed by later PRs. PR 7 replaces the legacy stage producer and both subscriptions together, preserving the presence completion prerequisite.
+Playback realtime (PR 6): playback API owns request/margin routes, primitive protobuf mapping; PlaybackRealtime publishing is implemented in playback infra. PlaybackRealtimeService owns baseline state reads, EMPTY fallback, margin membership and occupancy delegation; PlaybackPublications converts committed channel views while still under the channel lock. PlaybackAudience and ChannelAudience are caller-owned ports implemented by playback infra through world API WorldAccess / WorldPlaybackAccess. No playback production source imports world app/domain. Baseline and occupancy facts use world LegacyAudienceEvents → existing synchronous name/JSON delivery → playback.api.event.PlaybackWorldEvents, preserving actor versus occupancy executor placement, no outbox and no replay. WorldPlaybackAccess also enqueues stage/sign commands. Playback-push stays single-thread bounded at 4096; the world reply fence checks connection generation plus baseline epoch immediately before enqueue. PR 10 removes WorldAudienceBeans after moving the 500 ms lookup setting to moderation infra. PR 7 replaces the legacy stage producer and both subscriptions together, preserving the presence completion prerequisite.
 
 PlaybackEncoding is an app-owned pure byte-encoding contract supplied by the API PlaybackMessages mapper. The infra PlaybackPushes publisher uses that contract, so it never imports its own API. The old EMPTY-only runnable ServerMessages helper is test-only; its production owner is PlaybackMessages. API role checks allow a realtime *Requests class only when it implements RealtimeRouteRegistrar, with positive and negative fixtures.
 
@@ -439,8 +439,7 @@ extraction. No social production code calls world delivery or membership for a p
 
 Social presence reads remain FriendPresence (app) → WorldFriendPresence (social infra) → WorldAccess
 (world api.internal) → world app. One batch, 500 ms timeout, failure-as-offline and the five-second cache
-are unchanged. Social now owns socialWorldLookupWait; runnable WorldAudienceBeans retains only moderation's
-worldLookupWait for its later extraction. No new world query interface is needed: PR 5 already supplied WorldAccess.
+are unchanged. Social owns socialWorldLookupWait; moderation infra owns worldLookupWait after PR 10. No new world query interface is needed: PR 5 already supplied WorldAccess.
 
 World app WorldStageFacts is the sole producer of accepted stage facts via its StageIntegrationEvents port;
 world infra uses the support/event best-effort one-attempt path. Social API PerformPresenceListener calls
@@ -478,7 +477,7 @@ world api.internal WorldAccess for membership. Announcement push does not filter
 
 Only studio.api.realtime gains the protocol exception. API → infra and API → another BC app remain forbidden,
 and no API runtimeOnly edge is added; the all-configuration SCC gate continues to cover studio ↔ world.
-Runnable retains exactly VoiceAccountRemoval and WorldAudienceBeans for PR 10+.
+Runnable retains exactly VoiceAccountRemoval for PR 11; PR 10 removes WorldAudienceBeans.
 
 ## Notification realtime (PR 9)
 
@@ -497,6 +496,15 @@ infra SocialNotificationFriends → social api.internal.NotificationSocial → e
 The notification → world and notification → social relations remain explicit; all-configuration SCC
 verification includes these edges. Social app remains a dependency solely for the retained business
 event consumers; this PR does not migrate their transaction contracts. No other notification push/query
-adapter remains in runnable, world or social. WorldAudienceBeans already contains only the moderation
-500 ms setting for PR 10; VoiceAccountRemoval stays for PR 11. The exact nonempty runnable allowlist
-is two classes, with VoiceAccountRemoval as the positive fixture and restored notification push rejected.
+adapter remains in runnable, world or social. PR 10 moves the moderation 500 ms setting into moderation infra ReportContextBeans and removes
+WorldAudienceBeans; VoiceAccountRemoval stays for PR 11. The exact nonempty runnable allowlist
+is one class, with VoiceAccountRemoval as the positive fixture and restored WorldAudienceBeans rejected.
+
+Realtime moderation PR 10: ReportContexts in moderation app composes the target nickname/time snapshot
+before querying its ReportLocations port, then records both coordinates only for the same floor and room.
+Moderation infra WorldReportContextSource implements that port through world.api.internal.WorldAccess:
+one Locate batch for both users, a 500 ms wait on the caller thread, timeout/exceptional completion/interruption
+omit location, and interruption restores the flag. Synchronous Locate submission failures still propagate as on base.
+ReportContextBeans owns the unchanged worldLookupWait bean (no base property key); no event is introduced.
+The existing moderation → world edge is retained; world → moderation is not added. All-configuration SCC
+verification includes both contexts and their production/runtime/test edges, with API → infra still forbidden.

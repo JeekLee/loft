@@ -661,6 +661,16 @@ class ArchitectureRulesSelfTest {
         }
 
         @Test
+        void flagsReportContextWiringRestoredInRunnable() {
+            assertThat(evaluate(
+                                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                                    com.jeeklee.loft.archfixture.api.realtime.WorldAudienceBeans.class,
+                                    AdminReport.class)
+                            .hasViolation())
+                    .isTrue();
+        }
+
+        @Test
         void flagsNotificationPushRestoredInRunnable() {
             assertThat(evaluate(
                                     RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
