@@ -8,7 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.playback.api.event.PlaybackWorldEvents;
 import com.jeeklee.loft.playback.application.service.PlaybackRealtimeService;
 import com.jeeklee.loft.shared.support.event.*;
-import com.jeeklee.loft.world.api.event.LegacyAudienceEvents;
+import com.jeeklee.loft.world.api.event.AudienceEvents;
 import com.jeeklee.loft.world.application.dto.WorldInput;
 import com.jeeklee.loft.world.application.port.WorldWireDelivery;
 import com.jeeklee.loft.world.application.service.WorldFacade;
@@ -53,7 +53,7 @@ class PlaybackWorldEventsTest {
                 })
                 .when(service)
                 .afterBaseline(anyString(), anyString(), anyString(), anyLong(), anyLong());
-        new LegacyAudienceEvents(facade, wire, events).afterPropertiesSet();
+        new AudienceEvents(facade, wire, events).afterPropertiesSet();
         baseline.get().accept("user", "socket");
         assertThat(thread.get()).isSameAs(Thread.currentThread());
         verify(service).afterBaseline("user", "socket", "studio:public-1", 7, 19);

@@ -29,23 +29,23 @@ public class InProcessIntegrationEvents {
         publish(name, fact, true, false);
     }
 
-    /** Synchronous fail-fast bridge, retaining the original legacy listener exception. */
-    public void publishLegacy(String name, Object fact) {
+    /** Synchronous fail-fast bridge, retaining the original listener exception. */
+    public void publishWithOriginalFailure(String name, Object fact) {
         publish(name, fact, false, true);
     }
 
-    /** Independent legacy completion callbacks, retaining their original exceptions and Spring logging. */
-    public void publishLegacyAfterCompletion(String name, Object fact) {
+    /** Independent completion callbacks, retaining their original exceptions and Spring logging. */
+    public void publishAfterCompletionWithOriginalFailure(String name, Object fact) {
         publish(name, fact, true, true);
     }
 
-    private void publish(String name, Object fact, boolean isolateAfterCompletion, boolean legacy) {
+    private void publish(String name, Object fact, boolean isolateAfterCompletion, boolean originalFailure) {
         var envelope = new EventEnvelope(UUID.randomUUID(), name, 1, clock.instant(), null, null);
         var payload = objectMapper.valueToTree(fact);
         var context = new DeliveryContext(envelope, 1);
         var listeners = eventRegistry.forEvent(envelope);
         if (!isolateAfterCompletion) {
-            for (var listener : listeners) invoke(listener, payload, context, legacy);
+            for (var listener : listeners) invoke(listener, payload, context, originalFailure);
             return;
         }
         var callbacks = new ArrayList<TransactionSynchronization>();
@@ -53,7 +53,7 @@ public class InProcessIntegrationEvents {
             callbacks.add(new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int status) {
-                    invoke(listener, payload, context, legacy);
+                    invoke(listener, payload, context, originalFailure);
                 }
             });
         }
@@ -64,8 +64,8 @@ public class InProcessIntegrationEvents {
             EventRegistry.Listener listener,
             com.fasterxml.jackson.databind.JsonNode payload,
             DeliveryContext context,
-            boolean legacy) {
-        if (legacy) eventRegistry.invokeLegacy(listener, payload, context);
+            boolean originalFailure) {
+        if (originalFailure) eventRegistry.invokeWithOriginalFailure(listener, payload, context);
         else eventRegistry.invoke(listener, payload, context);
     }
 }

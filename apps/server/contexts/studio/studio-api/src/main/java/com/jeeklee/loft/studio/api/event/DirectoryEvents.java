@@ -8,7 +8,7 @@ import org.springframework.transaction.event.*;
 
 @Component
 @RequiredArgsConstructor
-public class LegacyDirectoryEvents {
+public class DirectoryEvents {
     private final InProcessIntegrationEvents inProcessIntegrationEvents;
 
     public record Studio(String studioId) {}

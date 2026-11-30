@@ -6,7 +6,7 @@ import com.jeeklee.loft.world.domain.model.presence.ConnectionId;
 import java.util.concurrent.Executor;
 import java.util.function.*;
 
-/** Protocol delivery wiring retained until PR 5. Callbacks only record or enqueue. */
+/** World-owned protocol delivery wiring. Callbacks only record or enqueue. */
 public final class WorldDelivery {
     private final WorldMessages messages;
     private final WorldOutbound outbound;

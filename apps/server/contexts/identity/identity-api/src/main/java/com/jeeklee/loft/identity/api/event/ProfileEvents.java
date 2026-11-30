@@ -7,10 +7,10 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.*;
 
-/** Preserves the legacy after-commit path while removing Java event types from consumers. */
+/** Publishes synchronous profile and deletion facts with the original transaction phases and ordering. */
 @Component
 @RequiredArgsConstructor
-public class LegacyProfileEvents {
+public class ProfileEvents {
     private final InProcessIntegrationEvents inProcessIntegrationEvents;
 
     public record User(String userId) {}
@@ -33,19 +33,19 @@ public class LegacyProfileEvents {
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void deleting(UserDeletedEvent event) {
-        inProcessIntegrationEvents.publishLegacy("identity.user-deleting", new User(event.userIdValue()));
+        inProcessIntegrationEvents.publishWithOriginalFailure("identity.user-deleting", new User(event.userIdValue()));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Order(org.springframework.core.Ordered.LOWEST_PRECEDENCE - 2)
     public void beforeSessions(UserDeletedEvent event) {
-        inProcessIntegrationEvents.publishLegacyAfterCompletion(
+        inProcessIntegrationEvents.publishAfterCompletionWithOriginalFailure(
                 "identity.user-deleted-before-sessions", new User(event.userIdValue()));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void cleanup(UserDeletedEvent event) {
-        inProcessIntegrationEvents.publishLegacyAfterCompletion(
+        inProcessIntegrationEvents.publishAfterCompletionWithOriginalFailure(
                 "identity.user-deleted-cleanup", new User(event.userIdValue()));
     }
 }

@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jeeklee.loft.identity.api.event.LegacyProfileEvents;
+import com.jeeklee.loft.identity.api.event.ProfileEvents;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.shared.support.event.EventJson;
@@ -71,7 +71,7 @@ class VoiceAccountRemovalDeliveryTest {
             context.registerBean(EventRegistry.class);
             context.registerBean(InProcessIntegrationEvents.class);
             // Reverse discovery order deliberately: the registry prerequisite must order world first.
-            context.register(VoiceAccountRemoval.class, WorldIdentityEvents.class, LegacyProfileEvents.class);
+            context.register(VoiceAccountRemoval.class, WorldIdentityEvents.class, ProfileEvents.class);
             context.refresh();
             var event = new UserDeletedEvent(new UserId("00000000-0000-0000-0000-000000000001"));
             context.publishEvent(event);

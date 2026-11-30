@@ -259,7 +259,7 @@ class StudioEventRelayTest {
         // An event published outside a transaction would otherwise be dropped silently (S5 M6); the relay re-reads,
         // so running it at once is safe.
         List<Method> listeners = new ArrayList<>();
-        for (Method method : com.jeeklee.loft.studio.api.event.LegacyDirectoryEvents.class.getMethods()) {
+        for (Method method : com.jeeklee.loft.studio.api.event.DirectoryEvents.class.getMethods()) {
             TransactionalEventListener listener = method.getAnnotation(TransactionalEventListener.class);
             if (listener != null) {
                 listeners.add(method);

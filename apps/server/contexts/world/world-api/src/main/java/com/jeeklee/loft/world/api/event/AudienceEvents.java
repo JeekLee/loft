@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 /** Name/JSON conversion on the existing actor-baseline and world-occupancy paths; no outbox or new executor. */
 @Component
 @RequiredArgsConstructor
-public class LegacyAudienceEvents implements InitializingBean {
+public class AudienceEvents implements InitializingBean {
     private final WorldFacade worldFacade;
     private final WorldWireDelivery worldWireDelivery;
     private final InProcessIntegrationEvents inProcessIntegrationEvents;

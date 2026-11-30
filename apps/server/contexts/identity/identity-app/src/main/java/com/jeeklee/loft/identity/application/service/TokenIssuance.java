@@ -76,7 +76,7 @@ public class TokenIssuance {
 
     /**
      * Save returns only after its repository transaction commits. Never join an outer transaction.
-     * The future API caller derives temporaryCaller exclusively from the verified token kind.
+     * The API caller derives temporaryCaller exclusively from the verified token kind.
      */
     public AvatarCompletion completeAvatar(String userId, UserData.AvatarData avatar, boolean temporaryCaller) {
         if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())

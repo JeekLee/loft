@@ -6,10 +6,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.*;
 
-/** Retains the legacy synchronous after-commit path, including fallback execution. */
+/** Publishes synchronous after-commit announcement facts, including fallback execution. */
 @Component
 @RequiredArgsConstructor
-public class LegacyAnnouncementEvents {
+public class AnnouncementEvents {
     private final InProcessIntegrationEvents inProcessIntegrationEvents;
 
     public record Announcements(String studioId) {}

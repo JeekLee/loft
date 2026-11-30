@@ -52,7 +52,7 @@ public class AccountService {
     }
 
     /**
-     * Deletes the account, writes its durable fact, then publishes the legacy {@link UserDeletedEvent}.
+     * Deletes the account, writes its durable fact, then publishes the internal {@link UserDeletedEvent}.
      * Outbox publication participates in this transaction; publication failure rolls back deletion.
      *
      * @throws com.jeeklee.loft.shared.exception.NotFoundException {@code IDN-005} for an unknown user
