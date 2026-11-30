@@ -150,3 +150,9 @@ serializes starts and ends across items in the same studio; no consumer treats t
 The world currently reports all removal causes as a single accepted ENDED transition, so reason is
 STAGE_REMOVED rather than inventing a more specific cause. Social/message wire payloads and enqueue timing
 are unchanged. Each consumer owns its subset record; runnable discovers and checks all name/JSON contracts.
+
+PR 7 review clarification: stage prerequisites wait for the social presence attempt to finish, on success or failure.
+PerformPresenceListener catches and logs presence failures as the legacy listener did, then completes normally so
+notification still runs without a presence retry. Generic uncaught prerequisite failures still suppress dependents;
+that dispatcher policy is unchanged. SocialPushEvents owns the independent Friends/Message consumer records and
+listeners in social.api.event; social.api.realtime retains only wire mapping and enqueue helpers.

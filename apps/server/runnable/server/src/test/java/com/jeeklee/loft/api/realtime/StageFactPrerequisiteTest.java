@@ -49,7 +49,7 @@ class StageFactPrerequisiteTest {
             // Reverse registration deliberately: correctness comes from named prerequisites, never @Order.
             registry.register(new PerformNotificationSource(alerts));
             registry.register(new PerformPresenceListener(new SocialPresenceService(social)));
-            // Even with retry settings > 1, stage facts are a single attempt and failed presence drops alerts.
+            // maxAttempts=2 (batchSize=5): stage delivery still makes only one presence attempt.
             best = new BestEffortEvents(
                     registry,
                     new EventMetrics(new SimpleMeterRegistry()),
@@ -137,18 +137,34 @@ class StageFactPrerequisiteTest {
     }
 
     @Test
-    void failedPresenceDropsDependentNotificationWithoutRetryAndRestartHasNoReplay() {
+    void failedPresenceReleasesNotificationAfterTheAttemptWithoutRetryAndRestartHasNoReplay() throws Exception {
         String epoch;
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
         try (var pipeline = new Pipeline()) {
-            doThrow(new IllegalStateException("presence failed"))
+            doAnswer(call -> {
+                        entered.countDown();
+                        assertThat(release.await(5, TimeUnit.SECONDS)).isTrue();
+                        pipeline.calls.add("presence-start-failed");
+                        throw new IllegalStateException("presence failed");
+                    })
                     .when(pipeline.social)
                     .performStarted(any());
-            pipeline.change(StageChange.Kind.BEGAN);
+            try {
+                pipeline.change(StageChange.Kind.BEGAN);
+                assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+                pipeline.change(StageChange.Kind.ENDED);
+                verifyNoInteractions(pipeline.alerts);
+                assertThat(pipeline.calls).isEmpty();
+            } finally {
+                release.countDown();
+            }
             pipeline.drain();
             verify(pipeline.social, times(1)).performStarted(any());
-            verifyNoInteractions(pipeline.alerts);
-            assertThat(pipeline.best.failures()).isEqualTo(1);
-            assertThat(pipeline.best.dropped()).isEqualTo(2);
+            assertThat(pipeline.calls)
+                    .containsExactly("presence-start-failed", "alert-start", "presence-end", "alert-end");
+            assertThat(pipeline.best.failures()).isZero();
+            assertThat(pipeline.best.dropped()).isZero();
             epoch = pipeline.facts.getFirst().worldEpoch();
         }
         try (var restarted = new Pipeline()) {
@@ -162,18 +178,23 @@ class StageFactPrerequisiteTest {
     }
 
     @Test
-    void failedEndPresenceDropsDependentEndAndShutdownDrainsAcceptedTransitions() {
+    void failedEndPresenceStillDeliversEndAndShutdownDrainsAcceptedTransitions() {
         var pipeline = new Pipeline();
-        doThrow(new IllegalStateException("presence failed"))
+        doAnswer(call -> {
+                    pipeline.calls.add("presence-end-failed");
+                    throw new IllegalStateException("presence failed");
+                })
                 .when(pipeline.social)
                 .performEnded("studio");
         pipeline.change(StageChange.Kind.ENDED);
         pipeline.close();
         verify(pipeline.social, times(1)).performEnded("studio");
-        verifyNoInteractions(pipeline.alerts);
-        assertThat(pipeline.best.dropped()).isEqualTo(2);
+        verify(pipeline.alerts).ended(ITEM);
+        assertThat(pipeline.calls).containsExactly("presence-end-failed", "alert-end");
+        assertThat(pipeline.best.failures()).isZero();
+        assertThat(pipeline.best.dropped()).isZero();
         pipeline.change(StageChange.Kind.BEGAN);
         assertThat(pipeline.best.queued()).isZero();
-        verifyNoInteractions(pipeline.alerts);
+        verifyNoMoreInteractions(pipeline.alerts);
     }
 }

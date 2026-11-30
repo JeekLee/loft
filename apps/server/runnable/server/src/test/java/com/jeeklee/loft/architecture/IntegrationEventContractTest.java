@@ -1,5 +1,7 @@
 package com.jeeklee.loft.architecture;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.shared.support.event.IntegrationEventListener;
 import com.jeeklee.loft.shared.support.event.contract.IntegrationEventContracts;
@@ -22,6 +24,12 @@ class IntegrationEventContractTest {
         for (var type : classes)
             for (var method : type.getMethods()) {
                 if (!method.isAnnotatedWith(IntegrationEventListener.class)) continue;
+                assertThat(type.getPackageName())
+                        .as("consumer listener package")
+                        .endsWith(".api.event");
+                assertThat(method.getRawParameterTypes().getFirst().getPackageName())
+                        .as("consumer record package")
+                        .endsWith(".api.event");
                 var annotation = method.getAnnotationOfType(IntegrationEventListener.class);
                 consumers.add(new IntegrationEventContracts.Consumer(
                         annotation.value(),

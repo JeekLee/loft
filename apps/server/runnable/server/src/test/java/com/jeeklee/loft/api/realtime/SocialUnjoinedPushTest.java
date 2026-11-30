@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.support.event.*;
 import com.jeeklee.loft.shared.support.realtime.*;
+import com.jeeklee.loft.social.api.event.SocialPushEvents;
 import com.jeeklee.loft.social.api.realtime.*;
 import com.jeeklee.loft.social.application.dto.*;
 import com.jeeklee.loft.social.application.port.FriendNotifier;
@@ -39,8 +40,7 @@ class SocialUnjoinedPushTest {
         var outbound = new SocialPushDeliveryAdapter(common);
         var mapper = new ObjectMapper().findAndRegisterModules();
         var registry = new EventRegistry(mock(ApplicationContext.class), new EventJson(mapper));
-        registry.register(new SocialFriendPushes(outbound));
-        registry.register(new SocialMessagePushes(outbound));
+        registry.register(new SocialPushEvents(new SocialFriendPushes(outbound), new SocialMessagePushes(outbound)));
         var source = new SocialChangePushes(new InProcessIntegrationEvents(registry, mapper, Clock.systemUTC()));
         try {
             for (String id : List.of("unjoined-a", "unjoined-b", "other-user")) {

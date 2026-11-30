@@ -1,8 +1,6 @@
 package com.jeeklee.loft.social.api.realtime;
 
 import com.jeeklee.loft.protocol.v1.ServerMessage;
-import com.jeeklee.loft.shared.support.event.DeliveryContext;
-import com.jeeklee.loft.shared.support.event.IntegrationEventListener;
 import com.jeeklee.loft.social.application.dto.ConversationSummary;
 import com.jeeklee.loft.social.application.dto.MessageItem;
 import com.jeeklee.loft.social.application.dto.MessagesChange;
@@ -21,13 +19,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class SocialMessagePushes {
     private final SocialPushDelivery socialPushDelivery;
-
-    public record Message(String user, MessagesChange change) {}
-
-    @IntegrationEventListener(value = "social.messages-changed", consumer = "social.messages-push")
-    public void consume(Message event, DeliveryContext context) {
-        changed(event.user(), event.change());
-    }
 
     public void changed(String user, MessagesChange change) {
 

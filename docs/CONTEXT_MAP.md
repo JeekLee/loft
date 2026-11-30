@@ -445,8 +445,9 @@ worldLookupWait for its later extraction. No new world query interface is needed
 World app WorldStageFacts is the sole producer of accepted stage facts via its StageIntegrationEvents port;
 world infra uses the support/event best-effort one-attempt path. Social API PerformPresenceListener calls
 SocialPresenceService and must complete before notification API PerformNotificationSource invokes the existing
-FriendPerformAlerts app path. Named prerequisites replace Spring @Order. Presence failure drops the dependent
-notification; notification end retains its immediate single retry and boot sweep. No stage journal, durable
+FriendPerformAlerts app path. Named prerequisites replace Spring @Order. Completion means the presence attempt
+has finished: presence failures are logged and caught, so notification continues as on base; notification end
+retains its immediate single retry and boot sweep. No stage journal, durable
 event, old-epoch replay, second stage producer, or notification realtime extraction is introduced.
 
 The only new protocol allowance is social.api.realtime → shared:protocol, for the existing social wire DTOs.
