@@ -84,11 +84,11 @@ dependencies {
     implementation(libs.spring.boot.starter.web)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.actuator)
+    implementation(libs.spring.boot.starter.aop)
     implementation(libs.spring.boot.starter.websocket)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.oauth2.client)
     // HTTP sessions stored in PostgreSQL (schema from Flyway V3, never auto-initialized).
-    implementation(libs.spring.session.jdbc)
     // OpenAPI description of the REST API (dev profile only); the web's TS types are generated from it.
     implementation(libs.springdoc.openapi.starter.webmvc.ui)
     testImplementation(testFixtures(project(":identity:identity-api")))

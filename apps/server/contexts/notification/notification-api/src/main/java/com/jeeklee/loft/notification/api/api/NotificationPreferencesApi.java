@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Notifications")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 @RequestMapping(value = "/api/me/notification-preferences", produces = "application/json")
 @ApiResponse(
         responseCode = "401",

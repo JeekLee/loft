@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
  * ErrorResponse} ({@code com.jeeklee.loft.api.config.OpenApiConfig} registers the schema).
  */
 @Tag(name = "voice", description = "Proximity voice (LiveKit)")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface VoiceApi {
 
     String ERROR = "#/components/schemas/ErrorResponse";
@@ -34,7 +34,7 @@ public interface VoiceApi {
                     + " subscribe, publish the microphone only (no camera, screen or data). Who hears whom is"
                     + " enforced by the clients' subscription permissions from VoiceAudibleSet, not by the token."
                     + " Valid 10 minutes; ask again before each (re)connect.",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "200", description = "The token and the URL to connect to")
     @ApiResponse(
             responseCode = "401",

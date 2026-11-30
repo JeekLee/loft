@@ -59,7 +59,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         session.getAttributes().put(OPENED_AT, clock.instant());
-        WebSocketSession socket = connections.register(session);
+        if (!connections.registerAuthenticated(session, clock)) return;
+        WebSocketSession socket = session;
         if (!loginCheck.isStillValid(socket)) {
             log.info("Realtime session {} lost its login during the handshake", session.getId());
             connections.close(socket);
@@ -105,7 +106,7 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
 
     @Override
     public void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
-        if (!lifecycle.admit(session)) {
+        if (!connections.beforeFrame(session) || !lifecycle.admit(session)) {
             return; // over the socket's inbound budget (R34): dropped before decoding
         }
         ClientMessage clientMessage;
@@ -125,7 +126,7 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
     /** Overrides the base class, which would close the session on a text frame. */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
-        if (!lifecycle.admit(session)) {
+        if (!connections.beforeFrame(session) || !lifecycle.admit(session)) {
             return;
         }
         rejectInvalid(session, "text frame");

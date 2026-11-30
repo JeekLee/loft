@@ -9,7 +9,12 @@ export const viewerQueryKey = ["viewer"] as const;
 /** `GET /api/me`; a 401 is not an error here but the answer "logged out" (`null`). */
 export async function fetchViewer(signal?: AbortSignal): Promise<Viewer | null> {
   try {
-    return await http.get<Viewer>("/api/me", { signal });
+    let temporary = false;
+    const viewer = await http.get<Viewer>("/api/me", { signal, onResponse: (response) => { temporary = response.headers.get("X-Loft-Token-Kind") === "TEMP"; } });
+    if (temporary && viewer.onboarding === "COMPLETE" && viewer.avatar) {
+      return await http.put<Viewer>("/api/me/avatar", viewer.avatar, { signal });
+    }
+    return viewer;
   } catch (error) {
     if (isApiError(error, 401)) return null;
     throw error;

@@ -327,6 +327,20 @@ creds="$(env_value LOFT_CLOUDFLARED_CREDENTIALS)"
 for key in LOFT_GOOGLE_CLIENT_ID LOFT_GOOGLE_CLIENT_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (Google OAuth client; see infra/.env.prod.example)"
 done
+# Validate only presence, length and active/previous pairing. Never print key material.
+for key in LOFT_JWT_ACTIVE_KID LOFT_JWT_ACTIVE_SECRET_B64; do
+  value="$(env_value "$key")"
+  [ -n "$value" ] || die "$key is not set in $env_file"
+  if [ "$key" = LOFT_JWT_ACTIVE_SECRET_B64 ]; then
+    [ "${#value}" -ge 44 ] || die "$key must encode at least 32 random bytes"
+  fi
+done
+previous_kid="$(env_value LOFT_JWT_PREVIOUS_KID)"
+previous_secret="$(env_value LOFT_JWT_PREVIOUS_SECRET_B64)"
+if [ -n "$previous_kid" ] || [ -n "$previous_secret" ]; then
+  [ -n "$previous_kid" ] && [ "${#previous_secret}" -ge 44 ] || die "LOFT_JWT_PREVIOUS_KID and LOFT_JWT_PREVIOUS_SECRET_B64 must be set together"
+fi
+unset value previous_secret previous_kid
 # LiveKit settings are required unconditionally (ADR-0042); the LiveKit service shares this key pair.
 # Names only, never values.
 for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do

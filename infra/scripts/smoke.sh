@@ -204,9 +204,14 @@ if [ -n "$location" ]; then
 else
   fail "/oauth2/authorization/google has no Location"
 fi
-cookie="$(grep -i '^set-cookie: LOFT_SESSION=' <<<"$oauth" | head -n 1 || true)"
-for attr in HttpOnly Secure "SameSite=Lax"; do
-  grep -qi "; *$attr" <<<"$cookie" && pass "LOFT_SESSION has $attr" || fail "LOFT_SESSION lacks $attr: ${cookie:-no cookie}"
+if [[ "$location" == *code_challenge=* && "$location" == *code_challenge_method=S256* && "$location" == *nonce=* ]]; then
+  pass "Google authorization has S256 PKCE and nonce (values hidden)"
+else
+  fail "Google authorization lacks S256 PKCE or nonce"
+fi
+cookie="$(grep -i '^set-cookie: __Host-LOFT_OAUTH=' <<<"$oauth" | head -n 1 || true)"
+for attr in HttpOnly Secure "SameSite=Lax" "Path=/" "Max-Age=600"; do
+  grep -qi "; *$attr" <<<"$cookie" && pass "OAUTH has $attr" || fail "OAUTH lacks $attr"
 done
 
 # Review Focus 5: forged forwarding headers do not move the redirect_uri or the post-login redirects.

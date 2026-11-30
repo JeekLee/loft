@@ -16,16 +16,20 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 container="loft-e2e-db-$$"
+auth_redis="loft-e2e-auth-$$"
 livekit="loft-e2e-livekit-$$"
 livekit_dir="$(mktemp -d)"
 stun_pid=""
 
 cleanup() {
   [ -z "$stun_pid" ] || kill "$stun_pid" 2>/dev/null || true
-  docker rm -f "$container" "$livekit" >/dev/null 2>&1 || true
+  docker rm -f "$container" "$auth_redis" "$livekit" >/dev/null 2>&1 || true
   rm -rf "$livekit_dir"
 }
 trap cleanup EXIT
+
+source "$root/infra/scripts/lib/auth-test-dependencies.sh"
+start_auth_test_dependencies "$auth_redis"
 
 echo "e2e-live: starting PostgreSQL ($container)..."
 docker run -d --rm --name "$container" \

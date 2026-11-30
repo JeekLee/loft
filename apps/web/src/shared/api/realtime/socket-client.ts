@@ -1,3 +1,6 @@
+import { RefreshRecoveryError } from "../http/refresh-coordinator";
+
+import { authCoordinator } from "@/shared/api/http";
 import {
   type ClientMessage,
   ClientMessageSchema,
@@ -338,6 +341,16 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
       socket = null;
       stopPing();
       recordClientEvent("socket_closed", { code: event.code });
+      if (event.code === 4410) {
+        statusListeners.emit("closed");
+        void authCoordinator().renew().then(() => { if (wanted) scheduleReconnect(); }).catch((error: unknown) => {
+          if (error instanceof RefreshRecoveryError && error.reason === "logged-out") {
+            wanted = false;
+            rejectedListeners.emit("unauthenticated");
+          } else if (wanted) scheduleReconnect();
+        });
+        return;
+      }
       if (event.code === UNAUTHENTICATED_CLOSE_CODE) {
         // Reconnecting cannot help: the login is gone. Stop, and let the session be re-checked.
         wanted = false;

@@ -27,7 +27,7 @@ public final class AuthAdmissionLimiter {
     private final Clock clock;
     private final int capacity;
     private final Set<String> trustedProxies;
-    private final Map<Key, ArrayDeque<Long>> windows = new HashMap<>();
+    private final Map<String, java.util.LinkedHashMap<Key, ArrayDeque<Long>>> scopes = new HashMap<>();
 
     public AuthAdmissionLimiter(Clock clock, int capacity, Set<String> trustedProxies) {
         if (capacity < 1) throw new IllegalArgumentException("capacity");
@@ -46,7 +46,7 @@ public final class AuthAdmissionLimiter {
         } catch (IllegalArgumentException ignored) {
             return 60;
         }
-        return acquire(new Key(route.name(), ip), route.permits);
+        return acquire(new Key(route.name(), subnet(ip)), route.permits);
     }
 
     /** Only invoke AFTER opaque bearer digest/generation verification; never trust a cookie fid alone. */
@@ -57,11 +57,20 @@ public final class AuthAdmissionLimiter {
     /** Returns Retry-After seconds, zero when admitted. One monitor makes capacity exact. */
     private synchronized int acquire(Key key, int permits) {
         long now = clock.millis();
+        var windows = scopes.computeIfAbsent(key.scope(), ignored -> new java.util.LinkedHashMap<>(16, 0.75f, true));
         ArrayDeque<Long> queue = windows.get(key);
         if (queue == null) {
             if (windows.size() >= capacity) {
-                windows.values().forEach(window -> trim(window, now));
-                windows.values().removeIf(ArrayDeque::isEmpty);
+                var entries = windows.entrySet().iterator();
+                var survivors = new java.util.ArrayList<Map.Entry<Key, ArrayDeque<Long>>>();
+                for (int scanned = 0; scanned < 64 && entries.hasNext(); scanned++) {
+                    var entry = entries.next();
+                    trim(entry.getValue(), now);
+                    if (!entry.getValue().isEmpty()) survivors.add(Map.entry(entry.getKey(), entry.getValue()));
+                    entries.remove();
+                }
+                // Rotate the bounded scan cursor; a busy first page cannot hide expired later keys forever.
+                survivors.forEach(entry -> windows.put(entry.getKey(), entry.getValue()));
             }
             if (windows.size() >= capacity) return 60;
             queue = new ArrayDeque<>();
@@ -89,10 +98,28 @@ public final class AuthAdmissionLimiter {
         return current;
     }
 
+    private static String subnet(String value) {
+        if (!value.contains(":")) return value;
+        try {
+            byte[] bytes = InetAddress.getByName(value).getAddress();
+            if (bytes.length == 4) return InetAddress.getByAddress(bytes).getHostAddress();
+            java.util.Arrays.fill(bytes, 8, 16, (byte) 0);
+            return InetAddress.getByAddress(bytes).getHostAddress() + "/64";
+        } catch (UnknownHostException ignored) {
+            throw new IllegalArgumentException("IP literal");
+        }
+    }
+
     private static String literal(String value) {
+        int zone = value.indexOf("%");
+        if (zone >= 0) {
+            if (!value.substring(zone + 1).matches("[A-Za-z0-9_.-]{1,32}"))
+                throw new IllegalArgumentException("IP zone");
+            value = value.substring(0, zone);
+        }
         // No DNS lookups: only numeric address literals, no zones, ports, or names.
         if (value.contains(":")) {
-            if (!value.matches("[0-9a-fA-F:]+")) throw new IllegalArgumentException("IP literal");
+            if (!value.matches("[0-9a-fA-F:.]+")) throw new IllegalArgumentException("IP literal");
             try {
                 return InetAddress.getByName(value).getHostAddress();
             } catch (UnknownHostException ignored) {

@@ -17,7 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Library", description = "Personal bag tracks, folders and memberships")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 @RequestMapping(value = "/api/library", produces = "application/json")
 @ApiResponse(
         responseCode = "400",

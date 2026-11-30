@@ -43,7 +43,7 @@ class DevLoginIT {
                 "POST", "/api/dev/login", null, "{\"email\":\"sessioncookieishttponlylaxandn@example.com\"}", true);
 
         assertThat(response.statusCode()).isEqualTo(204);
-        assertThat(LoftHttp.setCookie(response, LoftHttp.SESSION_COOKIE))
+        assertThat(LoftHttp.setCookie(response, "LOFT_TEMP"))
                 .hasValueSatisfying(cookie -> assertThat(cookie)
                         .containsIgnoringCase("HttpOnly")
                         .containsIgnoringCase("SameSite=Lax")
@@ -56,7 +56,7 @@ class DevLoginIT {
 
         HttpResponse<String> other = http.get("/api/rooms", session);
         assertThat(other.statusCode()).isEqualTo(403);
-        assertThat(other.body()).contains("\"code\":\"IDN-004\"");
+        assertThat(other.body()).contains("\"code\":\"SEC-001\"");
         assertThat(http.get("/ws", session).statusCode()).isEqualTo(403);
         // Allowed: passes the guard and reaches MeController.
         assertThat(http.get("/api/me", session).statusCode()).isNotIn(401, 403);
@@ -95,9 +95,11 @@ class DevLoginIT {
         HttpResponse<String> logout = http.send("POST", "/api/logout", session, null, true);
 
         assertThat(logout.statusCode()).isEqualTo(204);
-        assertThat(LoftHttp.setCookie(logout, LoftHttp.SESSION_COOKIE))
+        assertThat(LoftHttp.setCookie(logout, "LOFT_ACCESS"))
                 .hasValueSatisfying(cookie -> assertThat(cookie).containsIgnoringCase("Max-Age=0"));
-        assertThat(http.get("/api/rooms", session).statusCode()).isEqualTo(401);
+        assertThat(http.get("/api/rooms", session).statusCode()).isEqualTo(404);
+        assertThat(http.send("POST", "/api/auth/refresh", session, null, true).statusCode())
+                .isEqualTo(401);
     }
 
     @Test
@@ -118,10 +120,13 @@ class DevLoginIT {
 
         HttpResponse<String> response = http.get("/api/rooms", session);
 
-        assertThat(response.statusCode()).isEqualTo(401);
-        assertThat(response.body()).contains("\"code\":\"COM-401\"");
+        assertThat(response.statusCode()).isEqualTo(404);
+        assertThat(http.send("POST", "/api/auth/refresh", session, null, true).statusCode())
+                .isEqualTo(401);
         // Re-creating an account with the same subject does not revive the old session.
         http.devLogin("deletedaccountssessionisreject@example.com", "루나");
-        assertThat(http.get("/api/rooms", session).statusCode()).isEqualTo(401);
+        assertThat(http.get("/api/rooms", session).statusCode()).isEqualTo(404);
+        assertThat(http.send("POST", "/api/auth/refresh", session, null, true).statusCode())
+                .isEqualTo(401);
     }
 }

@@ -70,6 +70,11 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
     } catch { assertGeneration(expected); throw new RefreshRecoveryError("unavailable"); }
     finally { clearTimeout(timer); }
   }
+  async function send(request: RecoverableRequest): Promise<Response> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try { return await Promise.race([request.send(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new RefreshRecoveryError("unavailable")), deps.timeoutMs ?? 2000); })]); }
+    finally { clearTimeout(timer); }
+  }
   async function recover(request: RecoverableRequest, failed: Response): Promise<Response> {
     const expected = generation;
     const path = request.path.split(/[?#]/u)[0] ?? "";
@@ -79,7 +84,7 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
     if (flight) {
       await flight;
       assertGeneration(expected);
-      const result = await request.send();
+      const result = await send(request);
       assertGeneration(expected);
       return result;
     }
@@ -89,7 +94,7 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
       assertGeneration(expected);
       // A safe pre-controller refusal proves the controller did not run. If this check
       // succeeds, it IS the one replay: return it, never execute the controller twice.
-      response = await request.send();
+      response = await send(request);
       assertGeneration(expected);
       if (!await isRefreshableFailure(response)) return;
       const deadline = deps.now() + 2500;
@@ -100,7 +105,7 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
         if (result.status === 204) {
           refreshed++;
           deps.channel?.postMessage({ type: "refreshed" });
-          response = await request.send();
+          response = await send(request);
           assertGeneration(expected);
           return;
         }
@@ -108,7 +113,7 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
           if (attempt === 1) throw new RefreshRecoveryError("retry-manually");
           await delay(100 + deps.random() * 100);
           assertGeneration(expected);
-          response = await request.send();
+          response = await send(request);
           assertGeneration(expected);
           if (!await isRefreshableFailure(response)) return;
           continue;
@@ -157,7 +162,7 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
       await delay(100 + deps.random() * 150);
       assertGeneration(expected);
       if (refreshed !== seen) {
-        response = await request.send();
+        response = await send(request);
         assertGeneration(expected);
         if (!await isRefreshableFailure(response)) return;
       }
@@ -167,9 +172,60 @@ export function createRefreshCoordinator(deps: RefreshDependencies) {
     try { await flight; assertGeneration(expected); return response ?? failed; }
     finally { flight = undefined; }
   }
+  async function renew(): Promise<void> {
+    const expected = generation;
+    if (flight) { await flight; assertGeneration(expected); return; }
+    const work = async () => {
+      const deadline = deps.now() + 2500;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        assertGeneration(expected);
+        if (attempt > 0 && deps.now() >= deadline) throw new RefreshRecoveryError("retry-manually");
+        const result = await refresh(expected);
+        assertGeneration(expected);
+        if (result.status === 204) {
+          deps.channel?.postMessage({ type: "refreshed" });
+          return;
+        }
+        if (result.status === 409 && attempt === 0) {
+          await delay(100 + deps.random() * 100);
+          continue;
+        }
+        if (result.status === 401) {
+          generation++;
+          deps.channel?.postMessage({ type: "logout" });
+          deps.onLogout();
+          throw new RefreshRecoveryError("logged-out");
+        }
+        throw new RefreshRecoveryError(result.status === 409 ? "retry-manually" : "unavailable");
+      }
+    };
+    const run = async () => {
+      if (!deps.locks) { await work(); return; }
+      const controller = new AbortController();
+      let started = false;
+      const timer = setTimeout(() => controller.abort(), deps.lockWaitMs ?? 2500);
+      try {
+        await deps.locks.request("loft-auth-refresh", { signal: controller.signal }, async () => {
+          if (controller.signal.aborted) throw new RefreshRecoveryError("unavailable");
+          started = true;
+          clearTimeout(timer);
+          await work();
+        });
+      } catch (error) {
+        assertGeneration(expected);
+        if (started && error instanceof RefreshRecoveryError) throw error;
+        throw new RefreshRecoveryError("unavailable");
+      } finally { clearTimeout(timer); }
+    };
+    flight = run();
+    try { await flight; assertGeneration(expected); } finally { flight = undefined; }
+  }
   return {
     recover,
-    /** Call BEFORE sending logout; focus handlers must bootstrap viewer/CSRF in PR 4. */
+    renew,
+    /** Fence pending work before the logout request; preserve state until the server confirms revocation. */
+    beginLogout() { generation++; },
+    /** Publish only after confirmed logout. */
     logout() { generation++; deps.channel?.postMessage({ type: "logout" }); deps.onLogout(); },
     dispose() { generation++; unsubscribe?.(); },
     generation: () => generation,

@@ -18,6 +18,7 @@
     "postcss.config.js",
     "src/shared/ui/tokens",
     "src/shared/lib/studio/format.ts",
+    "src/shared/api/http/refresh-coordinator.ts",
     "test",
     "scripts",
     "e2e"

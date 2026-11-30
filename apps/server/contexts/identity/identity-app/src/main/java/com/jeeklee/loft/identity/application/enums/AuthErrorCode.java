@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum AuthErrorCode implements ErrorCode {
     REFRESH_INVALID("IDN-901", "Refresh token invalid", ErrorType.UNAUTHORIZED),
+    REFRESH_VERSION_MISMATCH("IDN-901", "Refresh token invalid", ErrorType.UNAUTHORIZED),
     REFRESH_EXPIRED("IDN-902", "Refresh family expired", ErrorType.UNAUTHORIZED),
     REFRESH_RACE("IDN-903", "Refresh already in progress", ErrorType.CONFLICT),
     REFRESH_REUSED("IDN-904", "Refresh token reused", ErrorType.UNAUTHORIZED),

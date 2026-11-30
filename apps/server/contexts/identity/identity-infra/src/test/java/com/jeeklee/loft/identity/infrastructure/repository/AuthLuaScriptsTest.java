@@ -96,6 +96,20 @@ class AuthLuaScriptsTest {
         lua.values.put(familyKey, "{\"generation\":\"4\",\"digest\":\"current\",\"previousDigest\":\"previous\"}");
     }
 
+    @Test
+    void verifiedFamilyAdmissionRequiresCurrentOrPreviousDigestWithoutMutatingStorage() {
+        assertThat(families.verifies(fid, 4, "current")).isFalse();
+        seedFamily();
+        String original = lua.values.get(familyKey);
+        assertThat(families.verifies(fid, 4, "current")).isTrue();
+        assertThat(families.verifies(fid, 3, "previous")).isTrue();
+        assertThat(families.verifies(fid, 4, "wrong")).isFalse();
+        assertThat(families.verifies(fid, 3, "wrong")).isFalse();
+        assertThat(families.verifies(fid, 2, "previous")).isFalse();
+        assertThat(families.verifies(fid, 5, "current")).isFalse();
+        assertThat(lua.values.get(familyKey)).isEqualTo(original);
+    }
+
     private void unavailable(Runnable action) {
         error(action, AuthErrorCode.AUTH_UNAVAILABLE);
     }

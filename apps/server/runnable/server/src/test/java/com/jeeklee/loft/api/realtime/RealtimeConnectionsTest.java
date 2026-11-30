@@ -72,7 +72,7 @@ class RealtimeConnectionsTest {
         connections.register(sameSession2);
         connections.register(otherSession);
 
-        connections.closeHttpSession("http-a");
+        connections.closeFamily("http-a");
 
         verify(sameSession1).close(RealtimeConnections.UNAUTHENTICATED);
         verify(sameSession2).close(RealtimeConnections.UNAUTHENTICATED);
@@ -86,7 +86,7 @@ class RealtimeConnectionsTest {
 
         connections.remove(tab);
         connections.closeUser(ALICE.value());
-        connections.closeHttpSession("http-a");
+        connections.closeFamily("http-a");
 
         verify(tab, never()).close(any());
         assertThat(connections.count(ALICE.value())).isZero();
@@ -115,7 +115,7 @@ class RealtimeConnectionsTest {
         connections.closeUser(ALICE.value());
 
         assertThat(connections.count(ALICE.value())).isEqualTo(1);
-        connections.closeHttpSession("http-a");
+        connections.closeFamily("http-a");
         verify(broken, times(2)).close(RealtimeConnections.UNAUTHENTICATED);
     }
 
@@ -155,7 +155,8 @@ class RealtimeConnectionsTest {
         RealtimeConnections async = new RealtimeConnections(
                 RealtimeConnections.SendLimits.from(RealtimeProperties.defaults()),
                 new RealtimeConnections.CloseThreads(closer),
-                RealtimeSendOverflow.CLOSE);
+                RealtimeSendOverflow.CLOSE,
+                java.util.List.of());
         WebSocketSession stalled = socket("s1", ALICE, "http-a");
         CountDownLatch closeEntered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
@@ -168,7 +169,7 @@ class RealtimeConnectionsTest {
                 .close(any(CloseStatus.class));
         async.register(stalled);
         try {
-            assertTimeoutPreemptively(Duration.ofSeconds(1), () -> async.closeHttpSession("http-a"));
+            assertTimeoutPreemptively(Duration.ofSeconds(1), () -> async.closeFamily("http-a"));
             assertTimeoutPreemptively(Duration.ofSeconds(1), () -> async.closeUser(ALICE.value()));
 
             assertThat(async.leavingRequested(stalled)).isTrue();
@@ -212,7 +213,8 @@ class RealtimeConnectionsTest {
         RealtimeConnections async = new RealtimeConnections(
                 RealtimeConnections.SendLimits.from(RealtimeProperties.defaults()),
                 new RealtimeConnections.CloseThreads(closer),
-                RealtimeSendOverflow.CLOSE);
+                RealtimeSendOverflow.CLOSE,
+                java.util.List.of());
         UnsafeSocket unsafe = new UnsafeSocket();
         WebSocketSession tab = socket("s1", ALICE, "http-a");
         doAnswer(invocation -> {
@@ -287,7 +289,8 @@ class RealtimeConnectionsTest {
         RealtimeConnections limited = new RealtimeConnections(
                 RealtimeConnections.SendLimits.from(tight),
                 new RealtimeConnections.CloseThreads(Runnable::run),
-                (s, c) -> overflowed.add(s));
+                (s, c) -> overflowed.add(s),
+                java.util.List.of());
         WebSocketSession stalled = socket("s1", ALICE, "http-a");
         CountDownLatch sendEntered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
@@ -440,7 +443,7 @@ class RealtimeConnectionsTest {
             attributes.put(RealtimeSessionAttributes.USER_ID, user.value());
         }
         if (httpSessionId != null) {
-            attributes.put(RealtimeSessionAttributes.HTTP_SESSION_ID, httpSessionId);
+            attributes.put(RealtimeSessionAttributes.FAMILY_ID, httpSessionId);
         }
         when(session.getId()).thenReturn(id);
         when(session.getAttributes()).thenReturn(attributes);

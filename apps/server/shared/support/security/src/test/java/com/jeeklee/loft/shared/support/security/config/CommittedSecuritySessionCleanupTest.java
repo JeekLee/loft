@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ForbiddenException;
-import com.jeeklee.loft.shared.support.security.exception.AccountUnavailableException;
+import com.jeeklee.loft.shared.support.security.exception.SecurityErrorCode;
 import com.jeeklee.loft.shared.support.security.filter.SecurityExceptionHandlerFilter;
 import com.jeeklee.loft.shared.support.security.spi.SecurityErrorWriter;
 import java.util.List;
@@ -33,16 +33,14 @@ class CommittedSecuritySessionCleanupTest {
         var response = new MockHttpServletResponse();
         response.getWriter().write("SUCCESS");
         response.flushBuffer();
-        var failure =
-                missingAccount ? new AccountUnavailableException() : new ForbiddenException(CommonErrorCode.FORBIDDEN);
+        var failure = missingAccount
+                ? com.jeeklee.loft.shared.exception.ExceptionCreator.create(SecurityErrorCode.ACCESS_TOKEN_EXPIRED)
+                : new ForbiddenException(CommonErrorCode.FORBIDDEN);
         var writer = mock(SecurityErrorWriter.class);
-        var filter = new SecurityExceptionHandlerFilter(
-                writer, List.of(new SecuritySupportConfig().invalidateUnavailableAccount()));
+        var filter = new SecurityExceptionHandlerFilter(writer, List.of());
         assertThatThrownBy(() -> filter.handle(request, response, failure)).isSameAs(failure);
-        assertThat(session.isInvalid()).isEqualTo(missingAccount);
-        if (missingAccount)
-            assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
-        else assertThat(SecurityContextHolder.getContext().getAuthentication()).isSameAs(authentication);
+        assertThat(session.isInvalid()).isFalse();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isSameAs(authentication);
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(response.getContentAsString()).isEqualTo("SUCCESS");
         verifyNoInteractions(writer);

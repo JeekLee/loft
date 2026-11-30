@@ -19,6 +19,31 @@ function bus() {
 describe("dormant refresh coordinator", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+  it("shares socket renewal with pending HTTP recovery and fences logout", async () => {
+    let finish: ((response: Response) => void) | undefined;
+    const deps = dependencies({ refresh: vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; })) });
+    const coordinator = createRefreshCoordinator(deps);
+    const renewal = coordinator.renew();
+    const send = vi.fn(async () => ok());
+    const recovering = coordinator.recover({ path: "/api/me", send }, failure());
+    const rejectedRenewal = expect(renewal).rejects.toMatchObject({ reason: "logged-out" });
+    const rejectedRecovery = expect(recovering).rejects.toMatchObject({ reason: "logged-out" });
+    await vi.advanceTimersByTimeAsync(0);
+    coordinator.logout();
+    finish?.(ok());
+    await rejectedRenewal;
+    await rejectedRecovery;
+    expect(deps.refresh).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("bounds a stuck replay while holding the cross-tab lock", async () => {
+    const deps = dependencies();
+    const pending = createRefreshCoordinator(deps).recover({ path: "/api/me", send: () => new Promise<Response>(() => {}) }, failure());
+    const rejected = expect(pending).rejects.toMatchObject({ reason: "unavailable" });
+    await vi.runAllTimersAsync();
+    await rejected;
+    expect(deps.onLogout).not.toHaveBeenCalled();
+  });
   it.each(["SEC-902", "SEC-907", "SEC-908", "SEC-909", "COM-401", "IDN-901"])("refuses %s", async (code) => {
     const deps = dependencies(); const send = vi.fn(); const response = failure(code);
     expect(await createRefreshCoordinator(deps).recover({ path: "/api/me", send }, response)).toBe(response);

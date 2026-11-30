@@ -22,7 +22,9 @@ public final class AuthAdmissionFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        AuthAdmissionLimiter.Route route = route(request.getMethod(), request.getRequestURI());
+        AuthAdmissionLimiter.Route route = route(
+                request.getMethod(),
+                new org.springframework.web.util.UrlPathHelper().getPathWithinApplication(request));
         if (route != null) {
             String forwarded = request.getHeader("X-Forwarded-For");
             int retry =
@@ -32,7 +34,10 @@ public final class AuthAdmissionFilter extends OncePerRequestFilter {
                 response.setHeader("Retry-After", Integer.toString(retry));
                 response.setHeader("Cache-Control", "no-store");
                 response.setContentType("application/json");
-                response.getWriter().write("{\"code\":\"COM-429\",\"message\":\"Too many requests\"}");
+                response.getWriter()
+                        .write(
+                                "{\"code\":\"COM-429\",\"message\":\"Too many requests, try again later\",\"timestamp\":\""
+                                        + java.time.Instant.now() + "\"}");
                 return;
             }
         }

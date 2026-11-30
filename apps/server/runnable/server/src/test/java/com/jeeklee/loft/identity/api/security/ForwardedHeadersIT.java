@@ -1,4 +1,4 @@
-package com.jeeklee.loft.identity.api.security;
+package com.jeeklee.loft.identity.api.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,7 +25,7 @@ class ForwardedHeadersIT {
     void loginFailureRedirectIgnoresForgedForwardedHost() {
         LoftHttp http = new LoftHttp(port);
         HttpResponse<String> start = http.get("/oauth2/authorization/google", null);
-        String session = LoftHttp.setCookie(start, LoftHttp.SESSION_COOKIE)
+        String session = LoftHttp.setCookie(start, "__Host-LOFT_OAUTH")
                 .map(c -> c.substring(0, c.indexOf(';')))
                 .orElseThrow();
         String state = start.headers().firstValue("Location").orElseThrow().replaceAll(".*[?&]state=([^&]+).*", "$1");

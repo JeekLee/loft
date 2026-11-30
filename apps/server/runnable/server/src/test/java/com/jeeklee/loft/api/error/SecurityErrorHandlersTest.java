@@ -100,8 +100,8 @@ class SecurityErrorHandlersTest {
                         response,
                         new AccessDeniedException("denied", ExceptionCreator.create(TestCode.NOT_YET)));
         assertThat(response.getStatus()).isEqualTo(403);
-        assertThat(body(response)).isEqualTo(new ErrorResponse("COM-403", "Access denied", FIXED_TIME));
-        assertWarn("COM-403");
+        assertThat(body(response)).isEqualTo(new ErrorResponse("SEC-001", "Permission required", FIXED_TIME));
+        assertWarn("SEC-001");
     }
 
     enum TestCode implements ErrorCode {

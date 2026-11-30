@@ -16,16 +16,14 @@ class RealtimeSocketLoginsTest {
         var connections = new RealtimeConnections(
                 RealtimeConnections.SendLimits.from(RealtimeProperties.defaults()),
                 new RealtimeConnections.CloseThreads(Runnable::run),
-                RealtimeSendOverflow.CLOSE);
+                RealtimeSendOverflow.CLOSE,
+                java.util.List.of());
         var sockets = new RealtimeSocketLogins(connections);
         var socket = mock(WebSocketSession.class);
         when(socket.getId()).thenReturn("socket-1");
         when(socket.getAttributes())
                 .thenReturn(Map.of(
-                        RealtimeSessionAttributes.USER_ID,
-                        "user-1",
-                        RealtimeSessionAttributes.HTTP_SESSION_ID,
-                        "session-1"));
+                        RealtimeSessionAttributes.USER_ID, "user-1", RealtimeSessionAttributes.FAMILY_ID, "session-1"));
         when(socket.isOpen()).thenReturn(true);
         connections.register(socket);
         sockets.closeUser("absent");
@@ -35,7 +33,7 @@ class RealtimeSocketLoginsTest {
                 .isEqualTo(RealtimeConnections.CloseCause.SUBJECT_REMOVED);
         connections.closeUser("user-1");
         sockets.closeUser("user-1");
-        sockets.closeHttpSession("session-1");
+        sockets.closeFamily("session-1");
         org.assertj.core.api.Assertions.assertThat(connections.closeCause(socket))
                 .isEqualTo(RealtimeConnections.CloseCause.SUBJECT_REMOVED);
         verify(socket, times(1)).close(RealtimeConnections.UNAUTHENTICATED);

@@ -83,7 +83,7 @@ class CommittedSecurityFailureReviewTest {
                     throw new org.springframework.security.access.AccessDeniedException("denied");
                 }));
         assertThat(forbidden.getStatus()).isEqualTo(403);
-        assertThat(forbidden.getContentAsString()).contains("COM-403");
+        assertThat(forbidden.getContentAsString()).contains("SEC-001");
     }
 
     @Test

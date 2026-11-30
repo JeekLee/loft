@@ -118,6 +118,27 @@ public final class RedisRefreshFamilies implements RefreshFamilies {
     }
 
     @Override
+    public boolean verifies(String familyId, long generation, String digest) {
+        var script = new DefaultRedisScript<Long>("""
+            local raw=redis.call('GET',KEYS[1])
+            if not raw then return 0 end
+            local f=cjson.decode(raw)
+            local g=tonumber(ARGV[1])
+            local current=tonumber(f.generation)
+            if (g==current and f.digest==ARGV[2]) or
+               (g==current-1 and f.previousDigest==ARGV[2]) then return 1 end
+            return 0
+            """, Long.class);
+        try {
+            Long result = redisTemplate.execute(script, List.of(key(familyId)), Long.toString(generation), digest);
+            if (result == null) throw unavailable();
+            return result == 1L;
+        } catch (Exception ignored) {
+            throw unavailable();
+        }
+    }
+
+    @Override
     public void rotate(String familyId, long generation, String digest, String successorDigest) {
         Long result;
         try {

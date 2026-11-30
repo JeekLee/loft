@@ -6,12 +6,11 @@ import com.jeeklee.loft.shared.exception.UnauthorizedException;
 import com.jeeklee.loft.shared.support.realtime.RealtimeHandshakePolicy;
 import com.jeeklee.loft.shared.support.realtime.RealtimeSessionAttributes;
 import com.jeeklee.loft.shared.support.security.filter.SecurityExceptionHandlerFilter;
-import com.jeeklee.loft.shared.support.security.spi.AccountSecurityPolicy;
+import com.jeeklee.loft.shared.support.security.jwt.*;
 import com.jeeklee.loft.shared.support.security.spi.SecurityErrorWriter;
 import com.jeeklee.loft.shared.support.security.spi.SecurityExceptionObserver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +31,6 @@ import org.springframework.web.socket.WebSocketHandler;
 @RequiredArgsConstructor
 public class SecurityRealtimeHandshake implements RealtimeHandshakePolicy {
 
-    private final AccountSecurityPolicy accountSecurityPolicy;
     private final SecurityErrorWriter securityErrorWriter;
     private final List<SecurityExceptionObserver> securityExceptionObservers;
     private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
@@ -51,7 +49,7 @@ public class SecurityRealtimeHandshake implements RealtimeHandshakePolicy {
         HttpServletRequest httpRequest = servletRequest.getServletRequest();
         HttpServletResponse httpResponse = servletResponse.getServletResponse();
 
-        String userId;
+        JwtPrincipal caller;
         try {
             Principal principal = request.getPrincipal();
             if (!(principal instanceof Authentication authentication)
@@ -59,21 +57,26 @@ public class SecurityRealtimeHandshake implements RealtimeHandshakePolicy {
                     || trustResolver.isAnonymous(authentication)) {
                 throw new UnauthorizedException(CommonErrorCode.UNAUTHENTICATED);
             }
-            String id = authentication.getPrincipal()
-                            instanceof com.jeeklee.loft.shared.support.security.dto.UserPrincipal caller
-                    ? caller.getUserId()
-                    : authentication.getName();
-            userId = accountSecurityPolicy.requireRealtimeAccount(id);
+            if (!(authentication.getPrincipal() instanceof JwtPrincipal jwt)
+                    || jwt.kind() != TokenKind.ACCESS
+                    || jwt.getAuthorities().stream()
+                            .noneMatch(role -> role.getAuthority().equals("ROLE_USER")))
+                throw com.jeeklee.loft.shared.exception.ExceptionCreator.create(
+                        com.jeeklee.loft.shared.support.security.exception.SecurityErrorCode.PERMISSION_REQUIRED);
+            caller = jwt;
         } catch (AbstractException exception) {
             new SecurityExceptionHandlerFilter(securityErrorWriter, securityExceptionObservers)
                     .handle(httpRequest, httpResponse, exception);
             return false;
         }
-        attributes.put(RealtimeSessionAttributes.USER_ID, userId);
-        HttpSession session = httpRequest.getSession(false);
-        if (session != null) {
-            attributes.put(RealtimeSessionAttributes.HTTP_SESSION_ID, session.getId());
-        }
+        attributes.put(RealtimeSessionAttributes.USER_ID, caller.userId());
+        attributes.put(RealtimeSessionAttributes.FAMILY_ID, caller.familyId());
+        attributes.put(RealtimeSessionAttributes.AUTH_VERSION, caller.authVersion());
+        attributes.put(RealtimeSessionAttributes.EXPIRES_AT, caller.expiresAt());
+        attributes.put(
+                com.jeeklee.loft.shared.support.realtime.RealtimeConnections.AUTH_TICKET,
+                httpRequest.getAttribute(com.jeeklee.loft.shared.support.realtime.RealtimeConnections.AUTH_TICKET));
+        httpRequest.setAttribute("loft.authTransferred", true);
         return true;
     }
 

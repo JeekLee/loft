@@ -25,10 +25,13 @@ final class RealtimeOriginFilter extends OncePerRequestFilter {
 
     private final OriginHandshakeInterceptor origins;
     private final WebSocketHandler handler;
+    private final RealtimeConnections connections;
 
-    RealtimeOriginFilter(OriginHandshakeInterceptor origins, WebSocketHandler handler) {
+    RealtimeOriginFilter(
+            OriginHandshakeInterceptor origins, WebSocketHandler handler, RealtimeConnections connections) {
         this.origins = origins;
         this.handler = handler;
+        this.connections = connections;
     }
 
     @Override
@@ -48,6 +51,19 @@ final class RealtimeOriginFilter extends OncePerRequestFilter {
             response.setStatus(HttpStatus.FORBIDDEN.value());
             return;
         }
-        chain.doFilter(request, response);
+        AuthRegistrationFence.Ticket ticket;
+        try {
+            ticket = connections.beginHandshake();
+        } catch (IllegalStateException full) {
+            response.setStatus(503);
+            return;
+        }
+        request.setAttribute(RealtimeConnections.AUTH_TICKET, ticket);
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            if (!Boolean.TRUE.equals(request.getAttribute("loft.authTransferred")) || response.getStatus() != 101)
+                connections.releaseHandshake(ticket);
+        }
     }
 }

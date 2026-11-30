@@ -19,17 +19,6 @@ public class SecuritySupportConfig {
     }
 
     @Bean
-    com.jeeklee.loft.shared.support.security.spi.SecurityExceptionObserver invalidateUnavailableAccount() {
-        return (request, exception) -> {
-            if (exception instanceof com.jeeklee.loft.shared.support.security.exception.AccountUnavailableException) {
-                var session = request.getSession(false);
-                if (session != null) session.invalidate();
-                org.springframework.security.core.context.SecurityContextHolder.clearContext();
-            }
-        };
-    }
-
-    @Bean
     CsrfTokenRepository csrfTokenRepository() {
         CookieCsrfTokenRepository tokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
         tokens.setCookieCustomizer(cookie -> cookie.sameSite("Lax"));

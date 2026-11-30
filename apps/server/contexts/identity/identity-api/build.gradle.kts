@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    implementation("org.springframework:spring-tx")
     implementation(project(":shared:support:event"))
     implementation(project(":shared:support:realtime"))
     implementation(libs.spring.boot.starter.websocket)
@@ -17,7 +18,6 @@ dependencies {
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.oauth2.client)
     // HTTP sessions stored in PostgreSQL (schema from Flyway V3, never auto-initialized).
-    implementation(libs.spring.session.jdbc)
     // OpenAPI annotations on the REST interfaces (springdoc itself is switched on in runnable:server, dev only).
     implementation(libs.springdoc.openapi.starter.webmvc.ui)
 
@@ -28,5 +28,6 @@ dependencies {
     testFixturesApi(project(":shared:kernel"))
     testFixturesApi(project(":identity:identity-app"))
     testFixturesApi(project(":identity:identity-domain"))
+    testFixturesImplementation(project(":shared:support:security"))
     testFixturesImplementation(libs.spring.boot.starter.test)
 }

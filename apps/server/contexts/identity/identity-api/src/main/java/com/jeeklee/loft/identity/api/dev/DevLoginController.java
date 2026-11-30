@@ -1,7 +1,6 @@
 package com.jeeklee.loft.identity.api.dev;
 
 import com.jeeklee.loft.identity.api.config.AdminBootstrapProperties;
-import com.jeeklee.loft.identity.api.security.LoftOidcUser;
 import com.jeeklee.loft.identity.application.dto.UserData;
 import com.jeeklee.loft.identity.application.service.AvatarService;
 import com.jeeklee.loft.identity.application.service.GoogleLoginPresentationService;
@@ -10,17 +9,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
-import org.springframework.security.oauth2.core.oidc.OidcIdToken;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,14 +32,15 @@ public class DevLoginController {
 
     static final String SUBJECT_PREFIX = "dev:";
     static final String REGISTRATION_ID = "dev";
-    private static final Duration TOKEN_LIFETIME = Duration.ofDays(1);
 
     private final GoogleLoginPresentationService googleLoginPresentationService;
     private final NicknameService nicknameService;
     private final AvatarService avatarService;
     private final AdminBootstrapProperties adminBootstrapProperties;
     private final Clock clock;
-    private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
+    private final com.jeeklee.loft.identity.application.service.TokenIssuance tokenIssuance;
+    private final com.jeeklee.loft.identity.api.auth.AuthCookieOutput authCookieOutput;
+    private final org.springframework.security.web.csrf.CsrfTokenRepository csrfTokenRepository;
 
     @PostMapping("/api/dev/login")
     ResponseEntity<Void> login(
@@ -68,25 +60,9 @@ public class DevLoginController {
             }
         }
 
-        Instant now = clock.instant();
-        OidcIdToken idToken = OidcIdToken.withTokenValue("dev-login")
-                .subject(subject)
-                .claim("email", email)
-                .claim("email_verified", true)
-                .issuedAt(now)
-                .expiresAt(now.plus(TOKEN_LIFETIME))
-                .build();
-        LoftOidcUser principal = LoftOidcUser.of(user, idToken, null);
-
-        // Session fixation: like the real login, never keep a pre-login session id.
-        if (request.getSession(false) != null) {
-            request.changeSessionId();
-        }
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(
-                new OAuth2AuthenticationToken(principal, principal.getAuthorities(), REGISTRATION_ID));
-        SecurityContextHolder.setContext(context);
-        contexts.saveContext(context, request, response);
+        if (user.onboarded()) authCookieOutput.formal(response, tokenIssuance.issue(user.id()));
+        else authCookieOutput.temporary(response, tokenIssuance.temporary(user.id()));
+        csrfTokenRepository.saveToken(csrfTokenRepository.generateToken(request), request, response);
         return ResponseEntity.noContent().build();
     }
 }

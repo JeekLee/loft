@@ -1,13 +1,10 @@
-package com.jeeklee.loft.identity.api.security;
+package com.jeeklee.loft.identity.api.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import java.net.http.HttpResponse;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,7 +74,7 @@ class SecurityConfigIT {
 
     /** The production session cookie: LOFT_SESSION, HttpOnly, SameSite=Lax, Secure. */
     @Test
-    void googleLoginStartsWithASecureHttpOnlyLaxSessionCookie() {
+    void googleLoginStartsWithSecureBindingAndS256() {
         HttpResponse<String> response = http.get("/oauth2/authorization/google", null);
 
         assertThat(response.statusCode()).isEqualTo(302);
@@ -86,32 +83,35 @@ class SecurityConfigIT {
                         .startsWith("https://accounts.google.com/")
                         .contains("redirect_uri=http://localhost:" + port + "/login/oauth2/code/google")
                         .contains("scope=openid%20email%20profile"));
-        assertThat(LoftHttp.setCookie(response, LoftHttp.SESSION_COOKIE))
+        assertThat(LoftHttp.setCookie(response, "__Host-LOFT_OAUTH"))
                 .hasValueSatisfying(cookie -> assertThat(cookie)
                         .containsIgnoringCase("HttpOnly")
                         .containsIgnoringCase("SameSite=Lax")
                         .containsIgnoringCase("Secure"));
     }
 
-    /** M2: an anonymous caller's OAuth2 state session lives 10 minutes, not the 30-day login lifetime. */
     @Test
-    void preLoginSessionIsShortLived() throws Exception {
-        HttpResponse<String> start = http.get("/oauth2/authorization/google", null);
-        assertThat(LoftHttp.setCookie(start, LoftHttp.SESSION_COOKIE)).isPresent();
-
-        try (Connection connection = dataSource.getConnection();
-                Statement statement = connection.createStatement();
-                ResultSet rows = statement.executeQuery("select max_inactive_interval from loft.spring_session")) {
+    void oauthStartCreatesNoSessionRowsAndNoAccessOrRefresh() throws Exception {
+        var start = http.get("/oauth2/authorization/google", null);
+        assertThat(LoftHttp.setCookie(start, "__Host-LOFT_OAUTH")).isPresent();
+        assertThat(LoftHttp.setCookie(start, "__Host-LOFT_ACCESS")).isEmpty();
+        assertThat(LoftHttp.setCookie(start, "__Host-LOFT_REFRESH")).isEmpty();
+        assertThat(LoftHttp.setCookie(start, LoftHttp.SESSION_COOKIE)).isEmpty();
+        assertThat(start.headers().firstValue("Location"))
+                .hasValueSatisfying(location ->
+                        assertThat(location).contains("code_challenge=", "code_challenge_method=S256", "nonce="));
+        try (var connection = dataSource.getConnection();
+                var statement = connection.createStatement();
+                var rows = statement.executeQuery("select count(*) from loft.spring_session")) {
             assertThat(rows.next()).isTrue();
-            assertThat(rows.getInt(1)).isEqualTo(600);
-            assertThat(rows.next()).isFalse();
+            assertThat(rows.getInt(1)).isZero();
         }
     }
 
     @Test
     void cancelledGoogleLoginGoesBackToLoginWithTheErrorCode() {
         HttpResponse<String> start = http.get("/oauth2/authorization/google", null);
-        String session = LoftHttp.setCookie(start, LoftHttp.SESSION_COOKIE)
+        String session = LoftHttp.setCookie(start, "__Host-LOFT_OAUTH")
                 .map(c -> c.substring(0, c.indexOf(';')))
                 .orElseThrow();
         String state = start.headers().firstValue("Location").orElseThrow().replaceAll(".*[?&]state=([^&]+).*", "$1");

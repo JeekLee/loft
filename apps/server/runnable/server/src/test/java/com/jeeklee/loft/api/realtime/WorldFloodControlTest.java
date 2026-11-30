@@ -101,6 +101,7 @@ class WorldFloodControlTest {
     private RealtimeWebSocketHandler handler;
 
     private void start(int mailboxCapacity) {
+        when(connections.beforeFrame(any())).thenReturn(true);
         WorldMetrics counting = command -> {
             String name = command.getClass().getSimpleName();
             CountDownLatch stall = stallMoves.get();

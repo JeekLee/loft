@@ -4,6 +4,26 @@ import { createDiagnostics } from "./support/diagnostics";
 
 export * from "@playwright/test";
 
+/** Stateful JWT recovery fixture: probes remain pre-controller until one successful refresh. */
+export async function stubAuthRecovery(context: BrowserContext, viewer: unknown, results: number[] = [204]) {
+  let renewed = false;
+  let refreshes = 0;
+  await context.route("**/api/auth/csrf", route => route.fulfill({ status: 204, headers: {
+    "set-cookie": "XSRF-TOKEN=hermetic-xsrf; Path=/; SameSite=Lax", "cache-control": "no-store",
+  } }));
+  await context.route("**/api/auth/refresh", route => {
+    const status = results[Math.min(refreshes++, results.length - 1)] ?? 401;
+    renewed = status === 204;
+    return route.fulfill({ status, headers: { "cache-control": "no-store" },
+      ...(status === 204 ? {} : { json: { code: status === 409 ? "IDN-903" : status === 503 ? "IDN-905" : "IDN-901", message: "Authentication result" } }),
+    });
+  });
+  await context.route("**/api/me", route => route.fulfill(renewed
+    ? { json: viewer, headers: { "X-Loft-Token-Kind": "ACCESS" } }
+    : { status: 401, json: { code: "SEC-903", message: "Access token expired" }, headers: { "X-Loft-Auth-Failure": "pre-controller" } }));
+  return { refreshes: () => refreshes };
+}
+
 /** Default for authenticated fixture viewers; page routes retain priority for stateful board cases. */
 export async function stubBulletinFeed(context: BrowserContext) {
   await context.route("**/api/notices", route => route.fulfill({ json: { notices: [], unread: false } }));
@@ -19,6 +39,12 @@ export async function stubFriendData(context: BrowserContext) {
 
 /** The REST defaults every hermetic context gets (page routes and MSW still win). */
 async function stubHermeticDefaults(context: BrowserContext) {
+  await context.route("**/api/auth/csrf", route => route.fulfill({ status: 204, headers: {
+    "set-cookie": "XSRF-TOKEN=hermetic-xsrf; Path=/; SameSite=Lax", "cache-control": "no-store",
+  } }));
+  await context.route("**/api/auth/refresh", route => route.fulfill({ status: 401,
+    json: { code: "IDN-901", message: "Refresh token invalid" }, headers: { "cache-control": "no-store" },
+  }));
   await stubBulletinFeed(context);
   await context.route("**/api/me/notifications?*", route => route.fulfill({ json: { items: [], unreadCount: 0, nextBefore: null } }));
   await context.route("**/api/me/notification-preferences", route => route.fulfill({ json: { friendPerform: true } }));

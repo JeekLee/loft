@@ -33,7 +33,7 @@ import org.springframework.web.multipart.MultipartFile;
  * {@code 404 UPL-004}, the same as one that does not exist.
  */
 @Tag(name = "uploads", description = "The logged-in user's mp3 uploads")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface UploadApi {
 
     String ERROR = "#/components/schemas/ErrorResponse";
@@ -49,7 +49,7 @@ public interface UploadApi {
             description = "The title defaults to the ID3 title (\"artist - title\" when both are set), else the file "
                     + "name without its extension. The cover defaults to the ID3 picture when it is a jpg/png/webp of "
                     + "at most 2 MB.",
-            security = @SecurityRequirement(name = "session"),
+            security = @SecurityRequirement(name = "access"),
             requestBody =
                     @io.swagger.v3.oas.annotations.parameters.RequestBody(
                             required = true,
@@ -114,7 +114,7 @@ public interface UploadApi {
     @Operation(
             operationId = "updateUpload",
             summary = "Change the title of my upload",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "200", description = "Changed")
     @ApiResponse(
             responseCode = "400",
@@ -145,7 +145,7 @@ public interface UploadApi {
     @Operation(
             operationId = "replaceUploadCover",
             summary = "Set or replace the cover of my upload",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "200", description = "Changed")
     @ApiResponse(
             responseCode = "400",
@@ -182,7 +182,7 @@ public interface UploadApi {
             operationId = "deleteUpload",
             summary = "Delete my upload",
             description = "Removes the file and its cover; queue items that play it are removed too.",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Deleted")
     @ApiResponse(
             responseCode = "401",

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { expect } from "@playwright/test";
 
+import { createRefreshCoordinator } from "../../src/shared/api/http/refresh-coordinator";
+
 import avatarManifest from "../../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 
 // Shared pieces of the load smokes (world-load, studio-load): HTTP sign-up with a cookie jar, the seeded random,
@@ -13,7 +15,14 @@ export class CookieJar {
     for (const header of response.headers.getSetCookie()) {
       const [pair] = header.split(";");
       const at = pair?.indexOf("=") ?? -1;
-      if (pair && at > 0) this.cookies.set(pair.slice(0, at), pair.slice(at + 1));
+      if (pair && at > 0) {
+        const name = pair.slice(0, at);
+        const maxAge = /;\s*max-age=(-?\d+)/i.exec(header)?.[1];
+        const expires = /;\s*expires=([^;]+)/i.exec(header)?.[1];
+        if ((maxAge !== undefined && Number(maxAge) <= 0) ||
+            (maxAge === undefined && expires !== undefined && Date.parse(expires) <= Date.now())) this.cookies.delete(name);
+        else this.cookies.set(name, pair.slice(at + 1));
+      }
     }
   }
   get(name: string) {
@@ -27,19 +36,29 @@ export class CookieJar {
 /** An HTTP session on the server under test: `call` keeps the cookies and sends the XSRF header. */
 export function session(baseURL: string) {
   const jar = new CookieJar();
-  const call = async (method: string, path: string, body?: unknown) => {
+  const rawCall = async (method: string, path: string, body?: unknown, signal?: AbortSignal) => {
     const response = await fetch(`${baseURL}${path}`, {
       method,
       headers: {
         cookie: jar.header(),
+        origin: new URL(baseURL).origin,
         "x-xsrf-token": jar.get("XSRF-TOKEN"),
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: "manual",
+      signal,
     });
     jar.take(response);
     return response;
+  };
+  const coordinator = createRefreshCoordinator({
+    refresh: signal => rawCall("POST", "/api/auth/refresh", undefined, signal),
+    now: Date.now, random: Math.random, onLogout: () => {},
+  });
+  const call = async (method: string, path: string, body?: unknown) => {
+    const send = () => rawCall(method, path, body);
+    return coordinator.recover({ path, body: body === undefined ? undefined : JSON.stringify(body), contentType: "application/json", send }, await send());
   };
   /** `call` that must answer 2xx; the JSON body (null for 204). */
   const ok = async <T = unknown>(method: string, path: string, body?: unknown): Promise<T> => {

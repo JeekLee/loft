@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * the stored role (the security chain, KI-005); anyone else gets 403 {@code COM-403}. Rate limits as for studio queues.
  */
 @Tag(name = "admin-playback", description = "Admin: the ground-floor hall playlist")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface AdminHallPlaylistApi {
 
     String ERROR = "#/components/schemas/ErrorResponse";
@@ -84,7 +84,7 @@ public interface AdminHallPlaylistApi {
     @Operation(
             operationId = "addToHallPlaylist",
             summary = "Append a SoundCloud link or an admin upload to the hall playlist",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "201", description = "The new item")
     @ApiResponse(
             responseCode = "400",
@@ -114,7 +114,7 @@ public interface AdminHallPlaylistApi {
     @Operation(
             operationId = "removeFromHallPlaylist",
             summary = "Remove an item; removing the playing one plays the next",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Removed")
     @ApiResponse(
             responseCode = "401",
@@ -135,7 +135,7 @@ public interface AdminHallPlaylistApi {
     @Operation(
             operationId = "moveInHallPlaylist",
             summary = "Move an item to an index of the playlist (clamped)",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Moved")
     @ApiResponse(
             responseCode = "400",
@@ -161,7 +161,7 @@ public interface AdminHallPlaylistApi {
     @Operation(
             operationId = "setHallDelay",
             summary = "Set the hall's listener delay D (applies from the next item)",
-            security = @SecurityRequirement(name = "session"))
+            security = @SecurityRequirement(name = "access"))
     @ApiResponse(responseCode = "204", description = "Set")
     @ApiResponse(
             responseCode = "400",

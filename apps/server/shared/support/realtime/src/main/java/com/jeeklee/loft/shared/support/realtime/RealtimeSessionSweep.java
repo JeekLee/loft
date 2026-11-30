@@ -37,7 +37,7 @@ public class RealtimeSessionSweep implements SmartLifecycle {
             try {
                 if (!realtimeLoginValidator.isStillValid(socket)) {
                     log.info("Closing realtime session {}: its login expired or is gone", socket.getId());
-                    realtimeConnections.close(socket);
+                    realtimeConnections.close(socket, AuthSocketExpiry.AUTH_EXPIRED);
                     closed++;
                 }
             } catch (RuntimeException e) {

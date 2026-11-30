@@ -13,7 +13,7 @@ import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Library")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface LibraryBatchApi {
     @PostMapping(value = "/api/library/items/enqueue-batch", produces = "application/json")
     @Operation(operationId = "enqueueLibraryBatch", summary = "Add bag tracks in order, skipping individual failures")

@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
 @Tag(name = "studio")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface DoorApi {
     /** Preserve integer-token coercion without accepting new quoted enum spellings. */
     final class EnumStringDeserializer extends com.fasterxml.jackson.databind.JsonDeserializer<String> {

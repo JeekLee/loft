@@ -11,12 +11,14 @@ import java.util.*;
 
 /** Dormant J1 use case; no public controller or production bean calls it yet. */
 @lombok.RequiredArgsConstructor
-public final class TokenIssuance {
+@org.springframework.stereotype.Service
+public class TokenIssuance {
     private final AuthAccounts authAccounts;
     private final RefreshFamilies refreshFamilies;
     private final AccessTokens accessTokens;
     private final Clock clock;
     private final AvatarService avatarService;
+    private final AuthAdmission authAdmission;
     private final SecureRandom random = new SecureRandom();
 
     public IssuedToken temporary(String userId) {
@@ -55,10 +57,14 @@ public final class TokenIssuance {
                 .orElseThrow(() -> ExceptionCreator.create(AuthErrorCode.REFRESH_INVALID));
         if (!clock.instant().isBefore(family.absoluteExpiresAt()))
             throw ExceptionCreator.create(AuthErrorCode.REFRESH_EXPIRED);
+        if (refreshFamilies.verifies(family.id(), generation, digest(token))) authAdmission.requireFamily(family.id());
         AuthAccount account = authAccounts.find(family.userId()).orElse(null);
         if (account == null || account.authVersion() != family.authVersion() || !account.onboarded()) {
             refreshFamilies.revoke(family.id());
-            throw ExceptionCreator.create(AuthErrorCode.REFRESH_INVALID);
+            throw ExceptionCreator.create(
+                    account != null && account.authVersion() != family.authVersion()
+                            ? AuthErrorCode.REFRESH_VERSION_MISMATCH
+                            : AuthErrorCode.REFRESH_INVALID);
         }
         // Prepare the JWT before mutating Redis; expose neither token unless atomic rotation succeeds.
         IssuedToken access = accessTokens.access(account, family.id());

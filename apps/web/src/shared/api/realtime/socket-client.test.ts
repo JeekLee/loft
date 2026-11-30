@@ -22,6 +22,9 @@ import {
   UNAUTHENTICATED_CLOSE_CODE,
 } from "./socket-client";
 
+const renew = vi.hoisted(() => vi.fn<() => Promise<void>>());
+vi.mock("@/shared/api/http", () => ({ authCoordinator: () => ({ renew }) }));
+
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 /** Minimal stand-in for the browser WebSocket; tests drive its lifecycle by hand. */
@@ -343,6 +346,24 @@ describe("createSocketClient", () => {
     expect(FakeWebSocket.instances).toHaveLength(before);
     vi.advanceTimersByTime(1);
     expect(FakeWebSocket.instances).toHaveLength(before + 1);
+  });
+
+  it("4410 waits for shared renewal then reconnects without a hard rejection", async () => {
+    let complete!: () => void;
+    renew.mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve; }));
+    const { client } = setup(() => 0);
+    const rejected = vi.fn();
+    client.onRejected(rejected);
+    client.connect(); latest().open(); latest().receive(pong(1_000, 1_000));
+    latest().serverClose(4410);
+    vi.advanceTimersByTime(10_000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    complete(); await Promise.resolve(); await Promise.resolve();
+    vi.advanceTimersByTime(10_000);
+    expect(renew).toHaveBeenCalled();
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(rejected).not.toHaveBeenCalled();
+    client.disconnect();
   });
 
   it("does not reconnect after the server closes with 4401 and reports unauthenticated", () => {

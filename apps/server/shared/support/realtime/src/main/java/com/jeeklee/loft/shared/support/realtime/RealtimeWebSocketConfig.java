@@ -54,10 +54,12 @@ public class RealtimeWebSocketConfig implements WebSocketConfigurer {
      * looked at (Minor 5).
      */
     @Bean
-    FilterRegistrationBean<RealtimeOriginFilter> realtimeOriginFilter() {
+    FilterRegistrationBean<RealtimeOriginFilter> realtimeOriginFilter(RealtimeConnections connections) {
         FilterRegistrationBean<RealtimeOriginFilter> registration =
                 new FilterRegistrationBean<>(new RealtimeOriginFilter(
-                        new OriginHandshakeInterceptor(List.of(allowedOrigins)), realtimeWebSocketHandler));
+                        new OriginHandshakeInterceptor(List.of(allowedOrigins)),
+                        realtimeWebSocketHandler,
+                        connections));
         registration.addUrlPatterns(PATH);
         registration.setOrder(SecurityProperties.DEFAULT_FILTER_ORDER - 1);
         return registration;

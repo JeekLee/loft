@@ -98,6 +98,7 @@ class RealtimeRoutesTest {
         var lifecycle = mock(RealtimeLifecycle.class);
         var socket = mock(WebSocketSession.class);
         when(lifecycle.admit(socket)).thenReturn(true);
+        when(connections.beforeFrame(socket)).thenReturn(true);
         var handler = new RealtimeWebSocketHandler(
                 Clock.systemUTC(),
                 connections,

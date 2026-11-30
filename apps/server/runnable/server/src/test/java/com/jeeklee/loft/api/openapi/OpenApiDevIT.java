@@ -158,21 +158,41 @@ class OpenApiDevIT {
         assertThat(served.at("/components/schemas/Viewer")).isNotEmpty();
         assertThat(served.at("/components/schemas/ErrorResponse")).isNotEmpty();
         // Every documented error code of the contract appears.
-        for (String code :
-                new String[] {"COM-401", "COM-403", "COM-400", "COM-409", "IDN-001", "IDN-002", "IDN-003", "IDN-004"}) {
+        for (String code : new String[] {
+            "COM-401", "COM-403", "COM-400", "COM-409", "IDN-001", "IDN-002", "IDN-003", "SEC-001", "IDN-901", "IDN-905"
+        }) {
             assertThat(response.body()).as(code).contains(code);
         }
 
-        // Unsafe calls: ONE requirement holding the session cookie and the CSRF header (both needed, not either).
-        for (String op :
-                new String[] {"/paths/~1api~1me~1nickname/put", "/paths/~1api~1me/delete", "/paths/~1api~1logout/post"
-                }) {
-            JsonNode security = served.at(op + "/security");
-            assertThat(security.size()).as(op).isEqualTo(1);
-            assertThat(security.get(0).has("session") && security.get(0).has("xsrf"))
-                    .as(op)
+        assertThat(served.at("/components/securitySchemes/session").isMissingNode())
+                .isTrue();
+        assertThat(served.at("/components/securitySchemes/access/name").asText())
+                .isEqualTo("__Host-LOFT_ACCESS");
+        assertThat(served.at("/components/securitySchemes/temp/name").asText()).isEqualTo("__Host-LOFT_TEMP");
+        assertThat(served.at("/components/securitySchemes/refresh/name").asText())
+                .isEqualTo("__Host-LOFT_REFRESH");
+        for (String operation : List.of("/paths/~1api~1me~1nickname/put", "/paths/~1api~1me~1avatar/put")) {
+            var security = served.at(operation + "/security");
+            assertThat(security.size()).isEqualTo(2);
+            assertThat(security.get(0).has("access") && security.get(0).has("xsrf"))
+                    .isTrue();
+            assertThat(security.get(1).has("temp") && security.get(1).has("xsrf"))
                     .isTrue();
         }
+        assertThat(served.at("/paths/~1api~1me/delete/security/0").has("access"))
+                .isTrue();
+        assertThat(served.at("/paths/~1api~1me/delete/security/0").has("xsrf")).isTrue();
+        for (String operation : List.of("/paths/~1api~1logout/post", "/paths/~1api~1auth~1refresh/post")) {
+            var security = served.at(operation + "/security/0");
+            assertThat(security.has("refresh") && security.has("xsrf")).isTrue();
+        }
+        assertThat(served.at("/paths/~1api~1auth~1csrf/get/operationId").asText())
+                .isEqualTo("getCsrf");
+        assertThat(served.at("/paths/~1api~1auth~1refresh/post/operationId").asText())
+                .isEqualTo("refreshAuth");
+        assertThat(served.at("/paths/~1api~1me/get/responses/200/headers/X-Loft-Token-Kind")
+                        .isMissingNode())
+                .isFalse();
         // Successful bodies are application/json (what the server sends), not */*.
         assertThat(served.at("/paths/~1api~1me/get/responses/200/content").fieldNames())
                 .toIterable()

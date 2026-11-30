@@ -31,8 +31,8 @@ final class TestRealtimeBeans {
                 connections.closeUser(id, RealtimeConnections.CloseCause.SUBJECT_REMOVED);
             }
 
-            public void closeHttpSession(String id) {
-                connections.closeHttpSession(id);
+            public void closeFamily(String id) {
+                connections.closeFamily(id);
             }
         };
     }

@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "studio")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface StudioEaselApi {
     record EaselOwner(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)

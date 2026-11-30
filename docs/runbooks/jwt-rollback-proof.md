@@ -131,3 +131,14 @@ public nginx exposure. Tune only using recorded load evidence.
 Static gate only for this PR: `bash -n infra/scripts/jwt-rollback-proof.sh`,
 `shellcheck infra/scripts/jwt-rollback-proof.sh`, and
 `node --check infra/scripts/jwt-rollback-probe.mjs`. This PR did not execute the drill.
+
+
+### Cutover implementation choices (PR 4)
+
+Refresh reuse retains the approved O(1) generation policy, with current/previous digests only; no digest history or signed refresh envelope is added. A generation older than current-1 revokes the family without authenticating that old digest, including at logout. Because fid is visible in an ACCESS claim, someone who knows that fid can force re-login after two rotations by submitting a fabricated older-generation bearer; this is an accepted availability tradeoff of the approved generation design, not bearer forgery or token issuance. A future signed refresh envelope could remove this availability limitation without unbounded history, but would require a separate contract review.
+
+Socket fence capacity is 8,192 total tickets, including registered sockets and pending handshakes. It is deliberately above the 50-person world capacity, since sockets may exist outside the world and across tabs; admission returns 503 on exhaustion and all failed handshakes/closed sockets must release tickets. The operator must size live sockets plus handshake concurrency below that bound and verify cleanup under failed upgrades and close races before release.
+
+The admission limiter reserves 16,384 keys independently for Google start, callback, refresh IP and verified family budgets. IPv6 addresses share a /64; zone suffixes and IPv4-mapped literals normalize before keying. Full maps refuse new keys and reclaim at most 64 entries per attempt, rotating that scan so hot entries cannot conceal expired keys. Trusted proxy literals must be explicitly configured in LOFT_AUTH_TRUSTED_PROXIES; an empty list ignores forwarded client addresses. The original-peer filter runs before the explicitly ordered forwarding wrapper.
+
+The proof PostgreSQL manifest was inspected with docker buildx imagetools inspect postgres:17 and pinned to sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9; web additionally joins a non-internal browser network for its loopback published port. This records configuration, not an executed rollback proof.

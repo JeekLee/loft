@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * read from the account on every call (KI-005), so a demoted admin is refused at once.
  */
 @Tag(name = "admin", description = "Service admin tools")
-@SecurityRequirement(name = "session")
+@SecurityRequirement(name = "access")
 public interface AdminReportApi {
 
     String ERROR = "#/components/schemas/ErrorResponse";

@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.jeeklee.loft.identity.api.security.LoftOidcUser;
+import com.jeeklee.loft.identity.api.auth.LoftOidcUser;
 import com.jeeklee.loft.identity.application.service.GoogleLoginService;
 import com.jeeklee.loft.identity.application.service.NicknameService;
 import com.jeeklee.loft.identity.domain.model.user.GoogleAccount;
