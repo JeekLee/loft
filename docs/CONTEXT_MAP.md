@@ -59,7 +59,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). 전환한 
 | `<bc>-app` | `shared-kernel`, 자기 `-domain` (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: `implementation`, ADR-0049) |
 | `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, `support:*`, 위 표가 허용한 BC 의 `-api` (기존 `-app` 간선은 후속 전환까지 유지); world infra는 `shared:protocol`도 사용; infra → 자기 API 간선은 금지 |
 | `<bc>-api` | `shared-kernel`, `shared:support:security`, `shared:support:realtime`, `shared:support:event`, 자기 `-app`; world/playback/social/studio/notification API는 `shared:protocol`도 사용 (identity/studio/social/notification/moderation/bulletin/playback/track/voice/world: domain 금지), infra 의존 금지; production 조립은 runnable |
-| `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:setting:redis`, `shared:support:concurrency`, `shared:support:security`, `shared:support:realtime`, `protocol`, 모든 `<bc>-infra`(`runtimeOnly`), 모든 `<bc>-api`, `<bc>-app`, identity/studio/social/notification/moderation/playback/world/voice `-domain`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
+| `runnable:server` | `shared-kernel`, `shared:setting:storage`, `shared:setting:redis`, `shared:support:concurrency`, `shared:support:security`, `shared:support:realtime`, `protocol`, 모든 `<bc>-infra`(`runtimeOnly`), 모든 `<bc>-api`, `<bc>-app`, identity/studio/social/notification/moderation/playback/world/voice `-domain`(기존 Gradle 선언은 유지하되 production 소스는 모든 BC app/domain/infra 접근 금지. ArchUnit `COMPOSITION_ROOT_USES_NO_BC_INTERNALS`) |
 | `shared-kernel`, `protocol` | 없음 |
 | `shared:setting:*` | `shared:kernel`, 다른 `shared:setting:*` |
 | `shared:support:*` | `shared:kernel`, `shared:setting:*` |
@@ -219,7 +219,7 @@ BC 슬라이스는 위 **10개 BC 패키지 + `admin` + `shared`** 만 대상으
 | `com.jeeklee.loft.api..` | 조립 루트(composition root): 부팅(`LoftApplication`), 설정(`config`, HTTP 속도 제한 인터셉터 포함), 전역 예외 처리(`error`), WebSocket 실시간 어댑터(`realtime`) | 모든 BC, `shared`, `protocol` | 없음(어떤 BC 도, `shared` 도 의존하지 않는다) |
 | `com.jeeklee.loft.protocol..` | `packages/protocol` 에서 생성한 Protobuf Java 코드(`protocol.v1`). 손으로 고치지 않는다 | (생성 코드, protobuf 런타임만) | runnable, support/realtime 및 명시된 world API realtime / world infra realtime / playback API realtime adapter 패키지 |
 
-- 남은 runnable realtime 어댑터는 9개 명시 whitelist 안에서만 아직 전환하지 않은 BC 내부 타입을 사용한다. world app/domain/infra 접근은 모든 runnable production 클래스에서 금지한다. World API/infra의 WS/event/internal 경계는 아래 PR 5 절을 따른다.
+- runnable production 클래스는 모든 BC app/domain/infra 접근이 금지된다. realtime 예외나 allowlist는 없다. World API/infra의 WS/event/internal 경계는 아래 PR 5 절을 따른다.
 - **social·voice 배선(M3 V5, ADR-0033)**: world app/domain은 social 타입을 모르며 world infra → social API primitive 조회와 world API event records로 차단 상태를 전달한다. voice의 LiveKit 제거 consumer는 voice API에 있다.
   - 차단 → 액터(판정 R4): `WorldBlocks` 가 입장 때 소켓 스레드에서 자기 Source 포트 → world infra → `social.api.internal.WorldSocial.blockedBy`(그 사람이 한 차단, 한 방향)를 읽고 `WorldSessionService` 가 그 목록을 **`Join` 명령 안에** 담는다(메일박스 한 칸: 그 사이에 유예 만료가 끼어 차단을 지울 수 없다). 못 읽으면 입장시키지 않고 소켓을 1011 로 닫는다. 다른 사람이 한 차단은 그 사람의 입장·이벤트로 이미 액터에 있다. `UserBlocked`/`UserUnblocked`(AFTER_COMMIT) → `AddBlock`/`RemoveBlock`(액터는 월드에 없는 차단자의 `AddBlock` 을 버린다: 그 사람의 다음 입장이 다시 읽는다). 입장의 읽기 뒤에 커밋된 차단은 사용자별 세대 번호로 알아채 입장 뒤 다시 읽어 `SetBlocks` 로 보낸다.
   - 듣기 집합 → 와이어: `WorldOutbound.audibleSet` 이 `ServerMessage.voice_audible_set`(seq 0, 범위 = 월드 + 듣는 사람의 층, 작업실 안이면 작업실 범위, 반경은 `WorldSettings.hearing`)을 그 사람의 소켓 큐에만 넣는다. 항상 전달한다(ADR-0042). 큐가 소켓마다 FIFO 이고 액터가 집합을 기준점(Snapshot·FloorChanged·StudioEntered)을 보낸 명령보다 뒤의 틱에서만 만들므로 와이어에서 항상 기준점 뒤에 온다.
@@ -477,7 +477,7 @@ world api.internal WorldAccess for membership. Announcement push does not filter
 
 Only studio.api.realtime gains the protocol exception. API → infra and API → another BC app remain forbidden,
 and no API runtimeOnly edge is added; the all-configuration SCC gate continues to cover studio ↔ world.
-After PR 11, runnable retains only WorldAudienceBeans for PR 10.
+After PR 10 and PR 11, runnable retains no realtime business adapters or BC-internals exception.
 
 ## Notification realtime (PR 9)
 
@@ -496,9 +496,9 @@ infra SocialNotificationFriends → social api.internal.NotificationSocial → e
 The notification → world and notification → social relations remain explicit; all-configuration SCC
 verification includes these edges. Social app remains a dependency solely for the retained business
 event consumers; this PR does not migrate their transaction contracts. No other notification push/query
-adapter remains in runnable, world or social. WorldAudienceBeans already contains only the moderation
-500 ms setting for PR 10; VoiceAccountRemoval moved to voice API in PR 11. The exact nonempty runnable allowlist
-is one class, with WorldAudienceBeans as the positive fixture and restored voice/notification adapters rejected.
+adapter remains in runnable, world or social. PR 10 moved the moderation 500 ms setting to
+moderation infra and removed WorldAudienceBeans. PR 11 moves VoiceAccountRemoval into voice.
+Runnable production uses no BC app/domain/infra internals, including realtime packages.
 
 ## Voice account removal ownership (realtime PR 11)
 
@@ -511,8 +511,19 @@ Voice app still delegates to unchanged asynchronous LiveKit infrastructure. Ther
 voice → identity compile edge, new transaction, durable consumer, retry or outbox change.
 All-configuration SCC verification remains enabled; API → another BC app stays forbidden.
 
-Runnable now retains only `WorldAudienceBeans` (moderation lookup duration) in the exact
-realtime allowlist. It is the positive fixture; restored `VoiceAccountRemoval` is a negative
-fixture. After PR 10 also lands, remove this final realtime exception in favor of a plain
-runnable prohibition on BC internals. Existing runnable protocol/transport regression
-fixtures stay in tests; no voice account-removal production adapter remains there.
+Runnable has no remaining realtime business adapter or allowlist. The plain
+`COMPOSITION_ROOT_USES_NO_BC_INTERNALS` rule covers every production composition-root package.
+Restored world, identity, social, playback, studio, notification, moderation and voice adapters
+are negative fixtures; the former positive allowance is removed. Runtime-only infra assembly
+and existing test/composition dependencies remain unchanged. Transport/protocol regression
+fixtures stay in tests. Deletion-only per-consumer Spring completion isolation keeps voice
+running after a failed world handoff, with unchanged ordinary in-transaction propagation.
+
+Realtime moderation PR 10: ReportContexts in moderation app composes the target nickname/time snapshot
+before querying its ReportLocations port, then records both coordinates only for the same floor and room.
+Moderation infra WorldReportContextSource implements that port through world.api.internal.WorldAccess:
+one Locate batch for both users, a 500 ms wait on the caller thread, timeout/exceptional completion/interruption
+omit location, and interruption restores the flag. Synchronous Locate submission failures still propagate as on base.
+ReportContextBeans owns the unchanged worldLookupWait bean (no base property key); no event is introduced.
+The existing moderation → world edge is retained; world → moderation is not added. All-configuration SCC
+verification includes both contexts and their production/runtime/test edges, with API → infra still forbidden.

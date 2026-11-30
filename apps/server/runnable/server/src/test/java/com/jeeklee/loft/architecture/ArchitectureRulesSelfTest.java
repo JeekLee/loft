@@ -610,12 +610,12 @@ class ArchitectureRulesSelfTest {
     }
 
     @Nested
-    class CompositionRootUsesBcInternalsOnlyInRealtime {
+    class CompositionRootUsesNoBcInternals {
 
         @Test
         void flagsAWorldGatewayRestoredInRunnableRealtime() {
-            EvaluationResult result = evaluate(
-                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(), WorldGateway.class, AdminReport.class);
+            EvaluationResult result =
+                    evaluate(RULES.compositionRootUsesNoBcInternals(), WorldGateway.class, AdminReport.class);
             assertThat(result.hasViolation()).isTrue();
             assertThat(result.getFailureReport().toString()).contains("WorldGateway");
         }
@@ -623,7 +623,7 @@ class ArchitectureRulesSelfTest {
         @Test
         void flagsAWorldHostRestoredInRunnableRealtime() {
             EvaluationResult result = evaluate(
-                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                    RULES.compositionRootUsesNoBcInternals(),
                     com.jeeklee.loft.archfixture.api.realtime.WorldRuntime.class,
                     AdminReport.class);
             assertThat(result.hasViolation()).isTrue();
@@ -633,7 +633,7 @@ class ArchitectureRulesSelfTest {
         @Test
         void flagsAnIdentityAdapterRestoredInRunnableRealtime() {
             EvaluationResult result = evaluate(
-                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                    RULES.compositionRootUsesNoBcInternals(),
                     com.jeeklee.loft.archfixture.api.realtime.RealtimeLoginCheck.class,
                     AdminReport.class);
             assertThat(result.hasViolation()).isTrue();
@@ -643,7 +643,7 @@ class ArchitectureRulesSelfTest {
         @Test
         void flagsPlaybackRestoredInRunnable() {
             assertThat(evaluate(
-                                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                                    RULES.compositionRootUsesNoBcInternals(),
                                     com.jeeklee.loft.archfixture.api.realtime.PlaybackRequests.class,
                                     AdminReport.class)
                             .hasViolation())
@@ -651,20 +651,30 @@ class ArchitectureRulesSelfTest {
         }
 
         @Test
-        void allowsTheRemainingRealtimeAdapterToUseApplicationTypes() {
-            EvaluationResult result = evaluate(
-                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
-                    com.jeeklee.loft.archfixture.api.realtime.WorldAudienceBeans.class,
-                    AdminReport.class);
-
-            assertThat(result.hasViolation()).isFalse();
+        void flagsReportContextWiringRestoredInRunnable() {
+            assertThat(evaluate(
+                                    RULES.compositionRootUsesNoBcInternals(),
+                                    com.jeeklee.loft.archfixture.api.realtime.WorldAudienceBeans.class,
+                                    AdminReport.class)
+                            .hasViolation())
+                    .isTrue();
         }
 
         @Test
-        void flagsReportContextWiringRestoredInRunnable() {
+        void flagsVoiceAccountRemovalRestoredInRunnable() {
             assertThat(evaluate(
-                                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
-                                    com.jeeklee.loft.archfixture.api.realtime.WorldAudienceBeans.class,
+                                    RULES.compositionRootUsesNoBcInternals(),
+                                    com.jeeklee.loft.archfixture.api.realtime.VoiceAccountRemoval.class,
+                                    AdminReport.class)
+                            .hasViolation())
+                    .isTrue();
+        }
+
+        @Test
+        void flagsSocialPushRestoredInRunnable() {
+            assertThat(evaluate(
+                                    RULES.compositionRootUsesNoBcInternals(),
+                                    com.jeeklee.loft.archfixture.api.realtime.WorldFriendNotifier.class,
                                     AdminReport.class)
                             .hasViolation())
                     .isTrue();
@@ -673,7 +683,7 @@ class ArchitectureRulesSelfTest {
         @Test
         void flagsNotificationPushRestoredInRunnable() {
             assertThat(evaluate(
-                                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                                    RULES.compositionRootUsesNoBcInternals(),
                                     com.jeeklee.loft.archfixture.api.realtime.WorldNotificationPusher.class,
                                     AdminReport.class)
                             .hasViolation())
@@ -683,7 +693,7 @@ class ArchitectureRulesSelfTest {
         @Test
         void flagsStudioPushRestoredInRunnable() {
             assertThat(evaluate(
-                                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                                    RULES.compositionRootUsesNoBcInternals(),
                                     com.jeeklee.loft.archfixture.api.realtime.WorldAnnouncementPusher.class,
                                     AdminReport.class)
                             .hasViolation())
@@ -692,10 +702,8 @@ class ArchitectureRulesSelfTest {
 
         @Test
         void flagsOtherCompositionRootCodeUsingApplicationTypes() {
-            EvaluationResult result = evaluate(
-                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
-                    FixtureConfigUsesApp.class,
-                    AdminReport.class);
+            EvaluationResult result =
+                    evaluate(RULES.compositionRootUsesNoBcInternals(), FixtureConfigUsesApp.class, AdminReport.class);
 
             assertThat(result.hasViolation()).isTrue();
             assertThat(result.getFailureReport().toString()).contains("FixtureConfigUsesApp");
