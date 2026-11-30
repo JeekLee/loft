@@ -166,7 +166,7 @@ M22 R26 의 `V29__message_reports.sql` 은 `reports.subject_message_id`·`subjec
 
 M6 F3: `playback-app`의 `PerformStages` 포트를 `playback-infra.external.world.WorldPerformStages`가 world API `WorldPlaybackAccess`로 연결하며 playback 식별자를 문자열로 변환한다. 곡이 PLAYING으로 커밋되면(1.5초 시작 여유 포함, R21) 채널 잠금 아래 현재 청중을 확인해 begin을 큐에 넣고, 곡이 멈추는 모든 경로에서 end를 큐에 넣는다. 122 보고는 `playback.api.realtime.PlaybackRequests` → `PlaybackRealtimeService` → infra bounded 실행기에서 `PerformMarginService`로 전달된다(액터에서 playback 호출 없음). 보고는 현재 perform 곡의 청중만, 한 보고자당 4초에 한 번 받는다. boost는 다음 곡 경계에서만 바뀌고 IDLE이면 0이다. `NowPlaying.delay_ms`는 실제 D, `PlaybackState.listener_delay_ms`는 저장된 설정이다. 서버 perform 플래그가 꺼지면 begin/end·보고·boost는 동작하지 않는다. `PlaybackMetrics`는 playback-infra.metrics의 Micrometer 어댑터로 연결한다.
 
-허용 방향 `playback → studio`, `playback → identity`(표, M5 P5). 호출자의 지금 닉네임 이름(`#tag` 없이 — 설계 §7 이름표 규칙, 추가한 사람 이름 스냅샷 R17)과 저장된 역할(KI-005)은 `playback-app` 의 포트 `port.PlaybackMembers` 를 `playback-infra` 의 `external.identity.IdentityPlaybackMembers` 가 identity-app(`UserRepository`)으로 구현하고, `service.PlaybackActors` 가 세션의 `ROLE_ADMIN` 과 저장된 역할이 둘 다 관리자일 때만 관리자로 본다(`/api/admin/**` 와 같은 규칙). 작업실 종류·주인은 `playback-app` 의 포트 `port.StudioDirectoryView` 를 `playback-infra` 의 `external.studio.PlaybackStudioDirectory` 가 studio-app(`StudioQueries.active(StudioId)`)으로 구현하고, 회수·반납(`StudioRevoked`·`StudioReturned`, AFTER_COMMIT)은 `listener.StudioQueueCleanup` 이 받아 `QueueService.clear` 를 부른다(엔진은 자기 트랜잭션 REQUIRES_NEW). 사용자는 playback 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값), 업로드는 `UploadId`(track Track의 id 값)로 가리킨다. Playback audience/occupancy and realtime boundaries are described in the PR 6 paragraph below. `playback → track`(M5 P6): `external.track.TrackLookupAdapter`(`UploadLookup`, `TrackQueries.find`), `external.track.TrackMediaUrls`(`MediaUrls`, `TrackQueries.media` — 청중 확인 뒤에만), `listener.TrackQueueCleanup`(`UploadTrackDeleted` AFTER_COMMIT → `QueueService.removeUpload`). 상태 발행과 소켓 기준점/요청 응답은 playback API/app 소유다(PR 6 아래).
+허용 방향 `playback → studio`, `playback → identity`(표, M5 P5). 호출자의 지금 닉네임 이름(`#tag` 없이 — 설계 §7 이름표 규칙, 추가한 사람 이름 스냅샷 R17)과 저장된 역할(KI-005)은 `playback-app` 의 포트 `port.PlaybackMembers` 를 `playback-infra` 의 `external.identity.IdentityPlaybackMembers` 가 identity-api internal.MemberDirectory으로 구현하고, `service.PlaybackActors` 가 세션의 `ROLE_ADMIN` 과 저장된 역할이 둘 다 관리자일 때만 관리자로 본다(`/api/admin/**` 와 같은 규칙). 작업실 종류·주인은 `playback-app` 의 포트 `port.StudioDirectoryView` 를 `playback-infra` 의 `external.studio.PlaybackStudioDirectory` 가 studio-app(`StudioQueries.active(StudioId)`)으로 구현하고, 회수·반납(`StudioRevoked`·`StudioReturned`, AFTER_COMMIT)은 `playback.api.event.PlaybackStudioEvents` 이 받아 `QueueService.clear` 를 부른다(엔진은 자기 트랜잭션 REQUIRES_NEW). 사용자는 playback 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값), 업로드는 `UploadId`(track Track의 id 값)로 가리킨다. Playback audience/occupancy and realtime boundaries are described in the PR 6 paragraph below. `playback → track`(M5 P6): `external.track.TrackLookupAdapter`(`UploadLookup`, `TrackQueries.find`), `external.track.TrackMediaUrls`(`MediaUrls`, `TrackQueries.media` — 청중 확인 뒤에만), `listener.TrackQueueCleanup`(`UploadTrackDeleted` AFTER_COMMIT → `QueueService.removeUpload`). 상태 발행과 소켓 기준점/요청 응답은 playback API/app 소유다(PR 6 아래).
 
 - **모듈** `:playback:playback-domain`(→ `shared-kernel`), `:playback:playback-app`(→ 자기 domain, `shared-kernel`, `spring-tx`), `:playback:playback-infra`(→ 자기 app·domain, `setting:database`, `studio-app`, `identity-app`, `world-api`, `track-app`, Jackson, Micrometer), `:playback:playback-api`(REST/WS/event, M5 P5: `PlaybackApi`·`AdminHallPlaylistApi`, `runnable:server`의 `runtimeOnly(playback-infra)`). `runnable:server → playback-api`, `→ playback-app`(실시간 어댑터, M5 P6).
 - **domain** `playback.domain`(불변 record, `@CheckReturnValue`): `ChannelId`(`studio:<id>`·`hall`), `ChannelKind`(`QUEUE`·`PLAYLIST`), `PlaybackChannel`(애그리거트: `ListenerDelay` + 곡 목록, 한도 대기 50·사람당 5, 옮기기), `QueueItem`, `SongDuration`, `SoundCloudUrl.parse`, `Timeline`(메모리 타임라인: 시작 여유 1500ms, `startedAt = max(now+1500, prevEnd + max(0, prevD − nextD))`, 빈 채널 = 지금 곡 끝남, 낡은 건너뛰기 `PLY-007`, 플레이리스트 커서), 도메인 서비스 `PlaybackPermissions`(권한 표), `PlaybackErrorCode`(`PLY-003`–`015`(retired 번호는 NAMING 참고)).
@@ -342,14 +342,14 @@ adds `:shared:support:event` for producer-owned name + JSON facts and independen
 module depends only on kernel and setting/database, with no BC/protocol/realtime edge. Applications
 publish through their own ports. Existing typed business events/listeners remain until separate PRs.
 
-[ADR-0045](adr/0045-api-layout.md) places each BC's OpenAPI interfaces in `api.api`, controllers and their helpers in `api.controller`, wire types in `api.request` / `api.response`, and configuration in `api.config`. Identity keeps `api.security` (Google OAuth configuration and account-policy SPI implementation), `api.session` and `api.dev`; studio keeps `api.e2e`. World has no API classes. These internal moves add no BC dependency edges; the composition root still accesses BC web entry points through their API modules.
+[ADR-0045](adr/0045-api-layout.md) places each BC's OpenAPI interfaces in `api.api`, controllers and their helpers in `api.controller`, wire types in `api.request` / `api.response`, and configuration in `api.config`. Identity keeps `api.auth` (JWT/OAuth endpoints and adapters) and `api.dev`; studio keeps `api.e2e`. World owns realtime/event/internal API adapters. These internal moves add no BC dependency edges; the composition root still accesses BC web entry points through their API modules.
 
 
 ### Caller and authority surface (ADR-0047)
 
-BC API handlers use `@CurrentUserId String callerId` from `shared.support.security.annotation`; subject ids keep their own names. `UserPrincipal.getUserId()` is the identity id, never the provider subject. For identity, studio, social, notification, moderation, bulletin, playback, track, voice and world, controllers pass raw ids and enum strings; application services convert and own validation/error codes (ADR-0049). Their `-app` → `-domain` dependency is `implementation`, and `-api` cannot depend on any domain module. Springdoc ignores CurrentUserId. Admin-only controllers use class-level `@RequireAuthority(Authority.ADMIN)`; mixed controllers guard only admin methods. The aspect requires both session ROLE_ADMIN and the identity AuthorityVerifier current stored role (KI-005). `/api/admin/**` remains authenticated in the chain.
+BC API handlers use `@CurrentUserId String callerId` from `shared.support.security.annotation`; subject ids keep their own names. `UserPrincipal.getUserId()` is the identity id, never the provider subject. For identity, studio, social, notification, moderation, bulletin, playback, track, voice and world, controllers pass raw ids and enum strings; application services convert and own validation/error codes (ADR-0049). Their `-app` → `-domain` dependency is `implementation`, and `-api` cannot depend on any domain module. Springdoc ignores CurrentUserId. Admin-only controllers use class-level `@RequireAuthority(Authority.ADMIN)`; mixed controllers guard only admin methods. The aspect requires the verified token authority (ADR-0053); HTTP demotion/deletion is bounded by access expiry. `/api/admin/**` remains authenticated in the chain.
 
-`:shared:support:security` may depend on kernel/setting and the narrow support/realtime hook edge; BC API modules plus runnable may consume it. It has no BC dependencies. Support owns mechanism and chain; BCs answer through SPIs. SecurityConfig, AccountStateFilter, SecurityExceptionHandlerFilter, SecurityRealtimeHandshake and RealtimeLoginCheck live in support/security. Identity retains Google OAuth/session code and implements AccountSecurityPolicy and SecurityChainCustomizer; OnboardingRequiredException in identity-app owns IDN-004. Other technical shared-module restrictions remain unchanged. See [ADR-0047](adr/0047-support-security-caller-and-authority-annotations.md).
+`:shared:support:security` may depend on kernel/setting and the narrow support/realtime hook edge; BC API modules plus runnable may consume it. It has no BC dependencies. Support owns stateless verification, chain, error filter and realtime handshake/login hooks; identity owns JWT issuance, account onboarding and OAuth/refresh/logout endpoints in api.auth. Runnable assembles technical cutover filters and observation/configuration. The old per-request account/authority DB SPIs and HTTP-session lifecycle are removed by JWT J2. See ADR-0053, which supersedes ADR-0047’s historical session mechanism.
 
 ADR-0049: playback/track HTTP input conversion belongs to application services; output DTO fields carry primitive ids and enum names. Cross-context playback/track/world adapters use raw application contracts; no domain module is exported by these four apps.
 
@@ -374,12 +374,7 @@ beans remain in world infra and external callers use the primitive world API bou
 ## Realtime transport and runtime composition (ADR-0052)
 
 `shared/support/realtime` owns transport and the immutable BodyCase registry.
-`identity-api` owns session-based handshake/login checks, logout and the account-deleted socket consumer.
-`identity-infra` implements the app-owned socket-close and integration-event ports. Runnable
-`api.realtime` retains playback and other BC adapters for later PRs; world API registers world routes and consumes the independent world/profile/delete records. BC APIs may depend on support/realtime;
-support/realtime cannot depend on any BC. The narrow protocol exception is documented in ADR-0043.
-Authentication is an SPI, with primitive user/session ids at the transport boundary. The existing
-composition-root realtime exception remains until the BC-specific migration PRs.
+Support/security owns JWT handshake/login hooks; identity-api owns issuance/logout and the account-deleted socket consumer. Identity-infra implements the app-owned socket-close and integration-event ports. Each BC API registers its WS routes and consumes its independent records; runnable has no realtime business adapters or BC-internals allowance. Support/realtime cannot depend on any BC. The narrow protocol exception is documented in ADR-0043. Authentication metadata contains primitive user/family IDs and token expiry, with no refresh secret at the transport boundary.
 
 All ten `<bc>-infra` runtime dependencies are now explicit in runnable; API modules no longer reference infra in any configuration. `verifyProjectDependencyCycles` checks every configuration's project
 edges together using SCC detection; only automatic self test-fixture edges are excluded.
@@ -387,10 +382,9 @@ edges together using SCC detection; only automatic self test-fixture edges are e
 Identity publishes `identity.account-deleted` v1 (`userId: string`, `deletedAt: long` in epoch milliseconds)
 inside `AccountService.delete` through its own `IntegrationEvents` port. Infra writes the support/event outbox
 with key `user:<userId>`. `identity.socket-account-deleted` is the sole deletion socket consumer in
-`identity.api.event`; it is idempotent. `authVersion` is deferred to the JWT work, and profile integration
-events were moved by the world migration. `UserDeletedEvent` remains internal to identity; PR 12 below moves its ten infrastructure consumers to API records while preserving their legacy phases. Only socket closure uses the durable deletion path. Approved timing change:
+`identity.api.event`; it is idempotent. The v1 deletion fact deliberately retains only userId/deletedAt; JWT authVersion is not added to its schema. Profile integration events are consumed by world API. `UserDeletedEvent` remains internal to identity; its ten cleanup consumers use API records while preserving their original phases. Only socket closure uses the durable deletion path. Approved timing change:
 delete-driven closure waits for after-commit dispatch (normally immediate wakeup, about 250 ms poll fallback);
-logout remains immediate after session invalidation, and close code/message remain 4401/unauthenticated.
+logout remains immediate after family revocation, and close code/message remain 4401/unauthenticated.
 
 
 ### Realtime PR 5: world inbound ownership
@@ -414,7 +408,7 @@ Profile changes, legacy account removal, blocks and studio directory events keep
 path and fallback flags. Producer API bridges convert their own typed facts into name+JSON on
 `InProcessIntegrationEvents`; it invokes the same listener registry synchronously, with no outbox, transaction, retry
 or executor added. World API consumers declare independent subset records with `@IntegrationEventListener` and call
-only their own app. Legacy world consumers are removed. The durable `identity.account-deleted` socket consumer remains
+only their own app. Former root world consumers are removed. The durable `identity.account-deleted` socket consumer remains
 unchanged; world removal still consumes the immediate legacy `identity.user-deleted` fact. Contracts cover every new
 producer/consumer name and shape. World stage alert production and other BC adapters remain scheduled for later PRs.
 
@@ -424,7 +418,7 @@ snapshot before buffered changes. Readiness waits for every covered delta and it
 commands and waits on a FIFO actor acknowledgement before opening; exhaustion fails startup. The acknowledgement wait is on the lifecycle caller only. Live deltas retain the existing five retry delays and five-minute
 reconcile. Runtime/directory phases remain `DEFAULT_PHASE - 4096` / `DEFAULT_PHASE - 4000`.
 
-Playback realtime (PR 6): playback API owns request/margin routes, primitive protobuf mapping; PlaybackRealtime publishing is implemented in playback infra. PlaybackRealtimeService owns baseline state reads, EMPTY fallback, margin membership and occupancy delegation; PlaybackPublications converts committed channel views while still under the channel lock. PlaybackAudience and ChannelAudience are caller-owned ports implemented by playback infra through world API WorldAccess / WorldPlaybackAccess. No playback production source imports world app/domain. Baseline and occupancy facts use world LegacyAudienceEvents → existing synchronous name/JSON delivery → playback.api.event.PlaybackWorldEvents, preserving actor versus occupancy executor placement, no outbox and no replay. WorldPlaybackAccess also enqueues stage/sign commands. Playback-push stays single-thread bounded at 4096; the world reply fence checks connection generation plus baseline epoch immediately before enqueue. PR 10 removes WorldAudienceBeans after moving the 500 ms lookup setting to moderation infra. PR 7 replaces the legacy stage producer and both subscriptions together, preserving the presence completion prerequisite.
+Playback realtime (PR 6): playback API owns request/margin routes, primitive protobuf mapping; PlaybackRealtime publishing is implemented in playback infra. PlaybackRealtimeService owns baseline state reads, EMPTY fallback, margin membership and occupancy delegation; PlaybackPublications converts committed channel views while still under the channel lock. PlaybackAudience and ChannelAudience are caller-owned ports implemented by playback infra through world API WorldAccess / WorldPlaybackAccess. No playback production source imports world app/domain. Baseline and occupancy facts use world AudienceEvents → existing synchronous name/JSON delivery → playback.api.event.PlaybackWorldEvents, preserving actor versus occupancy executor placement, no outbox and no replay. WorldPlaybackAccess also enqueues stage/sign commands. Playback-push stays single-thread bounded at 4096; the world reply fence checks connection generation plus baseline epoch immediately before enqueue. Moderation infra owns the 500 ms lookup setting; WorldAudienceBeans is removed. World stage facts use best-effort delivery with social presence completion before notification.
 
 PlaybackEncoding is an app-owned pure byte-encoding contract supplied by the API PlaybackMessages mapper. The infra PlaybackPushes publisher uses that contract, so it never imports its own API. The old EMPTY-only runnable ServerMessages helper is test-only; its production owner is PlaybackMessages. API role checks allow a realtime *Requests class only when it implements RealtimeRouteRegistrar, with positive and negative fixtures.
 
@@ -464,7 +458,7 @@ infra scheduler calls app-owned flush ports and its delivery adapter calls suppo
 The common registry owns all open authenticated tabs, including unjoined tabs, matching base WorldOutbound.toAll.
 
 Directory producer facts remain studio.directory-changed, studio.directory-closed and studio.floor-added
-in studio API LegacyDirectoryEvents, with unchanged JSON and synchronous delivery. World API keeps the
+in studio API DirectoryEvents, with unchanged JSON and synchronous delivery. World API keeps the
 PR 5 consumers; world-infra StudioEventRelay is the world projection consumer and retains all reread, retry,
 reconcile, full-load readiness, delta tracking and tombstone behavior. It is not a studio producer relay.
 
@@ -486,24 +480,24 @@ notification.view-push consumer lives in notification.api.event; notification.ap
 protobuf bytes and calls its app NotificationPushDelivery port. Notification infra implements that port
 through RealtimeOutbound, preserving every authenticated recipient tab, existing FIFO and seq=0.
 NotificationChanges still reads and enqueues under its recipient delivery lock after notification commit.
-PR 13 moves the eleven DB-backed business writers to durable delivery transactions. Stage presence
+PR 13 moved the eleven DB-backed business writers to durable delivery transactions. Stage presence
 prerequisites, reverse-order repair and boot sweep keep their best-effort transport.
 
 Notification queries use app ports: StudioOccupancy → notification infra WorldStudioOccupancy → world
 api.internal.WorldAccess (unchanged membership copy/grace), and NotificationFriends → notification
 infra SocialNotificationFriends → social api.internal.NotificationSocial → existing FriendQueries.
 The notification → world and notification → social relations remain explicit; all-configuration SCC
-verification includes these edges. PR 13 removes the remaining social-app dependency: named fact
+verification includes these edges. PR 13 removed the remaining social-app dependency: named fact
 consumers have independent notification-api records and call only their own app. No other notification push/query
 adapter remains in runnable, world or social. PR 10 moved the moderation 500 ms setting to
-moderation infra and removed WorldAudienceBeans. PR 11 moves VoiceAccountRemoval into voice.
+moderation infra and removed WorldAudienceBeans. PR 11 moved VoiceAccountRemoval into voice.
 Runnable production uses no BC app/domain/infra internals, including realtime packages.
 
 ## Voice account removal ownership (realtime PR 11)
 
 Voice API `event.VoiceAccountRemoval` consumes the existing synchronous name/JSON
 `identity.user-deleted` fact using its own `User(String userId)` record. The identity
-`LegacyProfileEvents.deleted` order-0 AFTER_COMMIT bridge remains the producer; voice
+`ProfileEvents.deleted` order-0 AFTER_COMMIT bridge remains the producer; voice
 explicitly declares `after = "world.user-deleted"` in the registry. The same callback/thread
 hands off world removal, then voice removal, before default-order session revocation.
 Voice app still delegates to unchanged asynchronous LiveKit infrastructure. There is no
@@ -556,3 +550,17 @@ The exact catalog, additive V39/V40/V41/V42/V43 migrations, cutover quiescence a
 rollback are in [ADR-0051](adr/0051-name-based-integration-events.md). Notification-infra → social-app is
 forbidden by Gradle across all configurations and by ArchUnit; studio-app remains a read-query dependency.
 No protobuf, HTTP response or frontend schema changes are involved.
+
+## Final realtime boundary (PR 14)
+
+PRs 1–14 are complete. Runnable production contains composition/configuration and global
+error handling only, with no realtime BC-internals allowance. BC APIs own inbound WS routes,
+consumer records and primitive internal interfaces; infra owns outbound delivery and runtime.
+ProfileEvents, BlockEvents, DirectoryEvents, AnnouncementEvents and AudienceEvents are active
+synchronous fact bridges, preserving their original phases, fallback and executor placement.
+Their class renames change no event names, consumer IDs or wire schema. Identity deletion
+completion isolation and original failure propagation remain explicit in support/event.
+Stage facts stay best-effort with social presence completion before notification; DB-backed
+notification business facts stay durable in notification.business. Full-app unit composition
+checks enforce one required bean per runtime boundary; strict ArchUnit and all-configuration
+SCC checks remain. Test-only typed adapters and infra edges retain base regression assertions.

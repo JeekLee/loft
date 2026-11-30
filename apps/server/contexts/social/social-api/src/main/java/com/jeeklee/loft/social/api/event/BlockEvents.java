@@ -8,7 +8,7 @@ import org.springframework.transaction.event.*;
 
 @Component
 @RequiredArgsConstructor
-public class LegacyBlockEvents {
+public class BlockEvents {
     private final InProcessIntegrationEvents inProcessIntegrationEvents;
 
     public record Block(String blocker, String blocked) {}

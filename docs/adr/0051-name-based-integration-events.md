@@ -8,7 +8,7 @@
 `api` is **the only module a bounded context exposes to the outside**. It owns inbound REST,
 WebSocket, integration-event listeners and internal-call interfaces. Outbound adapters belong in
 infra. This extends ADR-0045; `api.event` is the reserved location for consumer records/listeners.
-Existing listeners are not moved by this ADR's first implementation.
+All realtime and identity-deletion consumers now live in their owning BC APIs.
 
 Cross-context events are producer-owned facts, identified by name and schema version and carried
 as JSON objects. Producer record classes stay internal. Each consumer declares an independent
@@ -66,7 +66,7 @@ queues. A bounded executor preserves FIFO for a key, and retries only within thi
 Listener `after` prerequisites form a validated same-name/version DAG. Handler completion,
 rather than enqueue, releases a dependent. Failed prerequisites prevent dependent invocation
 and count drops. Restart does not replay events or past-epoch stage starts. Producers do not
-know consumers. Future stage wiring declares social presence before notification through
+know consumers. Stage wiring declares social presence before notification through
 these consumer prerequisites; boot sweep and epoch/version checks remain BC responsibilities.
 
 Test-only producer manifests supply name/version, record schema and synthetic sample. The
@@ -248,19 +248,18 @@ Identity's `AccountService.delete` explicitly calls its app-owned `IntegrationEv
 the existing deletion transaction. Identity infra serializes the producer-owned `AccountDeleted`
 record and invokes durable `publish`: `identity.account-deleted`, version 1, JSON
 `userId: string, deletedAt: long` (epoch milliseconds), ordering key `user:<userId>`.
-No authentication version exists in the session model; `authVersion` is deferred to JWT work.
-Profile-changed remains on the existing typed Spring event path until the world migration.
+The v1 fact retains its original userId/deletedAt schema; JWT authVersion is not added to this fact.
+ProfileEvents converts internal profile changes to synchronous name/JSON facts consumed by world API.
 
 The first and only new consumer is `identity.socket-account-deleted` in identity API's `event`
 package, with its own `AccountDeleted(String userId)` subset record. It revokes sockets through
 identity's app-owned `SocketLogins` port, implemented in identity infra with support/realtime.
 Repeated delivery and missing/already-closed sockets are harmless. The old deletion socket
-listener is removed; the old `UserDeletedEvent` remains producer-internal. PR 12 below migrates its ten infrastructure cleanup consumers to synchronous name/JSON API adapters, preserving their base phases and behavior. No cleanup consumes both legacy and durable paths.
+listener is removed; the old `UserDeletedEvent` remains producer-internal. Its ten former infrastructure cleanup consumers now use synchronous name/JSON API adapters with their base phases and behavior preserved. No cleanup consumes both legacy and durable paths.
 
 The supervisor explicitly accepted one timing change: deletion-driven socket closure now waits
 for outbox dispatch after commit (normally immediate wakeup, roughly 250 ms poll fallback).
-Logout still closes immediately after HTTP session invalidation. Handshake/onboarding rules,
-registration recheck, session expiry checks and 4401/unauthenticated are unchanged. Tests that
+Logout closes immediately after family revocation (JWT J2; ADR-0053). JWT handshake, registration recheck, token expiry and family revocation now follow ADR-0053; deletion closure retains 4401/unauthenticated. Tests that
 exercise deletion socket closure enable the dispatcher explicitly; integration tests are
 compiled but not run under the task's execution policy. Rollback images must retain this
 consumer or drain its durable backlog.
@@ -319,16 +318,29 @@ retry/reconcile and startup readiness remain world-owned with the PR 5 behavior.
 Schema version 1, independent consumer record in notification.api.event. This hint carries the already
 read full DTO snapshot and count, preserving the base read/enqueue ordering; it does not reread the DB
 or add a revision/outbox. The common registry delivers to all open recipient tabs, including unjoined
-tabs. BEFORE_COMMIT business writers, stage prerequisites, boot sweep and grace stay unchanged.
+tabs. Stage prerequisites, boot sweep and grace stay unchanged. DB-backed business writers use the durable notification.business delivery group described above.
 
 
 ## Realtime PR 12 — synchronous legacy deletion catalog
 
 | Fact | Producer bridge / phase | Consumers |
 |---|---|---|
-| identity.user-deleting v1 `{userId:string}` | identity-api LegacyProfileEvents.deleting; BEFORE_COMMIT, default order, no fallback | studio.owner-deleting |
-| identity.user-deleted v1 `{userId:string}` | unchanged LegacyProfileEvents.deleted; AFTER_COMMIT, order 0, no fallback | unchanged world.user-deleted → voice.user-deleted |
-| identity.user-deleted-before-sessions v1 `{userId:string}` | LegacyProfileEvents.beforeSessions; AFTER_COMMIT, MAX-2, no fallback | bulletin.user-deleted |
-| identity.user-deleted-cleanup v1 `{userId:string}` | LegacyProfileEvents.cleanup; AFTER_COMMIT, default order, no fallback | notification.user-deleted → social.blocks-deleted → social.messages-deleted → social.account-deleted → studio.application-deleted → studio.events-owner-deleted → studio.member-deleted → track.user-deleted |
+| identity.user-deleting v1 `{userId:string}` | identity-api ProfileEvents.deleting; BEFORE_COMMIT, default order, no fallback | studio.owner-deleting |
+| identity.user-deleted v1 `{userId:string}` | unchanged ProfileEvents.deleted; AFTER_COMMIT, order 0, no fallback | unchanged world.user-deleted → voice.user-deleted |
+| identity.user-deleted-before-sessions v1 `{userId:string}` | ProfileEvents.beforeSessions; AFTER_COMMIT, MAX-2, no fallback | bulletin.user-deleted |
+| identity.user-deleted-cleanup v1 `{userId:string}` | ProfileEvents.cleanup; AFTER_COMMIT, default order, no fallback | notification.user-deleted → social.blocks-deleted → social.messages-deleted → social.account-deleted → studio.application-deleted → studio.events-owner-deleted → studio.member-deleted → track.user-deleted |
 
 These are synchronous name/JSON bridges, not outbox subscriptions. The pre-session completion bridge (MAX-2) preserves bulletin before session revocation (MAX-1), followed by the other eight cleanups (MAX). The before-commit consumer propagates its original failure and rolls back identity deletion; after-completion consumers are invoked independently through Spring completion isolation, preserving original exceptions and Spring logging. Application cleanup code retains transaction boundaries and catches/log categories; no new retry/idempotency policy is introduced. Runnable contract discovery covers all consumer records and an exact ten-entry manifest prevents silent inventory changes. This baseline behavior supersedes the historical 43-listener count and any durable-cleanup interpretation of the migration plan.
+
+## Final boundary cleanup (PR 14)
+
+The synchronous producer bridges are ProfileEvents, BlockEvents, DirectoryEvents,
+AnnouncementEvents and AudienceEvents. These names replace Legacy-prefixed Java class names
+only; every fact name, schema version, consumer ID, transaction phase, fallback flag and
+ordering prerequisite is unchanged. support/event names its original-exception path
+publishWithOriginalFailure / publishAfterCompletionWithOriginalFailure and
+invokeWithOriginalFailure; completion isolation and Spring logging remain the same.
+These paths deliberately remain synchronous and non-durable. No historical replay, stage
+journal, retry change or deletion-job policy is introduced. Runnable has wiring only;
+consumer registration and unique required runtime ports are checked at full-context startup
+in the unit gate, alongside the existing contract manifest and duplicate registration tests.

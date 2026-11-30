@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 2026-11-25.
+Accepted — 2026-11-25. Session-mechanism sections below are historical and superseded by ADR-0053 / JWT J2 (#682): support verifies tokens without BC calls, identity owns issuance in api.auth, and the old account/authority DB SPIs and session packages are removed. Caller/annotation placement remains current.
 
 ## Decision
 

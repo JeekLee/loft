@@ -154,18 +154,18 @@ public final class EventRegistry implements SmartInitializingSingleton {
         invoke(listener, payload, context, false);
     }
 
-    /** Legacy Spring listeners exposed the original runtime failure to the transaction/completion boundary. */
-    public void invokeLegacy(Listener listener, JsonNode payload, DeliveryContext context) {
+    /** Synchronous Spring listeners expose the original runtime failure to the transaction/completion boundary. */
+    public void invokeWithOriginalFailure(Listener listener, JsonNode payload, DeliveryContext context) {
         invoke(listener, payload, context, true);
     }
 
-    private void invoke(Listener listener, JsonNode payload, DeliveryContext context, boolean legacy) {
+    private void invoke(Listener listener, JsonNode payload, DeliveryContext context, boolean originalFailure) {
         Object record = eventJson.decode(payload, listener.record());
         try {
             listener.method().invoke(listener.bean(), record, context);
         } catch (InvocationTargetException e) {
-            if (legacy && e.getCause() instanceof RuntimeException failure) throw failure;
-            if (legacy)
+            if (originalFailure && e.getCause() instanceof RuntimeException failure) throw failure;
+            if (originalFailure)
                 throw new java.lang.reflect.UndeclaredThrowableException(
                         e.getCause(), "Failed to invoke event listener method");
             throw new IllegalStateException("Integration handler failed", e.getCause());

@@ -5,7 +5,7 @@ import com.jeeklee.loft.shared.support.event.IntegrationEventListener;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** Name/JSON adapter for the synchronous legacy deletion phase. */
+/** Name/JSON adapter for the synchronous deletion phase. */
 @Component("studioEventLifecycleEvents")
 @RequiredArgsConstructor
 public class StudioEventLifecycle {

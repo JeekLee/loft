@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jeeklee.loft.identity.api.event.LegacyProfileEvents;
+import com.jeeklee.loft.identity.api.event.ProfileEvents;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.domain.model.user.UserId;
 import com.jeeklee.loft.shared.support.event.*;
@@ -149,7 +149,7 @@ class UserDeletionDeliveryTest {
             context.register(
                     com.jeeklee.loft.voice.api.event.VoiceAccountRemoval.class,
                     com.jeeklee.loft.world.api.event.WorldIdentityEvents.class);
-            context.register(LegacyProfileEvents.class);
+            context.register(ProfileEvents.class);
             for (int i = CLASSES.size() - 1; i >= 0; i--) {
                 var parts = CLASSES.get(i).split("\\.");
                 var type = Class.forName("com.jeeklee.loft." + parts[0] + ".api.event." + parts[1]);

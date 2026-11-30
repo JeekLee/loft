@@ -5,7 +5,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.*;
 import org.jspecify.annotations.Nullable;
 
-/** Published world facts and the temporary FIFO frame bridge used by unmigrated realtime adapters. */
+/** Primitive published world queries and FIFO delivery callbacks for internal callers. */
 public interface WorldAccess {
     String worldId();
 

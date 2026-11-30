@@ -73,7 +73,7 @@ class StudioPushMigrationTest {
             var gatherings = new com.jeeklee.loft.studio.api.realtime.WorldStudioEventPusher(adapter, clock);
             registry.register(new StudioPushEvents(announcements, gatherings));
             var events = new InProcessIntegrationEvents(registry, mapper, clock);
-            var legacy = new LegacyAnnouncementEvents(events);
+            var legacy = new AnnouncementEvents(events);
             var producer = new StudioGatheringChanges(events);
             legacy.changed(new StudioAnnouncementsChanged(new StudioId("room")));
             producer.changed();

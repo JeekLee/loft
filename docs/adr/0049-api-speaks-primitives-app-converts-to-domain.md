@@ -38,8 +38,7 @@ retain their original transaction annotations, including read-only and repeatabl
 hashing, design cooldown monitors and event invitation fan-out retain their separate transactional
 collaborators. Connectors use primitive application queries and DTOs; batch reads and existence-only
 queries remain batch reads and existence-only queries. Event consumers can read primitive payload
-accessors without depending on another context's domain. The realtime composition root retains its
-documented exception and explicit domain dependencies.
+accessors without depending on another context's domain. The composition root has no production BC-internals exception; typed composition fixtures remain test-only.
 
 Announcement facades preserve argument evaluation order: caller, studio id for admin operations,
 announcement id when present, form/date parsing, then version. All these conversions precede the

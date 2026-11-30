@@ -1,11 +1,10 @@
 # ADR-0053: JWT verification and identity issuance
 
-Status: accepted, 2026-11-30. J1 supplies dormant primitives; J2 owns the atomic server/web cutover.
+Status: accepted, 2026-11-30; J2 cutover complete in #682. The implementation is active.
 
 Identity authenticates and signs; support/security verifies claims without calling a bounded context.
 Identity's `api.auth.JwtProvider` implements the app-owned `AccessTokens` port. Its placement is an
-explicit addition to ADR-0045's identity feature packages. Existing `api.security` session classes
-stay in J1 to preserve serialized-principal compatibility and move to `api.auth` during J2.
+explicit addition to ADR-0045's identity feature packages. The former `api.security`/`api.session` packages are removed; OAuth and JWT endpoint adapters live in `api.auth`.
 The narrow API layout rule allows identity `.auth`; no dependency direction is relaxed.
 
 `JwtResolver` accepts only kid-selected HS256, `loft` issuer, sole `loft-web` audience, canonical UUID
@@ -21,7 +20,7 @@ switch active kid, wait the last old issuance + 15 minutes + skew + deployment m
 the old key. Rollback must retain the verification set for all unexpired tokens.
 
 Identity refresh rechecks account existence, current role and family authVersion against the database.
-It does not turn TEMP into access; onboarding completion must call regular issuance in J2.
+It does not turn TEMP into access; onboarding completion calls regular issuance.
 The additive V38 auth_version column is independent of JPA optimistic version and is read-only in
 current persistence mappings, so session-era saves cannot reset it. Future logout-all writes must
 increment it monotonically through an identity-owned database operation.
@@ -38,13 +37,7 @@ Lost successful responses require login if the browser never received the succes
 The family expires 30 days after initial issuance, never extended. Storage is O(1) per family.
 Redis persistence remains none; restart removes refresh state and requires login.
 
-The app issuance service has no public caller and is not a bean; signing and storage adapters are not beans
-until J2 composition wiring. The exact TokenIssuance class is a temporary public-service exception:
-EventRegistry eagerly resolves even lazy beans, so J1 cannot register this service with missing adapters.
-Remove that exact exception when J2 supplies its dependencies. No endpoint, filter registration, required property, session removal or
-wire contract is introduced in J1. Existing AccountStateFilter and authority/account SPIs remain until J2. J2 removes
-their per-request DB calls: demotion/deletion take effect on HTTP after access expiry, while the
-existing deletion event continues to close sockets. LiveKit tokens remain independent.
+TokenIssuance is a normal application service with registered signing/storage/account adapters and public API callers. There is no temporary service exception. J2 removes per-request account/authority DB calls: demotion/deletion takes effect on HTTP after access expiry, while the existing deletion event closes sockets. LiveKit tokens remain independent. Temporary tokens are an active onboarding token kind, not transitional wiring.
 
 Keep session tables through at least one stable JWT release. J2 clears session rows using a new
 migration, expires LOFT_SESSION, and deploys server plus web together. Verify old-image startup

@@ -6,7 +6,7 @@ import com.jeeklee.loft.voice.application.service.VoiceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** Synchronous legacy after-commit handoff; LiveKit work stays on the voice infrastructure executor. */
+/** Synchronous after-commit handoff; LiveKit work stays on the voice infrastructure executor. */
 @Component
 @RequiredArgsConstructor
 public class VoiceAccountRemoval {
