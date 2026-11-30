@@ -28,6 +28,6 @@ public class LegacyProfileEvents {
     @Order(0)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void deleted(UserDeletedEvent event) {
-        inProcessIntegrationEvents.publish("identity.user-deleted", new User(event.userIdValue()));
+        inProcessIntegrationEvents.publishAfterCompletion("identity.user-deleted", new User(event.userIdValue()));
     }
 }

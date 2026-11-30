@@ -20,15 +20,31 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.transaction.event.TransactionalEventListenerFactory;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionSynchronizationUtils;
 
+@ExtendWith(OutputCaptureExtension.class)
 class VoiceAccountRemovalDeliveryTest {
     @Test
     void preservesTheBaseAfterCommitHandoffOrderAndDoesNotDeduplicate() {
+        delivery(false);
+    }
+
+    @Test
+    void worldFailureStillRunsVoiceThenSessionsLikeIndependentSpringSynchronizations(CapturedOutput output) {
+        delivery(true);
+        assertThat(output.getAll())
+                .contains("TransactionSynchronization.afterCompletion threw exception", "world deletion failed");
+    }
+
+    private static void delivery(boolean worldFails) {
         var effects = new ArrayList<String>();
         var publishingThread = Thread.currentThread();
         var voice = mock(VoiceService.class);
@@ -43,6 +59,7 @@ class VoiceAccountRemovalDeliveryTest {
         doAnswer(invocation -> {
                     assertThat(Thread.currentThread()).isSameAs(publishingThread);
                     effects.add("world");
+                    if (worldFails) throw new IllegalStateException("world deletion failed");
                     return null;
                 })
                 .when(world)
@@ -102,13 +119,12 @@ class VoiceAccountRemovalDeliveryTest {
                 synchronization.beforeCompletion();
             }
             assertThat(effects).isEmpty();
-            for (var synchronization : synchronizations) {
-                if (commit) synchronization.afterCommit();
-                synchronization.afterCompletion(
-                        commit
-                                ? TransactionSynchronization.STATUS_COMMITTED
-                                : TransactionSynchronization.STATUS_ROLLED_BACK);
-            }
+            if (commit) TransactionSynchronizationUtils.invokeAfterCommit(synchronizations);
+            TransactionSynchronizationUtils.invokeAfterCompletion(
+                    synchronizations,
+                    commit
+                            ? TransactionSynchronization.STATUS_COMMITTED
+                            : TransactionSynchronization.STATUS_ROLLED_BACK);
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
             TransactionSynchronizationManager.setActualTransactionActive(false);

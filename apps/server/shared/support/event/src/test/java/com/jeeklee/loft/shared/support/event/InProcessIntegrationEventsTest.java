@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticApplicationContext;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class InProcessIntegrationEventsTest {
     public record Producer(String userId, String ignored) {}
@@ -26,6 +27,41 @@ class InProcessIntegrationEventsTest {
             calls.add(user.userId());
             thread = Thread.currentThread();
             context = metadata;
+        }
+    }
+
+    public static class FailingConsumer {
+        final RuntimeException failure = new IllegalStateException("in-transaction consumer failed");
+
+        @IntegrationEventListener(value = "fixture.changed", consumer = "fixture.failed")
+        public void changed(User user, DeliveryContext metadata) {
+            throw failure;
+        }
+    }
+
+    @Test
+    void inTransactionPublicationStillPropagatesAndStopsBeforeTheNextConsumer() {
+        try (var application = new StaticApplicationContext()) {
+            var mapper = new ObjectMapper();
+            var registry = new EventRegistry(application, new EventJson(mapper));
+            var failing = new FailingConsumer();
+            var next = new Consumer();
+            registry.register(failing);
+            registry.register(next);
+            var events = new InProcessIntegrationEvents(registry, mapper, Clock.systemUTC());
+            TransactionSynchronizationManager.setActualTransactionActive(true);
+            TransactionSynchronizationManager.initSynchronization();
+            try {
+                assertThatThrownBy(() -> events.publish("fixture.changed", new Producer("user", "unused")))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasCauseReference(failing.failure);
+                assertThat(next.calls).isEmpty();
+                assertThat(TransactionSynchronizationManager.getSynchronizations())
+                        .isEmpty();
+            } finally {
+                TransactionSynchronizationManager.clearSynchronization();
+                TransactionSynchronizationManager.setActualTransactionActive(false);
+            }
         }
     }
 
