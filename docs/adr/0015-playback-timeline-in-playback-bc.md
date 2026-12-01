@@ -1,7 +1,7 @@
 # ADR-0015: 재생 타임라인은 playback BC 가 메모리에서 소유한다
 
 - Status: Accepted (2026-11-05, M5). 설계 §14.4 "월드 하나 = 액터 하나: 큐 변경·타이머도 월드 액터 안" 의 예외다. 실시간 상태가 서버 메모리 권위라는 ADR-0002 는 그대로다(인스턴스 하나).
-- 근거: 아래 Context와 Decision에 설계 배경과 적용 규칙을 기록한다.
+- 근거: 액터 쪽 규칙은 [ADR-0010](0010-world-actor-and-ticks.md), 작업실을 방으로 모델링하는 결정은 [ADR-0013](0013-studio-as-room-of-world-actor.md)을 따른다.
 
 ## Context
 

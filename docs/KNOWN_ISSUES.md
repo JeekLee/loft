@@ -144,7 +144,7 @@
 - 영역: infra
 - 근거 파일: `infra/oci/host-firewall.sh`, `infra/oci/README.md`
 - 증상: NSG 를 열어도 `example-host` 에 닿지 않는다(`No route to host` = `icmp-host-prohibited`). OCI 클라우드 이미지의 `INPUT` 이 마지막에 REJECT 한다.
-- 원인: `/etc/iptables/rules.v4`(iptables-persistent)가 22 만 허용한다. `netfilter-persistent save` 로 저장하면 그 순간의 Docker(선행 프로젝트 포함) 동적 규칙까지 파일에 얼어붙는다.
+- 원인: `/etc/iptables/rules.v4`(iptables-persistent)가 22 만 허용한다. `netfilter-persistent save` 로 저장하면 그 순간의 Docker(이전 프로젝트 포함) 동적 규칙까지 파일에 얼어붙는다.
 - 피하는 법: 포트를 바꿀 때는 `host-firewall.sh` 의 `RULES` 를 고쳐 다시 돌린다(실행 중 `iptables -I` + 파일의 REJECT 앞 줄 삽입, 백업, 일치 확인). LiveKit·Caddy 는 host 네트워크라 `INPUT` 만 본다. Docker 로 포트를 게시하는 컨테이너는 `FORWARD` 를 거치므로 이 규칙과 상관없다.
 
 ### KI-015: OCI 권한 거절은 `404 BucketNotFound` 로 보인다 (M7)
@@ -213,7 +213,7 @@
 - 영역: infra
 - 근거 파일: `infra/livekit/livekit.yaml`(`rtc.interfaces.includes`), `infra/livekit/README.md`
 - 증상: VM 을 다시 만들거나 shape 를 바꿔 NIC 이름이 달라지면 LiveKit 이 후보를 하나도 못 모아, 시그널링(`https://lk.loft.jeeklee.com/` = `OK`)은 되는데 미디어가 붙지 않는다.
-- 원인: `network_mode: host` 라 LiveKit 이 Docker 브리지(선행 프로젝트 네트워크 포함)까지 보므로, 후보를 실제 NIC 하나로 좁혔다. TURN 릴레이 포트(기본 30000–40000)도 일부러 열지 않았다: 릴레이 상대가 같은 호스트의 SFU 라서다. LiveKit 을 다른 호스트로 떼어 내면 이 전제가 깨진다.
+- 원인: `network_mode: host` 라 LiveKit 이 Docker 브리지(이전 프로젝트 네트워크 포함)까지 보므로, 후보를 실제 NIC 하나로 좁혔다. TURN 릴레이 포트(기본 30000–40000)도 일부러 열지 않았다: 릴레이 상대가 같은 호스트의 SFU 라서다. LiveKit 을 다른 호스트로 떼어 내면 이 전제가 깨진다.
 - 같은 전제: `turn.deny_peer_cidrs` 는 고정 IP `203.0.113.10` 하나만 릴레이 상대로 남긴다. 고정 IP 가 바뀌면 릴레이가 모두 거절된다(UDP 가 막힌 사용자만 음성이 안 된다).
 - 피하는 법: 고정 IP 가 바뀌면 `livekit.yaml` 주석의 명령으로 목록을 다시 만든다. VM 이 바뀌면 `ip -br link` 로 NIC 이름을 확인해 `includes` 를 고치고 `bash infra/scripts/livekit-smoke.sh` 로 UDP·TURN 을 다시 확인한다. SFU 와 TURN 을 다른 호스트로 나누면 릴레이 범위를 NSG 에 연다.
 
@@ -479,7 +479,7 @@
 - 근거 파일: `apps/web/playwright.config.ts`, `docs/adr/0021-capability-based-browser-support.md`
 - 증상: 이 호스트에서 WebKit을 바로 실행하면 시스템 라이브러리가 없어 실패할 수 있다. WPE에서는 공연 정렬 대신 일반 재생 안내가 나온다.
 - 원인: webkit-2370의 시스템 의존성을 sudo 없이 추출해 설치했으며 Linux WPE WebKit 27.2는 RTCRtpScriptTransform을 제공하지 않는다. iOS 18.7 Safari의 API 표면과 다르다.
-- 피하는 법: WebKit 실행 전에 설계 원칙 후 `CHOKIDAR_USEPOLLING=true corepack pnpm e2e:webkit`를 실행한다. 일반 호스트에서는 프로젝트가 기본 비활성(`LOFT_E2E_WEBKIT=1`로 활성)이다. iPhone 에뮬레이션으로 실제 iPhone의 표준 변환·백그라운드 동작을 증명했다고 주장하지 않는다.
+- 피하는 법: WebKit 실행 전에 추출한 시스템 라이브러리 경로(`LD_LIBRARY_PATH` 등)를 설정한 뒤 `CHOKIDAR_USEPOLLING=true corepack pnpm e2e:webkit`를 실행한다. 일반 호스트에서는 프로젝트가 기본 비활성(`LOFT_E2E_WEBKIT=1`로 활성)이다. iPhone 에뮬레이션으로 실제 iPhone의 표준 변환·백그라운드 동작을 증명했다고 주장하지 않는다.
 
 ### KI-052: 작업실 소파는 카메라 쪽 등받이 뒤에서 위를 향해 앉는다
 
@@ -513,7 +513,7 @@
 
 - 상태: Resolved (2026-11-16, PR #560) — [#548](https://github.com/JeekLee/loft/issues/548)
 - 영역: backend / test
-- 근거: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/playback/application/service/StudioPlaylistPersistenceIT.java`, M18 진행 레저 설계 원칙의 R1 merge gate·Deadlock classification 기록.
+- 근거: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/playback/application/service/StudioPlaylistPersistenceIT.java`, M18 검증 당시의 R1 merge gate·deadlock 분류 기록.
 - 증상: R1 merge gate에서 IT 340개 중 1개가 `playback_channel` 삭제 중 PostgreSQL deadlock으로 실패했다. R1은 playback 코드를 변경하지 않았다. `97c74ef8`의 깨끗한 detached 체크아웃에서 해당 IT만 순차·격리 실행한 유효 재검증은 3/3 통과했다(`main-playlistIT-{1,2,3}.log`). 그 전 두 실행 루프가 겹친 재시도는 유효한 격리 근거에서 제외한다.
 - 원인: `PlaybackChannelRepositoryImpl.delete`(`PlaybackEngine.close`, 작업실 반납·회수)가 `playback_item` 행을 먼저 지우고 `playback_channel` 행을 나중에 지워, 채널 행을 먼저 잠그는(`lock` 의 `FOR UPDATE`) 뒤 아이템을 쓰는 변경(`lock` → `save`)과 잠금 순서가 거꾸로였다. 한 엔진 안에서는 채널별 slot 잠금이 둘을 직렬화하지만, 엔진이 둘이면 겹친다: IT 에서는 캐시된 Spring 컨텍스트마다 1초 스윕 엔진이 모든 업로드 참조를 재확인(`reconcileUploads`)하고, 이 IT 는 따로 엔진을 만든다. R1 당시 픽스처에는 `loft.uploads` 행이 없어 스윕이 아이템을 삭제된 업로드로 보고 같은 채널을 변경했고, 테스트 엔진의 `close` 와 교착했다(7ae71dd4 가 업로드 행을 넣어 트리거만 가렸다). 원래 실패 로그는 m18-r1 worktree 와 함께 사라졌다.
 - 수정: `delete` 가 채널 행을 먼저 `FOR UPDATE` 로 잠근다(모든 쓰기: channel → item 한 순서). 삭제를 기다리던 `lock` 은 행이 사라졌으면 다시 만들지 않고 `PLY-010` 으로 실패한다. `PlaybackChannelLockOrderIT` 가 수정 전 같은 교착(`delete from loft.playback_channel` 중 `deadlock detected`)과 NPE 를 결정적으로 재현했다(TD1 U548).
@@ -577,7 +577,7 @@
   - 빨간 실행은 진단한다. 실패한 spec 만 격리해 다시 돌려 통과시키는 것은 근거가 아니다.
   - 새 실패는 그 마일스톤 원장의 flake 표(M21 은 `INV-report.md`)에 행과 근본 원인을 남긴다. 이미 표에 있고 아직 merge 하지 않은 다른 단위 몫의 실패만 그 행을 가리켜 기록하고 그 단위의 실패로 따지지 않는다(M21 T2).
   - retries, timeout 증가, flake 경로는 없다(`playwright.config.ts` `retries: 0`).
-- 피하는 법: 설계 원칙 "flaky 하지 않은 spec 쓰는 법".
+- 피하는 법: [프런트엔드 작업 지침](../.claude/skills/loft-frontend/SKILL.md)의 "flaky 하지 않은 spec 쓰는 법".
 
 ### KI-062: Tomcat 10.1.55 은 keep-alive 연결의 100번째 요청으로 온 WebSocket upgrade 에 `Connection` 헤더를 둘 보낸다 (M21 R)
 

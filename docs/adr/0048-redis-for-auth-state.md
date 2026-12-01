@@ -17,7 +17,7 @@ Verified using `docker buildx imagetools inspect redis:7.4.12-alpine3.22` on 202
 Development uses the same exact patch tag with platform selection for developer machines.
 
 Redis lives only on the Compose default network (`loft_default` in production). No published production ports,
-external networks, fixed container names, shared volumes, or 선행 프로젝트 endpoints. The existing
+external networks, fixed container names, shared volumes, or endpoints belonging to the predecessor project. The existing
 `predecessor-prod-redis-1` remains entirely separate. An independent hex password is required and written with umask
 077 into a redis-owned temporary config, never a Redis process argument. Environment values remain visible
 to Docker administrators, as with existing deployment secrets.

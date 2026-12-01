@@ -205,7 +205,7 @@ services:
       timeout: 3s
       retries: 3
       start_period: 10s
-    # Shares the VM with the predecessor project prod: cap what a runaway SFU can take (voice for tens of users is < 1 core).
+    # Shares the VM with the predecessor project's production stack: cap what a runaway SFU can take (voice for tens of users is < 1 core).
     mem_limit: 1g
     cpus: 1.0
     restart: unless-stopped

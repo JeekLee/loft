@@ -1,7 +1,7 @@
 # ADR-0009: 로그인 세션, 쿠키, CSRF, 온보딩 게이트, 개발용 로그인
 
 - Status: Accepted (2026-11-04)
-- 근거: 아래 Context와 Decision에 설계 배경과 적용 규칙을 기록한다.
+- 근거: 로그인 세션·쿠키·CSRF·온보딩의 인증 경계를 정의한다. 실시간 연결 인증은 [ADR-0004](0004-protobuf-websocket-protocol.md)를 따른다.
 
 ## Context
 

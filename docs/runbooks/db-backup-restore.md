@@ -119,7 +119,7 @@ ssh example-host 'sudo systemctl disable --now loft-db-backup.timer \
 
 다음 `deploy.sh` 는 유닛을 다시 설치하고 켠다. 영구히 끄려면 `deploy.sh` 의 타이머 단계도 지운다.
 
-Loft 를 VM 에서 통째로 지우기(선행 프로젝트 는 건드리지 않는다, **DB 볼륨이 사라진다** — 먼저 백업이 버킷에 있는지 확인):
+Loft 를 VM 에서 통째로 지우기(이전 프로젝트 는 건드리지 않는다, **DB 볼륨이 사라진다** — 먼저 백업이 버킷에 있는지 확인):
 
 ```sh
 ssh example-host 'set -e
@@ -134,7 +134,7 @@ ssh example-host 'set -e
 ## 참고
 
 - 버킷에서 객체를 지울 권한은 VM 에 없다(수명 규칙이 14일 뒤 지운다). 2026-11-04 훈련 중 넣은 시험 객체 `postgres/o2-probe-loft-20261104T142639Z.dump.zst` 도 그렇게 사라진다. `restore-db.sh` 는 `postgres/loft-` 접두사만 보므로 영향이 없다.
-- 같은 VM 의 다른 프로세스(선행 프로젝트)도 같은 인스턴스 주체를 쓴다(R7 의 알려진 대가).
+- 같은 VM 의 다른 프로세스(이전 프로젝트)도 같은 인스턴스 주체를 쓴다(R7 의 알려진 대가).
 
 ## M20b V25 파괴적 마이그레이션 복구 (ADR-0029)
 

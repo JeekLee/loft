@@ -85,7 +85,7 @@ bash infra/scripts/cutover-db.sh plan
 ```
 
 - 확인: `--status` 가 `configured tag` 와 `running:` 의 `server=`·`web=` 태그 = 0.4 의 SHA, `marker tunnel-armed: absent`, `marker livekit-enabled: SET` 을 보인다. 양쪽 모두 여유가 DB 크기(`home DB size`)의 10배 이상이다. `VM postgres runs with the same user/password/db as home (hash)`. 행 수 비교는 이 시점에 MISMATCH 가 정상이다(VM 은 빈 DB).
-- 실패하면: 해시가 다르면 0.2 로 돌아간다. 공간이 모자라면 오래된 이미지(`docker image ls 'loft-*'`)를 정리한다. 선행 프로젝트 이미지는 건드리지 않는다.
+- 실패하면: 해시가 다르면 0.2 로 돌아간다. 공간이 모자라면 오래된 이미지(`docker image ls 'loft-*'`)를 정리한다. 이전 프로젝트 이미지는 건드리지 않는다.
 
 0.6 덤프 훈련: 집 DB 를 덤프해 임시 컨테이너(네트워크 없음)에 복원하고 비교한다. 집 DB 는 읽기만 하고 VM 은 건드리지 않는다.
 
@@ -318,7 +318,7 @@ ssh example-host "rm -f /opt/loft/state/tunnel-armed && $vdc --profile tunnel rm
 ```
 
 - 확인: `OCI server/web/cloudflared stopped`, `OK (expected no-oci)`, 로컬·공개 스모크 통과, `rollback-A-done`.
-- 실패하면: 집 쪽은 처음 실패한 줄 앞까지만 바뀌었다. VM 에 ssh 가 닿지 않아 첫 두 줄이 실패하면 집을 켜지 않고 사이트를 내려 둔 채(502/1033) 사용자에게 알린다. VM 을 OCI 콘솔에서 멈추는 것은 같은 VM 의 선행 프로젝트 도 멈추므로 사용자가 정한다.
+- 실패하면: 집 쪽은 처음 실패한 줄 앞까지만 바뀌었다. VM 에 ssh 가 닿지 않아 첫 두 줄이 실패하면 집을 켜지 않고 사이트를 내려 둔 채(502/1033) 사용자에게 알린다. VM 을 OCI 콘솔에서 멈추는 것은 같은 VM 의 이전 프로젝트 도 멈추므로 사용자가 정한다.
 
 3단계 뒤에 실패했다면 그 사이 OCI 로 간 요청의 쓰기(새 세션 등)는 버려진다. 집 cloudflared 가 4단계에서 멈췄으면 `start cloudflared` 가 다시 켠다. 멈추지 않았으면 이미 떠 있다.
 
@@ -425,7 +425,7 @@ B.5 VM 스택은 터널 없이 남는다. 다음 `corepack pnpm run deploy` 도 
 
 LiveKit 외부 스모크(이 호스트에서, `livekit-smoke.sh`): 통과. 두 이름 모두 Let's Encrypt 인증서(notAfter 2027-02-02). UDP: 고른 쌍이 로컬 `udp4 host 203.0.113.10:500xx` ↔ 원격 `udp prflx`(`connectionType=udp`). UDP 를 막은 클라이언트: `connectionType=turn`, 원격 `udp relay`(`turn.loft.jeeklee.com:443` 의 TURN/TLS 경유).
 
-선행 프로젝트 의 네 컨테이너는 그대로 `Up 2 days`.
+이전 프로젝트 의 네 컨테이너는 그대로 `Up 2 days`.
 
 **빌드 태그 `0f283ca` 와 그 이유(Ruling R16).** 컷오버 때 `main` 의 HEAD(`fb15a61`)에는 M3/M4 의 아직 숨기지 않은 UI 가 들어 있었다. 플래너는 "이사 중에는 제품을 바꾸지 않는다"를 골랐다. 그래서 집에서 돌던 제품 `c7f5340` 에 머지된 인프라(`fb15a61` 의 `infra/`)만 얹은 일회용 이미지를 0.4 에서 배포했다. 만든 방법:
 

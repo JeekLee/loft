@@ -12,7 +12,7 @@
 | `caddy` | `livekit/caddyl4:v2.11.3` | Caddy + layer4. `:443` 을 SNI 로 나누고 TLS 를 끝내며 ACME 인증서를 받고 갱신한다. 설정 `infra/livekit/caddy.yaml` |
 
 - 둘 다 `network_mode: host`. UDP 101 개 포트와 ICE/TCP, TURN 을 Docker 포트 프록시 없이 실제 NIC 로 받는다.
-- 자원 상한(선행 프로젝트 보호): `livekit` `mem_limit: 1g`, `cpus: 1.0`; `caddy` `256m`, `0.5`. 음성 수십 명이면 1코어 이하다.
+- 자원 상한(이전 프로젝트 보호): `livekit` `mem_limit: 1g`, `cpus: 1.0`; `caddy` `256m`, `0.5`. 음성 수십 명이면 1코어 이하다.
 - 볼륨 `caddy-data`(`/data`): ACME 계정과 인증서. 지우면 재발급되므로 Let's Encrypt 한도에 걸릴 수 있다. `down -v` 를 하지 않는다.
 - 키: `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` 는 `.env.prod`(메인 체크아웃 `infra/.env.prod` → 배포가 VM `/opt/loft/.env.prod` 로 쓴다). compose 가 `LIVEKIT_KEYS` 로 합친다. 둘 중 하나라도 비면 컨테이너가 메시지를 남기고 멈춘다(compose 는 프로필이 꺼진 서비스도 보간하므로 `${…:?}` 를 쓸 수 없다).
 - VM 배치: `/opt/loft/compose.prod.yml`, `/opt/loft/livekit/{livekit,caddy}.yaml`(배포가 `infra/` 와 같은 상대 경로로 보낸다). 배포는 VM 에 `/opt/loft/state/livekit-enabled` 가 있을 때만 `--profile livekit` 을 붙이고, 그때 `livekit`·`caddy` 가 healthy 가 될 때까지(각 2분) 기다리며 아니면 로그를 찍고 실패한다.
@@ -105,4 +105,4 @@ bash infra/scripts/livekit-smoke.sh            # 키는 이 체크아웃의 infr
 
 ## 문서의 운영 예시
 
-본문의 주소와 호스트 이름은 설명용 예시입니다. `livekit.yaml`의 기존 운영 NIC와 TURN 차단 목록은 변경하지 않습니다. 설정 파일을 직접 배포하는 기존 경로와 설정 해시 계산도 유지합니다.
+본문의 주소와 호스트 이름은 설명용 예시다. `livekit.yaml`은 주석을 포함해 main과 바이트 단위로 동일하게 유지하므로 기존 운영 NIC·TURN 차단 목록과 설정 해시 값이 바뀌지 않는다. 설정 파일을 직접 배포하는 기존 경로도 유지한다.

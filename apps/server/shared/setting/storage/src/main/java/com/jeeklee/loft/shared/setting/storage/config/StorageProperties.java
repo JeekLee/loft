@@ -36,7 +36,7 @@ public record StorageProperties(
      * OCI Object Storage, authenticated as the VM's instance principal (no keys here). None of these are secrets.
      *
      * @param namespace the tenancy's Object Storage namespace ({@code LOFT_STORAGE_OCI_NAMESPACE})
-     * @param bucket the private uploads bucket ({@code LOFT_STORAGE_OCI_BUCKET}, production {@code example-uploads})
+     * @param bucket the production uploads bucket configured via {@code LOFT_STORAGE_OCI_BUCKET}
      * @param region the region id ({@code LOFT_STORAGE_OCI_REGION}, e.g. {@code ap-chuncheon-1}). Read URLs are on
      *     {@code https://<namespace>.objectstorage.<region>.oci.customer-oci.com}, the origin the web CSP names.
      * @param parCleanupInterval how often expired read PARs are deleted (default daily)

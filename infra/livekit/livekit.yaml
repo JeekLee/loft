@@ -13,7 +13,7 @@ rtc:
   port_range_end: 50100
   # The VM only sees its private address (OCI 1:1 NAT); discover the public (reserved) IP over STUN and advertise it.
   use_external_ip: true
-  # Host networking also shows LiveKit the Docker bridges (the predecessor project's included). Gather candidates on the VM's only
+  # Host networking also shows LiveKit the Docker bridges (pfplay's included). Gather candidates on the VM's only
   # real NIC; nothing else is reachable from outside anyway.
   interfaces:
     includes:

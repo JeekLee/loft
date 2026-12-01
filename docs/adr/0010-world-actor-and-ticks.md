@@ -1,7 +1,7 @@
 # ADR-0010: 월드 액터와 20Hz 틱
 
 - Status: Accepted (2026-11-04, M2)
-- 근거: 아래 Context와 Decision에 설계 배경과 적용 규칙을 기록한다.
+- 근거: [ADR-0002](0002-single-instance-in-memory-authority.md)(단일 인스턴스·메모리 권위), [ADR-0004](0004-protobuf-websocket-protocol.md)(프로토콜).
 
 ## Context
 

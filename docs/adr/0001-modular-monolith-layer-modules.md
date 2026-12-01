@@ -8,9 +8,9 @@
 
 Loft 는 혼자 만드는 프로젝트다. 범위와 운영 부담이 작아야 한다(§2). 그렇다고 경계 없이 한 덩어리로 쓰면 도메인 모델에 프레임워크가 스며들고, 바운디드 컨텍스트(BC) 사이 의존이 엉킨다.
 
-- 레이어 방향을 문서로만 정하면 지켜지지 않는다. 규칙은 가능한 한 도구로 강제해야 한다. `[선행 프로젝트: FSD 위반 누적, 토큰 우회]`
-- BC 마다 ArchUnit 규칙을 손으로 나열하면 새 BC 를 추가할 때 누락된다. `[선행 프로젝트: 수동 나열로 누락]`
-- 도메인 = JPA 엔티티 구조는 이중 ID 같은 문제를 만들었다. `[선행 프로젝트: *Data 이중 ID 문제]`
+- 레이어 방향을 문서로만 정하면 지켜지지 않는다. 규칙은 가능한 한 도구로 강제해야 한다. `[이전 프로젝트: FSD 위반 누적, 토큰 우회]`
+- BC 마다 ArchUnit 규칙을 손으로 나열하면 새 BC 를 추가할 때 누락된다. `[이전 프로젝트: 수동 나열로 누락]`
+- 도메인 = JPA 엔티티 구조는 이중 ID 같은 문제를 만들었다. `[이전 프로젝트: *Data 이중 ID 문제]`
 
 ## Decision
 
@@ -25,8 +25,8 @@ Loft 는 혼자 만드는 프로젝트다. 범위와 운영 부담이 작아야 
 - 공유 커널의 독립성은 세 겹으로 막는다: Gradle 컨벤션 `loft.shared-kernel`(Spring·Jakarta·Jackson 제외, loft 모듈 의존 시 빌드 실패), 클래스패스 테스트(`SharedKernelClasspathTest`), ArchUnit `SHARED_KERNEL_IS_INDEPENDENT`(BC·`api`·`protocol`·프레임워크 패키지 의존 금지).
 - 레이어 모듈 안에서 BC 를 패키지로 나눈다: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 목록과 허용 의존 방향은 `docs/CONTEXT_MAP.md` 가 유일한 출처다.
 - BC 간 의존은 ArchUnit **일반 규칙**(BC 슬라이스 + CONTEXT_MAP 허용 목록)으로 강제한다. 슬라이스는 CONTEXT_MAP 의 **8개 BC 패키지 + `shared`** 만 잡는다. 최상위 `com.jeeklee.loft.api`(조립 루트, 실시간 어댑터)와 `com.jeeklee.loft.protocol`(생성 코드)은 BC 가 아니라서 슬라이스에서 뺀다. 의존 규칙은 `docs/CONTEXT_MAP.md` 의 "BC 가 아닌 최상위 패키지" 절을 따른다. BC 마다 규칙을 손으로 나열하지 않는다.
-- BC 간 호출은 호출하는 쪽 BC 가 자기 용어로 정의한 포트를 통한다. `[선행 프로젝트 ADR-005]`
-- 애그리거트 간 참조는 BC 별 ID 값 객체로만 한다. BC 를 넘는 FK 는 없다. `[선행 프로젝트 ADR-003]`
+- BC 간 호출은 호출하는 쪽 BC 가 자기 용어로 정의한 포트를 통한다. `[이전 프로젝트 ADR-005]`
+- 애그리거트 간 참조는 BC 별 ID 값 객체로만 한다. BC 를 넘는 FK 는 없다. `[이전 프로젝트 ADR-003]`
 - JPA 엔티티는 `infra` 에 따로 두고 손으로 쓴 매퍼로 변환한다.
 
 ## Consequences

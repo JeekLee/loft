@@ -84,16 +84,16 @@
 - 이유: 소켓 예산만으로 한 소켓이 액터를 무한히 채우는 길(I1)은 막혔고, 50명 규모에서 나머지는 Google 로그인 + Cloudflare 로 충분하다고 판단했다.
 - 갚는 시점: 더 넓게 열기 전(M7) 또는 남용이 관측되면. 사용자당 열린 소켓 수 상한(`RealtimeConnections` 에서 세어 핸드셰이크에서 거절). HTTP 속도 제한은 M3 V3 에서 넣었다((3)).
 
-### TD-008: example-host 은 선행 프로젝트 와 한 신뢰 경계다 (인스턴스 주체·docker 그룹 공유) (M7)
+### TD-008: example-host 은 이전 프로젝트 와 한 신뢰 경계다 (인스턴스 주체·docker 그룹 공유) (M7)
 
 - 상태: Open
 - 영역: infra
 - 위치: `infra/oci/identity.sh`(동적 그룹 `example-instance-group`, 정책 `example-instance-group-backups`), `infra/oci/imds.sh`, VM `/opt/loft/.env.prod`·`/opt/loft/secrets/`
-- 내용: `example-host` 의 인스턴스 주체는 `example-backups` 에 객체를 만들고·나열하고·읽을 수 있다(R7). 같은 VM 의 선행 프로젝트 프로세스·컨테이너도 인스턴스 메타데이터로 같은 자격을 얻으므로 loft DB 덤프를 읽거나 새 객체를 쓸 수 있다(덮어쓰기·삭제는 정책이 막는다). 하지만 읽기 권한을 빼도 경계는 좁아지지 않는다: 선행 프로젝트 러너 사용자가 `docker` 그룹에 있어 root 와 같고, `docker exec` 로 loft 의 PostgreSQL 을 바로 읽을 수 있다. 그래서 VM 전체가 하나의 신뢰 경계이고, 정책은 그대로 둔다(R8). VM 위에서의 복구(O2 `restore-db.sh`)에는 `OBJECT_READ` 가 필요하다.
+- 내용: `example-host` 의 인스턴스 주체는 `example-backups` 에 객체를 만들고·나열하고·읽을 수 있다(R7). 같은 VM 의 이전 프로젝트 프로세스·컨테이너도 인스턴스 메타데이터로 같은 자격을 얻으므로 loft DB 덤프를 읽거나 새 객체를 쓸 수 있다(덮어쓰기·삭제는 정책이 막는다). 하지만 읽기 권한을 빼도 경계는 좁아지지 않는다: 이전 프로젝트 러너 사용자가 `docker` 그룹에 있어 root 와 같고, `docker exec` 로 loft 의 PostgreSQL 을 바로 읽을 수 있다. 그래서 VM 전체가 하나의 신뢰 경계이고, 정책은 그대로 둔다(R8). VM 위에서의 복구(O2 `restore-db.sh`)에는 `OBJECT_READ` 가 필요하다.
   - 범위는 덤프와 라이브 DB 보다 넓다(M7 최종 리뷰 m8): `docker` 그룹은 `docker inspect`·`exec`·볼륨으로 `/opt/loft/.env.prod`(DB 비밀번호, Google 클라이언트 시크릿, LiveKit API 키·시크릿)와 터널 자격 증명 `/opt/loft/secrets/cloudflared-loft.json` 까지 읽는다. 터널 자격 증명이 있으면 어디서든 `loft.jeeklee.com` 커넥터를 띄워 사이트를 대신 내보낼 수 있다.
   - 덜어 낸 것: 매일 백업에서 Spring Session 행을 뺀다(`backup-db.sh`, 최종 리뷰 m1). 세션 id 가 곧 쿠키라 덤프가 로그인 수단이 되지 않게. VM 에는 M7 뒤 첫 일반 배포 때 들어간다(TD-013).
   - IMDSv1(최종 리뷰 I1): `/opc/v1/` 은 헤더 없이 인스턴스 주체 인증서를 내주므로, VM 의 웹 프로세스에 GET 하나만 보내게 하는 SSRF 로도 이 자격을 얻는다(코드 실행이 없어도). 막는 스크립트는 `infra/oci/imds.sh`(`areLegacyImdsEndpointsDisabled=true`; `--yes` 가 있어야 바꾸고, `apply.sh` 는 `--with-imds --yes` 일 때만 넘긴다). 상태: **닫힘(2026-11-05), v1 404·v2 200 확인**(사용자 승인 뒤 `infra/oci/imds.sh --yes`, 08:55 KST). 인스턴스 주체를 쓰는 OCI Java SDK 3.97.2(업로드 저장소, M5 P3)는 IMDSv2 만 부른다(`oci-java-sdk-common` 의 `/opc/v2/` + `Authorization: Bearer Oracle`, `/opc/v1` 문자열 없음 — M5 P10 에서 jar 로 확인).
-  - 선행 프로젝트(또는 VM)가 뚫렸다고 보면 돌릴 것: 터널 자격 증명(Cloudflare 에서 터널 토큰 재발급 → `~/work/personal/secrets/loft/cloudflared-loft.json` 교체 → 배포), Google OAuth 클라이언트 시크릿(Google 콘솔에서 재발급 → `infra/.env.prod`), LiveKit API 키·시크릿(새 값 → `infra/.env.prod`), DB 비밀번호(`ALTER ROLE … PASSWORD` 와 `infra/.env.prod` 를 함께), 그리고 모든 세션 무효화(`DELETE FROM loft.spring_session`). 바꾼 값은 다음 배포가 VM 에 쓴다. 버킷의 덤프는 지울 수 없으니(정책) 14일 수명이 지나기를 기다린다.
+  - 이전 프로젝트(또는 VM)가 뚫렸다고 보면 돌릴 것: 터널 자격 증명(Cloudflare 에서 터널 토큰 재발급 → `<secrets-dir>/cloudflared-loft.json` 교체 → 배포), Google OAuth 클라이언트 시크릿(Google 콘솔에서 재발급 → `infra/.env.prod`), LiveKit API 키·시크릿(새 값 → `infra/.env.prod`), DB 비밀번호(`ALTER ROLE … PASSWORD` 와 `infra/.env.prod` 를 함께), 그리고 모든 세션 무효화(`DELETE FROM loft.spring_session`). 바꾼 값은 다음 배포가 VM 에 쓴다. 버킷의 덤프는 지울 수 없으니(정책) 14일 수명이 지나기를 기다린다.
 - 이유: 디스크에 오래 사는 키를 두지 않는 쪽을 골랐고, 한 VM 을 두 서비스가 같이 쓰는 동안은 인스턴스 단위보다 좁게 나눌 수 없다.
 - 갚는 시점: loft 를 자기 VM 으로 옮기거나, 덤프를 VM 밖에 둔 키로 암호화할 때(예: `age` 공개 키로 암호화, 개인 키는 VM 밖). 라이브 DB 까지 떼어 내는 것은 VM 분리뿐이다(암호화는 버킷 속 덤프만 지킨다).
 
@@ -153,8 +153,8 @@
 - 영역: infra
 - 위치: `infra/scripts/voice-smoke.sh`, `docs/load-smoke.md` "음성", `infra/compose.prod.yml`(`livekit` 상한 1코어·1g)
 - 내용: 20명이 모두 서로 듣는 최악(400 스트림)에서 LiveKit 은 개발 기계(Cortex-X925)로 평균 0.56코어를 썼다. 운영 VM 의 Ampere A1 은 코어당 더 느려서 같은 부하가 컨테이너 상한 1코어에 걸릴 수 있다(추정, 잰 값 아님). 50명 최악은 상한을 넘는다. 상한에 걸리면 그 SFU 의 모든 통화가 끊기거나 소리가 깨진다.
-- 이유: VM 에는 선행 프로젝트 운영이 같이 돌고, 음성 플래그를 켜기 전 M3 범위에서는 집 기계의 상대 비교로 충분하다고 봤다. 실제 사용자 대부분은 무리로 나뉘고 일부만 말한다.
-- 갚는 시점: 음성 플래그를 켠 첫 배포 뒤 사람이 적은 시간에 `voice-smoke.sh` 를 VM 에서 20명으로 돌려(스크립트와 Docker 만 필요) `docs/load-smoke.md` 에 A1 수치를 적는다. 상한에 가까우면 LiveKit 상한을 1.5코어로 올리거나(선행 프로젝트 여유 확인), 건물 정원·듣기 반경을 줄인다.
+- 이유: VM 에는 이전 프로젝트 운영이 같이 돌고, 음성 플래그를 켜기 전 M3 범위에서는 집 기계의 상대 비교로 충분하다고 봤다. 실제 사용자 대부분은 무리로 나뉘고 일부만 말한다.
+- 갚는 시점: 음성 플래그를 켠 첫 배포 뒤 사람이 적은 시간에 `voice-smoke.sh` 를 VM 에서 20명으로 돌려(스크립트와 Docker 만 필요) `docs/load-smoke.md` 에 A1 수치를 적는다. 상한에 가까우면 LiveKit 상한을 1.5코어로 올리거나(이전 프로젝트 여유 확인), 건물 정원·듣기 반경을 줄인다.
 
 ### TD-015: 계정 삭제가 작업실과 대기 중인 신청을 정리하지 않는다 (M4)
 

@@ -2,7 +2,7 @@
 
 - Status: Accepted (M22 S1; dark behind `loft.features.messages` until the M22 LAUNCH commit, on in production since LAUNCH 2026-11-17)
 - Partly superseded by [ADR-0033](0033-social-absorbs-message-and-blocks.md) (social ownership and dependency edges; earlier policy decisions remain in force).
-- References: ADR-0002, ADR-0003, ADR-0011, ADR-0024 (social), ADR-0028 (notification), M22 rulings R1–R14 (설계 원칙)
+- References: ADR-0002, ADR-0003, ADR-0011, ADR-0024 (social), ADR-0028 (notification), M22 rulings R1–R14
 
 ## Context
 

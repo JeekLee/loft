@@ -5,8 +5,8 @@ Redis is infrastructure only in ADR-0048; authentication still uses Spring Sessi
 Before deploy, generate an independent password with `openssl rand -hex 32` and put it in the main checkout's
 `infra/.env.prod` as `LOFT_REDIS_PASSWORD` through the normal secret workflow. Never log it.
 The value must be nonempty hex (64 hex characters recommended). Deploy checks presence, and Redis validates hex.
-Do not reuse 선행 프로젝트, database, Google, or LiveKit credentials. Check VM free memory for the new 256 MiB container
-budget before deployment; do not enlarge it without reviewing 선행 프로젝트's budget. This work never changes 선행 프로젝트.
+Do not reuse credentials from the predecessor project, the database, Google, or LiveKit. Check VM free memory for the new 256 MiB container
+budget before deployment; do not enlarge it without reviewing the predecessor project's budget. This work never changes the predecessor project.
 
 Production connects with `LOFT_REDIS_HOST=redis`, `LOFT_REDIS_PORT=6379`, `LOFT_REDIS_PASSWORD`;
 optional `LOFT_REDIS_CONNECT_TIMEOUT` and `LOFT_REDIS_COMMAND_TIMEOUT` default to 2s.

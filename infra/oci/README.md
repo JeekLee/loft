@@ -2,7 +2,7 @@
 
 M7(운영을 집 서버에서 OCI 로 이전)의 OCI 기반 작업. 무엇이 있고, 왜 있고, 어떻게 다시 만들고 되돌리는지. 테넌시 `example-tenancy`, 리전 `ap-chuncheon-1`(홈 리전), 네임스페이스 `example-namespace`. 근거: 설계 §10.4·§10.5, ADR-0005·0008, M7 규정 R3·R4·R5·R7.
 
-`example-host` 에는 **선행 프로젝트 운영**(compose 프로젝트 `predecessor-prod`, `/opt/predecessor`, 러너 `actions.runner.predecessor.example-host`)이 같이 돈다. 공유 자원(NSG, 호스트 방화벽, 공인 IP)은 **더하기만** 한다. 선행 프로젝트 것은 멈추거나 바꾸지 않는다.
+`example-host` 에는 **이전 프로젝트 운영**(compose 프로젝트 `predecessor-prod`, `/opt/predecessor`, 러너 `actions.runner.predecessor.example-host`)이 같이 돈다. 공유 자원(NSG, 호스트 방화벽, 공인 IP)은 **더하기만** 한다. 이전 프로젝트 것은 멈추거나 바꾸지 않는다.
 
 ## 있는 것
 
@@ -17,11 +17,12 @@ M7(운영을 집 서버에서 OCI 로 이전)의 OCI 기반 작업. 무엇이 �
 | 동적 그룹 | `example-instance-group` (`instance.id = '<example-host>'`) | Default 아이덴티티 도메인 | `identity.sh` |
 | VM 백업 정책 | `example-instance-group-backups` | `prod` | `identity.sh` |
 | VM 업로드 정책 | `example-instance-group-uploads`(M5 P3, 2026-11-04 22:26Z 생성) | `prod` | `identity.sh` |
-| IMDSv2 만 | `example-host` 인스턴스 옵션 `areLegacyImdsEndpointsDisabled=true`(레거시 `/opc/v1/` 끔). 헤더 없는 v1 은 GET 하나짜리 SSRF 로 인스턴스 주체를 내준다(M7 최종 리뷰 I1, TD-008). 재부팅 없음. 선행 프로젝트 와 같은 VM 이라 사용자 승인 뒤 `apply.sh --with-imds --yes`(또는 `imds.sh --yes`)로만 적용. **적용함(2026-11-05 08:55 KST, `imds.sh --yes`; v1 404·v2 200 확인)** | `prod` | `imds.sh` |
+| IMDSv2 만 | `example-host` 인스턴스 옵션 `areLegacyImdsEndpointsDisabled=true`(레거시 `/opc/v1/` 끔). 헤더 없는 v1 은 GET 하나짜리 SSRF 로 인스턴스 주체를 내준다(M7 최종 리뷰 I1, TD-008). 재부팅 없음. 이전 프로젝트 와 같은 VM 이라 사용자 승인 뒤 `apply.sh --with-imds --yes`(또는 `imds.sh --yes`)로만 적용. **적용함(2026-11-05 08:55 KST, `imds.sh --yes`; v1 404·v2 200 확인)** | `prod` | `imds.sh` |
 
-정책 문장:
+정책 문장 예시(아래 버킷·동적 그룹 이름은 설명용이며, 실제 이름은 `identity.sh`와 `lib.sh`를 확인한다):
 
 ```
+# Example only: replace bucket and dynamic-group names before applying.
 Allow service objectstorage-ap-chuncheon-1 to manage object-family in compartment prod where target.bucket.name='example-backups'
 Allow dynamic-group 'Default'/'example-instance-group' to manage objects in compartment prod where all {target.bucket.name='example-backups', any {request.permission='OBJECT_CREATE', request.permission='OBJECT_INSPECT', request.permission='OBJECT_READ'}}
 # example-instance-group-uploads (M5 P3)
@@ -60,8 +61,8 @@ bash infra/oci/<script>.sh --dry-run           # 하나만, 바꾸지 않고 상
 bash infra/oci/verify-instance-principal.sh    # VM 에서 인스턴스 주체 허용/거절 확인 (아래)
 ```
 
-- `public-ip.sh` 의 임시 IP → 고정 IP 교체는 **`--yes` 가 있어야** 한다. OCI 는 임시 IP 를 먼저 지워야 고정 IP 를 붙일 수 있어 VM 이 몇 초 공인 주소를 잃는다(2026-11-04 14:15:38Z → 14:15:39Z, 선행 프로젝트 컨테이너·러너 영향 없음). 임시 IP 를 지운 뒤 붙이기가 실패하면 VM 은 공인 주소 없이 남는다(선행 프로젝트 러너·pytube 의 외부 통신도 끊긴다). 그때는 바로 `bash infra/oci/public-ip.sh --yes` 를 다시 돌린다: "no public IP" 경로로 고정 IP 를 붙인다. 바꾼 뒤 `~/.ssh/config` 의 `Host example-host` `HostName` 을 새 IP 로 고치고, 호스트 키 지문이 같은지 보고 `known_hosts` 에 넣는다.
-- `imds.sh` 는 선행 프로젝트 와 같이 쓰는 VM 의 인스턴스 옵션을 바꾸므로 **`--yes` 가 있어야** 바꾼다. 없으면 `--dry-run` 처럼 상태와 할 일만 찍는다. `apply.sh` 는 운영자가 `apply.sh --with-imds --yes` 로 분명히 요청할 때만 `imds.sh` 에 `--yes` 를 넘긴다(`--yes` 만으로는 공인 IP 교체만 허용되고 IMDS 는 보고만 한다). 적용하기 전에 사용자 승인을 받는다(TD-008). 적용한 뒤 VM 에서 `curl -s -o /dev/null -w '%{http_code}' http://169.254.169.254/opc/v1/instance/` → 404, `/opc/v2/instance/` 에 `-H 'Authorization: Bearer Oracle'` → 200, 선행 프로젝트 컨테이너의 `StartedAt` 이 그대로인지, `sudo systemctl start loft-db-backup.service` 가 올리는지 본다.
+- `public-ip.sh` 의 임시 IP → 고정 IP 교체는 **`--yes` 가 있어야** 한다. OCI 는 임시 IP 를 먼저 지워야 고정 IP 를 붙일 수 있어 VM 이 몇 초 공인 주소를 잃는다(2026-11-04 14:15:38Z → 14:15:39Z, 이전 프로젝트 컨테이너·러너 영향 없음). 임시 IP 를 지운 뒤 붙이기가 실패하면 VM 은 공인 주소 없이 남는다(이전 프로젝트 러너·pytube 의 외부 통신도 끊긴다). 그때는 바로 `bash infra/oci/public-ip.sh --yes` 를 다시 돌린다: "no public IP" 경로로 고정 IP 를 붙인다. 바꾼 뒤 `~/.ssh/config` 의 `Host example-host` `HostName` 을 새 IP 로 고치고, 호스트 키 지문이 같은지 보고 `known_hosts` 에 넣는다.
+- `imds.sh` 는 이전 프로젝트 와 같이 쓰는 VM 의 인스턴스 옵션을 바꾸므로 **`--yes` 가 있어야** 바꾼다. 없으면 `--dry-run` 처럼 상태와 할 일만 찍는다. `apply.sh` 는 운영자가 `apply.sh --with-imds --yes` 로 분명히 요청할 때만 `imds.sh` 에 `--yes` 를 넘긴다(`--yes` 만으로는 공인 IP 교체만 허용되고 IMDS 는 보고만 한다). 적용하기 전에 사용자 승인을 받는다(TD-008). 적용한 뒤 VM 에서 `curl -s -o /dev/null -w '%{http_code}' http://169.254.169.254/opc/v1/instance/` → 404, `/opc/v2/instance/` 에 `-H 'Authorization: Bearer Oracle'` → 200, 이전 프로젝트 컨테이너의 `StartedAt` 이 그대로인지, `sudo systemctl start loft-db-backup.service` 가 올리는지 본다.
 - `buckets.sh` 는 서비스 정책을 만든 직후 수명 주기 put 이 `InsufficientServicePermissions` 로 한 번 실패할 수 있다(IAM 전파). 스크립트가 10초 간격으로 다시 시도한다.
 - `verify-instance-principal.sh` 는 VM 에서 고정한 `ghcr.io/oracle/oci-cli`(태그 20261021, 다이제스트 고정, host 네트워크, `OCI_CLI_AUTH=instance_principal`) 컨테이너로 백업 버킷에 시험 객체를 put/list/get/head 하고 delete 가 거절되는지 보고, 업로드 버킷에 put·덮어쓰기·head·ObjectRead PAR 생성·PAR 목록·PAR 삭제·객체 삭제가 되는지 본 뒤(모두 12개), 백업 시험 객체를 **이 호스트의 사용자 자격 증명으로** 지운다. 정책을 막 만든 직후에는 IAM 전파 때문에 업로드 delete 가 한 번 거절될 수 있다(30초 뒤 통과, P3). VM 에 패키지를 설치하지 않는다. 이미지(약 1.36 GB)는 VM 의 Docker 이미지 캐시에 남고, O2 의 백업 스크립트가 같은 이미지를 쓴다.
 
@@ -69,7 +70,7 @@ bash infra/oci/verify-instance-principal.sh    # VM 에서 인스턴스 주체 �
 
 - 실행 중 규칙: `iptables -I INPUT <마지막 REJECT 위치> …`.
 - 부팅 때 규칙: `/etc/iptables/rules.v4`(OCI 클라우드 이미지 파일, `iptables-persistent`)의 `-A INPUT -j REJECT --reject-with icmp-host-prohibited` **바로 앞에 줄을 끼워 넣는다**. 처음 고칠 때 `rules.v4.bak-loft-<UTC>` 로 백업한다(첫 백업: `rules.v4.bak-loft-20261104T141613Z`).
-- **`netfilter-persistent save` 를 쓰지 않는다.** 그 시점의 Docker(선행 프로젝트 포함) 동적 규칙이 파일에 얼어붙어, 재부팅 뒤 Docker 가 만드는 규칙과 겹치거나 어긋난다.
+- **`netfilter-persistent save` 를 쓰지 않는다.** 그 시점의 Docker(이전 프로젝트 포함) 동적 규칙이 파일에 얼어붙어, 재부팅 뒤 Docker 가 만드는 규칙과 겹치거나 어긋난다.
 - 스크립트는 매번 실행 중 `loft:` 줄 == 파일 `loft:` 줄(순서까지), 둘 다 REJECT 앞, `iptables-restore --test` 통과를 확인한다.
 
 ## 되돌리기
@@ -94,4 +95,4 @@ bash infra/oci/verify-instance-principal.sh    # VM 에서 인스턴스 주체 �
 
 ## 문서의 운영 예시
 
-이 문서의 호스트·주소·클라우드 이름은 설명을 위한 예시입니다. 실행 가능한 인프라 파일의 기존 운영 기본값은 유지합니다. 실제 배포 설정과 명령은 해당 설정 파일과 스크립트를 기준으로 확인합니다. 공개 DNS로 확인할 수 있는 운영 주소와 저장소 식별자는 배포 안정성을 위해 실행 파일에 그대로 남습니다.
+이 문서의 호스트·주소·클라우드 이름은 설명을 위한 예시다. 실행 가능한 인프라 파일의 기존 운영 기본값은 유지한다. 실제 배포 설정과 명령은 해당 설정 파일과 스크립트를 기준으로 확인한다. 공개 DNS로 확인할 수 있는 운영 주소와 저장소 식별자는 배포 안정성을 위해 실행 파일에 그대로 남긴다.
