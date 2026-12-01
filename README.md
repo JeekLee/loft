@@ -51,74 +51,83 @@ Loft는 픽셀아트로 만든 작은 음악 건물입니다. 아바타로 홀�
 
 ## 기능 둘러보기
 
-### 내 아바타로 시작하기
-
-Google로 로그인하고 닉네임과 아바타를 고릅니다. 같은 이름도 네 자리 태그로 구분하고, 외형은 여러 레이어를 조합해 만듭니다.
-
-![닉네임과 아바타를 고르는 온보딩](docs/assets/readme/onboarding.webp)
-
-### 걸어서 만나는 이웃
-
-홀에서 걷고 앉으며 말풍선과 이모지로 인사합니다. 가까이 있는 사람, 같은 작업실에 있는 사람의 음성을 듣습니다.
-
-![가상 사용자들과 말풍선으로 인사하는 홀](docs/assets/readme/hall.webp)
-
-### 작업실에서 함께 듣기
-
-듣고 싶은 곡을 큐에 넣고 같은 재생 상태를 공유합니다. 작업실의 기본 playlist와 방문자의 큐를 함께 관리할 수 있습니다.
-
-![작업실 공간과 함께 듣는 player·재생 큐](docs/assets/readme/studio.webp)
-
-### 녹음 부스에서 노래하기
-
-업로드 음원에 맞춰 부스에서 공연하고, talkback으로 이야기를 주고받습니다. 곡의 타임라인과 무대 상태를 나누어 다루며 듣는 쪽의 오디오 정렬을 조정합니다.
-
-![녹음 부스에서 공연 중인 달빛과 청중](docs/assets/readme/perform.webp)
-
-### 가방에 곡 모으기
-
-업로드한 음악과 SoundCloud 곡을 가방에 저장하고 폴더로 정리합니다. 골라 둔 곡들을 작업실 큐에 넣을 수 있습니다.
-
-![곡과 폴더를 정리하는 가방](docs/assets/readme/library.webp)
-
-### 친구와 쪽지
-
-친구가 어느 작업실에 있는지 보고 방문하거나 개인 쪽지를 보냅니다. 수신 설정과 차단으로 관계를 관리할 수 있습니다.
-
-![가상 친구와 나누는 쪽지](docs/assets/readme/social.webp)
-
-<details>
-<summary>친구 목록과 방문</summary>
-
-![접속 중인 친구와 받은 신청](docs/assets/readme/friends.webp)
-
-</details>
-
-### 놓치지 않는 소식
-
-친구 신청, 작업실 신청 결과, 쪽지와 친구의 공연 소식을 알림함에서 확인합니다. 읽음 상태와 알림 수신 설정을 관리합니다.
-
-![작업실 결과·친구·쪽지 알림](docs/assets/readme/notifications.webp)
-
-### 홀 게시판과 작업실 소식
-
-홀 게시판에서 공지를 읽고 작업실 공지와 모임 일정을 찾아봅니다. 현재 열려 있는 작업실 모임으로 방문할 수도 있습니다.
-
-![홀 게시판의 가상 공지](docs/assets/readme/board.webp)
-
-### 내 작업실 가꾸기
-
-작업실을 신청해 분양받으면 디자인과 문 사진·명패·소개를 고릅니다. 잠금과 단골, 공지와 모임을 관리해 공간의 분위기를 정합니다.
-
-![작업실 소유자의 디자인 선택 화면](docs/assets/readme/management.webp)
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>내 아바타로 시작하기</h3>
+      <a href="docs/assets/readme/onboarding.webp"><img src="docs/assets/readme/onboarding.webp" width="100%" alt="내 아바타로 시작하기"></a>
+      <p>Google로 로그인하고 닉네임과 아바타를 고릅니다. 같은 이름도 네 자리 태그로 구분하고, 외형은 여러 레이어를 조합해 만듭니다.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>걸어서 만나는 이웃</h3>
+      <a href="docs/assets/readme/hall.webp"><img src="docs/assets/readme/hall.webp" width="100%" alt="걸어서 만나는 이웃"></a>
+      <p>홀에서 걷고 앉으며 말풍선과 이모지로 인사합니다. 가까이 있는 사람, 같은 작업실에 있는 사람의 음성을 듣습니다.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>작업실에서 함께 듣기</h3>
+      <a href="docs/assets/readme/studio.webp"><img src="docs/assets/readme/studio.webp" width="100%" alt="작업실에서 함께 듣기"></a>
+      <p>듣고 싶은 곡을 큐에 넣고 같은 재생 상태를 공유합니다. 작업실의 기본 playlist와 방문자의 큐를 함께 관리할 수 있습니다.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>녹음 부스에서 노래하기</h3>
+      <a href="docs/assets/readme/perform.webp"><img src="docs/assets/readme/perform.webp" width="100%" alt="녹음 부스에서 노래하기"></a>
+      <p>업로드 음원에 맞춰 부스에서 공연하고 talkback으로 이야기합니다. 곡의 타임라인과 무대 상태를 나누어 다룹니다.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>가방에 곡 모으기</h3>
+      <a href="docs/assets/readme/library.webp"><img src="docs/assets/readme/library.webp" width="100%" alt="가방에 곡 모으기"></a>
+      <p>업로드 음악과 SoundCloud 곡을 가방에 저장하고 폴더로 정리합니다. 골라 둔 곡들을 작업실 큐에 넣을 수 있습니다.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>친구의 작업실 방문하기</h3>
+      <a href="docs/assets/readme/friends.webp"><img src="docs/assets/readme/friends.webp" width="100%" alt="친구의 작업실 방문하기"></a>
+      <p>친구의 접속 상태를 보고 작업실에 놀러 갑니다. 친구 신청과 수신 설정으로 관계를 관리할 수 있습니다.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>쪽지로 이야기 나누기</h3>
+      <a href="docs/assets/readme/social.webp"><img src="docs/assets/readme/social.webp" width="100%" alt="쪽지로 이야기 나누기"></a>
+      <p>개인 쪽지를 주고받고 대화의 읽음 상태를 확인합니다. 수신 설정과 차단을 함께 제공합니다.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>놓치지 않는 소식</h3>
+      <a href="docs/assets/readme/notifications.webp"><img src="docs/assets/readme/notifications.webp" width="100%" alt="놓치지 않는 소식"></a>
+      <p>친구 신청, 작업실 결과, 쪽지와 친구 공연 소식을 알림함에서 확인합니다. 읽음과 수신 설정을 관리합니다.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>홀 게시판과 작업실 소식</h3>
+      <a href="docs/assets/readme/board.webp"><img src="docs/assets/readme/board.webp" width="100%" alt="홀 게시판과 작업실 소식"></a>
+      <p>홀 공지를 읽고 작업실 공지와 모임 일정을 찾아봅니다. 현재 열려 있는 모임으로 방문할 수도 있습니다.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>내 작업실 가꾸기</h3>
+      <a href="docs/assets/readme/management.webp"><img src="docs/assets/readme/management.webp" width="100%" alt="내 작업실 가꾸기"></a>
+      <p>분양받은 작업실의 디자인과 문 사진·명패·소개를 고릅니다. 잠금과 단골, 공지와 모임도 관리합니다.</p>
+    </td>
+  </tr>
+</table>
 
 ### 휴대폰으로 둘러보기
 
 작은 화면에서는 터치로 공간을 이동하고 메뉴를 엽니다. 브라우저의 API를 기능별로 검사하며 공연 송신은 PC Chromium 경로를 사용합니다([지원 기준](docs/adr/0021-capability-based-browser-support.md)).
 
-| 홀에서 걷기 | 가방 열기 |
-|---|---|
-| <img src="docs/assets/readme/phone-hall.webp" width="390" alt="휴대폰의 홀과 터치 HUD"> | <img src="docs/assets/readme/phone-library.webp" width="390" alt="휴대폰의 가방과 폴더"> |
+<table align="center">
+  <tr>
+    <th>홀에서 걷기</th>
+    <th>가방 열기</th>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/readme/phone-hall.webp" width="260" alt="휴대폰의 홀과 터치 HUD"></td>
+    <td><img src="docs/assets/readme/phone-library.webp" width="260" alt="휴대폰의 가방과 폴더"></td>
+  </tr>
+</table>
 
 ## 아키텍처
 
