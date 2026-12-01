@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 
-import { setViewer, viewerQueryKey } from "@/entities/viewer";
+import { clearViewerSession, setViewer, viewerQueryKey } from "@/entities/viewer";
 import { isApiError } from "@/shared/api/http";
 
 const MAX_RETRIES = 2;
@@ -26,7 +26,7 @@ export function createQueryClient(): QueryClient {
       },
     },
   });
-  window.addEventListener("loft-auth-logout", () => { queryClient.clear(); setViewer(queryClient, null); });
+  window.addEventListener("loft-auth-logout", () => { clearViewerSession(queryClient); });
   window.addEventListener("focus", () => { void queryClient.invalidateQueries({ queryKey: viewerQueryKey }); });
   return queryClient;
 }

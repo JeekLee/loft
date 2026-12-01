@@ -14,6 +14,37 @@ import org.springframework.beans.factory.annotation.Autowired;
 @IntegrationTest
 class DatabaseCleanerIT {
 
+    @Test
+    void cleanupDoesNotDeadlockAReaderThatVisitsTablesInAnotherOrder() throws Exception {
+        try (var executor = java.util.concurrent.Executors.newSingleThreadExecutor();
+                var connection = dataSource.getConnection();
+                var statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            statement.execute("lock table loft.users in access share mode");
+            var cleanup = executor.submit(cleaner::clean);
+            try {
+                org.assertj.core.api.Assertions.assertThatThrownBy(
+                                () -> cleanup.get(200, java.util.concurrent.TimeUnit.MILLISECONDS))
+                        .isInstanceOf(java.util.concurrent.TimeoutException.class);
+                // TRUNCATE used to hold early tables while waiting on users; this read then deadlocked.
+                statement.execute("set local statement_timeout = '5s'");
+                String first;
+                try (var rs = statement.executeQuery(
+                        "select min(table_name) from information_schema.tables"
+                                + " where table_schema='loft' and table_type='BASE TABLE' and table_name <> 'flyway_schema_history'")) {
+                    rs.next();
+                    first = rs.getString(1);
+                }
+                statement
+                        .executeQuery("select count(*) from loft.\"" + first + "\"")
+                        .close();
+            } finally {
+                connection.rollback();
+            }
+            cleanup.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        }
+    }
+
     @Autowired
     DataSource dataSource;
 

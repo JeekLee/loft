@@ -69,8 +69,8 @@ class PlaybackApiIT {
     void theHallPlaylistIsTheAdminsOnly() {
         String luna = http.devLogin("luna@example.com", "루나");
 
-        assertCode(http.get("/api/admin/hall-playlist", luna), 403, "COM-403");
-        assertCode(http.send("PUT", "/api/admin/hall-playlist/delay", luna, "{\"delayMs\":600}", true), 403, "COM-403");
+        assertCode(http.get("/api/admin/hall-playlist", luna), 403, "SEC-001");
+        assertCode(http.send("PUT", "/api/admin/hall-playlist/delay", luna, "{\"delayMs\":600}", true), 403, "SEC-001");
 
         HttpResponse<String> hall = http.get("/api/admin/hall-playlist", admin);
         assertThat(hall.statusCode()).isEqualTo(200);
@@ -166,7 +166,7 @@ class PlaybackApiIT {
                         "\"sourceUrl\":\"https://soundcloud.com/artist/track\"",
                         "\"title\":\"Artist - Track\"",
                         "\"durationMs\":120000");
-        assertCode(http.send("POST", "/api/admin/hall-playlist", luna, body, true), 403, "COM-403");
+        assertCode(http.send("POST", "/api/admin/hall-playlist", luna, body, true), 403, "SEC-001");
         var hall = http.send("POST", "/api/admin/hall-playlist", admin, body, true);
         assertThat(hall.statusCode()).as(hall.body()).isEqualTo(201);
         assertThat(hall.body()).contains("\"sourceUrl\":\"https://soundcloud.com/artist/track\"");

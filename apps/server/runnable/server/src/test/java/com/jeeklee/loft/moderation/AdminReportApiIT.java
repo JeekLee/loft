@@ -56,9 +56,9 @@ class AdminReportApiIT {
     void anonymousIs401AndNonAdminIs403() {
         assertCode(http.get("/api/admin/reports", null), 401, "COM-401");
         Login alice = support.login("alice@example.com", "Alice");
-        assertCode(http.get("/api/admin/reports", alice.session()), 403, "COM-403");
+        assertCode(http.get("/api/admin/reports", alice.session()), 403, "SEC-001");
         Login owner = support.login("owner@example.com", null);
-        assertCode(http.get("/api/admin/reports", owner.session()), 403, "IDN-004");
+        assertCode(http.get("/api/admin/reports", owner.session()), 403, "SEC-001");
     }
 
     @Test

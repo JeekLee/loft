@@ -53,14 +53,9 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
  * most ~77 px and refills at ~154 px/s.
  */
 @IntegrationTest
+@org.junit.jupiter.api.extension.ExtendWith(com.jeeklee.loft.support.NotificationOutboxTestDelivery.class)
 @ActiveProfiles("e2e")
-@TestPropertySource(
-        properties = {
-            "loft.events.dispatcher-enabled=true",
-            "loft.world.capacity=3",
-            "loft.world.grace=1s",
-            "loft.world.leave-grace=2s"
-        })
+@TestPropertySource(properties = {"loft.world.capacity=3", "loft.world.grace=1s", "loft.world.leave-grace=2s"})
 class WorldRealtimeIT {
 
     @LocalServerPort

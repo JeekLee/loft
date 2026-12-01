@@ -17,6 +17,7 @@ import {
   mapView,
   newPage,
   onboardThroughScreens,
+  pageApi,
   peopleList,
   recordWire,
   rideTo,
@@ -34,10 +35,8 @@ import {
 async function onboardThroughApi(page: Page, name: string) {
   await devLogin(page, uniqueEmail("late"));
   await page.request.get("/api/me");
-  const xsrf = (await page.context().cookies()).find((c) => c.name === "XSRF-TOKEN")?.value ?? "";
-  const headers = { "X-XSRF-TOKEN": xsrf };
-  expect((await page.request.put("/api/me/nickname", { data: { name }, headers })).ok()).toBe(true);
-  expect((await page.request.put("/api/me/avatar", { data: avatarManifest.default, headers })).ok()).toBe(true);
+  await pageApi(page, "PUT", "/api/me/nickname", { name });
+  await pageApi(page, "PUT", "/api/me/avatar", avatarManifest.default);
   return (await fetchViewer(page)).id;
 }
 

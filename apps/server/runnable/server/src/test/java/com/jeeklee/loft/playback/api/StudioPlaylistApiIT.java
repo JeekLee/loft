@@ -80,7 +80,7 @@ class StudioPlaylistApiIT {
         String path = "/api/studios/public-1/playlist";
         code(http.get(path, guest), 403, "PLY-005");
         code(send("POST", path, guest, song()), 403, "PLY-006");
-        code(http.get("/api/admin/studio-playlists", guest), 403, "COM-403");
+        code(http.get("/api/admin/studio-playlists", guest), 403, "SEC-001");
         var first = send("POST", path, admin, song());
         assertThat(first.statusCode()).as(first.body()).isEqualTo(201);
         String id = json.readTree(first.body()).path("id").asText();

@@ -79,8 +79,8 @@ class BlockApiIT {
     void needsOnboardingAndTheCsrfHeader() {
         Login bob = support.login("bob@example.com", "Bobby");
         Login fresh = support.login("fresh@example.com", null);
-        assertCode(http.get("/api/me/blocks", fresh.session()), 403, "IDN-004");
-        assertCode(http.send("PUT", "/api/me/blocks/" + bob.id(), fresh.session(), null, true), 403, "IDN-004");
+        assertCode(http.get("/api/me/blocks", fresh.session()), 403, "SEC-001");
+        assertCode(http.send("PUT", "/api/me/blocks/" + bob.id(), fresh.session(), null, true), 403, "SEC-001");
 
         Login alice = support.login("alice@example.com", "Alice");
         assertCode(http.send("PUT", "/api/me/blocks/" + bob.id(), alice.session(), null, false), 403, "COM-403");

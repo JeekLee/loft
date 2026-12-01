@@ -43,6 +43,25 @@ public class DatabaseCleaner implements SmartInitializingSingleton {
     }
 
     public void clean() {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+        while (true) {
+            try {
+                cleanOnce();
+                return;
+            } catch (IllegalStateException failure) {
+                if (!(failure.getCause() instanceof SQLException sql)
+                        || !"55P03".equals(sql.getSQLState())
+                        || System.nanoTime() >= deadline) throw failure;
+                // Acquire all locks without waiting while holding a subset. Cached contexts can still have
+                // a finishing after-commit reader, whose lock order need not match TRUNCATE's table order.
+                java.util.concurrent.locks.LockSupport.parkNanos(
+                        java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(10));
+                if (Thread.currentThread().isInterrupted()) throw failure;
+            }
+        }
+    }
+
+    private void cleanOnce() {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             List<String> tables = tables(statement, SCHEMA);
@@ -52,6 +71,13 @@ public class DatabaseCleaner implements SmartInitializingSingleton {
             connection.setAutoCommit(false);
             try {
                 if (!tables.isEmpty()) {
+                    statement.execute("lock table "
+                            + String.join(
+                                    ", ",
+                                    tables.stream()
+                                            .map(t -> qualified(SCHEMA, t))
+                                            .toList())
+                            + " in access exclusive mode nowait");
                     statement.execute("truncate table "
                             + String.join(
                                     ", ",

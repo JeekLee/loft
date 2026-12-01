@@ -248,6 +248,9 @@ test('admin public UI publication and allocated notice moderation link', async (
     const { page: guest } = await listener(browser, baseURL, `공개${run}`, 'notice-public');
     await clickDoor(guest, { target: 'public-studio:2' });
     await expect(popup(guest, publicRoom.name)).toContainText(notice.title);
+    await guest.keyboard.press("Escape");
+    // Leave explicitly: closing the context preserves an occupant during disconnect grace.
+    await leaveStudio(guest);
     const { page: owner } = await listener(browser, baseURL, `분양${run}`, 'notice-moderated');
     const name = `${prefix}${run}`, room = await allocate(owner, admin, name);
     const allocated: Notice = await (await pageApi(owner, 'POST', '/api/me/studio/announcements', input('관리자가 내릴 공지'))).json();

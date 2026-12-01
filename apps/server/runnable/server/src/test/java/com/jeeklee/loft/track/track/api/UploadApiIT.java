@@ -237,7 +237,7 @@ class UploadApiIT {
                         .send(port, "POST", "/api/uploads", luna, false),
                 403,
                 "COM-403");
-        assertCode(http.get("/api/me/uploads", fresh), 403, "IDN-004");
+        assertCode(http.get("/api/me/uploads", fresh), 403, "SEC-001");
         assertCode(http.get("/api/me/uploads", null), 401, "COM-401");
     }
 

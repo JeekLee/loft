@@ -31,7 +31,7 @@ class StudioEaselApiIT {
     }
 
     static final class EaselClock extends Clock {
-        private volatile Instant value = Instant.parse("2026-11-19T12:00:00Z");
+        private volatile Instant value = at(0, 12, 0);
 
         void set(Instant next) {
             value = next;
@@ -51,6 +51,12 @@ class StudioEaselApiIT {
         public Clock withZone(ZoneId zone) {
             return Clock.fixed(value, zone);
         }
+    }
+
+    private static final LocalDate TODAY = LocalDate.now(ZoneOffset.UTC);
+
+    private static Instant at(int days, int hour, int second) {
+        return TODAY.plusDays(days).atTime(hour, 0, second).toInstant(ZoneOffset.UTC);
     }
 
     final ObjectMapper json = new ObjectMapper();
@@ -79,8 +85,8 @@ class StudioEaselApiIT {
                                     "POST",
                                     "/api/me/studio/announcements",
                                     owner,
-                                    "{\"title\":\"공지\",\"body\":\"내용\",\"startDate\":\"2026-11-19\",\"endDate\":\"2026-11-19\",\"pinned\":"
-                                            + pinned + "}",
+                                    "{\"title\":\"공지\",\"body\":\"내용\",\"startDate\":\"" + TODAY + "\",\"endDate\":\""
+                                            + TODAY + "\",\"pinned\":" + pinned + "}",
                                     true)
                             .statusCode())
                     .isEqualTo(201);
@@ -91,8 +97,10 @@ class StudioEaselApiIT {
         assertThat(easel.get("announcements")).isEqualTo(notices.get("items"));
         assertThat(easel.get("announcements").get(0).get("pinned").asBoolean()).isTrue();
         assertThat(easel.get("nextChangeAt")).isEqualTo(notices.get("nextChangeAt"));
-        assertThat(easel.get("nextChangeAt").asText()).isEqualTo("2026-11-19T15:00:00Z");
-        ((EaselClock) clock).set(Instant.parse("2026-11-19T15:00:01Z"));
+        assertThat(easel.get("nextChangeAt").asText()).isEqualTo(at(0, 15, 0).toString());
+        ((EaselClock) clock).set(at(0, 15, 1));
+        owner = http.refresh(owner);
+        outsider = http.refresh(outsider);
         var expired = json.readTree(http.get(path, outsider).body());
         assertThat(expired.path("serverNow").asText()).isEqualTo(clock.instant().toString());
         assertThat(expired.path("announcements").size()).isZero();
@@ -101,14 +109,16 @@ class StudioEaselApiIT {
                                 "POST",
                                 "/api/me/studio/announcements",
                                 owner,
-                                "{\"title\":\"예정 공지\",\"body\":\"미래 내용\",\"startDate\":\"2026-11-21\",\"endDate\":null,\"pinned\":false}",
+                                "{\"title\":\"예정 공지\",\"body\":\"미래 내용\",\"startDate\":\"" + TODAY.plusDays(2)
+                                        + "\",\"endDate\":null,\"pinned\":false}",
                                 true)
                         .statusCode())
                 .isEqualTo(201);
         var future = json.readTree(http.get(path, outsider).body());
         assertThat(future.path("announcements").size()).isZero();
-        assertThat(future.path("nextChangeAt").asText()).isEqualTo("2026-11-20T15:00:00Z");
-        ((EaselClock) clock).set(Instant.parse("2026-11-20T15:00:01Z"));
+        assertThat(future.path("nextChangeAt").asText()).isEqualTo(at(1, 15, 0).toString());
+        ((EaselClock) clock).set(at(1, 15, 1));
+        outsider = http.refresh(outsider);
         var started = json.readTree(http.get(path, outsider).body());
         assertThat(started.path("serverNow").asText()).isEqualTo(clock.instant().toString());
         assertThat(started.path("announcements").get(0).get("title").asText()).isEqualTo("예정 공지");

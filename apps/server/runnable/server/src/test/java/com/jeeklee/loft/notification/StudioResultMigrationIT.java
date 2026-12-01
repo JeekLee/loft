@@ -166,7 +166,7 @@ class StudioResultMigrationIT {
                 assertThat(upgrade.queryForObject("select to_regclass('loft.studio_notice')", String.class))
                         .isNull();
                 assertThat(upgrade.queryForMap("select * from loft.notification where id=?", ELIGIBLE))
-                        .isEqualTo(migrated);
+                        .containsAllEntriesOf(migrated); // Later migrations add internal delivery metadata.
             };
         }
     }

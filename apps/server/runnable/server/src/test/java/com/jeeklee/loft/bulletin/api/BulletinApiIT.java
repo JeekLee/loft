@@ -44,10 +44,10 @@ class BulletinApiIT {
         code(http.get("/api/notices", null), 401, "COM-401");
         code(http.send("POST", "/api/notices/seen", null, null, true), 401, "COM-401");
         code(http.get("/api/admin/notices", null), 401, "COM-401");
-        code(http.get("/api/admin/notices", member), 403, "COM-403");
+        code(http.get("/api/admin/notices", member), 403, "SEC-001");
         for (String method : new String[] {"POST", "PUT", "DELETE"}) {
             String path = "/api/admin/notices" + (method.equals("POST") ? "" : "/" + UUID.randomUUID());
-            code(http.send(method, path, member, body("제목", "본문", false), true), 403, "COM-403");
+            code(http.send(method, path, member, body("제목", "본문", false), true), 403, "SEC-001");
             code(http.send(method, path, admin, body("제목", "본문", false), false), 403, "COM-403");
         }
         code(http.send("POST", "/api/notices/seen", member, null, false), 403, "COM-403");

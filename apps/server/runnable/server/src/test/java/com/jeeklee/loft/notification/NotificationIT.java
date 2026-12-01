@@ -137,7 +137,7 @@ class NotificationIT {
         NotificationOutboxTestDelivery.awaitSettled(jdbc);
         var approved = service.page(user, null, 20);
         assertThat(approved.items()).hasSize(1);
-        assertThat(approved.items().getFirst().kind()).isEqualTo(NotificationKind.STUDIO_APPROVED);
+        assertThat(approved.items().getFirst().kind()).isEqualTo(NotificationKind.STUDIO_APPROVED.name());
         assertThat(approved.items().getFirst().studio().floor()).isEqualTo(2);
         verify(pusher).changed(eq(user), argThat(items -> items.size() == 1), eq(1L));
         reset(pusher);
@@ -166,7 +166,7 @@ class NotificationIT {
                         || event instanceof StudioRevoked)
                 .toList();
         reset(pusher);
-        tx().executeWithoutResult(status -> decisions.forEach(event -> {
+        decisions.forEach(event -> tx().executeWithoutResult(status -> {
             publishDecision(event);
             publishDecision(event);
         }));

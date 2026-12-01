@@ -27,6 +27,24 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 /** Post-login redirects: fixed, host-relative targets only (no saved request, no echoed user input). */
 class LoginRedirectHandlersTest {
 
+    @ParameterizedTest
+    @CsvSource({"/", "/onboarding", "/login?error=access_denied", "/login?error=temporarily_unavailable"})
+    void redirectsRemainRelativeBehindForwardedHeaderFilter(String target) throws Exception {
+        var request = new MockHttpServletRequest("GET", "/login/oauth2/code/google");
+        request.addHeader("X-Forwarded-Host", "evil.example");
+        request.addHeader("X-Forwarded-Proto", "https");
+        var response = new MockHttpServletResponse();
+        new org.springframework.web.filter.ForwardedHeaderFilter()
+                .doFilter(
+                        request,
+                        response,
+                        (incoming, outgoing) ->
+                                LoginRedirects.send((jakarta.servlet.http.HttpServletResponse) outgoing, target));
+        assertThat(response.getStatus()).isEqualTo(302);
+        assertThat(response.getHeader("Location")).isEqualTo(target);
+        assertThat(response.isCommitted()).isTrue();
+    }
+
     private static final Duration SESSION_TIMEOUT = Duration.ofDays(30);
 
     private final Logger failureLogger = (Logger) LoggerFactory.getLogger(LoginFailureHandler.class);
@@ -107,7 +125,7 @@ class LoginRedirectHandlersTest {
                         response,
                         new TestingAuthenticationToken(user.id().value(), null, List.of()));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/onboarding");
+        assertThat(response.getHeader("Location")).isEqualTo("/onboarding");
     }
 
     @ParameterizedTest
@@ -127,7 +145,7 @@ class LoginRedirectHandlersTest {
                         response,
                         new OAuth2AuthenticationException(new OAuth2Error(code, "user said <b>no</b>", null)));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo(expected);
+        assertThat(response.getHeader("Location")).isEqualTo(expected);
     }
 
     @Test
@@ -140,7 +158,7 @@ class LoginRedirectHandlersTest {
                         response,
                         new OAuth2AuthenticationException(new OAuth2Error("a".repeat(65))));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error");
+        assertThat(response.getHeader("Location")).isEqualTo("/login?error");
     }
 
     @Test
@@ -150,7 +168,7 @@ class LoginRedirectHandlersTest {
         new LoginFailureHandler()
                 .onAuthenticationFailure(new MockHttpServletRequest(), response, new BadCredentialsException("x"));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error");
+        assertThat(response.getHeader("Location")).isEqualTo("/login?error");
     }
 
     private com.jeeklee.loft.identity.application.service.TokenIssuance issuance() {
@@ -183,6 +201,6 @@ class LoginRedirectHandlersTest {
                         new MockHttpServletRequest("GET", "/login/oauth2/code/google"),
                         response,
                         new TestingAuthenticationToken(principalName, null, List.of()));
-        return String.valueOf(response.getRedirectedUrl());
+        return String.valueOf(response.getHeader("Location"));
     }
 }

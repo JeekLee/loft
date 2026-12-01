@@ -174,7 +174,7 @@ export async function uploadFrom(page: Page, title: string, seconds: number): Pr
     headers: { "X-XSRF-TOKEN": xsrf },
     multipart: { file: { name: `${title}.mp3`, mimeType: "audio/mpeg", buffer: silentMp3(seconds) }, title },
   });
-  expect(response.status(), `upload ${title}`).toBe(201);
+  expect(response.status(), `upload ${title}${response.ok() ? "" : ` ${await response.text()}`}`).toBe(201);
   return (await response.json()) as Upload;
 }
 

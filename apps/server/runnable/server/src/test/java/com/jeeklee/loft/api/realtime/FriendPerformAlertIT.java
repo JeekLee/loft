@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.notification.application.service.FriendPerformAlerts;
 import com.jeeklee.loft.playback.application.dto.Actor;
 import com.jeeklee.loft.playback.application.dto.ItemView;
-import com.jeeklee.loft.playback.application.event.PerformStarted;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
 import com.jeeklee.loft.playback.application.service.QueueService;
 import com.jeeklee.loft.playback.domain.model.channel.ChannelId;
@@ -37,10 +36,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.ApplicationEvent;
-import org.springframework.context.ApplicationListener;
-import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.context.PayloadApplicationEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -80,14 +75,17 @@ class FriendPerformAlertIT {
     @Autowired
     TrackService uploads;
 
-    @Autowired
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     FriendPerformAlerts alerts;
 
     @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
-    ConfigurableApplicationContext context;
+    com.jeeklee.loft.world.application.port.StageIntegrationEvents stageEvents;
+
+    @Autowired
+    com.jeeklee.loft.shared.support.event.BestEffortEvents bestEffortEvents;
 
     final ObjectMapper json = new ObjectMapper();
     final List<StudioTestClient> clients = new ArrayList<>();
@@ -372,12 +370,16 @@ class FriendPerformAlertIT {
                 .studioId()
                 .value();
         // Published directly, as PerformStageEvents would for a stage in somebody else's studio.
-        context.publishEvent(new PerformStarted(
-                otherStudio,
-                new com.jeeklee.loft.playback.domain.model.channel.ItemId(
-                        UUID.randomUUID().toString()),
-                new com.jeeklee.loft.playback.domain.model.common.MemberId(singer.selfId),
-                java.time.Instant.now()));
+        stageEvents.publishBestEffort(
+                "world.stage-began",
+                new com.jeeklee.loft.world.application.event.StageFact(
+                        otherStudio,
+                        UUID.randomUUID().toString(),
+                        singer.selfId,
+                        1L,
+                        UUID.randomUUID().toString(),
+                        "BEGIN"));
+        await().atMost(Duration.ofSeconds(5)).until(() -> bestEffortEvents.queued() == 0);
         assertThat(inbox(friend)).isEmpty();
     }
 
@@ -423,17 +425,16 @@ class FriendPerformAlertIT {
         befriend(singer, friend);
         var release = new CountDownLatch(1);
         var entered = new CountDownLatch(1);
-        ApplicationListener<ApplicationEvent> blocker = event -> {
-            if (!(event instanceof PayloadApplicationEvent<?> payload
-                    && payload.getPayload() instanceof PerformStarted)) return;
-            entered.countDown();
-            try {
-                release.await(20, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        };
-        context.addApplicationListener(blocker);
+        org.mockito.Mockito.doAnswer(call -> {
+                    entered.countDown();
+                    if (!release.await(20, TimeUnit.SECONDS)) throw new AssertionError("Listener not released");
+                    return call.callRealMethod();
+                })
+                .when(alerts)
+                .started(
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any());
         try {
             var first = perform();
             assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
@@ -444,7 +445,6 @@ class FriendPerformAlertIT {
             friend.assertNothing(m -> isPerformPush(m) && !performOf(m).getLive(), 200);
         } finally {
             release.countDown();
-            context.removeApplicationListener(blocker);
         }
         // Released: the end follows.
         assertThat(performOf(friend.next(m -> isPerformPush(m) && !performOf(m).getLive()))
