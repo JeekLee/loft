@@ -1,7 +1,7 @@
 # ADR-0014: 음성 듣기 집합과 발행자 쪽 구독 권한
 
 - Status: Accepted (2026-11-05, M3). ADR-0005 의 "서버가 구독 권한을 제어한다"를 구체화하고 고친다: 서버는 **누가 누구를 들을 수 있는지만 계산**하고, SFU 에 거는 것은 **발화자 브라우저**다. 번호: M3 계획은 이 ADR 을 "ADR-0012" 로 불렀지만 0012 는 M7(OCI 이전), 0013 은 M4(작업실 = 월드 액터의 방)가 먼저 썼다.
-- 근거: 설계 §4.1, §4.3, §7, §10.4. 계획 `docs/superpowers/plans/2026-11-05-m3-voice.md`, 오케스트레이터 판정 R1, R2, R3, R18, R19, R20(`.superpowers/sdd/2026-11-05-m3-voice/progress.md`), 스파이크 `docs/spikes/V1-livekit-subscription.md`(E5r 포함), `docs/spikes/S1-perform-sync.md`. 액터 쪽 세부는 ADR-0010 "들리는 사람 집합".
+- 근거: 아래 Context와 Decision에 설계 배경과 적용 규칙을 기록한다.
 
 ## Context
 

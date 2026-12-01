@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Ensure the two Object Storage buckets in compartment prod (M7 O1):
-#   loft-uploads-prod  private, Standard, versioning off. M5 uploads; the VM's access is identity.sh.
-#   loft-backups-prod  private, Standard, versioning off, lifecycle: delete objects older
+#   example-uploads  private, Standard, versioning off. M5 uploads; the VM's access is identity.sh.
+#   example-backups  private, Standard, versioning off, lifecycle: delete objects older
 #                      than LOFT_OCI_BACKUP_RETENTION_DAYS (14), abort multipart uploads > 1 day.
 # The lifecycle feature needs the Object Storage service itself to be allowed to delete
-# objects: policy loft-objectstorage-lifecycle, scoped to the backups bucket.
+# objects: policy example-lifecycle-policy, scoped to the backups bucket.
 #
 # usage: infra/oci/buckets.sh [--dry-run]
 set -euo pipefail
@@ -36,7 +36,7 @@ ensure_bucket "$LOFT_OCI_UPLOADS_BUCKET"
 ensure_bucket "$LOFT_OCI_BACKUPS_BUCKET"
 
 stmt="Allow service objectstorage-$region to manage object-family in compartment $LOFT_OCI_PROD_COMPARTMENT where target.bucket.name='$LOFT_OCI_BACKUPS_BUCKET'"
-policy_ensure "$prod" loft-objectstorage-lifecycle \
+policy_ensure "$prod" "${LOFT_OCI_LIFECYCLE_POLICY:?Set LOFT_OCI_LIFECYCLE_POLICY}" \
   "Object Storage lifecycle may delete expired objects in $LOFT_OCI_BACKUPS_BUCKET (loft infra/oci)" \
   "$(jq -cn --arg s "$stmt" '[$s]')"
 

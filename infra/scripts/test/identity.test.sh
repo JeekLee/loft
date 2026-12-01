@@ -41,10 +41,14 @@ case "$1 $2 $3" in
 esac
 FAKE
 chmod +x "$work/oci"
+export LOFT_OCI_INSTANCE=example-host LOFT_OCI_SSH_HOST=example-host LOFT_OCI_RESERVED_IP=example-ip
+export LOFT_OCI_NSG=example-nsg LOFT_OCI_UPLOADS_BUCKET=example-uploads LOFT_OCI_BACKUPS_BUCKET=example-backups
+export LOFT_OCI_DYNAMIC_GROUP=example-instance-group LOFT_OCI_BACKUPS_POLICY=example-instance-group-backups LOFT_OCI_UPLOADS_POLICY=example-instance-group-uploads
+export LOFT_DEPLOY_ENV_FILE=/dev/null
 export OCI_BIN="$work/oci"
 
 # Both policies already exist with stale statements: exercise the actual identity.sh update path.
-for name in loft-prod-app-backups loft-prod-app-uploads; do
+for name in example-instance-group-backups example-instance-group-uploads; do
   jq -cn --arg id "$name" '{id: $id, statements: ["stale"]}' >"$FAKE_OCI_STATE/$name"
 done
 bash "$here/../../oci/identity.sh" >"$work/output"
@@ -62,7 +66,7 @@ bash "$here/../../oci/identity.sh" >"$work/output"
 jq -se 'all(.[]; .[0:2] != ["iam", "policy"] or .[2] == "list")' "$FAKE_OCI_CALLS" >/dev/null
 echo 'ok   matching policies are unchanged'
 
-rm "$FAKE_OCI_STATE/loft-prod-app-uploads"
+rm "$FAKE_OCI_STATE/example-instance-group-uploads"
 : >"$FAKE_OCI_CALLS"
 bash "$here/../../oci/identity.sh" >"$work/output"
 jq -se '[.[] | select(.[0:3] == ["iam", "policy", "create"])] | length == 1' "$FAKE_OCI_CALLS" >/dev/null

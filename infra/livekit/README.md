@@ -1,6 +1,6 @@
-# LiveKit 운영 (OCI `prod-app-01`, M7)
+# LiveKit 운영 (OCI `example-host`, M7)
 
-음성 SFU 를 VM 의 고정 공인 IP(`140.245.68.250`)로 직접 노출한다(ADR-0005, 설계 §10.4). 웹·WebSocket 은 Cloudflare 터널이지만 터널은 UDP 를 못 넘기므로 LiveKit 만 예외다.
+음성 SFU 를 VM 의 고정 공인 IP(`203.0.113.10`)로 직접 노출한다(ADR-0005, 설계 §10.4). 웹·WebSocket 은 Cloudflare 터널이지만 터널은 UDP 를 못 넘기므로 LiveKit 만 예외다.
 
 ## 구성
 
@@ -12,7 +12,7 @@
 | `caddy` | `livekit/caddyl4:v2.11.3` | Caddy + layer4. `:443` 을 SNI 로 나누고 TLS 를 끝내며 ACME 인증서를 받고 갱신한다. 설정 `infra/livekit/caddy.yaml` |
 
 - 둘 다 `network_mode: host`. UDP 101 개 포트와 ICE/TCP, TURN 을 Docker 포트 프록시 없이 실제 NIC 로 받는다.
-- 자원 상한(pfplay 보호): `livekit` `mem_limit: 1g`, `cpus: 1.0`; `caddy` `256m`, `0.5`. 음성 수십 명이면 1코어 이하다.
+- 자원 상한(선행 프로젝트 보호): `livekit` `mem_limit: 1g`, `cpus: 1.0`; `caddy` `256m`, `0.5`. 음성 수십 명이면 1코어 이하다.
 - 볼륨 `caddy-data`(`/data`): ACME 계정과 인증서. 지우면 재발급되므로 Let's Encrypt 한도에 걸릴 수 있다. `down -v` 를 하지 않는다.
 - 키: `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` 는 `.env.prod`(메인 체크아웃 `infra/.env.prod` → 배포가 VM `/opt/loft/.env.prod` 로 쓴다). compose 가 `LIVEKIT_KEYS` 로 합친다. 둘 중 하나라도 비면 컨테이너가 메시지를 남기고 멈춘다(compose 는 프로필이 꺼진 서비스도 보간하므로 `${…:?}` 를 쓸 수 없다).
 - VM 배치: `/opt/loft/compose.prod.yml`, `/opt/loft/livekit/{livekit,caddy}.yaml`(배포가 `infra/` 와 같은 상대 경로로 보낸다). 배포는 VM 에 `/opt/loft/state/livekit-enabled` 가 있을 때만 `--profile livekit` 을 붙이고, 그때 `livekit`·`caddy` 가 healthy 가 될 때까지(각 2분) 기다리며 아니면 로그를 찍고 실패한다.
@@ -28,11 +28,11 @@
 | 3478 | UDP | LiveKit | TURN/UDP |
 | 50000–50100 | UDP | LiveKit | 미디어(ICE) |
 
-- NSG(`nsg-prod-app`)와 호스트 iptables INPUT 이 정확히 이것만 연다(O1). 7880·2019(Caddy admin)는 루프백에만 있다(`bind_addresses: 127.0.0.1`, Caddy 기본값). **5349(평문 TURN/TCP)는 모든 주소에서 듣는다**: `turn.bind_addresses` 를 쓰면 UDP 3478 도 같이 옮겨 가므로 루프백으로 좁히지 못한다. NSG·iptables 가 닫고 있을 뿐이니 5349 를 열지 않는다. 열더라도 `turn.proxy_protocol` 이 127.0.0.1 이 아닌 접속은 끊는다.
+- NSG(`example-nsg`)와 호스트 iptables INPUT 이 정확히 이것만 연다(O1). 7880·2019(Caddy admin)는 루프백에만 있다(`bind_addresses: 127.0.0.1`, Caddy 기본값). **5349(평문 TURN/TCP)는 모든 주소에서 듣는다**: `turn.bind_addresses` 를 쓰면 UDP 3478 도 같이 옮겨 가므로 루프백으로 좁히지 못한다. NSG·iptables 가 닫고 있을 뿐이니 5349 를 열지 않는다. 열더라도 `turn.proxy_protocol` 이 127.0.0.1 이 아닌 접속은 끊는다.
 - TURN 릴레이 포트(LiveKit 기본 30000–40000)는 **일부러 열지 않는다**. 릴레이의 상대는 같은 호스트의 SFU 뿐이라 바깥에서 들어오는 릴레이 트래픽이 없다(스모크로 확인).
-- 릴레이 상대 제한: `turn.deny_peer_cidrs` 가 `140.245.68.250/32` 를 뺀 IPv4 전체(32개 CIDR, 만든 방법은 `livekit.yaml` 주석)를 막는다. LiveKit 이 원래 막는 루프백·링크 로컬·사설·CGNAT·NAT64 는 그 전에 걸린다. 로그인한 참가자가 TURN 으로 임의의 공인 주소에 UDP 를 보내지 못하게 하려는 것이다. 고정 IP 가 바뀌면 목록을 다시 만든다(KI-021).
+- 릴레이 상대 제한: `turn.deny_peer_cidrs` 가 `203.0.113.10/32` 를 뺀 IPv4 전체(32개 CIDR, 만든 방법은 `livekit.yaml` 주석)를 막는다. LiveKit 이 원래 막는 루프백·링크 로컬·사설·CGNAT·NAT64 는 그 전에 걸린다. 로그인한 참가자가 TURN 으로 임의의 공인 주소에 UDP 를 보내지 못하게 하려는 것이다. 고정 IP 가 바뀌면 목록을 다시 만든다(KI-021).
 - TURN/TLS 는 Caddy 가 PROXY protocol v2 헤더로 클라이언트 주소를 넘긴다(`turn.proxy_protocol: true`, 신뢰 `127.0.0.1/32`). 없으면 TURN 이 모든 클라이언트를 127.0.0.1 로 보고 그 주소를 XOR-MAPPED-ADDRESS 로 돌려주는데, Firefox 같은 브라우저는 루프백 주소를 받으면 할당을 버린다.
-- DNS: `lk.loft.jeeklee.com`, `turn.loft.jeeklee.com` → A `140.245.68.250`, Cloudflare **DNS only**(회색 구름). 프록시를 켜면 UDP·TURN·인증서 발급이 모두 깨진다.
+- DNS: `lk.loft.jeeklee.com`, `turn.loft.jeeklee.com` → A `203.0.113.10`, Cloudflare **DNS only**(회색 구름). 프록시를 켜면 UDP·TURN·인증서 발급이 모두 깨진다.
 - 공인 IP 는 설정에 적지 않는다: `rtc.use_external_ip: true` 가 STUN 으로 찾는다(로그 `found external IP via STUN`). 후보는 VM NIC `enp0s6` 에서만 모은다(host 네트워크라 Docker 브리지가 보이기 때문).
 - 앱 연동(M3): 서버가 `POST /api/voice/token` 으로 참가 토큰과 클라이언트 URL `wss://lk.loft.jeeklee.com` 을 준다(웹 빌드에 URL 을 넣지 않는다). `compose.prod.yml` 의 `server` 가 `LOFT_VOICE_LIVEKIT_URL`(기본 `wss://lk.loft.jeeklee.com`), `LOFT_VOICE_LIVEKIT_API_URL`(기본 빈 값 = URL 의 https), 그리고 이 서비스와 같은 `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` 을 `LOFT_VOICE_LIVEKIT_API_KEY`/`SECRET` 으로 받는다. 값이 없으면 서버가 뜨지 않고(속성 이름만 알린다), `deploy.sh` 가 이미지를 보내기 전에 멈춘다. 서버 → LiveKit API 경로(헤어핀)는 KI-026. 웹 CSP `connect-src` 는 `wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com`(livekit-client 가 실패한 접속 뒤 `GET /rtc/validate`, 온라인·오프라인 때 `HEAD /` 를 https 로 부른다). TURN·미디어는 `RTCPeerConnection` 이라 CSP 대상이 아니다.
 
@@ -61,7 +61,7 @@ docker stats --no-stream loft-livekit-1 loft-caddy-1
 
 - **켜기/끄기**: 켜기 = `touch /opt/loft/state/livekit-enabled` 후 배포(또는 `$C up -d livekit caddy`). 끄기 = 마커 삭제 + `$C rm -sf livekit caddy`(볼륨 유지, 다음 배포도 마커가 없으면 이 둘을 멈춘다).
 - **완전히 걷어내기**: 위의 끄기 + `docker volume rm loft_caddy-data`(ACME 계정·인증서) + Cloudflare 의 `lk.loft`·`turn.loft` A 레코드 삭제 + 메인 체크아웃 `infra/.env.prod` 와 VM `/opt/loft/.env.prod` 의 `LIVEKIT_*` 줄 삭제(VM 쪽은 다음 배포가 메인 파일로 다시 쓴다).
-- **인증서 갱신**: Caddy 가 만료 30일 전쯤 HTTP-01 로 알아서 갱신한다. **80 이 열려 있어야 한다**: 평소 80 에는 아무것도 듣지 않아(바깥에서 `refused`) 쓰지 않는 포트처럼 보이지만 ACME 풀이 전용이다. 정리한다고 닫으면 다음 갱신(약 60일 뒤)이 조용히 실패하고, 만료되는 날 음성이 끊겨서야 알게 된다. 만료일은 이 호스트에서 `bash infra/scripts/deploy.sh --status` 의 `== LiveKit TLS certificates`(두 이름의 `notAfter`)로 본다. 손으로 확인: `openssl s_client -connect 140.245.68.250:443 -servername turn.loft.jeeklee.com </dev/null 2>/dev/null | openssl x509 -noout -enddate` (lk 도 같은 방법). LiveKit 재시작은 필요 없다.
+- **인증서 갱신**: Caddy 가 만료 30일 전쯤 HTTP-01 로 알아서 갱신한다. **80 이 열려 있어야 한다**: 평소 80 에는 아무것도 듣지 않아(바깥에서 `refused`) 쓰지 않는 포트처럼 보이지만 ACME 풀이 전용이다. 정리한다고 닫으면 다음 갱신(약 60일 뒤)이 조용히 실패하고, 만료되는 날 음성이 끊겨서야 알게 된다. 만료일은 이 호스트에서 `bash infra/scripts/deploy.sh --status` 의 `== LiveKit TLS certificates`(두 이름의 `notAfter`)로 본다. 손으로 확인: `openssl s_client -connect 203.0.113.10:443 -servername turn.loft.jeeklee.com </dev/null 2>/dev/null | openssl x509 -noout -enddate` (lk 도 같은 방법). LiveKit 재시작은 필요 없다.
 - **키 교체**: 메인 체크아웃 `infra/.env.prod` 에서 새 값 생성(`LIVEKIT_API_KEY=API$(openssl rand -hex 8)`, `LIVEKIT_API_SECRET=$(openssl rand -base64 48 | tr -d '\n=+/')`, 값을 화면에 찍지 않는다) → 배포(`livekit` 이 새 환경으로 다시 만들어진다). 옛 키로 발급된 토큰과 접속은 끊긴다. M3 이후에는 서버(토큰 발급)도 같은 배포로 새 키를 받는다.
 - **업그레이드·설정 변경**: 이미지 태그를 정확한 버전으로 바꾸거나(예: `v1.13.12`) `livekit.yaml`/`caddy.yaml` 을 고치고 배포 → 바뀐 컨테이너가 다시 만들어진다(통화가 끊긴다) → 아래 스모크.
 
@@ -75,7 +75,7 @@ bash infra/scripts/livekit-smoke.sh            # 키는 이 체크아웃의 infr
 
 확인 항목: DNS 두 이름이 같은 IP, `https://lk.loft.jeeklee.com/` = `OK`, `/rtc/validate` 가 유효 토큰 200·잘못된 토큰 401, `:443` 이 두 SNI 모두 검증되는 인증서, 그리고 `lk load-test`(오디오 발행 1 + 구독 1, 고정 버전 `lk` 를 `~/.cache/loft-tools` 에 체크섬 확인 후 받음)로
 
-1. **UDP**: 서버 로그 `participant active` 의 `connectionType: udp`, 선택된 쌍의 서버 쪽 후보가 `udp4 host 140.245.68.250:500xx`(50000–50100), relay 없음.
+1. **UDP**: 서버 로그 `participant active` 의 `connectionType: udp`, 선택된 쌍의 서버 쪽 후보가 `udp4 host 203.0.113.10:500xx`(50000–50100), relay 없음.
 2. **TURN/TLS**: 클라이언트 컨테이너 자기 netns 에서 VM 으로 가는 UDP 전부와 TCP 7881 을 막고(호스트 방화벽은 건드리지 않음) 다시 접속 → `connectionType: turn`, 클라이언트 쪽 선택 후보가 `relay`. 남은 길은 `turn.loft.jeeklee.com:443`(TLS)뿐이다.
 
 근거는 서버의 info 로그 `participant active` 한 줄(선택된 쌍에 `[selected:1]` 표시, 클라이언트 주소는 LiveKit 이 가린다)이다. 로그 수준을 올릴 필요가 없다.
@@ -102,3 +102,7 @@ bash infra/scripts/livekit-smoke.sh            # 키는 이 체크아웃의 infr
 - [ ] 공연자 연결을 끊어도 청중 반주가 튀지 않고 목소리만 빠지는지, 유예 안 복귀하면 부스에서 이어지는지 확인한다.
 
 실기기 결과에는 날짜·브라우저 버전·입력/출력 장치·보정 방식/값·듣기 결과를 남긴다. 운영에서 불일치가 생기면 원인을 수정하거나 승인된 이미지 롤백 절차를 따른다. 기능을 끄는 환경 변수는 더 이상 없다.
+
+## 배포 설정 템플릿
+
+저장소의 `livekit.yaml`은 문서용 주소와 NIC를 사용한 예시입니다. 실제 `LOFT_OCI_IP`와 `LOFT_LIVEKIT_INTERFACE`를 커밋하지 않는 배포 환경 파일에 설정합니다. 배포 스크립트는 이 값으로 TURN 차단 목록과 NIC를 렌더링하고 렌더링 결과의 해시로 컨테이너 재생성을 결정합니다. 예시 YAML을 운영 호스트에 그대로 복사하지 않습니다.

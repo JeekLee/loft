@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Ensure prod-app-01's instance identity can write backups and nothing else (M7 R7):
-#   dynamic group loft-prod-app   matching rule: instance.id = prod-app-01's OCID
-#   policy loft-prod-app-backups  (compartment prod) objects in loft-backups-prod only:
+# Ensure example-host's instance identity can write backups and nothing else (M7 R7):
+#   dynamic group example-instance-group   matching rule: instance.id = example-host's OCID
+#   policy example-instance-group-backups  (compartment prod) objects in example-backups only:
 #                                 OBJECT_CREATE, OBJECT_INSPECT, OBJECT_READ
-#   policy loft-prod-app-uploads  (compartment prod, M5 P3) loft-uploads-prod only: objects
+#   policy example-instance-group-uploads  (compartment prod, M5 P3) example-uploads only: objects
 #                                 create/overwrite/read/inspect/delete (the server stores and
 #                                 removes mp3s and covers) + PAR_MANAGE (object-scoped
 #                                 ObjectRead pre-authenticated requests for playback)
 # The tenancy uses identity domains; the dynamic group lives in the Default domain (the
 # classic `oci iam dynamic-group` API manages that domain), and the policy names it as
-# 'Default'/'loft-prod-app'.
+# 'Default'/'example-instance-group'.
 #
 # usage: infra/oci/identity.sh [--dry-run]
 set -euo pipefail
@@ -43,14 +43,14 @@ else
 fi
 
 stmt="Allow dynamic-group '$LOFT_OCI_IDENTITY_DOMAIN'/'$LOFT_OCI_DYNAMIC_GROUP' to manage objects in compartment $LOFT_OCI_PROD_COMPARTMENT where all {target.bucket.name='$LOFT_OCI_BACKUPS_BUCKET', any {request.permission='OBJECT_CREATE', request.permission='OBJECT_INSPECT', request.permission='OBJECT_READ'}}"
-policy_ensure "$prod" loft-prod-app-backups \
+policy_ensure "$prod" "${LOFT_OCI_BACKUPS_POLICY:?Set LOFT_OCI_BACKUPS_POLICY}" \
   "loft: $LOFT_OCI_INSTANCE may create/list/read objects in $LOFT_OCI_BACKUPS_BUCKET only (infra/oci)" \
   "$(jq -cn --arg s "$stmt" '[$s]')"
 
 # M5 P3 / R42: objects, PARs and cheap bucket metadata health. Both statements are pinned to uploads; nothing
-# here touches loft-backups-prod (above) or any other bucket.
+# here touches example-backups (above) or any other bucket.
 up_objects="Allow dynamic-group '$LOFT_OCI_IDENTITY_DOMAIN'/'$LOFT_OCI_DYNAMIC_GROUP' to manage objects in compartment $LOFT_OCI_PROD_COMPARTMENT where all {target.bucket.name='$LOFT_OCI_UPLOADS_BUCKET', any {request.permission='OBJECT_CREATE', request.permission='OBJECT_OVERWRITE', request.permission='OBJECT_READ', request.permission='OBJECT_INSPECT', request.permission='OBJECT_DELETE'}}"
 up_pars="Allow dynamic-group '$LOFT_OCI_IDENTITY_DOMAIN'/'$LOFT_OCI_DYNAMIC_GROUP' to manage buckets in compartment $LOFT_OCI_PROD_COMPARTMENT where all {target.bucket.name='$LOFT_OCI_UPLOADS_BUCKET', any {request.permission='PAR_MANAGE', request.permission='BUCKET_INSPECT'}}"
-policy_ensure "$prod" loft-prod-app-uploads \
+policy_ensure "$prod" "${LOFT_OCI_UPLOADS_POLICY:?Set LOFT_OCI_UPLOADS_POLICY}" \
   "loft: $LOFT_OCI_INSTANCE may store/read/delete objects, read bucket metadata and manage PARs in $LOFT_OCI_UPLOADS_BUCKET only (infra/oci, M5)" \
   "$(jq -cn --arg a "$up_objects" --arg b "$up_pars" '[$a, $b]')"

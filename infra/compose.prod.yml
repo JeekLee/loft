@@ -1,4 +1,4 @@
-# Loft production (single environment: main = https://loft.jeeklee.com, ADR-0008), on the OCI VM prod-app-01.
+# Loft production (single environment: main = https://loft.jeeklee.com, ADR-0008), on the OCI VM example-host.
 # Deployed by `corepack pnpm run deploy` (infra/scripts/deploy.sh): it builds the images on the deploying host, ships
 # this file unchanged to /opt/loft on the VM (relative paths work from the repo and from /opt/loft) and runs
 #   docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod up -d --no-build
@@ -103,12 +103,12 @@ services:
       LOFT_FEATURES_STUDIO_EVENTS: ${LOFT_FEATURES_STUDIO_EVENTS:-true}
       LOFT_FEATURES_STUDIO_NEON: ${LOFT_FEATURES_STUDIO_NEON:-true}
       # Uploads live in the private OCI bucket (M5 P3). The server authenticates as the VM's instance principal (policy
-      # loft-prod-app-uploads, infra/oci/identity.sh), so there are no keys; none of these values are secret. The OCI
+      # example-instance-group-uploads, infra/oci/identity.sh), so there are no keys; none of these values are secret. The OCI
       # client is built on first use, so this file still starts on a host without an instance principal (pre-merge
       # verify) as long as nothing is uploaded. deploy.sh refuses any kind but oci.
       LOFT_STORAGE_KIND: ${LOFT_STORAGE_KIND:-oci}
-      LOFT_STORAGE_OCI_NAMESPACE: ${LOFT_STORAGE_OCI_NAMESPACE:-ax4yxkqaarae}
-      LOFT_STORAGE_OCI_BUCKET: ${LOFT_STORAGE_OCI_BUCKET:-loft-uploads-prod}
+      LOFT_STORAGE_OCI_NAMESPACE: ${LOFT_STORAGE_OCI_NAMESPACE:?Set LOFT_STORAGE_OCI_NAMESPACE}
+      LOFT_STORAGE_OCI_BUCKET: ${LOFT_STORAGE_OCI_BUCKET:?Set LOFT_STORAGE_OCI_BUCKET}
       LOFT_STORAGE_OCI_REGION: ${LOFT_STORAGE_OCI_REGION:-ap-chuncheon-1}
     depends_on:
       redis:
@@ -132,6 +132,9 @@ services:
     build:
       context: ..
       dockerfile: apps/web/Dockerfile
+      args:
+        LOFT_STORAGE_OCI_NAMESPACE: ${LOFT_STORAGE_OCI_NAMESPACE:?Set LOFT_STORAGE_OCI_NAMESPACE}
+        LOFT_STORAGE_OCI_REGION: ${LOFT_STORAGE_OCI_REGION:-ap-chuncheon-1}
     image: loft-web:${LOFT_IMAGE_TAG:-local}
     ports:
       - "127.0.0.1:8088:80"
@@ -205,7 +208,7 @@ services:
       timeout: 3s
       retries: 3
       start_period: 10s
-    # Shares the VM with pfplay prod: cap what a runaway SFU can take (voice for tens of users is < 1 core).
+    # Shares the VM with the predecessor project prod: cap what a runaway SFU can take (voice for tens of users is < 1 core).
     mem_limit: 1g
     cpus: 1.0
     restart: unless-stopped

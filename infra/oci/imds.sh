@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Ensure prod-app-01 serves only IMDSv2 (instance option areLegacyImdsEndpointsDisabled=true; M7 final review I1).
+# Ensure example-host serves only IMDSv2 (instance option areLegacyImdsEndpointsDisabled=true; M7 final review I1).
 # Legacy IMDSv1 (/opc/v1/...) answers without the `Authorization: Bearer Oracle` header, so a GET-only SSRF in any
-# web-facing process on the VM (loft, pfplay) could fetch the instance-principal certificate and read the backups
+# web-facing process on the VM (loft, the predecessor project) could fetch the instance-principal certificate and read the backups
 # (TD-008). Current OCI SDKs and CLIs, including the pinned oci-cli image of backup-db.sh, use v2.
 # The change needs no reboot and is undone with the same call set to false (infra/oci/README.md).
-# It changes the VM that pfplay shares, so it needs --yes; without it the script only reports (as --dry-run).
+# It changes the VM that the predecessor project shares, so it needs --yes; without it the script only reports (as --dry-run).
 # apply.sh passes --yes only with `apply.sh --with-imds --yes`.
 #
 # usage: infra/oci/imds.sh [--dry-run] [--yes]

@@ -35,7 +35,7 @@ import org.springframework.beans.factory.DisposableBean;
 
 /**
  * {@link OciStorageClient} on the OCI Java SDK with the VM's instance principal (no keys; policy {@code
- * loft-prod-app-uploads}, {@code infra/oci/identity.sh}). The instance principal only exists on the VM, so nothing
+ * example-instance-group-uploads}, {@code infra/oci/identity.sh}). The instance principal only exists on the VM, so nothing
  * touches OCI until the first call: the server starts (and its health check passes) even when OCI is unreachable, and
  * uploads then answer {@code UPL-008}.
  *

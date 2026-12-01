@@ -13,10 +13,12 @@
 #            and exit non-zero when they differ (the drill). loft.spring_session* is left out: daily backups
 #            carry no session rows (backup-db.sh).
 set -euo pipefail
+# shellcheck source=infra/scripts/lib/operational-env.sh
+. "$(dirname "$0")/lib/operational-env.sh"
 
-namespace="${LOFT_BACKUP_NAMESPACE:-ax4yxkqaarae}"
+namespace="${LOFT_BACKUP_NAMESPACE-}"
 region="${LOFT_BACKUP_REGION:-ap-chuncheon-1}"
-bucket="${LOFT_BACKUP_BUCKET:-loft-backups-prod}"
+bucket="${LOFT_BACKUP_BUCKET-}"
 work_dir="${LOFT_RESTORE_DIR:-/opt/loft/backups/restore}"
 oci_image="ghcr.io/oracle/oci-cli:20261021@sha256:36e59064541e0caefc5ede31f487868e103a2937a03f49aa6bc2b114ac29074c"
 pg_image="postgres:17"
@@ -44,6 +46,10 @@ while [ $# -gt 0 ]; do
 done
 [ -z "$object" ] || [ -z "$file" ] || die "--object and --file are exclusive"
 case "$target" in throwaway | loft) ;; *) die "--target is throwaway or loft" ;; esac
+
+if [ -z "$file" ]; then
+  : "${LOFT_BACKUP_NAMESPACE:?Set LOFT_BACKUP_NAMESPACE}" "${LOFT_BACKUP_BUCKET:?Set LOFT_BACKUP_BUCKET}"
+fi
 
 oci() { docker run --rm "$oci_image" --auth instance_principal --region "$region" "$@"; }
 loft_container() {

@@ -39,8 +39,8 @@ class StorageConfigTest {
     void ociWithEverySettingStartsWithoutCallingOci() {
         runner.withPropertyValues(
                         "loft.storage.kind=oci",
-                        "loft.storage.oci.namespace=ax4yxkqaarae",
-                        "loft.storage.oci.bucket=loft-uploads-prod",
+                        "loft.storage.oci.namespace=example-namespace",
+                        "loft.storage.oci.bucket=example-uploads",
                         "loft.storage.oci.region=ap-chuncheon-1")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
@@ -52,7 +52,7 @@ class StorageConfigTest {
                             .isFalse();
                     assertThat(context.getBean(OciObjectStore.class).endpoint())
                             .isEqualTo(URI.create(
-                                    "https://ax4yxkqaarae.objectstorage.ap-chuncheon-1.oci.customer-oci.com"));
+                                    "https://example-namespace.objectstorage.ap-chuncheon-1.oci.customer-oci.com"));
                 });
     }
 
@@ -77,7 +77,7 @@ class StorageConfigTest {
     void ociWithoutTheNamespaceStopsTheStartupNamingTheProperty() {
         runner.withPropertyValues(
                         "loft.storage.kind=oci",
-                        "loft.storage.oci.bucket=loft-uploads-prod",
+                        "loft.storage.oci.bucket=example-uploads",
                         "loft.storage.oci.region=ap-chuncheon-1")
                 .run(context -> {
                     assertThat(context).hasFailed();

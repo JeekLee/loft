@@ -14,7 +14,7 @@ The page links the committed sprites (avatar layer sheets, tilesets, props) by
 relative path, so it shows what the engine will load. Output is deterministic:
 same repo state, same bytes. Nothing outside the output directory is written,
 except ``--docs``, which writes the map composites for the design doc
-(``docs/superpowers/specs/assets/map-<map>.png``).
+(``docs/art/map-<map>.png``).
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from .swatch import swatch_png
 
 MANIFEST = f"{ART}/avatar/avatar-manifest.json"
 DEFAULT_OUT = "packages/art/preview/out"
-DOCS_ASSETS = "docs/superpowers/specs/assets"
+DOCS_ASSETS = "docs/art"
 MAP_SCALE = 3
 DOCS_SCALE = 3
 AVATAR_SCALE = 4

@@ -6,20 +6,22 @@
 # DEFAULT unless OCI_CLI_PROFILE says otherwise).
 
 set -euo pipefail
+# shellcheck source=infra/scripts/lib/operational-env.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../scripts/lib/operational-env.sh"
 # A failed $(…) inside a function must stop the script, not read as an empty answer.
 shopt -s inherit_errexit
 
 # --- names (the only "configuration"; see infra/oci/README.md) -------------------------
 LOFT_OCI_PROD_COMPARTMENT=${LOFT_OCI_PROD_COMPARTMENT:-prod}
 LOFT_OCI_SHARED_COMPARTMENT=${LOFT_OCI_SHARED_COMPARTMENT:-shared}
-LOFT_OCI_INSTANCE=${LOFT_OCI_INSTANCE:-prod-app-01}
-LOFT_OCI_SSH_HOST=${LOFT_OCI_SSH_HOST:-prod-app-01}
-LOFT_OCI_RESERVED_IP=${LOFT_OCI_RESERVED_IP:-prod-app-ip-01}
-LOFT_OCI_NSG=${LOFT_OCI_NSG:-nsg-prod-app}
-LOFT_OCI_UPLOADS_BUCKET=${LOFT_OCI_UPLOADS_BUCKET:-loft-uploads-prod}
-LOFT_OCI_BACKUPS_BUCKET=${LOFT_OCI_BACKUPS_BUCKET:-loft-backups-prod}
+LOFT_OCI_INSTANCE=${LOFT_OCI_INSTANCE:?Set LOFT_OCI_INSTANCE in infra/.env.prod or the environment}
+LOFT_OCI_SSH_HOST=${LOFT_OCI_SSH_HOST:?Set LOFT_OCI_SSH_HOST in infra/.env.prod or the environment}
+LOFT_OCI_RESERVED_IP=${LOFT_OCI_RESERVED_IP:?Set LOFT_OCI_RESERVED_IP in infra/.env.prod or the environment}
+LOFT_OCI_NSG=${LOFT_OCI_NSG:?Set LOFT_OCI_NSG in infra/.env.prod or the environment}
+LOFT_OCI_UPLOADS_BUCKET=${LOFT_OCI_UPLOADS_BUCKET:?Set LOFT_OCI_UPLOADS_BUCKET in infra/.env.prod or the environment}
+LOFT_OCI_BACKUPS_BUCKET=${LOFT_OCI_BACKUPS_BUCKET:?Set LOFT_OCI_BACKUPS_BUCKET in infra/.env.prod or the environment}
 LOFT_OCI_BACKUP_RETENTION_DAYS=${LOFT_OCI_BACKUP_RETENTION_DAYS:-14}
-LOFT_OCI_DYNAMIC_GROUP=${LOFT_OCI_DYNAMIC_GROUP:-loft-prod-app}
+LOFT_OCI_DYNAMIC_GROUP=${LOFT_OCI_DYNAMIC_GROUP:?Set LOFT_OCI_DYNAMIC_GROUP in infra/.env.prod or the environment}
 # Identity-domain tenancy: dynamic groups live in the Default domain and policies must
 # name them as '<domain>'/'<group>'.
 LOFT_OCI_IDENTITY_DOMAIN=${LOFT_OCI_IDENTITY_DOMAIN:-Default}

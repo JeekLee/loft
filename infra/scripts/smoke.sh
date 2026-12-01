@@ -6,6 +6,12 @@
 # what the Cloudflare tunnel adds (Host, CF-Connecting-IP, X-Forwarded-Proto: https).
 # Needs curl and node >= 22. Nothing here logs in: production has no dev login (ADR-0009).
 set -euo pipefail
+# shellcheck source=infra/scripts/lib/operational-env.sh
+. "$(dirname "$0")/lib/operational-env.sh"
+media_origin="https://${LOFT_STORAGE_OCI_NAMESPACE:?Set LOFT_STORAGE_OCI_NAMESPACE}.objectstorage.${LOFT_STORAGE_OCI_REGION:-ap-chuncheon-1}.oci.customer-oci.com"
+# shellcheck source=infra/scripts/lib/operational-env.sh
+. "$(dirname "$0")/lib/operational-env.sh"
+media_origin="https://${LOFT_STORAGE_OCI_NAMESPACE:-example-namespace}.objectstorage.${LOFT_STORAGE_OCI_REGION:-ap-chuncheon-1}.oci.customer-oci.com"
 
 base="${1:-http://127.0.0.1:8088}"
 origin="${2:-https://loft.jeeklee.com}"
@@ -60,8 +66,8 @@ expect_security_headers() {
     "x-frame-options: DENY" \
     "referrer-policy: strict-origin-when-cross-origin" \
     "content-security-policy: default-src 'self'" \
-    "connect-src 'self' wss://loft.jeeklee.com wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com https://ax4yxkqaarae.objectstorage.ap-chuncheon-1.oci.customer-oci.com;" \
-    "media-src 'self' blob: https://ax4yxkqaarae.objectstorage.ap-chuncheon-1.oci.customer-oci.com;" \
+    "connect-src 'self' wss://loft.jeeklee.com wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com $media_origin;" \
+    "media-src 'self' blob: $media_origin;" \
     "frame-src https://w.soundcloud.com;" \
     "frame-ancestors 'none'"; do
     # Exactly one copy: nginx owns these headers and hides Spring Security's.

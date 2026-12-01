@@ -40,7 +40,7 @@ class OciObjectStoreTest {
         assertThat(par.name()).startsWith(OciObjectStore.PAR_NAME_PREFIX);
         assertThat(par.expiresAt()).isEqualTo(Instant.parse("2026-11-05T11:00:00Z"));
         assertThat(url.expiresAt()).isEqualTo(par.expiresAt());
-        assertThat(url.uri()).isEqualTo(URI.create(ENDPOINT + "/p/token-1/n/ns/b/loft-uploads-prod/o/" + MP3));
+        assertThat(url.uri()).isEqualTo(URI.create(ENDPOINT + "/p/token-1/n/ns/b/example-uploads/o/" + MP3));
     }
 
     @Test
@@ -210,7 +210,7 @@ class OciObjectStoreTest {
             Par par = new Par("par-" + n, name, objectName, expiresAt);
             created.add(par);
             existing.put(par.id(), par);
-            return new CreatedPar(par.id(), "/p/token-" + n + "/n/ns/b/loft-uploads-prod/o/" + objectName);
+            return new CreatedPar(par.id(), "/p/token-" + n + "/n/ns/b/example-uploads/o/" + objectName);
         }
 
         @Override

@@ -6,7 +6,7 @@ import type { components } from "@/shared/api/http";
 
 /**
  * Test-only MSW handlers for the M1 identity REST contract
- * (docs/superpowers/plans/2026-11-04-m1-identity.md "REST 계약"). Never imported by app code,
+ * (internal design notes "REST 계약"). Never imported by app code,
  * so MSW stays out of the production bundle (lint forbids `msw` outside tests and this folder).
  */
 

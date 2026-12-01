@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Ensure prod-app-01's host firewall (iptables INPUT) accepts the same ports as the NSG
+# Ensure example-host's host firewall (iptables INPUT) accepts the same ports as the NSG
 # (M7 R4/R5). LiveKit and Caddy run with host networking, so INPUT is the chain that matters.
 #
 # Two places, kept identical:
 #   live:  iptables -I INPUT <pos of the final REJECT> ...
 #   boot:  lines inserted into /etc/iptables/rules.v4 just before `-A INPUT -j REJECT ...`
-# Never `netfilter-persistent save`: it would freeze Docker's (and pfplay's) dynamic rules
+# Never `netfilter-persistent save`: it would freeze Docker's (and the predecessor project's) dynamic rules
 # into rules.v4. rules.v4 is backed up before the first edit.
 #
 # usage: infra/oci/host-firewall.sh [--dry-run]     (runs over `ssh $LOFT_OCI_SSH_HOST`, sudo)

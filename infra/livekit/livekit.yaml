@@ -1,4 +1,4 @@
-# LiveKit production config (OCI VM prod-app-01, compose profile `livekit` in infra/compose.prod.yml).
+# LiveKit production config (OCI VM example-host, compose profile `livekit` in infra/compose.prod.yml).
 # No secrets here: the API key/secret come from LIVEKIT_API_KEY / LIVEKIT_API_SECRET in .env.prod (compose turns
 # them into LIVEKIT_KEYS). Layout, ports and rulings: infra/livekit/README.md. A changed config is applied by the next deploy (config-sha label).
 port: 7880
@@ -13,11 +13,11 @@ rtc:
   port_range_end: 50100
   # The VM only sees its private address (OCI 1:1 NAT); discover the public (reserved) IP over STUN and advertise it.
   use_external_ip: true
-  # Host networking also shows LiveKit the Docker bridges (pfplay's included). Gather candidates on the VM's only
+  # Host networking also shows LiveKit the Docker bridges (the predecessor project's included). Gather candidates on the VM's only
   # real NIC; nothing else is reachable from outside anyway.
   interfaces:
     includes:
-      - enp0s6
+      - eth0
 turn:
   enabled: true
   domain: turn.loft.jeeklee.com
@@ -41,43 +41,43 @@ turn:
   # the O3 smoke: connectionType "turn" with the range closed).
   # Peers: the only legitimate relay peer is this SFU at the reserved IP, so deny every other IPv4 address (LiveKit's
   # built-in denies for loopback, link-local, private, CGNAT, multicast and NAT64 still apply first). Without this an
-  # authenticated participant could relay UDP to any public host. The list is 0.0.0.0/0 minus 140.245.68.250/32,
+  # authenticated participant could relay UDP to any public host. The list is 0.0.0.0/0 minus 203.0.113.10/32,
   # generated with: python3 -c 'import ipaddress as i; [print(n) for n in sorted(i.ip_network("0.0.0.0/0")
-  #   .address_exclude(i.ip_network("140.245.68.250/32")))]'
+  #   .address_exclude(i.ip_network("203.0.113.10/32")))]'
   # If the reserved IP changes, regenerate it (KI-021). IPv6: the VM has no global IPv6 address, so no IPv6 relay.
   deny_peer_cidrs:
     - "0.0.0.0/1"
-    - "128.0.0.0/5"
-    - "136.0.0.0/6"
-    - "140.0.0.0/9"
-    - "140.128.0.0/10"
-    - "140.192.0.0/11"
-    - "140.224.0.0/12"
-    - "140.240.0.0/14"
-    - "140.244.0.0/16"
-    - "140.245.0.0/18"
-    - "140.245.64.0/22"
-    - "140.245.68.0/25"
-    - "140.245.68.128/26"
-    - "140.245.68.192/27"
-    - "140.245.68.224/28"
-    - "140.245.68.240/29"
-    - "140.245.68.248/31"
-    - "140.245.68.251/32"
-    - "140.245.68.252/30"
-    - "140.245.69.0/24"
-    - "140.245.70.0/23"
-    - "140.245.72.0/21"
-    - "140.245.80.0/20"
-    - "140.245.96.0/19"
-    - "140.245.128.0/17"
-    - "140.246.0.0/15"
-    - "140.248.0.0/13"
-    - "141.0.0.0/8"
-    - "142.0.0.0/7"
-    - "144.0.0.0/4"
-    - "160.0.0.0/3"
-    - "192.0.0.0/2"
+    - "128.0.0.0/2"
+    - "192.0.0.0/5"
+    - "200.0.0.0/7"
+    - "202.0.0.0/8"
+    - "203.0.0.0/18"
+    - "203.0.64.0/19"
+    - "203.0.96.0/20"
+    - "203.0.112.0/24"
+    - "203.0.113.0/29"
+    - "203.0.113.8/31"
+    - "203.0.113.11/32"
+    - "203.0.113.12/30"
+    - "203.0.113.16/28"
+    - "203.0.113.32/27"
+    - "203.0.113.64/26"
+    - "203.0.113.128/25"
+    - "203.0.114.0/23"
+    - "203.0.116.0/22"
+    - "203.0.120.0/21"
+    - "203.0.128.0/17"
+    - "203.1.0.0/16"
+    - "203.2.0.0/15"
+    - "203.4.0.0/14"
+    - "203.8.0.0/13"
+    - "203.16.0.0/12"
+    - "203.32.0.0/11"
+    - "203.64.0.0/10"
+    - "203.128.0.0/9"
+    - "204.0.0.0/6"
+    - "208.0.0.0/4"
+    - "224.0.0.0/3"
 logging:
   level: info
   pion_level: error

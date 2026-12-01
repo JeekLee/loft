@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy main to production (https://loft.jeeklee.com) on the OCI VM `prod-app-01`. ADR-0008, M7.
+# Deploy main to production (https://loft.jeeklee.com) on the OCI VM `example-host`. ADR-0008, M7.
 #   corepack pnpm run deploy                    deploy main (from the main checkout, on a clean `main`)
 #   bash infra/scripts/deploy.sh --rollback SHA  run an earlier deployed tag again (no build, no ship)
 #   bash infra/scripts/deploy.sh --status        read-only: configured/running tags, markers, rollback tags, last
@@ -25,12 +25,14 @@
 # The next normal deploy goes back to main's SHA.
 #
 # Environment:
-#   LOFT_DEPLOY_HOST            ssh host (default prod-app-01; always an ssh alias, never an IP)
+#   LOFT_DEPLOY_HOST            ssh host (required; always an ssh alias, never an IP)
 #   LOFT_DEPLOY_ENV_FILE        local env file (default infra/.env.prod)
 #   LOFT_DEPLOY_ALLOW_WORKTREE  =1 for testing the pipeline from a worktree branch before the cutover: skips only
 #                               the main-checkout/branch checks and `git pull`; all env and secret checks still run,
 #                               and it refuses once the VM's tunnel is armed.
 set -euo pipefail
+# shellcheck source=infra/scripts/lib/operational-env.sh
+. "$(dirname "$0")/lib/operational-env.sh"
 
 die() {
   echo "deploy: $*" >&2
@@ -38,7 +40,7 @@ die() {
 }
 note() { echo "deploy: $*"; }
 
-host="${LOFT_DEPLOY_HOST:-prod-app-01}"
+host="${LOFT_DEPLOY_HOST:?Set LOFT_DEPLOY_HOST}"
 remote_dir=/opt/loft
 keep_tags=3
 # Optional profiles and their markers in $remote_dir/state.
@@ -65,10 +67,12 @@ remote() { ssh "${ssh_opts[@]}" "$host" "$@"; }
 # Every remote compose runs without COMPOSE_PROFILES: profiles come only from markers.
 compose="env -u COMPOSE_PROFILES docker compose -p loft -f $remote_dir/compose.prod.yml --env-file $remote_dir/.env.prod"
 
-archive="" forward_pid=""
+archive="" forward_pid="" tunnel_config="" livekit_config=""
 # shellcheck disable=SC2317 # called from the EXIT trap
 cleanup() {
   [ -z "$archive" ] || rm -f "$archive"
+  [ -z "$tunnel_config" ] || rm -f "$tunnel_config"
+  [ -z "$livekit_config" ] || rm -f "$livekit_config"
   [ -z "$forward_pid" ] || kill "$forward_pid" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -256,10 +260,13 @@ echo "== backup"
 systemctl list-timers loft-db-backup.timer --no-pager | head -n 2
 systemctl show loft-db-backup.service -p Result -p ExecMainStatus -p ExecMainExitTimestamp --no-pager
 journalctl -u loft-db-backup.service -n 50 -o short-iso --no-pager | grep -E 'backup-db:|Failed' | tail -n 3
-echo "newest objects in loft-backups-prod:"
+set -a
+. $remote_dir/.env.prod
+set +a
+echo "newest backup objects:"
 docker run --rm ghcr.io/oracle/oci-cli:20261021@sha256:36e59064541e0caefc5ede31f487868e103a2937a03f49aa6bc2b114ac29074c \
-  os object list --auth instance_principal --region ap-chuncheon-1 --namespace ax4yxkqaarae \
-  --bucket-name loft-backups-prod --prefix postgres/loft- --all --fields name,size \
+  os object list --auth instance_principal --region ap-chuncheon-1 --namespace "\$LOFT_BACKUP_NAMESPACE" \
+  --bucket-name "\$LOFT_BACKUP_BUCKET" --prefix postgres/loft- --all --fields name,size \
   --query 'data[].[name, size]' --output table 2>&1 | tail -n 5
 EOF
   # LiveKit certificates (Caddy renews them through ACME HTTP-01 on :80, which must stay open). Checked from this
@@ -363,11 +370,12 @@ case "$storage_kind" in
 esac
 # The read URLs' origin is built from the namespace and region, and the web CSP names exactly that origin
 # (apps/web/nginx/security-headers.conf): another value would ship media the browser refuses to play.
-for pair in LOFT_STORAGE_OCI_NAMESPACE=ax4yxkqaarae LOFT_STORAGE_OCI_REGION=ap-chuncheon-1; do
-  value="$(env_value "${pair%%=*}")"
-  [ -z "$value" ] || [ "$value" = "${pair#*=}" ] \
-    || die "${pair%%=*} in $env_file must be unset or ${pair#*=} (the web CSP names that media origin)"
+for key in LOFT_STORAGE_OCI_NAMESPACE LOFT_STORAGE_OCI_BUCKET LOFT_STORAGE_OCI_REGION LOFT_BACKUP_NAMESPACE LOFT_BACKUP_BUCKET LOFT_CLOUDFLARED_TUNNEL_ID LOFT_OCI_IP LOFT_LIVEKIT_INTERFACE; do
+  [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file"
 done
+tunnel_config="$(mktemp)"
+livekit_config="$(mktemp)"
+python3 infra/scripts/render-cloudflared.py "$env_file" "$tunnel_config" "$livekit_config"
 # Values copied unchanged from .env.prod.example (`change-me…`) pass the presence checks and even start the
 # server, but Google login is then broken. Report only the key names.
 placeholders="$(grep -E '^[A-Z0-9_]+=.*change-me' "$env_file" | cut -d= -f1 | sort -u | tr '\n' ' ' || true)"
@@ -436,9 +444,12 @@ for image in "${images[@]}"; do
 done
 
 # --- Ship config, scripts and units (the compose file is the same file as in the repo, not a fork) ---
-tar -C infra -cf - compose.prod.yml cloudflared/loft.yml scripts/backup-db.sh scripts/restore-db.sh \
+tar -C infra -cf - compose.prod.yml cloudflared/loft.yml scripts/backup-db.sh scripts/restore-db.sh scripts/lib/operational-env.sh \
   systemd/loft-db-backup.service systemd/loft-db-backup.timer livekit/livekit.yaml livekit/caddy.yaml \
   | remote "tar -C $remote_dir --no-same-owner -xf -"
+
+remote "cat >$remote_dir/cloudflared/loft.yml" <"$tunnel_config"
+remote "cat >$remote_dir/livekit/livekit.yaml" <"$livekit_config"
 
 # Tunnel credentials: 0400, owned by the uid cloudflared runs as. Copied only when they changed.
 if [ "$(sha256sum <"$creds" | cut -d' ' -f1)" != \
@@ -458,7 +469,7 @@ check_auth_network
   echo "LOFT_CLOUDFLARED_UID=$remote_uid"
   echo "LOFT_CLOUDFLARED_GID=$remote_gid"
   echo "LOFT_IMAGE_TAG=$commit"
-  echo "LOFT_LIVEKIT_CONFIG_SHA=$(sha256sum <infra/livekit/livekit.yaml | cut -c1-16)"
+  echo "LOFT_LIVEKIT_CONFIG_SHA=$(sha256sum <"$livekit_config" | cut -c1-16)"
   echo "LOFT_CADDY_CONFIG_SHA=$(sha256sum <infra/livekit/caddy.yaml | cut -c1-16)"
 } | remote "umask 077; f=$remote_dir/.env.prod; cat >\$f.tmp && chmod 0600 \$f.tmp && mv -f \$f.tmp \$f"
 

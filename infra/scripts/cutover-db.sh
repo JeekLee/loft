@@ -16,12 +16,14 @@
 # never printed). The home DB is only read (pg_dump), never changed.
 #
 # Environment (defaults are production; the overrides exist for the local test, never for the cutover):
-#   LOFT_CUTOVER_HOST          ssh alias of the VM (default prod-app-01). `local` = run "VM" commands on this host.
+#   LOFT_CUTOVER_HOST          ssh alias of the VM (default example-host). `local` = run "VM" commands on this host.
 #   LOFT_CUTOVER_HOME_PROJECT  compose project of the home stack (default loft)
 #   LOFT_CUTOVER_VM_PROJECT    compose project on the VM (default loft)
 #   LOFT_CUTOVER_VM_DIR        deploy dir on the VM (default /opt/loft)
 #   LOFT_CUTOVER_DUMP_DIR      where the home dump is kept on this host (default ~/loft-cutover, 0700)
 set -euo pipefail
+# shellcheck source=infra/scripts/lib/operational-env.sh
+. "$(dirname "$0")/lib/operational-env.sh"
 
 die() {
   echo "cutover-db: $*" >&2
@@ -45,7 +47,7 @@ while [ $# -gt 0 ]; do
 done
 case "$cmd" in plan | compare | drill | wipe-vm | run) ;; -h | --help) usage ;; *) die "unknown command: $cmd (see --help)" ;; esac
 
-host="${LOFT_CUTOVER_HOST:-prod-app-01}"
+host="${LOFT_CUTOVER_HOST:?Set LOFT_CUTOVER_HOST}"
 home_project="${LOFT_CUTOVER_HOME_PROJECT:-loft}"
 vm_project="${LOFT_CUTOVER_VM_PROJECT:-loft}"
 vm_dir="${LOFT_CUTOVER_VM_DIR:-/opt/loft}"

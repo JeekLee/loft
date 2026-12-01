@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ensure prod-app-01's primary private IP carries the reserved public IP prod-app-ip-01
+# Ensure example-host's primary private IP carries the reserved public IP example-reserved-ip
 # (M7 R3). The first run swaps out the ephemeral IP: OCI must delete the ephemeral IP before
 # a reserved one can be assigned, so the VM loses its public address (inbound SSH and
 # outbound internet) for a few seconds. That step needs --yes.

@@ -174,9 +174,9 @@ loft:
       secret: ${LOFT_STORAGE_LOCAL_SECRET:}
     oci:
       # Read only when kind=oci (then an empty namespace, bucket or region stops the startup). Authenticated as the VM's
-      # instance principal (policy loft-prod-app-uploads, infra/oci/identity.sh): no keys, nothing secret here. Read
+      # instance principal (policy example-instance-group-uploads, infra/oci/identity.sh): no keys, nothing secret here. Read
       # URLs are object-scoped ObjectRead PARs (1 h) on https://<namespace>.objectstorage.<region>.oci.customer-oci.com,
-      # the exact origin the web CSP names (apps/web/nginx/security-headers.conf), so it is not configurable.
+      # the exact origin the web CSP names (apps/web/nginx/security-headers.conf), and is supplied to the web image at build time.
       namespace: ${LOFT_STORAGE_OCI_NAMESPACE:}
       bucket: ${LOFT_STORAGE_OCI_BUCKET:}
       region: ${LOFT_STORAGE_OCI_REGION:}

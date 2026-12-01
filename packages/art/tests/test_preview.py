@@ -90,7 +90,7 @@ def test_default_out_dir_is_git_ignored() -> None:
 
 
 def test_docs_map_composites_are_current() -> None:
-    """``docs/superpowers/specs/assets/map-*.png`` = ``loft-art preview --docs``.
+    """``docs/art/map-*.png`` = ``loft-art preview --docs``.
     A map edit without regenerating them fails here."""
     for rel, data in preview.docs_outputs(REPO).items():
         target = REPO / rel

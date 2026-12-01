@@ -2,7 +2,7 @@
 # Ensure everything infra/oci manages, in order. Safe to rerun: each step says
 # "already exists" when there is nothing to do. Pass --yes to allow the one-time public IP
 # swap (see public-ip.sh); without it, apply stops there if the swap is still pending.
-# imds.sh (IMDSv2 only on the VM shared with pfplay) changes nothing unless the operator asks
+# imds.sh (IMDSv2 only on the VM shared with the predecessor project) changes nothing unless the operator asks
 # for it explicitly with --with-imds --yes; otherwise it only reports.
 #
 # usage: infra/oci/apply.sh [--dry-run] [--yes] [--with-imds]
