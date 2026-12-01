@@ -1,12 +1,14 @@
 # track — 곡·업로드·가방
 
-사용자가 올린 음악과 커버, 가방에 모아 둔 곡과 폴더를 담당합니다. 곡을 소유·정리하는 일은 여기서 처리하고 실제 재생 순서는 playback에 맡깁니다.
+업로드한 음악과 커버, 가방(library)에 모은 곡과 폴더를 담당합니다. 곡의 소유와 정리까지만 하고, 재생 순서는 playback이 정합니다.
 
 ![곡과 폴더를 정리하는 가방](../../../../docs/assets/readme/library.webp)
 
 ## 도메인 모델
 
-주요 모델: [UploadTrack](track-domain/src/main/java/com/jeeklee/loft/track/domain/model/track/UploadTrack.java) · [SoundCloudTrack](track-domain/src/main/java/com/jeeklee/loft/track/domain/model/track/SoundCloudTrack.java) · [Library](track-domain/src/main/java/com/jeeklee/loft/track/domain/model/library/Library.java) · [LibraryTrack](track-domain/src/main/java/com/jeeklee/loft/track/domain/model/library/LibraryTrack.java) · [LibraryFolder](track-domain/src/main/java/com/jeeklee/loft/track/domain/model/library/LibraryFolder.java). 아래 연결은 모델의 포함·ID 참조 관계이며 DB 외래 키를 뜻하지 않습니다.
+주요 클래스: [UploadTrack](track-domain/src/main/java/com/jeeklee/loft/track/domain/model/track/UploadTrack.java) · [SoundCloudTrack](track-domain/src/main/java/com/jeeklee/loft/track/domain/model/track/SoundCloudTrack.java) · [Library](track-domain/src/main/java/com/jeeklee/loft/track/domain/model/library/Library.java) · [LibraryTrack](track-domain/src/main/java/com/jeeklee/loft/track/domain/model/library/LibraryTrack.java) · [LibraryFolder](track-domain/src/main/java/com/jeeklee/loft/track/domain/model/library/LibraryFolder.java).
+
+다이어그램의 연결선은 포함 관계와 ID 참조이며 DB FK가 아닙니다.
 
 ```mermaid
 classDiagram
@@ -32,9 +34,13 @@ classDiagram
     }
 ```
 
-주요 불변식: 업로드 MP3는 1바이트 이상 20MiB 이하이며 음원 자체는 교체하지 않습니다. 제목·커버는 바꿀 수 있습니다. 폴더 구조와 곡의 폴더 소속을 분리하고 곡의 source에 따라 업로드·SoundCloud 참조를 구분합니다.
+불변식:
 
-업로드의 작업 흐름이며 영속 status enum을 뜻하지 않습니다.
+- 업로드 MP3는 1바이트 이상 20MiB 이하. 음원은 교체 불가, 제목·커버는 수정 가능
+- 폴더 구조와 곡의 폴더 소속은 분리
+- 곡의 source로 업로드와 SoundCloud 참조를 구분
+
+업로드 처리 흐름입니다. DB에 저장하는 status enum은 아닙니다.
 
 ```mermaid
 stateDiagram-v2
@@ -46,11 +52,11 @@ Saved --> RemovalQueued : 삭제
 RemovalQueued --> [*] : object 정리
 ```
 
-## HTTP 계약
+## HTTP API
 
-[OpenAPI](../../runnable/server/openapi/loft-api.json)의 공개 operation 요약입니다. 파라미터·응답·오류는 해당 계약과 `track-api`의 API interface에서 확인합니다. `/api/admin/**`는 관리자용입니다.
+공개 operation 목록입니다. 파라미터·응답·오류 형식은 [OpenAPI](../../runnable/server/openapi/loft-api.json)와 `track-api`의 API interface에 있습니다. `/api/admin/**`는 관리자 전용입니다.
 
-| 메서드 | 경로 | 목적 | 호출자 | operationId |
+| Method | Path | 설명 | 호출자 | operationId |
 |---|---|---|---|---|
 | `GET` | `/api/library` | 가방 조회 | user | `getLibrary` |
 | `POST` | `/api/library/folders` | 가방 폴더 생성 | user | `createLibraryFolder` |
@@ -71,52 +77,56 @@ RemovalQueued --> [*] : object 정리
 | `PATCH` | `/api/uploads/{id}` | 업로드 음원 변경 | user | `updateUpload` |
 | `PUT` | `/api/uploads/{id}/cover` | 음원 커버 교체 | user | `replaceUploadCover` |
 
-소유권·입장 여부 등 추가 업무 권한은 각 operation에서 검사합니다. `user`는 ACCESS 인증 사용자, `TEMP`는 온보딩 중인 사용자입니다.
+호출자의 `user`는 ACCESS token으로 인증된 사용자, `TEMP`는 온보딩 중인 사용자입니다. 소유권이나 입장 여부 같은 권한은 operation마다 따로 검사합니다.
 
-## 실시간 메시지
+## WebSocket 메시지
 
-자체 WS 메시지는 없습니다. 큐에 반영한 뒤 playback이 재생 상태를 송신합니다.
+자체 WebSocket 메시지는 없습니다. 곡을 큐에 넣으면 playback이 재생 상태를 보냅니다.
 
-wire 정의는 [protocol](../../../../packages/protocol/README.md), 공통 transport는 [support/realtime](../../shared/support/realtime/README.md)를 참조합니다.
+메시지 정의는 [protocol](../../../../packages/protocol/README.md), transport는 [support/realtime](../../shared/support/realtime/README.md)에 있습니다.
 
 ## 이벤트
 
-producer가 발행하는 cross-context 사실을 정리합니다. sync in-process는 같은 프로세스에서 직접 호출하며 재시작 후 재전달하지 않습니다. best effort는 메모리 queue를, outbox는 DB 저장과 재시도를 사용합니다.
+다른 context와 주고받는 integration event입니다. 전달 방식은 세 가지입니다.
 
-이 context가 발행하는 name 기반 integration event는 없습니다.
+- sync in-process: 같은 프로세스에서 consumer를 직접 호출. 재시작 후 재전달 없음
+- best effort: 메모리 queue
+- outbox: DB에 저장하고 실패 시 재시도
 
-| 소비하는 사실 | 전달 | 소비자 · 코드 |
+발행하는 이벤트는 없습니다.
+
+| 구독 이벤트 | 전달 | consumer |
 |---|---|---|
 | `identity.user-deleted-cleanup` | sync in-process | [track.user-deleted](track-api/src/main/java/com/jeeklee/loft/track/api/event/TrackAccountDeletionCleanup.java) |
 
-상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조합니다.
+전달 보장과 계약 검증은 [support/event](../../shared/support/event/README.md)와 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)에 정리했습니다.
 
-## 설계 포인트
+## 설계
 
-### 곡과 재생 요청의 분리
+### track과 playback 분리
 
-Track 계층은 업로드·SoundCloud source를 나타내고 LibraryTrack은 사용자의 가방 항목입니다. 큐 편집과 재생 권한은 playback 포트로 위임하므로 가방에 저장하는 일과 재생하는 일이 섞이지 않습니다. ([ADR-0039](../../../../docs/adr/0039-track-bounded-context.md))
+Track 계층은 업로드·SoundCloud source를, `LibraryTrack`은 사용자 가방의 항목을 나타냅니다. 큐 편집과 재생 권한은 playback port에 위임하므로 가방 저장과 재생이 섞이지 않습니다. ([ADR-0039](../../../../docs/adr/0039-track-bounded-context.md))
 
-### DB 밖 object의 수명
+### Object storage 정리
 
-DB rollback은 이미 쓴 파일을 되돌리지 못합니다. 공유 storage의 write journal과 removal queue를 사용해 남은 object를 정리하고 삭제 작업을 재시도합니다. 원자적 네트워크 저장을 가장하지 않는 선택입니다. ([ADR-0035](../../../../docs/adr/0035-upload-dissolved-tracks-and-storage.md))
+DB rollback으로는 이미 쓴 파일을 되돌릴 수 없습니다. 공유 storage의 write journal과 removal queue로 남은 object를 정리하고 삭제를 재시도합니다. 네트워크 저장을 원자적인 것처럼 다루지 않습니다. ([ADR-0035](../../../../docs/adr/0035-upload-dissolved-tracks-and-storage.md))
 
-### 폴더 소속과 곡의 정체성
+### 폴더와 membership
 
-곡을 폴더별로 복제하지 않고 항목과 membership을 나눕니다. 같은 곡을 여러 폴더에서 정리할 수 있으며 폴더 이동·이름 충돌·하위 관계의 규칙은 Library가 검사합니다. ([ADR-0036](../../../../docs/adr/0036-track-hierarchy-and-library-track.md))
+곡을 폴더마다 복제하지 않고 항목과 membership을 분리합니다. 한 곡을 여러 폴더에 넣을 수 있고, 폴더 이동·이름 충돌·하위 관계 규칙은 `Library`가 검사합니다. ([ADR-0036](../../../../docs/adr/0036-track-hierarchy-and-library-track.md))
 
-## 하위 모듈
+## 모듈 구조
 
-| 모듈 | 책임 |
+| 모듈 | 역할 |
 |---|---|
-| [track-api](track-api) | HTTP·실시간·이벤트 입력, primitive 내부 API, 자기 app 호출 |
-| [track-app](track-app) | 유스케이스·트랜잭션·입출력 포트 |
-| [track-domain](track-domain) | 모델·불변식·도메인 규칙 |
-| [track-infra](track-infra) | 저장·외부 서비스·다른 BC 호출·출력 adapter |
+| [track-api](track-api) | Controller·WebSocket handler·event listener, primitive 타입의 internal API. 자기 app을 호출 |
+| [track-app](track-app) | Use case, transaction, inbound/outbound port |
+| [track-domain](track-domain) | Domain model과 불변식 |
+| [track-infra](track-infra) | Persistence, 외부 서비스, 다른 BC 호출을 맡는 outbound adapter |
 
-의존 규칙은 [Context Map](../../../../docs/CONTEXT_MAP.md)을 따릅니다.
+모듈 간 의존 규칙은 [Context Map](../../../../docs/CONTEXT_MAP.md)을 따릅니다.
 
-## 코드 읽기 시작점
+## 주요 클래스
 
 1. [LibraryController](track-api/src/main/java/com/jeeklee/loft/track/api/controller/LibraryController.java)
 2. [Library](track-domain/src/main/java/com/jeeklee/loft/track/domain/model/library/Library.java)
@@ -124,4 +134,4 @@ DB rollback은 이미 쓴 파일을 되돌리지 못합니다. 공유 storage의
 4. [UploadTrackTransactions](track-app/src/main/java/com/jeeklee/loft/track/application/service/UploadTrackTransactions.java)
 5. [LibraryRepositoryImpl](track-infra/src/main/java/com/jeeklee/loft/track/infrastructure/repository/LibraryRepositoryImpl.java)
 
-빌드·검증은 [Server README](../../README.md)을 참조합니다.
+빌드와 테스트 명령은 [Server README](../../README.md)에 있습니다.
