@@ -5,10 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import java.net.http.HttpResponse;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 /** The security chain in the production configuration (no profile), against the real container. */
@@ -17,9 +15,6 @@ class SecurityConfigIT {
 
     @LocalServerPort
     int port;
-
-    @Autowired
-    DataSource dataSource;
 
     LoftHttp http;
 
@@ -72,7 +67,7 @@ class SecurityConfigIT {
         assertThat(response.body()).contains("\"status\":\"UNKNOWN\"");
     }
 
-    /** The production session cookie: LOFT_SESSION, HttpOnly, SameSite=Lax, Secure. */
+    /** The production OAuth binding cookie is HttpOnly, SameSite=Lax and Secure. */
     @Test
     void googleLoginStartsWithSecureBindingAndS256() {
         HttpResponse<String> response = http.get("/oauth2/authorization/google", null);
@@ -91,21 +86,16 @@ class SecurityConfigIT {
     }
 
     @Test
-    void oauthStartCreatesNoSessionRowsAndNoAccessOrRefresh() throws Exception {
+    void oauthStartCreatesNoSessionCookieAndNoAccessOrRefresh() {
         var start = http.get("/oauth2/authorization/google", null);
         assertThat(LoftHttp.setCookie(start, "__Host-LOFT_OAUTH")).isPresent();
         assertThat(LoftHttp.setCookie(start, "__Host-LOFT_ACCESS")).isEmpty();
         assertThat(LoftHttp.setCookie(start, "__Host-LOFT_REFRESH")).isEmpty();
-        assertThat(LoftHttp.setCookie(start, LoftHttp.SESSION_COOKIE)).isEmpty();
+        assertThat(LoftHttp.setCookie(start, "LOFT_SESSION")).isEmpty();
+        assertThat(LoftHttp.setCookie(start, "JSESSIONID")).isEmpty();
         assertThat(start.headers().firstValue("Location"))
                 .hasValueSatisfying(location ->
                         assertThat(location).contains("code_challenge=", "code_challenge_method=S256", "nonce="));
-        try (var connection = dataSource.getConnection();
-                var statement = connection.createStatement();
-                var rows = statement.executeQuery("select count(*) from loft.spring_session")) {
-            assertThat(rows.next()).isTrue();
-            assertThat(rows.getInt(1)).isZero();
-        }
     }
 
     @Test

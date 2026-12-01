@@ -48,7 +48,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
  * Every row of the REST contract (plan "REST 계약") through the real security chain over in-memory use cases.
- * The same rows over real HTTP, PostgreSQL and Spring Session: {@code MeApiIT}.
+ * The same rows over real HTTP, PostgreSQL and JWT cookies: {@code MeApiIT}.
  */
 @WebMvcTest(
         controllers = {

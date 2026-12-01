@@ -110,13 +110,13 @@ vm_volume_exists() { vm_test "docker volume inspect $vm_volume >/dev/null 2>&1";
 
 compare_counts() { # <home counts> <other counts> [<other label>]
   local required
-  for required in loft.spring_session loft.spring_session_attributes loft.flyway_schema_history; do
+  for required in loft.flyway_schema_history; do
     grep -q "^$required " <<<"$1" || die "home DB has no $required table; is this the Loft DB?"
   done
   echo "cutover-db: row counts, sequences, Flyway (home | ${3:-VM}):"
   join -a1 -a2 -e MISSING -o 0,1.2,2.2 <(grep . <<<"$1" || true) <(grep . <<<"$2" || true) | awk '{ printf "  %-40s %8s | %s\n", $1, $2, $3 }'
   if [ "$1" = "$2" ]; then
-    note "compare: all $(wc -l <<<"$1") entries match: row counts, sequences, Flyway checksums (sessions included: users stay logged in)"
+    note "compare: all $(wc -l <<<"$1") entries match: row counts, sequences, Flyway checksums"
   else
     echo "cutover-db: compare: MISMATCH between home and ${3:-VM}" >&2
     return 1

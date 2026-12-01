@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Written preparation only. Execute only under a separately authorized disposable drill.
+# Historical pre-cutover proof, retired after V45; retained only as a record.
 set -euo pipefail
 set +x
-umask 077
 die() { echo "$1" >&2; exit 1; }
+die 'obsolete after V45: images older than 051bce05 cannot boot on this schema; see ADR-0053'
+umask 077
 [[ ${1:-} == --disposable-drill ]] || die 'Requires --disposable-drill; see docs/runbooks/jwt-rollback-proof.md'
 [[ ${DOCKER_HOST:-unix:///var/run/docker.sock} == unix:///var/run/docker.sock ]] || die 'Local Docker only'
 [[ $(docker context show) == default ]] || die 'Default local Docker context required'

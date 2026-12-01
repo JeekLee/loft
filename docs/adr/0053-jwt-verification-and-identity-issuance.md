@@ -39,8 +39,11 @@ Redis persistence remains none; restart removes refresh state and requires login
 
 TokenIssuance is a normal application service with registered signing/storage/account adapters and public API callers. There is no temporary service exception. J2 removes per-request account/authority DB calls: demotion/deletion takes effect on HTTP after access expiry, while the existing deletion event closes sockets. LiveKit tokens remain independent. Temporary tokens are an active onboarding token kind, not transitional wiring.
 
-Keep session tables through at least one stable JWT release. J2 clears session rows using a new
-migration, expires LOFT_SESSION, and deploys server plus web together. Verify old-image startup
-against the additive schema before declaring rollback supported. Roll back both images together;
-users log in again. Drop session tables only in a later release after session rollback candidates
-are retired; never change historical Flyway migrations or restore the database for auth rollback.
+The original rollback plan retained session tables through a stable JWT release and retired
+session-era rollback candidates before dropping them. The owner superseded that waiting period
+on 2026-12-01 and approved immediate removal in V45 after the V44 session wipe.
+Historical Flyway migrations remain immutable; never restore the database for auth rollback.
+
+## Session table removal (PR 5)
+
+V45 drops `loft.spring_session_attributes` and `loft.spring_session`, including their indexes, after V44 cleared all session rows. No stabilization period is required. Images older than the JWT cutover `051bce05` can no longer boot against this schema: their `spring_session` access fails. Roll back only to JWT-capable images at `051bce05` or later; the historical pre-cutover rollback drill applied only through V44 and is now retired. DB restoration is not an auth rollback procedure.
