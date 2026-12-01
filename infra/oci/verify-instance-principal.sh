@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Prove the VM's instance principal can put/list/get/head in example-backups but not delete
+# Prove the VM's instance principal can put/list/get/head in loft-backups-prod but not delete
 # there (M7 R7), and can put/overwrite/get/head/delete objects and create/list/delete an
-# object-scoped ObjectRead PAR in example-uploads (M5 P3). Runs a pinned oci-cli container on
+# object-scoped ObjectRead PAR in loft-uploads-prod (M5 P3). Runs a pinned oci-cli container on
 # the VM (host network, for the instance metadata endpoint; nothing installed on the host),
 # then deletes the backups test object with the caller's own credentials (the VM is not
 # allowed to delete there).

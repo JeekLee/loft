@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ensure example-host's host firewall (iptables INPUT) accepts the same ports as the NSG
+# Ensure prod-app-01's host firewall (iptables INPUT) accepts the same ports as the NSG
 # (M7 R4/R5). LiveKit and Caddy run with host networking, so INPUT is the chain that matters.
 #
 # Two places, kept identical:

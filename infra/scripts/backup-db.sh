@@ -7,12 +7,10 @@
 # (systemd marks the unit failed; see `journalctl -u loft-db-backup`).
 #   LOFT_BACKUP_SKIP_UPLOAD=1 makes a local dump only (testing).
 set -euo pipefail
-# shellcheck source=infra/scripts/lib/operational-env.sh
-. "$(dirname "$0")/lib/operational-env.sh"
 
-namespace="${LOFT_BACKUP_NAMESPACE-}"
+namespace="${LOFT_BACKUP_NAMESPACE:-ax4yxkqaarae}"
 region="${LOFT_BACKUP_REGION:-ap-chuncheon-1}"
-bucket="${LOFT_BACKUP_BUCKET-}"
+bucket="${LOFT_BACKUP_BUCKET:-loft-backups-prod}"
 backup_dir="${LOFT_BACKUP_DIR:-/opt/loft/backups}"
 # Pinned by digest (multi-arch index; arm64 included).
 oci_image="ghcr.io/oracle/oci-cli:20261021@sha256:36e59064541e0caefc5ede31f487868e103a2937a03f49aa6bc2b114ac29074c"
@@ -21,10 +19,6 @@ die() {
   echo "backup-db: $*" >&2
   exit 1
 }
-
-if [ "${LOFT_BACKUP_SKIP_UPLOAD:-0}" != 1 ]; then
-  : "${LOFT_BACKUP_NAMESPACE:?Set LOFT_BACKUP_NAMESPACE}" "${LOFT_BACKUP_BUCKET:?Set LOFT_BACKUP_BUCKET}"
-fi
 
 container="$(docker ps -q --filter label=com.docker.compose.project=loft --filter label=com.docker.compose.service=postgres)"
 [ -n "$container" ] || die "no running postgres container in compose project loft"

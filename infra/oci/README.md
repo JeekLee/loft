@@ -92,8 +92,6 @@ bash infra/oci/verify-instance-principal.sh    # VM 에서 인스턴스 주체 �
 - **Object Storage**: Always Free 문서 — 유료 계정은 Standard 10 GB + Infrequent 10 GB + Archive 10 GB, API 요청 월 50 000건 무료. 가격표 `B91628` Object Storage - Storage 0–10 GB $0, `B91627` Requests 처음 50 000건 무료. 버킷 수 한도 10 000, 버킷 자체는 무료. 같은 테넌시의 `example-assets` 는 0 바이트(확인 시점). 버킷은 Standard 하나만 쓰고, 백업은 14일 수명 주기로 10 GB 안에 둔다(DB 덤프 크기를 O2 에서 본다).
 - **NSG 규칙, IAM 정책, 동적 그룹, 수명 주기**: 요금 항목이 아니다.
 
-## 배포별 설정
+## 문서의 운영 예시
 
-이 문서의 호스트·주소·클라우드 이름은 예시입니다. 실제 식별자는 커밋하지 않는 `infra/.env.prod` 또는 환경 변수로 제공합니다. `infra/.env.prod.example`의 OCI 인스턴스·SSH 별칭·예약 IP·NSG·버킷·동적 그룹·정책 이름을 채운 뒤 스크립트를 실행합니다. 필수 값이 없으면 대상 조회 전에 종료합니다.
-
-Cloudflare 터널 UUID는 `LOFT_CLOUDFLARED_TUNNEL_ID`, SFU 공인 주소는 `LOFT_OCI_IP`, NIC는 `LOFT_LIVEKIT_INTERFACE`로 설정합니다. 배포는 이 설정으로 터널 설정과 TURN 허용 대상을 렌더링하며 웹 CSP의 미디어 출처도 저장소 namespace·region과 일치시킵니다. 저장소에 있는 LiveKit CIDR 목록은 문서용 주소에 대한 예시이며 운영에 그대로 복사하지 않습니다.
+이 문서의 호스트·주소·클라우드 이름은 설명을 위한 예시입니다. 실행 가능한 인프라 파일의 기존 운영 기본값은 유지합니다. 실제 배포 설정과 명령은 해당 설정 파일과 스크립트를 기준으로 확인합니다. 공개 DNS로 확인할 수 있는 운영 주소와 저장소 식별자는 배포 안정성을 위해 실행 파일에 그대로 남습니다.

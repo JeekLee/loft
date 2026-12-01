@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ensure the LiveKit/Caddy ingress rules on example-nsg (M7 R4). Additive only: existing
+# Ensure the LiveKit/Caddy ingress rules on nsg-prod-app (M7 R4). Additive only: existing
 # rules (SSH from the home host, all egress) are never changed or removed.
 #
 # usage: infra/oci/nsg.sh [--dry-run]

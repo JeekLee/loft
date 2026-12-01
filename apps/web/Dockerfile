@@ -27,10 +27,5 @@ RUN corepack pnpm --filter @loft/protocol run generate \
 FROM nginx:alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY apps/web/nginx/ /etc/nginx/loft/
-ARG LOFT_STORAGE_OCI_NAMESPACE=example-namespace
-ARG LOFT_STORAGE_OCI_REGION=ap-chuncheon-1
-RUN echo "$LOFT_STORAGE_OCI_NAMESPACE" | grep -Eq "^[a-zA-Z0-9-]+$" \
- && echo "$LOFT_STORAGE_OCI_REGION" | grep -Eq "^[a-z0-9-]+$" \
- && sed -i "s/example-namespace.objectstorage.ap-chuncheon-1/${LOFT_STORAGE_OCI_NAMESPACE}.objectstorage.${LOFT_STORAGE_OCI_REGION}/g" /etc/nginx/loft/security-headers.conf
 COPY --from=build /src/apps/web/dist /usr/share/nginx/html
 EXPOSE 80

@@ -22,7 +22,7 @@ function csp(): Map<string, string[]> {
  * answers GET, Range GET and the preflight with `Access-Control-Allow-Origin: *`, so the `<audio crossorigin=anonymous>`
  * that feeds Web Audio plays it directly; exactly this origin (the server's `OciObjectStore` builds URLs on it).
  */
-const MEDIA_ORIGIN = "https://example-namespace.objectstorage.ap-chuncheon-1.oci.customer-oci.com";
+const MEDIA_ORIGIN = "https://ax4yxkqaarae.objectstorage.ap-chuncheon-1.oci.customer-oci.com";
 
 describe("Content-Security-Policy (apps/web/nginx/security-headers.conf)", () => {
   it("lets the app reach its own origin, LiveKit's signalling (wss) and HTTP probes (https), and the media host", () => {

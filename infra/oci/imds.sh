@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ensure example-host serves only IMDSv2 (instance option areLegacyImdsEndpointsDisabled=true; M7 final review I1).
+# Ensure prod-app-01 serves only IMDSv2 (instance option areLegacyImdsEndpointsDisabled=true; M7 final review I1).
 # Legacy IMDSv1 (/opc/v1/...) answers without the `Authorization: Bearer Oracle` header, so a GET-only SSRF in any
 # web-facing process on the VM (loft, the predecessor project) could fetch the instance-principal certificate and read the backups
 # (TD-008). Current OCI SDKs and CLIs, including the pinned oci-cli image of backup-db.sh, use v2.

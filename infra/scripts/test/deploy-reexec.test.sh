@@ -6,10 +6,6 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export FAKE_DEPLOY_ROOT="$work/repo" FAKE_DEPLOY_STATE="$work/state"
 mkdir -p "$work/bin" "$FAKE_DEPLOY_ROOT/infra/scripts/lib" "$FAKE_DEPLOY_STATE"
-mkdir -p "$FAKE_DEPLOY_ROOT/infra/cloudflared" "$FAKE_DEPLOY_ROOT/infra/livekit"
-cp "$here/../../livekit/livekit.yaml" "$FAKE_DEPLOY_ROOT/infra/livekit/"
-cp "$here/../render-cloudflared.py" "$FAKE_DEPLOY_ROOT/infra/scripts/"
-cp "$here/../../cloudflared/loft.yml" "$FAKE_DEPLOY_ROOT/infra/cloudflared/"
 cp "$here/../deploy.sh" "$work/original.sh"
 cp "$here/../lib/"*.sh "$FAKE_DEPLOY_ROOT/infra/scripts/lib/"
 # The pulled script has new top-level code: it can only run by restarting from the beginning.
@@ -64,17 +60,6 @@ export LOFT_DEPLOY_ENV_FILE="$work/synthetic.env"
 unset LOFT_DEPLOY_REEXEC LOFT_DEPLOY_ALLOW_WORKTREE
 touch "$work/credentials"
 cat >"$LOFT_DEPLOY_ENV_FILE" <<EOF
-LOFT_DEPLOY_HOST=example-host
-LOFT_OCI_IP=203.0.113.10
-LOFT_LIVEKIT_INTERFACE=eth0
-LOFT_CLOUDFLARED_TUNNEL_ID=11111111-2222-4333-8444-555555555555
-LOFT_STORAGE_OCI_NAMESPACE=example-namespace
-LOFT_STORAGE_OCI_BUCKET=example-uploads
-LOFT_STORAGE_OCI_REGION=ap-chuncheon-1
-LOFT_BACKUP_NAMESPACE=example-namespace
-LOFT_BACKUP_BUCKET=example-backups
-LOFT_JWT_ACTIVE_KID=test
-LOFT_JWT_ACTIVE_SECRET_B64=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 LOFT_DB_USER=test
 LOFT_DB_PASSWORD=test
 LOFT_REDIS_PASSWORD=deadc0de

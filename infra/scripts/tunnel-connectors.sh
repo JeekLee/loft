@@ -15,10 +15,8 @@
 # with another `tunnel:` wins over the argument and you see the wrong tunnel (KI-022).
 # Run it on the home host. Environment: LOFT_HOME_EGRESS_IP (default: this host's public IPv4, asked from
 # https://1.1.1.1/cdn-cgi/trace at start; the home IP is not kept in the repo), LOFT_OCI_IP (default
-# 203.0.113.10, the VM's reserved IP).
+# 140.245.68.250, the VM's reserved IP).
 set -euo pipefail
-# shellcheck source=infra/scripts/lib/operational-env.sh
-. "$(dirname "$0")/lib/operational-env.sh"
 
 die() {
   echo "tunnel-connectors: $*" >&2
@@ -36,7 +34,9 @@ while [ $# -gt 0 ]; do
 done
 case "$expect" in "" | home | oci | both | none | no-oci) ;; *) die "--expect is home, oci, both, none or no-oci" ;; esac
 
-tunnel_id="${LOFT_CLOUDFLARED_TUNNEL_ID:?Set LOFT_CLOUDFLARED_TUNNEL_ID}"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+tunnel_id="$(sed -n 's/^tunnel: *//p' "$root/infra/cloudflared/loft.yml")"
+[ -n "$tunnel_id" ] || die "no tunnel id in infra/cloudflared/loft.yml"
 cert="${TUNNEL_ORIGIN_CERT:-$HOME/.cloudflared/cert.pem}"
 [ -r "$cert" ] || die "cannot read the tunnel login cert $cert"
 home_ip="${LOFT_HOME_EGRESS_IP:-}"
@@ -44,7 +44,7 @@ if [ -z "$home_ip" ]; then
   home_ip="$(curl -fsS --max-time 10 https://1.1.1.1/cdn-cgi/trace | sed -n 's/^ip=//p')" || true
   [ -n "$home_ip" ] || die "cannot find this host's public IP; set LOFT_HOME_EGRESS_IP"
 fi
-oci_ip="${LOFT_OCI_IP:?Set LOFT_OCI_IP}"
+oci_ip="${LOFT_OCI_IP:-140.245.68.250}"
 
 info() {
   if command -v cloudflared >/dev/null; then

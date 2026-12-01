@@ -1,8 +1,7 @@
-# Deployment template: render-cloudflared.py supplies the private tunnel UUID.
 # cloudflared config for the dedicated `loft` tunnel (ADR-0008).
 # The tunnel id is not a secret; the credentials file is, and is mounted from the host
 # (path in infra/.env.prod: LOFT_CLOUDFLARED_CREDENTIALS). DNS: loft.jeeklee.com CNAME -> this tunnel.
-tunnel: ${LOFT_CLOUDFLARED_TUNNEL_ID}
+tunnel: a44a5406-3e8c-4a92-99ab-7b24058277f3
 credentials-file: /etc/cloudflared/credentials.json
 
 ingress:

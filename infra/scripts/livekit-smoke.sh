@@ -14,18 +14,16 @@
 #      (iptables inside the container: nothing changes on this host), so the only way in is turn.<domain>:443;
 #      the selected pair must use a relay candidate.
 # Evidence (server log lines) goes to stdout. Needs: docker, curl, openssl, dig, ssh alias for the VM.
-# Environment: LOFT_DEPLOY_HOST (example-host), LOFT_LK_HOST (lk.loft.jeeklee.com),
+# Environment: LOFT_DEPLOY_HOST (prod-app-01), LOFT_LK_HOST (lk.loft.jeeklee.com),
 #   LOFT_LK_TURN_HOST (turn.loft.jeeklee.com), LOFT_LK_SMOKE_DURATION (15s), LOFT_LK_CLI (path to an lk binary;
 #   default: pinned release downloaded and checksum-verified into ~/.cache/loft-tools).
 set -euo pipefail
-# shellcheck source=infra/scripts/lib/operational-env.sh
-. "$(dirname "$0")/lib/operational-env.sh"
 
 LK_VERSION=2.19.1
 CLIENT_IMAGE=debian:bookworm-20261020-slim
 # iptables for the relay-only client netns, pinned to the bookworm package of that image.
 IPTABLES_PKG=iptables=1.8.9-2
-host=${LOFT_DEPLOY_HOST:?Set LOFT_DEPLOY_HOST}
+host=${LOFT_DEPLOY_HOST:-prod-app-01}
 lk_host=${LOFT_LK_HOST:-lk.loft.jeeklee.com}
 turn_host=${LOFT_LK_TURN_HOST:-turn.loft.jeeklee.com}
 duration=${LOFT_LK_SMOKE_DURATION:-15s}
