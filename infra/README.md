@@ -10,6 +10,6 @@
 
 ## 인증과 Redis
 
-인증은 identity가 발급한 JWT ACCESS·TEMP cookie와 Redis의 opaque refresh family를 사용합니다([ADR-0053](../docs/adr/0053-jwt-verification-and-identity-issuance.md)). JDBC session 테이블은 rollback 호환용으로만 남아 있고, HTTP 인증에는 쓰지 않습니다.
+인증은 identity가 발급한 JWT ACCESS·TEMP cookie와 Redis의 opaque refresh family를 사용합니다([ADR-0053](../docs/adr/0053-jwt-verification-and-identity-issuance.md)). Spring Session 테이블은 V45에서 삭제했습니다.
 
 Redis에는 별도의 hex `LOFT_REDIS_PASSWORD`를 설정합니다. 개발 Compose는 loopback에만 port를 열고, 운영 Compose는 Redis host port를 열지 않습니다. persistence를 끄고 운영하므로 재시작하면 refresh·OAuth 상태가 사라집니다. health 구분, 메모리 예산, rollback은 [Redis runbook](../docs/runbooks/redis.md)에, DB 복구는 [DB runbook](../docs/runbooks/db-backup-restore.md)에 있습니다.
