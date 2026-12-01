@@ -29,7 +29,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * The REST contract (plan "REST 계약") over real HTTP, PostgreSQL and Spring Session JDBC, logged in through the
+ * The REST contract (plan "REST 계약") over real HTTP, PostgreSQL and JWT cookies, logged in through the
  * dev login ({@code e2e} profile). Also Review Focus 2 (deleting the account ends every session of it at once)
  * and 3 (20 parallel renames to the same name get 20 distinct tags).
  */
@@ -176,17 +176,10 @@ class MeApiIT {
         String tab1 = http.devLogin("luna@example.com", "루나");
         String tab2 = http.devLogin("luna@example.com", null);
         String stranger = http.devLogin("stranger@example.com", "별빛");
-        String userId = users.findByGoogleSubject("dev:luna@example.com")
-                .orElseThrow()
-                .id()
-                .value();
-        assertThat(sessionsOf(userId)).isZero();
 
         assertThat(http.send("DELETE", "/api/me", tab1, null, true).statusCode())
                 .isEqualTo(204);
 
-        // Gone from the store at once, before the other tab makes any request.
-        assertThat(sessionsOf(userId)).isZero();
         assertCode(http.send("POST", "/api/auth/refresh", tab2, null, true), 401, "IDN-901");
         // Other accounts keep their sessions.
         assertThat(http.get("/api/me", stranger).statusCode()).isEqualTo(200);
@@ -277,12 +270,6 @@ class MeApiIT {
 
     private HttpResponse<String> putNickname(String session, String name) {
         return http.send("PUT", "/api/me/nickname", session, "{\"name\":\"" + name + "\"}", true);
-    }
-
-    private int sessionsOf(String principalName) {
-        Integer count = jdbc.queryForObject(
-                "select count(*) from loft.spring_session where principal_name = ?", Integer.class, principalName);
-        return count == null ? 0 : count;
     }
 
     private static String tagOf(String body) {

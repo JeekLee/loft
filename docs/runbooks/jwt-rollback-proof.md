@@ -6,6 +6,10 @@ or HTTP/web flow. PR 4 must pass this drill with its final images before release
 Never run this script on a VM or against production; do not use a DB dump or real
 Google, JWT, Redis, or LiveKit secrets. No session table drop is permitted until PR 5.
 
+## Session table removal (PR 5)
+
+V45 drops `loft.spring_session_attributes` and `loft.spring_session`, including their indexes, after V44 cleared all session rows. No stabilization period is required. Images older than the JWT cutover `051bce05` can no longer boot against this schema: their `spring_session` access fails. Roll back only to JWT-capable images at `051bce05` or later; the historical pre-cutover rollback drill below applies only through V44 and must not run against V45. DB restoration is not an auth rollback procedure.
+
 ## Inputs and execution gate
 
 Obtain separate authorization for this Docker/HTTP/WebSocket drill. Keep the exact

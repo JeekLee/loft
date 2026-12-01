@@ -22,6 +22,8 @@
 # changes LOFT_IMAGE_TAG in the VM env and runs up/health/smoke. Flyway migrations are forward-only: if a newer
 # release changed the schema, the old server may not start; restore the pre-deploy dump BEFORE rollback across V25 (ADR-0029; docs/runbooks/db-backup-restore.md); never start the new server on restored V24 first.
 # Before deploying V25: a verified pre-deploy backup with its object name recorded is mandatory (operator step, not automated here).
+# After V45 drops the Spring Session tables, images older than JWT cutover 051bce05 cannot boot against
+# that schema: their spring_session access fails. Roll back only to JWT-capable images (051bce05 or later).
 # The next normal deploy goes back to main's SHA.
 #
 # Environment:

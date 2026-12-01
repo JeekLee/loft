@@ -57,7 +57,7 @@ spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-start
 spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
 spring-boot-starter-websocket = { module = "org.springframework.boot:spring-boot-starter-websocket" }
-# M1: session-cookie security chain + Google OAuth2/OIDC login (identity BC); versions from the Spring Boot BOM.
+# JWT security chain + Google OAuth2/OIDC login (identity BC); versions from the Spring Boot BOM.
 spring-boot-starter-security = { module = "org.springframework.boot:spring-boot-starter-security" }
 spring-boot-starter-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-oauth2-client" }
 # studio-infra hashes studio lock passwords with BCrypt (crypto only, no security filter chain).
@@ -65,9 +65,6 @@ spring-security-crypto = { module = "org.springframework.security:spring-securit
 spring-security-test = { module = "org.springframework.security:spring-security-test" }
 spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boot-starter-data-redis" }
 spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
-# HTTP sessions in PostgreSQL (loft.spring_session, Flyway V3) so logins survive a redeploy.
-spring-session-jdbc = { module = "org.springframework.session:spring-session-jdbc" }
-spring-session-core = { module = "org.springframework.session:spring-session-core" }
 # OpenAPI description (/v3/api-docs) and Swagger UI, served only under the dev profile.
 springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }

@@ -44,3 +44,7 @@ migration, expires LOFT_SESSION, and deploys server plus web together. Verify ol
 against the additive schema before declaring rollback supported. Roll back both images together;
 users log in again. Drop session tables only in a later release after session rollback candidates
 are retired; never change historical Flyway migrations or restore the database for auth rollback.
+
+## Session table removal (PR 5)
+
+V45 drops `loft.spring_session_attributes` and `loft.spring_session`, including their indexes, after V44 cleared all session rows. No stabilization period is required. Images older than the JWT cutover `051bce05` can no longer boot against this schema: their `spring_session` access fails. Roll back only to JWT-capable images at `051bce05` or later; the historical pre-cutover rollback drill below applies only through V44 and must not run against V45. DB restoration is not an auth rollback procedure.

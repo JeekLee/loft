@@ -67,6 +67,10 @@ LOFT_WS_ALLOWED_ORIGINS=https://example.test
 LOFT_CLOUDFLARED_CREDENTIALS=$work/credentials
 LOFT_GOOGLE_CLIENT_ID=test
 LOFT_GOOGLE_CLIENT_SECRET=test
+# Synthetic test key only; never use for authentication outside this fixture.
+LOFT_JWT_ACTIVE_KID=fake-deploy-reexec-test
+LOFT_JWT_ACTIVE_SECRET_B64=ZmFrZS1kZXBsb3ktcmVleGVjLXRlc3Qta2V5LW5vdC1hLXNlY3JldA==
+LOFT_AUTH_TRUSTED_PROXIES=172.30.80.10/32
 LIVEKIT_API_KEY=test
 LIVEKIT_API_SECRET=test
 EOF
