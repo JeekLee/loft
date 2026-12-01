@@ -1,16 +1,18 @@
-# JWT cutover rollback proof (dormant preparation)
+# JWT cutover rollback proof (historical, retired)
 
-This is an **unexecuted procedure**, not rollback evidence. PR 3 adds no production
-registration, deployment, required environment, migration, monitoring infrastructure,
-or HTTP/web flow. PR 4 must pass this drill with its final images before release.
-Never run this script on a VM or against production; do not use a DB dump or real
-Google, JWT, Redis, or LiveKit secrets. No session table drop is permitted until PR 5.
+**Obsolete after V45: images older than 051bce05 cannot boot on this schema; see
+[ADR-0053](../adr/0053-jwt-verification-and-identity-issuance.md).** The script now
+exits immediately with this message, before Docker checks, scratch files, secrets,
+or any other drill setup. The owner approved immediate table removal on 2026-12-01.
+The procedure below is retained only as a historical record for schemas through V44;
+it is not an executable rollback procedure or evidence of a completed drill.
+Never run a rollback drill on a VM or against production.
 
 ## Session table removal (PR 5)
 
-V45 drops `loft.spring_session_attributes` and `loft.spring_session`, including their indexes, after V44 cleared all session rows. No stabilization period is required. Images older than the JWT cutover `051bce05` can no longer boot against this schema: their `spring_session` access fails. Roll back only to JWT-capable images at `051bce05` or later; the historical pre-cutover rollback drill below applies only through V44 and must not run against V45. DB restoration is not an auth rollback procedure.
+V45 drops `loft.spring_session_attributes` and `loft.spring_session`, including their indexes, after V44 cleared all session rows. No stabilization period is required. Images older than the JWT cutover `051bce05` can no longer boot against this schema: their `spring_session` access fails. Roll back only to JWT-capable images at `051bce05` or later; the historical pre-cutover rollback drill below applied only through V44 and is now retired. DB restoration is not an auth rollback procedure.
 
-## Inputs and execution gate
+## Historical inputs and execution gate
 
 Obtain separate authorization for this Docker/HTTP/WebSocket drill. Keep the exact
 pre-cutover **server and web pair** intended for rollback, referenced by digest;
@@ -20,7 +22,8 @@ SHAs and all four image digests as `OLD_SHA`, `NEW_SHA`, `OLD_SERVER`, `OLD_WEB`
 deploy pruning; `deploy.sh --rollback` only accepts its retained deployed-tag list.
 Use a local default Docker context and the repository's pinned Node/pnpm tooling.
 
-Run `bash infra/scripts/jwt-rollback-proof.sh --disposable-drill` only after approval.
+The retired entry point `bash infra/scripts/jwt-rollback-proof.sh --disposable-drill`
+now always exits before setup. The following describes its former behavior.
 `PROOF_EVIDENCE` optionally names a new result file. The script creates an isolated
 random Compose project/network, random loopback web port, fresh DB volume, private
 Redis, local generated secrets, and e2e-profile login. Nothing uses production

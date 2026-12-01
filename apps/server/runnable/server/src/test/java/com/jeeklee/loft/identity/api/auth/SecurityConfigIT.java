@@ -91,7 +91,8 @@ class SecurityConfigIT {
         assertThat(LoftHttp.setCookie(start, "__Host-LOFT_OAUTH")).isPresent();
         assertThat(LoftHttp.setCookie(start, "__Host-LOFT_ACCESS")).isEmpty();
         assertThat(LoftHttp.setCookie(start, "__Host-LOFT_REFRESH")).isEmpty();
-        assertThat(LoftHttp.setCookie(start, LoftHttp.SESSION_COOKIE)).isEmpty();
+        assertThat(LoftHttp.setCookie(start, "LOFT_SESSION")).isEmpty();
+        assertThat(LoftHttp.setCookie(start, "JSESSIONID")).isEmpty();
         assertThat(start.headers().firstValue("Location"))
                 .hasValueSatisfying(location ->
                         assertThat(location).contains("code_challenge=", "code_challenge_method=S256", "nonce="));
