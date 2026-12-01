@@ -6,7 +6,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Errors of the studio BC ({@code STU-} prefix, plan table in {@code internal design notes).
+ * Errors of the studio BC ({@code STU-} prefix, see the error-code table in this enum).
  * Later units add their codes (STU-001/002/003/005/006/007). Messages are client-safe and never carry a password.
  */
 @Getter
