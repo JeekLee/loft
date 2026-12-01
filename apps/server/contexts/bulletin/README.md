@@ -20,7 +20,7 @@ classDiagram
         Instant createdAt
     }
     class NoticeReader {
-        Instant seenAt
+        Instant lastSeenAt
     }
 ```
 
@@ -45,8 +45,6 @@ classDiagram
 
 자체 WS 메시지는 없습니다. 웹은 REST 목록과 unread 상태를 조회합니다.
 
-이 context가 등록한 protobuf inbound route와 자체 outbound 메시지는 없습니다.
-
 wire 정의는 [protocol](../../../../packages/protocol/README.md), 공통 transport는 [support/realtime](../../shared/support/realtime/README.md)를 참조합니다.
 
 ## 이벤트
@@ -59,7 +57,7 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 |---|---|---|
 | `identity.user-deleted-before-sessions` | sync in-process | [bulletin.user-deleted](bulletin-api/src/main/java/com/jeeklee/loft/bulletin/api/event/BulletinAccountDeletionCleanup.java) |
 
-상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조하세요.
+상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조합니다.
 
 ## 설계 포인트
 
@@ -90,4 +88,4 @@ Notice.edit은 createdAt을 보존합니다. 내용을 고친 공지를 모두�
 4. [NoticeAdminService](bulletin-app/src/main/java/com/jeeklee/loft/bulletin/application/service/NoticeAdminService.java)
 5. [BulletinAccountDeletionCleanup](bulletin-api/src/main/java/com/jeeklee/loft/bulletin/api/event/BulletinAccountDeletionCleanup.java)
 
-빌드·검증은 [Server README](../../README.md)을 참조하세요.
+빌드·검증은 [Server README](../../README.md)을 참조합니다.

@@ -9,7 +9,7 @@ corepack pnpm install
 cp infra/.env.example infra/.env
 ```
 
-`infra/.env`의 DB·LiveKit 자리표시자를 로컬 값으로 바꾸고 JWT signing key를 설정합니다. `LOFT_JWT_ACTIVE_KID`와 `LOFT_JWT_ACTIVE_SECRET_B64`가 필수입니다. 예를 들어 `openssl rand -base64 32`로 로컬 전용 키를 만들고 출력값을 무시되는 환경 파일에 넣습니다. 키를 문서·로그·커밋에 복사하지 않습니다. 서버 스크립트는 환경 파일을 셸로 읽으므로 값에 공백·`$`·따옴표를 넣지 않습니다. 변수 목록은 [.env.example](../infra/.env.example)을 기준으로 합니다.
+`infra/.env`의 DB·LiveKit 자리표시자를 로컬 값으로 바꾸고 JWT signing key를 설정합니다. `LOFT_JWT_ACTIVE_KID`와 `LOFT_JWT_ACTIVE_SECRET_B64`가 필수입니다. 예를 들어 `openssl rand -base64 32`로 로컬 전용 키를 만들고 출력값을 무시되는 환경 파일에 넣습니다. 키를 문서·로그·커밋에 복사하지 않습니다. 서버 스크립트는 환경 파일을 셸로 읽으므로 값에 공백·`$`·따옴표를 넣지 않습니다. 로컬 최소 변수는 [.env.example](../infra/.env.example), 전체 설정 이름과 기본값은 [application.yml](../apps/server/runnable/server/src/main/resources/application.yml) 및 [application-dev.yml](../apps/server/runnable/server/src/main/resources/application-dev.yml)을 기준으로 합니다.
 
 ```sh
 corepack pnpm dev:infra
@@ -60,6 +60,6 @@ corepack pnpm --filter @loft/protocol generate
 sha256sum apps/server/runnable/server/openapi/loft-api.json apps/web/src/shared/api/http/schema.d.ts
 ```
 
-SHA-256은 변경 전후 계약 artifact를 비교할 때 쓰는 보조 확인입니다. CI의 실제 freshness gate는 `OpenApiDevIT`의 OpenAPI 비교와 [api-schema.test.ts](../apps/web/test/api-schema.test.ts)의 생성 결과 전체 비교입니다. 생성 파일을 손으로 고치지 않습니다.
+SHA-256은 변경 전후 계약 artifact를 비교할 때 쓰는 보조 확인입니다. 로컬 검증에서는 `OpenApiDevIT`의 OpenAPI 비교와 [api-schema.test.ts](../apps/web/test/api-schema.test.ts)의 생성 결과 전체 비교로 freshness를 확인합니다. 서버 비교는 로컬 `integrationTest`에서, 웹 비교는 로컬·pre-push의 `pnpm test`에서 실행합니다. 생성 파일을 손으로 고치지 않습니다.
 
 서버 개발은 [Server README](../apps/server/README.md), 웹 구조는 [Web README](../apps/web/README.md), 설계 경계는 [Context Map](CONTEXT_MAP.md)을 참조합니다.

@@ -4,7 +4,6 @@
 <h1 align="center">Loft</h1>
 <p align="center"><strong>같은 공간에서 만나고, 같은 음악을 듣습니다.</strong></p>
 <p align="center">
-  <a href="https://github.com/JeekLee/loft/actions/workflows/ci.yml"><img src="https://github.com/JeekLee/loft/actions/workflows/ci.yml/badge.svg" alt="CI workflow status"></a>
   <img src="https://img.shields.io/badge/Java-21-ED8B00" alt="Java 21">
   <img src="https://img.shields.io/badge/Spring_Boot-3.5-6DB33F" alt="Spring Boot 3.5">
   <img src="https://img.shields.io/badge/React-19-61DAFB" alt="React 19">
@@ -23,7 +22,7 @@
 
 ![홀을 걸으며 음악 친구와 만나는 Loft](docs/assets/readme/hero.webp)
 
-Loft는 픽셀아트로 만든 작은 음악 건물입니다. 아바타로 홀을 걷다가 이웃과 음성으로 이야기하고, 작업실에 놀러 가 함께 곡을 듣고, 녹음 부스에서 노래할 수 있습니다. 마음에 드는 곡은 가방에 모아 두고, 친구에게 쪽지를 보내거나 내 작업실에서 모임을 열어 보세요.
+Loft는 픽셀아트로 만든 작은 음악 건물입니다. 아바타로 홀을 걷다가 이웃과 음성으로 이야기하고, 작업실에 놀러 가 함께 곡을 듣고, 녹음 부스에서 노래할 수 있습니다. 마음에 드는 곡은 가방에 모아 두고, 친구에게 쪽지를 보내거나 내 작업실에서 모임을 열 수 있습니다.
 
 ## 왜 이 저장소를 볼 만한가
 
@@ -78,8 +77,8 @@ Loft는 픽셀아트로 만든 작은 음악 건물입니다. 아바타로 홀�
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>가방에 곡 모으기</h3>
-      <a href="docs/assets/readme/library.webp"><img src="docs/assets/readme/library.webp" width="100%" alt="가방에 곡 모으기"></a>
+      <h3>인벤토리(가방)에 곡 모으기</h3>
+      <a href="docs/assets/readme/library.webp"><img src="docs/assets/readme/library.webp" width="100%" alt="인벤토리(가방)에 곡 모으기"></a>
       <p>업로드 음악과 SoundCloud 곡을 가방에 저장하고 폴더로 정리합니다. 골라 둔 곡들을 작업실 큐에 넣을 수 있습니다.</p>
     </td>
     <td width="50%" valign="top">
@@ -154,7 +153,7 @@ HTTP는 계정·관계·목록의 명령과 조회를, WebSocket은 공간·재�
 
 ### Bounded contexts
 
-각 context가 어떤 책임에 기대는지 보여 주는 주요 협력 관계입니다. context는 자기 모델과 업무 결정을 소유하는 경계입니다. 화살표는 호출하는 쪽에서 책임을 제공하는 쪽으로 향합니다. 전체 허용 목록과 기존 adapter 예외는 [Context Map](docs/CONTEXT_MAP.md)에 있습니다.
+각 context가 어떤 책임에 기대는지 보여 주는 주요 협력 관계입니다. Bounded context(BC)는 자기 모델과 업무 결정을 소유하는 경계입니다. 화살표는 호출하는 쪽에서 책임을 제공하는 쪽으로 향합니다. 전체 허용 목록과 기존 adapter 예외는 [Context Map](docs/CONTEXT_MAP.md)에 있습니다.
 
 ```mermaid
 flowchart LR
@@ -226,11 +225,11 @@ sequenceDiagram
     N-->>W: 커밋 후 NotificationsChanged
 ```
 
-예를 들어 `social.message-sent`와 `social.conversation-read`는 대화별 ordering key와 `notification.business` consumer group을 공유해 서로 앞지르지 않습니다. consumer group은 서로 다른 이벤트 이름의 처리도 같은 순서 줄에 세우는 소비자 묶음입니다. receipt는 완료 여부를 중복 기록하지 않기 위한 수신 기록입니다. receipt와 DB 변경은 원자적으로 커밋하며, 실패는 재시도하고 한도를 넘으면 FAILED로 남깁니다. 외부 네트워크 효과까지 exactly once를 보장하지는 않습니다.
+예를 들어 `social.message-sent`와 `social.conversation-read`는 대화별 ordering key와 `notification.business` consumer group을 공유해 서로 앞지르지 않습니다. consumer group은 서로 다른 이벤트 이름의 처리도 같은 순서 줄에 세우는 소비자 묶음입니다. receipt는 완료 여부를 중복 기록하지 않기 위한 수신 기록입니다. lease는 claim의 유효 기간이고 fence는 만료된 작업자가 새 claim을 완료한 것처럼 쓰지 못하게 하는 식별자입니다. receipt와 DB 변경은 원자적으로 커밋하며, 실패는 재시도하고 한도를 넘으면 FAILED로 남깁니다. 외부 네트워크 효과까지 exactly once를 보장하지는 않습니다.
 
 무대의 `world.stage-began`·`world.stage-ended`는 재시작 뒤 재생하지 않는 best effort입니다. social presence 처리 완료가 notification의 선행 조건입니다. 프로필·작업실 목록·화면 갱신처럼 즉시 반영할 사실은 DB 커밋 후 같은 프로세스에서 소비자를 직접 호출합니다. 이 경로에는 outbox 재시도나 재시작 후 재전달이 없습니다. 모든 이벤트를 outbox로 보내지는 않습니다. 상세 계약·재시도·운영 기준은 [support/event](apps/server/shared/support/event/README.md)와 [ADR-0051](docs/adr/0051-name-based-integration-events.md)을 참조합니다.
 
-### 실시간 연결은 어떻게 복구하나요
+### 실시간 연결의 복구 흐름
 
 서버는 cookie로 handshake를 인증한 뒤 참가자가 `JoinWorld`를 보내면 현재 공간의 snapshot을 전달합니다. 별도 `Welcome` 메시지는 없으며 snapshot이 입장의 기준점입니다. 다음은 이동 동기화와 인증 만료를 구분한 흐름입니다.
 
@@ -307,7 +306,7 @@ identity가 발급하고 [support/security](apps/server/shared/support/security/
 
 | 경로 | 목적 | 안내 |
 |---|---|---|
-| `apps/web` | FSD 기반 UI·공간 렌더링·오디오 | [Web README](apps/web/README.md) |
+| `apps/web` | Feature-Sliced Design(FSD): 기능·계층별 UI 구성, 공간 렌더링·오디오 | [Web README](apps/web/README.md) |
 | `apps/server` | BC별 네 개 모듈과 Gradle 빌드 | [Server README](apps/server/README.md) |
 | `apps/server/contexts` | 열 개 BC | 위 context별 README |
 | `apps/server/shared` | 커널·기술 설정·지원 구현 | [Shared README](apps/server/shared/README.md) |
@@ -327,7 +326,7 @@ identity가 발급하고 [support/security](apps/server/shared/support/security/
 
 ## 로컬에서 코드와 화면 둘러보기
 
-Node 24+, Java 21, Docker, pnpm 10이 필요합니다. 먼저 `corepack enable`을 실행하세요. 아래는 이미 clone한 저장소 루트 기준입니다.
+Node 24+, Java 21, Docker, pnpm 10이 필요합니다. 먼저 `corepack enable`을 실행합니다. 아래는 이미 clone한 저장소 루트 기준입니다.
 
 ```sh
 corepack pnpm install
@@ -349,7 +348,7 @@ corepack pnpm build
 cd apps/server && ./gradlew build integrationTest
 ```
 
-서버 integration tests에는 Docker가 필요합니다. 별도 루트 셸에서 `corepack pnpm e2e:hermetic`은 API를 stub한 브라우저 검증을, `corepack pnpm e2e:live`는 임시 PostgreSQL·Redis와 실제 서버·Vite를 사용하는 검증을 실행합니다. 명령별 범위와 계약 재생성은 [개발 안내](docs/development.md)를 참조하세요.
+서버 integration tests에는 Docker가 필요합니다. 별도 루트 셸에서 `corepack pnpm e2e:hermetic`은 API를 stub한 브라우저 검증을, `corepack pnpm e2e:live`는 임시 PostgreSQL·Redis와 실제 서버·Vite를 사용하는 검증을 실행합니다. 명령별 범위와 계약 재생성은 [개발 안내](docs/development.md)를 참조합니다.
 
 ## 공개 범위와 이용 안내
 

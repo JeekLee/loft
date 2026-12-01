@@ -145,7 +145,7 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 | `studio.gatherings-changed` | sync in-process | [studio.gatherings-push](studio-api/src/main/java/com/jeeklee/loft/studio/api/event/StudioPushEvents.java) |
 | `identity.user-deleting` | sync in-process | [studio.owner-deleting](studio-api/src/main/java/com/jeeklee/loft/studio/api/event/StudioOwnerDeletionCleanup.java) |
 
-상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조하세요.
+상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조합니다.
 
 ## 설계 포인트
 
@@ -180,4 +180,4 @@ studio는 선택 가능한 디자인과 권한을 관리하고 world가 지도 �
 4. [DirectoryEvents](studio-api/src/main/java/com/jeeklee/loft/studio/api/event/DirectoryEvents.java)
 5. [StudioEventService](studio-app/src/main/java/com/jeeklee/loft/studio/application/service/StudioEventService.java)
 
-빌드·검증은 [Server README](../../README.md)을 참조하세요.
+빌드·검증은 [Server README](../../README.md)을 참조합니다.

@@ -12,4 +12,4 @@ BC infra와 runnable만 사용합니다. `loft.storage.kind`로 local/OCI를 고
 
 [ADR-0035](../../../../../docs/adr/0035-upload-dissolved-tracks-and-storage.md) · [ADR-0043](../../../../../docs/adr/0043-shared-layout-setting-vs-support.md). 전체 허용 의존은 [Context Map](../../../../../docs/CONTEXT_MAP.md)과 [Shared README](../../README.md)를 따릅니다.
 
-서버 디렉터리에서 `./gradlew :shared:setting:storage:test`로 단위 테스트를 실행합니다. DB·실제 adapter 통합 검증은 Docker를 준비하고 서버의 `integrationTest`를 사용합니다. protocol 생성 모듈은 `./gradlew :shared:protocol:build`로 검증합니다.
+서버 디렉터리에서 `./gradlew :shared:setting:storage:test`로 단위 테스트를 실행합니다. DB·실제 adapter 통합 검증은 Docker를 준비하고 서버의 `integrationTest`를 사용합니다.

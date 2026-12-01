@@ -52,7 +52,7 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 |---|---|---|
 | `identity.user-deleted` | sync in-process | [voice.user-deleted](voice-api/src/main/java/com/jeeklee/loft/voice/api/event/VoiceAccountRemoval.java) |
 
-상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조하세요.
+상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조합니다.
 
 ## 설계 포인트
 
@@ -82,4 +82,4 @@ world가 들을 수 있는 참가자를 계산하고 발화자 브라우저가 L
 3. [VoiceRoom](voice-domain/src/main/java/com/jeeklee/loft/voice/domain/model/room/VoiceRoom.java)
 4. [VoiceAccountRemoval](voice-api/src/main/java/com/jeeklee/loft/voice/api/event/VoiceAccountRemoval.java)
 
-빌드·검증은 [Server README](../../README.md)을 참조하세요.
+빌드·검증은 [Server README](../../README.md)을 참조합니다.

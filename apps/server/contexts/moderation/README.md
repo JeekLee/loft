@@ -48,8 +48,6 @@ classDiagram
 
 자체 WS 메시지는 없습니다. 위치 맥락은 world의 내부 API를 한 번에 조회합니다.
 
-이 context가 등록한 protobuf inbound route와 자체 outbound 메시지는 없습니다.
-
 wire 정의는 [protocol](../../../../packages/protocol/README.md), 공통 transport는 [support/realtime](../../shared/support/realtime/README.md)를 참조합니다.
 
 ## 이벤트
@@ -60,7 +58,7 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 
 등록된 name 기반 integration-event 소비자는 없습니다.
 
-상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조하세요.
+상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조합니다.
 
 ## 설계 포인트
 
@@ -70,7 +68,7 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 
 ### 위치 조회의 한계
 
-두 사용자의 위치를 world API에 한 번에 요청하고 500ms 안에 얻을 수 없으면 위치 없이 접수합니다. 위치가 필수 증거인 것처럼 실패시키지 않지만, 동기 제출 오류까지 모두 삼키지는 않습니다. ([ADR-0038](../../../../docs/adr/0038-declarative-transactions-and-advisory-locks.md))
+두 사용자의 위치를 world API에 한 번에 요청하고 500ms 안에 얻을 수 없으면 위치 없이 접수합니다. 위치가 필수 증거인 것처럼 실패시키지 않지만, 동기 제출 오류까지 모두 삼키지는 않습니다. 한도 설정은 [ReportContextBeans](moderation-infra/src/main/java/com/jeeklee/loft/moderation/infrastructure/config/ReportContextBeans.java), timeout·실패 처리는 [WorldReportContextSource](moderation-infra/src/main/java/com/jeeklee/loft/moderation/infrastructure/external/world/WorldReportContextSource.java)에 있습니다.
 
 ## 하위 모듈
 
@@ -91,4 +89,4 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 4. [Report](moderation-domain/src/main/java/com/jeeklee/loft/moderation/domain/model/report/Report.java)
 5. [WorldReportContextSource](moderation-infra/src/main/java/com/jeeklee/loft/moderation/infrastructure/external/world/WorldReportContextSource.java)
 
-빌드·검증은 [Server README](../../README.md)을 참조하세요.
+빌드·검증은 [Server README](../../README.md)을 참조합니다.

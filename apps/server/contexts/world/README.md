@@ -30,13 +30,9 @@ classDiagram
 
 주요 불변식: 위치는 발 좌표이며 충돌 사각형·이동 예산·지도 경계를 서버에서 검증합니다. 좌석 점유와 층·방 소속은 actor의 상태가 기준입니다. 말풍선·이모지는 snapshot에 저장하지 않습니다.
 
-## HTTP 계약
+## 진입점
 
-[OpenAPI](../../runnable/server/openapi/loft-api.json)의 공개 operation 요약입니다. 파라미터·응답·오류는 해당 계약과 `world-api`의 API interface에서 확인합니다. `/api/admin/**`는 관리자용입니다.
-
-독립 REST endpoint가 없습니다. `/ws`의 protobuf 명령과 다른 BC에서 호출하는 내부 API가 진입점입니다.
-
-소유권·입장 여부 등 추가 업무 권한은 각 operation에서 검사합니다. `user`는 ACCESS 인증 사용자, `TEMP`는 온보딩 중인 사용자입니다.
+독립 REST endpoint가 없습니다. `/ws`의 protobuf 명령과 다른 context에서 호출하는 `world-api` 내부 계약이 진입점입니다. 입력·출력 메시지는 아래 표에 정리합니다.
 
 ## 실시간 메시지
 
@@ -87,7 +83,7 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 | `studio.directory-closed` | sync in-process | [world.directory-closed](world-api/src/main/java/com/jeeklee/loft/world/api/event/WorldDirectoryEvents.java) |
 | `studio.floor-added` | sync in-process | [world.floor-added](world-api/src/main/java/com/jeeklee/loft/world/api/event/WorldDirectoryEvents.java) |
 
-상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조하세요.
+상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조합니다.
 
 ## 설계 포인트
 
@@ -122,4 +118,4 @@ performer의 위치·talkback·듣기 방향은 world, 곡 시작·종료는 pla
 4. [WorldOutbound](world-infra/src/main/java/com/jeeklee/loft/world/infrastructure/external/realtime/WorldOutbound.java)
 5. [TiledMapReader](world-infra/src/main/java/com/jeeklee/loft/world/infrastructure/external/map/TiledMapReader.java)
 
-빌드·검증은 [Server README](../../README.md)을 참조하세요.
+빌드·검증은 [Server README](../../README.md)을 참조합니다.

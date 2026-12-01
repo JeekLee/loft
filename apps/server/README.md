@@ -1,6 +1,6 @@
 # Loft Server
 
-Java 21·Spring Boot의 모듈러 모놀리스입니다. 각 bounded context를 API, application, domain, infrastructure 네 Gradle project로 나누고, 실행 가능한 jar는 `runnable:server`에서 조립합니다. [루트 설계 소개](../../README.md)와 [Context Map](../../docs/CONTEXT_MAP.md)이 전체 경계를 설명합니다.
+Java 21·Spring Boot의 모듈러 모놀리스입니다. 각 bounded context(BC, 독립된 업무 경계)를 API, application, domain, infrastructure 네 Gradle project로 나누고, 실행 가능한 jar는 `runnable:server`에서 조립합니다. [루트 설계 소개](../../README.md)와 [Context Map](../../docs/CONTEXT_MAP.md)이 전체 경계를 설명합니다.
 
 ## 디렉터리와 project path
 

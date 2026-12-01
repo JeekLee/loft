@@ -77,8 +77,6 @@ RemovalQueued --> [*] : object 정리
 
 자체 WS 메시지는 없습니다. 큐에 반영한 뒤 playback이 재생 상태를 송신합니다.
 
-이 context가 등록한 protobuf inbound route와 자체 outbound 메시지는 없습니다.
-
 wire 정의는 [protocol](../../../../packages/protocol/README.md), 공통 transport는 [support/realtime](../../shared/support/realtime/README.md)를 참조합니다.
 
 ## 이벤트
@@ -91,7 +89,7 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 |---|---|---|
 | `identity.user-deleted-cleanup` | sync in-process | [track.user-deleted](track-api/src/main/java/com/jeeklee/loft/track/api/event/TrackAccountDeletionCleanup.java) |
 
-상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조하세요.
+상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조합니다.
 
 ## 설계 포인트
 
@@ -126,4 +124,4 @@ DB rollback은 이미 쓴 파일을 되돌리지 못합니다. 공유 storage의
 4. [UploadTrackTransactions](track-app/src/main/java/com/jeeklee/loft/track/application/service/UploadTrackTransactions.java)
 5. [LibraryRepositoryImpl](track-infra/src/main/java/com/jeeklee/loft/track/infrastructure/repository/LibraryRepositoryImpl.java)
 
-빌드·검증은 [Server README](../../README.md)을 참조하세요.
+빌드·검증은 [Server README](../../README.md)을 참조합니다.

@@ -114,7 +114,7 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 | `world.stage-began` | best effort | [social.stage-began](social-api/src/main/java/com/jeeklee/loft/social/api/event/PerformPresenceListener.java) |
 | `world.stage-ended` | best effort | [social.stage-ended](social-api/src/main/java/com/jeeklee/loft/social/api/event/PerformPresenceListener.java) |
 
-상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조하세요.
+상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조합니다.
 
 ## 설계 포인트
 
@@ -149,4 +149,4 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 4. [OutboxIntegrationEvents](social-infra/src/main/java/com/jeeklee/loft/social/infrastructure/external/event/OutboxIntegrationEvents.java)
 5. [SocialPushEvents](social-api/src/main/java/com/jeeklee/loft/social/api/event/SocialPushEvents.java)
 
-빌드·검증은 [Server README](../../README.md)을 참조하세요.
+빌드·검증은 [Server README](../../README.md)을 참조합니다.

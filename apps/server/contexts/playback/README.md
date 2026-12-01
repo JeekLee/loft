@@ -96,7 +96,7 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 | `world.baseline-queued` | sync in-process | [playback.baseline-queued](playback-api/src/main/java/com/jeeklee/loft/playback/api/event/PlaybackWorldEvents.java) |
 | `world.space-occupancy-changed` | sync in-process | [playback.space-occupancy-changed](playback-api/src/main/java/com/jeeklee/loft/playback/api/event/PlaybackWorldEvents.java) |
 
-상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조하세요.
+상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조합니다.
 
 ## 설계 포인트
 
@@ -131,4 +131,4 @@ SoundCloud는 외부 player, 업로드 MP3는 직접 media URL을 사용합니�
 4. [PlaybackChannelTransactions](playback-app/src/main/java/com/jeeklee/loft/playback/application/service/PlaybackChannelTransactions.java)
 5. [PlaybackRequests](playback-api/src/main/java/com/jeeklee/loft/playback/api/realtime/PlaybackRequests.java)
 
-빌드·검증은 [Server README](../../README.md)을 참조하세요.
+빌드·검증은 [Server README](../../README.md)을 참조합니다.

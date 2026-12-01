@@ -64,8 +64,6 @@ COMPLETE --> [*] : 공간 입장 가능
 
 자체 protobuf 메시지는 없습니다. 계정 삭제 사실을 받은 API 소비자가 해당 사용자의 소켓을 닫습니다.
 
-이 context가 등록한 protobuf inbound route와 자체 outbound 메시지는 없습니다.
-
 wire 정의는 [protocol](../../../../packages/protocol/README.md), 공통 transport는 [support/realtime](../../shared/support/realtime/README.md)를 참조합니다.
 
 ## 이벤트
@@ -86,7 +84,7 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 |---|---|---|
 | `identity.account-deleted` | outbox | [identity.socket-account-deleted](identity-api/src/main/java/com/jeeklee/loft/identity/api/event/AccountDeletedListener.java) |
 
-상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조하세요.
+상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조합니다.
 
 ## 설계 포인트
 
@@ -121,4 +119,4 @@ TEMP는 미완료 계정을 표현하는 별도 token kind입니다. 닉네임·
 4. [RedisRefreshFamilies](identity-infra/src/main/java/com/jeeklee/loft/identity/infrastructure/repository/RedisRefreshFamilies.java)
 5. [AuthController](identity-api/src/main/java/com/jeeklee/loft/identity/api/auth/AuthController.java)
 
-빌드·검증은 [Server README](../../README.md)을 참조하세요.
+빌드·검증은 [Server README](../../README.md)을 참조합니다.

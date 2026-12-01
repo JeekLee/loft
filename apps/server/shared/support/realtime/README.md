@@ -41,17 +41,6 @@ routes.register(ClientMessage.BodyCase.REQUEST_PLAYBACK, (socket, message) -> pl
 
 world outbound는 뒤처진 연결의 공간 변경을 버리고 새 snapshot으로 복구합니다. 더 심하게 정체되면 연결을 닫습니다. 공통 송신에도 시간·byte budget이 있으므로 느린 탭이 전체 actor의 I/O를 막지 않도록 분리합니다. [RealtimeOutboundRegistry](src/main/java/com/jeeklee/loft/shared/support/realtime/RealtimeOutboundRegistry.java)는 사용자별 모든 인증 탭을 추적해 아직 world에 join하지 않은 탭에도 개인 push를 전달합니다.
 
-## Close code
-
-| Code | 의미 | 웹의 다음 동작 |
-|---|---|---|
-| `4000` | 의도한 페이지 이탈 | world의 짧은 leave grace |
-| `4401` | logout·계정 삭제 등 로그인 무효 | 자동 재접속 중단·인증 확인 |
-| `4409` | 다른 탭이 world 참가를 대체 | 재접속 경쟁 중단 |
-| `4410` | ACCESS 만료 | 공유 refresh coordinator 갱신 후 재접속 |
-| `4500` | 송신 정체·overflow | backoff 뒤 연결·snapshot 복구 |
-| `1008` / `1013` | frame 예산 위반 / actor 과부하 | 정책 backoff |
-
 ## Close code의 의미
 
 | Code | 원인 | 웹의 반응 |
@@ -66,16 +55,8 @@ world outbound는 뒤처진 연결의 공간 변경을 버리고 새 snapshot으
 
 ## 보장과 테스트
 
-queue FIFO는 한 소켓의 송신 순서를 보존합니다. 네트워크 단절을 넘어 모든 frame을 전달하거나 재시작 후 replay하는 보장은 없으며 snapshot과 BC별 version이 복구의 기준입니다. world queue의 resync와 공통 socket overflow는 다른 단계입니다. 공통 overflow 뒤에는 snapshot 재송신만 시도하지 않고 반드시 연결을 닫습니다.
+queue FIFO는 한 소켓의 송신 순서를 보존합니다. 네트워크 단절을 넘어 모든 frame을 전달하거나 재시작 후 replay하는 보장은 없으며 snapshot과 context별 version이 복구의 기준입니다. floor·room sequence와 snapshot의 업무 의미는 world, 전체 playback version은 playback이 소유합니다. world queue의 resync와 공통 socket overflow는 다른 단계입니다. 공통 overflow 뒤에는 snapshot 재송신만 시도하지 않고 반드시 연결을 닫습니다.
 
-[RealtimeRoutesTest](src/test/java/com/jeeklee/loft/shared/support/realtime/RealtimeRoutesTest.java)는 중복·누락 route를, [AuthSocketHelpersTest](src/test/java/com/jeeklee/loft/shared/support/realtime/AuthSocketHelpersTest.java)는 인증 만료와 등록 경합의 hook을 검사합니다. runnable의 [RealtimeWebSocketIT](../../../runnable/server/src/test/java/com/jeeklee/loft/api/realtime/RealtimeWebSocketIT.java)가 실제 upgrade·frame 처리를 조립합니다. 서버 디렉터리에서 `./gradlew :shared:support:realtime:test`를 실행하며 전체 integrationTest에는 Docker가 필요합니다.
+[RealtimeRoutesTest](src/test/java/com/jeeklee/loft/shared/support/realtime/RealtimeRoutesTest.java)는 중복·누락 route를, [AuthSocketHelpersTest](src/test/java/com/jeeklee/loft/shared/support/realtime/AuthSocketHelpersTest.java)는 인증 만료와 등록 경합의 hook을 검사합니다. runnable의 [RealtimeWebSocketIT](../../../runnable/server/src/test/java/com/jeeklee/loft/api/realtime/RealtimeWebSocketIT.java)가 실제 upgrade·frame 처리를 조립합니다. [RealtimeConnectionsTest](../../../runnable/server/src/test/java/com/jeeklee/loft/api/realtime/RealtimeConnectionsTest.java)와 [RealtimeBeanCompositionTest](../../../runnable/server/src/test/java/com/jeeklee/loft/architecture/RealtimeBeanCompositionTest.java)는 연결·실제 조립 경계를 확인합니다. 서버 디렉터리에서 `./gradlew :shared:support:realtime:test`를 실행하며 전체 integrationTest에는 Docker가 필요합니다.
 
 [ADR-0052](../../../../../docs/adr/0052-realtime-transport-and-envelope-registry.md) · [ADR-0053](../../../../../docs/adr/0053-jwt-verification-and-identity-issuance.md) · [Shared README](../../README.md)
-
-## 보장과 검증
-
-전송 순서는 한 연결의 queue 안에서 보존합니다. DB 영속화나 재시작 replay는 제공하지 않습니다. floor·room sequence와 snapshot의 업무 의미는 world, 전체 playback version은 playback이 소유합니다. 로그인 재검사는 security hook으로 연결하며 BC를 직접 import하지 않습니다.
-
-[RealtimeRoutesTest](src/test/java/com/jeeklee/loft/shared/support/realtime/RealtimeRoutesTest.java)는 route 소유권·완전성을, [AuthSocketHelpersTest](src/test/java/com/jeeklee/loft/shared/support/realtime/AuthSocketHelpersTest.java)는 인증 만료 도우미를 확인합니다. runnable의 [RealtimeConnectionsTest](../../../runnable/server/src/test/java/com/jeeklee/loft/api/realtime/RealtimeConnectionsTest.java), [RealtimeWebSocketIT](../../../runnable/server/src/test/java/com/jeeklee/loft/api/realtime/RealtimeWebSocketIT.java), [RealtimeBeanCompositionTest](../../../runnable/server/src/test/java/com/jeeklee/loft/architecture/RealtimeBeanCompositionTest.java)는 연결·전송·실제 조립을 검증합니다. 웹의 `socket-client.test.ts`는 close code와 갱신·재접속을 확인합니다.
-
-서버에서 `./gradlew :shared:support:realtime:test`를 실행합니다. 실제 socket 통합 검증에는 Docker가 필요합니다. [ADR-0043](../../../../../docs/adr/0043-shared-layout-setting-vs-support.md) · [ADR-0052](../../../../../docs/adr/0052-realtime-transport-and-envelope-registry.md) · [ADR-0053](../../../../../docs/adr/0053-jwt-verification-and-identity-issuance.md) · [Shared README](../../README.md)

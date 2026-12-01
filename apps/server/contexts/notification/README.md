@@ -72,7 +72,7 @@ producer가 발행하는 cross-context 사실을 정리합니다. sync in-proces
 | `studio.revoked` | outbox | [notification.studio-revoked](notification-api/src/main/java/com/jeeklee/loft/notification/api/event/BusinessNotificationEvents.java) |
 | `notification.view-changed` | sync in-process | [notification.view-push](notification-api/src/main/java/com/jeeklee/loft/notification/api/event/NotificationPushEvents.java) |
 
-상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조하세요.
+상세 보장과 계약 검증은 [support/event](../../shared/support/event/README.md) 및 [ADR-0051](../../../../docs/adr/0051-name-based-integration-events.md)을 참조합니다.
 
 ## 설계 포인트
 
@@ -107,4 +107,4 @@ notification.business group은 대화별 message-sent와 conversation-read의 �
 4. [Notification](notification-domain/src/main/java/com/jeeklee/loft/notification/domain/model/notification/Notification.java)
 5. [NotificationChangePushes](notification-infra/src/main/java/com/jeeklee/loft/notification/infrastructure/external/realtime/NotificationChangePushes.java)
 
-빌드·검증은 [Server README](../../README.md)을 참조하세요.
+빌드·검증은 [Server README](../../README.md)을 참조합니다.

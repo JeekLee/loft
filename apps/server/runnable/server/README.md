@@ -40,7 +40,7 @@ BC 사이의 업무 호출은 API 경계를 사용하며 runnable이 직접 업�
 - `loft.realtime`, `loft.world`: origin·송수신 예산, actor 용량·grace·resync 기준.
 - `loft.events`: outbox dispatcher·lease·재시도·보관 정책.
 
-값은 환경 변수로 주입합니다. 설정 파일의 기본값·검증 코드와 [.env.example](../../../../infra/.env.example)이 구체적인 변수 이름의 기준입니다. signing key·인증 cookie·실제 사용자 데이터를 로그에 남기지 않습니다.
+값은 환경 변수로 주입합니다. 전체 변수 이름·기본값은 위 `application*.yml`과 검증 코드가 기준입니다. [.env.example](../../../../infra/.env.example)은 로컬 실행에 필요한 최소 설정을 제공합니다. signing key·인증 cookie·실제 사용자 데이터를 로그에 남기지 않습니다.
 
 ## 상태 확인
 
@@ -65,7 +65,7 @@ BC 사이의 업무 호출은 API 경계를 사용하며 runnable이 직접 업�
 
 ## 환경 변수의 출발점
 
-값은 무시되는 환경 파일이나 실행 환경에서 주입합니다. 아래는 이름만 정리한 표이며 전체 timeout·budget 설정은 `application*.yml`을 확인하세요.
+값은 무시되는 환경 파일이나 실행 환경에서 주입합니다. 아래는 이름만 정리한 표이며 전체 timeout·budget 설정은 `application*.yml`을 확인합니다.
 
 | 영역 | 주요 환경 변수 |
 |---|---|
