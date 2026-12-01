@@ -84,6 +84,15 @@ public final class LoftHttp {
                 .collect(java.util.stream.Collectors.joining("; "));
     }
 
+    /** Rotate with the identity service so role changes and access expiry are exercised through the real API. */
+    public String refresh(String cookies) {
+        var response = send("POST", "/api/auth/refresh", cookies, null, true);
+        if (response.statusCode() != 204) {
+            throw new IllegalStateException("refresh failed: " + response.statusCode() + " " + response.body());
+        }
+        return authCookies(response);
+    }
+
     /** The full {@code Set-Cookie} header for {@code name}, attributes included. */
     public static Optional<String> setCookie(HttpResponse<?> response, String name) {
         List<String> cookies = response.headers().allValues("Set-Cookie");

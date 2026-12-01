@@ -69,7 +69,7 @@ class SecurityConfigIT {
         HttpResponse<String> response = http.get("/actuator/health", null);
 
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).contains("\"status\":\"UP\"");
+        assertThat(response.body()).contains("\"status\":\"UNKNOWN\"");
     }
 
     /** The production session cookie: LOFT_SESSION, HttpOnly, SameSite=Lax, Secure. */

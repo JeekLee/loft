@@ -26,12 +26,13 @@ class HealthIT {
     DataSource dataSource;
 
     @Test
-    void healthIsUp() {
+    void aggregateReportsTheExplicitlyDisabledDispatcherAndLivenessIsUp() {
         ResponseEntity<Map<String, Object>> response =
                 rest.exchange("/actuator/health", HttpMethod.GET, null, new ParameterizedTypeReference<>() {});
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).containsEntry("status", "UP");
+        assertThat(response.getBody()).containsEntry("status", "UNKNOWN");
+        assertThat(rest.getForObject("/actuator/health/liveness", Map.class)).containsEntry("status", "UP");
     }
 
     @Test

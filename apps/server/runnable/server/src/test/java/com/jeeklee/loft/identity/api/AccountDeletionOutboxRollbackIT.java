@@ -30,7 +30,7 @@ class AccountDeletionOutboxRollbackIT {
     @Test
     void outboxFailureRollsBackTheActualAccountDeletion() {
         var http = new LoftHttp(port);
-        var cookie = http.devLogin("outbox-rollback@example.com", null);
+        var cookie = http.devLogin("outbox-rollback@example.com", "탈퇴검증");
         var user = users.findByGoogleSubject("dev:outbox-rollback@example.com").orElseThrow();
         doThrow(new IllegalStateException("outbox unavailable")).when(events).publish(any());
 

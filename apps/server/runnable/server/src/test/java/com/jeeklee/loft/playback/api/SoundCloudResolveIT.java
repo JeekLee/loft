@@ -118,7 +118,7 @@ class SoundCloudResolveIT {
         String member = http.devLogin("resolve-member@example.com", "멤버");
         audience.inside(false);
         assertCode(ROUTES[0], CANONICAL, member, 403, "PLY-005");
-        assertCode(ROUTES[1], CANONICAL, member, 403, "COM-403");
+        assertCode(ROUTES[1], CANONICAL, member, 403, "SEC-001");
         assertCode(ROUTES[0], CANONICAL, null, 401, "COM-401");
         assertThat(EMBED_CALLS.get()).isZero();
         EMBED_STATUS.set(503);

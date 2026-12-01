@@ -253,7 +253,7 @@ class StudioApiIT {
     @Test
     void studioInfoRequiresCompletedOnboarding() {
         String incomplete = http.devLogin("new@example.com", "새 회원", false);
-        assertCode(http.get("/api/studios/public-1", incomplete), 403, "IDN-004");
+        assertCode(http.get("/api/studios/public-1", incomplete), 403, "SEC-001");
     }
 
     @Test
@@ -451,24 +451,25 @@ class StudioApiIT {
         String applicationId = group(
                 ID, post(luna, "/api/studio-applications", application("방", "")).body());
 
-        assertCode(http.get("/api/admin/studio-applications", luna), 403, "COM-403");
-        assertCode(http.get("/api/admin/studios", luna), 403, "COM-403");
-        assertCode(post(luna, "/api/admin/studio-applications/" + applicationId + "/approve", null), 403, "COM-403");
+        assertCode(http.get("/api/admin/studio-applications", luna), 403, "SEC-001");
+        assertCode(http.get("/api/admin/studios", luna), 403, "SEC-001");
+        assertCode(post(luna, "/api/admin/studio-applications/" + applicationId + "/approve", null), 403, "SEC-001");
         assertCode(
                 post(luna, "/api/admin/studio-applications/" + applicationId + "/reject", "{\"reason\":\"x\"}"),
                 403,
-                "COM-403");
-        assertCode(post(luna, "/api/admin/studios/public-1/revoke", "{\"reason\":\"x\"}"), 403, "COM-403");
+                "SEC-001");
+        assertCode(post(luna, "/api/admin/studios/public-1/revoke", "{\"reason\":\"x\"}"), 403, "SEC-001");
         assertThat(http.get("/api/me/studio", luna).body()).contains("\"status\":\"PENDING\"");
     }
 
     @Test
-    void aDemotedAdminIsRefusedAtOnceDespiteTheSessionSnapshot() {
-        // KI-005: the session's ROLE_ADMIN is a login-time snapshot; /api/admin/** re-reads the stored role.
+    void aDemotedAdminIsRefusedAfterRefreshReplacesTheClaimSnapshot() {
         assertThat(http.get("/api/admin/studios", admin).statusCode()).isEqualTo(200);
         jdbc.update("update loft.users set role = 'USER' where google_subject = 'dev:owner@example.com'");
 
-        assertCode(http.get("/api/admin/studios", admin), 403, "COM-403");
+        assertThat(http.get("/api/admin/studios", admin).statusCode()).isEqualTo(200);
+        admin = http.refresh(admin);
+        assertCode(http.get("/api/admin/studios", admin), 403, "SEC-001");
     }
 
     @Test

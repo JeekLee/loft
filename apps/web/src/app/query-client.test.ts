@@ -27,6 +27,20 @@ describe("createQueryClient", () => {
     client.clear();
   });
 
+  it("notifies the mounted route guard when cross-tab logout clears private data", async () => {
+    const client = createQueryClient();
+    client.setQueryData(viewerQueryKey, mockViewers.onboarded());
+    client.setQueryData(["private"], "data");
+    const observer = new QueryObserver(client, viewerQueryOptions());
+    const seen = vi.fn();
+    const off = observer.subscribe(result => seen(result.data));
+    window.dispatchEvent(new Event("loft-auth-logout"));
+    await vi.waitFor(() => expect(seen).toHaveBeenCalledWith(null));
+    expect(client.getQueryData(["private"])).toBeUndefined();
+    off();
+    client.clear();
+  });
+
   it("clears the viewer when any query gets a 401", async () => {
     server.use(mockErrorResponse("get", "/api/things", 401, "COM-401"));
     const client = createQueryClient();

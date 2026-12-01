@@ -85,7 +85,7 @@ class StudioDesignApiIT {
         String admin = http.devLogin("owner@example.com", "사장님");
         String guest = http.devLogin("design-guest@example.com", "손님");
         String route = "/api/admin/studios/public-1/design";
-        assertCode(http.send("PUT", route, guest, "{\"design\":\"live\"}", true), 403, "COM-403");
+        assertCode(http.send("PUT", route, guest, "{\"design\":\"live\"}", true), 403, "SEC-001");
         assertCode(http.send("PUT", route, admin, "{\"design\":\"unknown\"}", true), 400, "STU-029");
         assertThat(http.send("PUT", route, admin, "{\"design\":\"live\"}", true).body())
                 .isEqualTo("{\"design\":\"live\"}");

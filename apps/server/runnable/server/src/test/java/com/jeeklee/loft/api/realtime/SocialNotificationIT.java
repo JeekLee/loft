@@ -182,6 +182,7 @@ class SocialNotificationIT {
         assertThat(inbox(b)).isEmpty();
         action("DELETE", a, bid, "", 204);
         send();
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
         jdbc.update("delete from loft.notification where recipient_id=?", UUID.fromString(bid));
         social.forget(UserId.of(aid));
         assertThat(inbox(b)).isEmpty();
@@ -201,6 +202,7 @@ class SocialNotificationIT {
                         UUID.fromString(bid))
                 .toInstant();
         action("POST", b, aid, "/decline", 204);
+        NotificationOutboxTestDelivery.awaitSettled(jdbc);
         var client = StudioTestClient.connect(port, b);
         try {
             new TransactionTemplate(manager).executeWithoutResult(status -> {
@@ -218,26 +220,37 @@ class SocialNotificationIT {
     }
 
     @Test
-    void notificationFailureRollsBackSocialSend() throws Exception {
+    void notificationFailureKeepsSocialSendAndRetriesDelivery() throws Exception {
         jdbc.execute(
                 "alter table loft.notification add constraint s2_force_failure check (kind <> 'FRIEND_REQUEST_RECEIVED')");
         try {
             assertThat(http.send("POST", "/api/friends/requests", a, "{\"userId\":\"" + bid + "\"}", true)
                             .statusCode())
-                    .isEqualTo(500);
+                    .isEqualTo(201);
             assertThat(jdbc.queryForObject(
                             "select count(*) from loft.social_friend_requests where requester_id=?",
                             Integer.class,
                             UUID.fromString(aid)))
+                    .isOne();
+            org.awaitility.Awaitility.await()
+                    .atMost(java.time.Duration.ofSeconds(5))
+                    .untilAsserted(() -> assertThat(jdbc.queryForObject(
+                                    "select count(*) from loft.integration_event_delivery where consumer_id='notification.friend-request-sent' and attempts > 0 and status='RETRY'",
+                                    Integer.class))
+                            .isOne());
+            assertThat(jdbc.queryForObject("select count(*) from loft.notification", Integer.class))
                     .isZero();
-            assertThat(inbox(b)).isEmpty();
         } finally {
             jdbc.execute("alter table loft.notification drop constraint s2_force_failure");
         }
+        assertThat(inbox(b)).hasSize(1);
+        state("PENDING");
+        assertThat(jdbc.queryForObject("select count(*) from loft.notification", Integer.class))
+                .isOne();
     }
 
     @Test
-    void sendAndAcceptInOneTransactionCoalesceAndDuplicateAcceptedIsSilent() throws Exception {
+    void sendAndAcceptInOneTransactionDeliverOrderedStatesAndDuplicateAcceptedIsSilent() throws Exception {
         var requester = StudioTestClient.connect(port, a);
         var recipient = StudioTestClient.connect(port, b);
         try {
@@ -249,7 +262,13 @@ class SocialNotificationIT {
             var received =
                     recipient.next(ServerMessage::hasNotificationsChanged).getNotificationsChanged();
             assertThat(received.getUpsertedCount()).isEqualTo(1);
-            assertThat(received.getUpserted(0).getFriendRequestState().name()).endsWith("ACCEPTED");
+            assertThat(received.getUpserted(0).getFriendRequestState().name()).endsWith("PENDING");
+            var accepted =
+                    recipient.next(ServerMessage::hasNotificationsChanged).getNotificationsChanged();
+            assertThat(accepted.getUpsertedCount()).isEqualTo(1);
+            assertThat(accepted.getUpserted(0).getId())
+                    .isEqualTo(received.getUpserted(0).getId());
+            assertThat(accepted.getUpserted(0).getFriendRequestState().name()).endsWith("ACCEPTED");
             assertThat(requester
                             .next(ServerMessage::hasNotificationsChanged)
                             .getNotificationsChanged()

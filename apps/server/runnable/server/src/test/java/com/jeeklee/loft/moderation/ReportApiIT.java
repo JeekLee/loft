@@ -63,7 +63,7 @@ class ReportApiIT {
                 "COM-403");
         Login fresh = support.login("fresh@example.com", null);
         assertCode(
-                http.send("POST", "/api/reports", fresh.session(), body(bob.id(), "SPAM", null), true), 403, "IDN-004");
+                http.send("POST", "/api/reports", fresh.session(), body(bob.id(), "SPAM", null), true), 403, "SEC-001");
         assertThat(reportRows()).isZero();
     }
 
@@ -167,7 +167,7 @@ class ReportApiIT {
                 .containsEntry("subject_studio_id", studio)
                 .containsEntry("subject_photo_version", 41L);
         jdbc.update("update loft.studio set door_photo_version = 42 where id = ?", studio);
-        assertCode(http.get("/api/admin/reports", reporter.session()), 403, "COM-403");
+        assertCode(http.get("/api/admin/reports", reporter.session()), 403, "SEC-001");
         JsonNode subject = JSON.readTree(
                         http.get("/api/admin/reports", admin.session()).body())
                 .get("items")

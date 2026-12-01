@@ -2,6 +2,7 @@ import type { WebSocketRoute } from "@playwright/test";
 import { expect, test } from "./support/diagnostics";
 import { joinWithVoice, setMic, voice } from "./voice-page";
 import { avatarOf } from "./world-page";
+import { openLogout } from "./support/settings";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 for (const locks of [true, false]) {
@@ -21,9 +22,15 @@ for (const locks of [true, false]) {
     try {
       await setMic(user.page, true);
       let refreshes = 0;
-      user.page.on("request", request => { if (new URL(request.url()).pathname === "/api/auth/refresh") refreshes++; });
+      let expired = false;
+      // The injected close must agree with the probe: the real server's freshly issued cookie has not expired.
+      await user.page.route("**/api/me", route => expired
+        ? route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "SEC-903" }), headers: { "X-Loft-Auth-Failure": "pre-controller" } })
+        : route.continue());
+      user.page.on("request", request => { if (new URL(request.url()).pathname === "/api/auth/refresh") { refreshes++; expired = false; } });
       const before = connections;
       expect(active).toBeDefined();
+      expired = true;
       // Exercise the actual browser close/recovery path, while the IT independently proves server expiry timing.
       active!.page.close({ code: 4410, reason: "AUTH_EXPIRED" });
       active!.server.close({ code: 4410, reason: "AUTH_EXPIRED" });
@@ -45,6 +52,7 @@ test("logout clears all tabs sharing a family and preserves another family", asy
   try {
     await tab.goto("/");
     await expect(tab.getByTestId("connection-indicator")).toHaveAttribute("data-status", "open");
+    await openLogout(tab);
     await tab.getByRole("button", { name: ko.logout.button }).click();
     await expect(tab).toHaveURL(/\/login/);
     await expect(user.page).toHaveURL(/\/login/);

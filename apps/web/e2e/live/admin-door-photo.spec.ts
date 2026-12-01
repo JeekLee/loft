@@ -14,7 +14,7 @@ test("door photo report derives its owner and version, then admin removes the cu
   await reporter.ok("PUT", "/api/me/nickname", { name: "사진신고자" });
   await reporter.ok("PUT", "/api/me/avatar", avatar.default);
   const prefix = `K5 ${Math.random().toString(36).slice(2, 8)}`;
-  const photo = await readFile(new URL("../fixtures/door-photo.png", import.meta.url));
+  const photo = await readFile(new URL("../fixtures/door-photo-96.png", import.meta.url));
   const upload = async () => {
     const cookies = owner.cookieHeader();
     const xsrf = cookies.split("; ").find(c => c.startsWith("XSRF-TOKEN="))?.slice("XSRF-TOKEN=".length) ?? "";
@@ -31,7 +31,7 @@ test("door photo report derives its owner and version, then admin removes the cu
     await expect(page.locator("canvas")).toBeVisible();
     await page.evaluate(async ({ id, version }) => { const entry = "/src/features/report-user/index.ts"; const report = await import(entry); report.openReportDoorPhoto(id, version); }, { id: studio.studioId, version: info.doorPhotoVersion });
     const dialog = page.getByRole("dialog", { name: ko.report.photoTitle });
-    await expect(dialog.getByRole("img")).toHaveJSProperty("naturalWidth", 20);
+    await expect(dialog.getByRole("img")).toHaveJSProperty("naturalWidth", 96);
     await dialog.getByRole("radio", { name: ko.report.reasons.SPAM }).check();
     await dialog.getByRole("textbox").fill("문 사진에 광고가 있어요.");
     await dialog.getByRole("button", { name: ko.report.submit }).click();
@@ -65,7 +65,7 @@ for (const end of ["return", "revoke"] as const) {
     await reporter.ok("PUT", "/api/me/nickname", { name: "사진신고자" });
     await reporter.ok("PUT", "/api/me/avatar", avatar.default);
     const prefix = `K5 ${Math.random().toString(36).slice(2, 8)}`;
-    const photo = await readFile(new URL("../fixtures/door-photo.png", import.meta.url));
+    const photo = await readFile(new URL("../fixtures/door-photo-96.png", import.meta.url));
     const upload = async () => {
       const cookies = owner.cookieHeader();
       const xsrf = cookies.split("; ").find(c => c.startsWith("XSRF-TOKEN="))?.slice("XSRF-TOKEN=".length) ?? "";
@@ -82,7 +82,7 @@ for (const end of ["return", "revoke"] as const) {
       await expect(page.locator("canvas")).toBeVisible();
       await page.evaluate(async ({ id, version }) => { const entry = "/src/features/report-user/index.ts"; const report = await import(entry); report.openReportDoorPhoto(id, version); }, { id: studio.studioId, version: info.doorPhotoVersion });
       const dialog = page.getByRole("dialog", { name: ko.report.photoTitle });
-      await expect(dialog.getByRole("img")).toHaveJSProperty("naturalWidth", 20);
+      await expect(dialog.getByRole("img")).toHaveJSProperty("naturalWidth", 96);
       await dialog.getByRole("radio", { name: ko.report.reasons.SPAM }).check();
       await dialog.getByRole("textbox").fill("문 사진에 광고가 있어요.");
       await dialog.getByRole("button", { name: ko.report.submit }).click();

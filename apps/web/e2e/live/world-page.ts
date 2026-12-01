@@ -166,7 +166,9 @@ export async function openElevator(page: Page) {
 /** The page's own session as JSON calls (the browser context's cookies; double-submit CSRF header). */
 export async function pageApi(page: Page, method: "PUT" | "POST" | "DELETE", path: string, data?: unknown) {
   const xsrf = (await page.context().cookies()).find((c) => c.name === "XSRF-TOKEN")?.value ?? "";
-  const response = await page.request.fetch(path, { method, data, headers: { "X-XSRF-TOKEN": xsrf } });
-  expect(response.ok(), `${method} ${path} → ${response.status()}`).toBe(true);
+  const pageOrigin = new URL(page.url()).origin;
+  const origin = pageOrigin === "null" ? `http://localhost:${process.env.LOFT_E2E_WEB_PORT ?? "15173"}` : pageOrigin;
+  const response = await page.request.fetch(path, { method, data, headers: { "X-XSRF-TOKEN": xsrf, Origin: origin } });
+  expect(response.ok(), `${method} ${path} → ${response.status()}${response.ok() ? "" : ` ${await response.text()}`}`).toBe(true);
   return response;
 }

@@ -29,10 +29,10 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
         } catch (RuntimeException failure) {
             request.setAttribute("loft.oauthResult", "DEPENDENCY_ERROR");
             response.setHeader("Cache-Control", "no-store");
-            response.sendRedirect("/login?error=temporarily_unavailable");
+            LoginRedirects.send(response, "/login?error=temporarily_unavailable");
             return;
         }
         csrf.saveToken(csrf.generateToken(request), request, response);
-        response.sendRedirect(onboarded ? "/" : "/onboarding");
+        LoginRedirects.send(response, onboarded ? "/" : "/onboarding");
     }
 }

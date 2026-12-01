@@ -32,7 +32,7 @@ class FriendsApiIT {
         @Bean
         @Primary
         Clock fixedSocialTime() {
-            return Clock.fixed(Instant.parse("2026-11-09T00:00:00Z"), ZoneOffset.UTC);
+            return Clock.fixed(Instant.now(), ZoneOffset.UTC);
         }
     }
 
@@ -51,7 +51,7 @@ class FriendsApiIT {
     @Autowired
     PlatformTransactionManager transactions;
 
-    @MockitoBean
+    @MockitoBean(extraInterfaces = MessagePusher.class)
     FriendNotifier notifier;
 
     @MockitoBean

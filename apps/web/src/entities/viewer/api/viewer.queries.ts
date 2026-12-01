@@ -43,6 +43,9 @@ export function setViewer(queryClient: QueryClient, viewer: Viewer | null): void
  * record "logged out", so the guards send the browser to `/login` without another request.
  */
 export function clearViewerSession(queryClient: QueryClient): void {
-  queryClient.clear();
+  // Keep the observed viewer query alive so mounted guards receive the logout.
+  void queryClient.cancelQueries();
   setViewer(queryClient, null);
+  queryClient.removeQueries({ predicate: query => query.queryKey[0] !== viewerQueryKey[0] });
+  queryClient.getMutationCache().clear();
 }

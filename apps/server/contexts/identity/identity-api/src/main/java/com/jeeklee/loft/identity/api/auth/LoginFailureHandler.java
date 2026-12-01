@@ -8,8 +8,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
-import org.springframework.security.web.DefaultRedirectStrategy;
-import org.springframework.security.web.RedirectStrategy;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 
 /**
@@ -27,8 +25,6 @@ public class LoginFailureHandler implements AuthenticationFailureHandler {
     private static final Pattern SAFE_CODE = Pattern.compile("[a-z_]{1,64}");
 
     private static final int MAX_LOGGED_CHARS = 200;
-
-    private final RedirectStrategy redirects = new DefaultRedirectStrategy();
 
     /** One line, printable characters only, at most {@value #MAX_LOGGED_CHARS} characters. */
     static String sanitize(@Nullable String text) {
@@ -61,6 +57,6 @@ public class LoginFailureHandler implements AuthenticationFailureHandler {
             }
         }
         log.warn("Login failed: oauth={}", exception instanceof OAuth2AuthenticationException);
-        redirects.sendRedirect(request, response, target);
+        LoginRedirects.send(response, target);
     }
 }

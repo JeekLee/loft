@@ -48,7 +48,7 @@ import org.springframework.web.socket.handler.WebSocketSessionDecorator;
 // The recording logout listener lives here rather than in its own IT class, to avoid one more cached context
 // (each holds its own connection pool against the shared PostgreSQL container).
 @Import(RealtimeAuthIT.RecordingLogoutListenerConfig.class)
-@org.springframework.test.context.TestPropertySource(properties = "loft.events.dispatcher-enabled=true")
+@org.junit.jupiter.api.extension.ExtendWith(com.jeeklee.loft.support.NotificationOutboxTestDelivery.class)
 class RealtimeAuthIT {
 
     /** What a {@link LoginLogoutListener} saw: the family id and whether that family still existed. */

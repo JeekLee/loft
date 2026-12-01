@@ -1,7 +1,7 @@
 import { NotificationKind, type ServerMessage } from "@loft/protocol";
 import { type Page } from "@playwright/test";
 
-import { expect, test } from "./support/diagnostics";
+import { expect, onFailure, test } from "./support/diagnostics";
 import { ApiSession, revokeAllNamed } from "./live-client";
 import { bell, befriend, holdSocket, inbox, inboxRow, ko, notifications, performToast, person, type Person, releaseSocket, shot, sizes, t } from "./messages-page";
 import { allocate, resultCard } from "./notifications-page";
@@ -56,6 +56,7 @@ for (const { phone, size, tag } of sizes) {
     // accepted push and its friends list (with A's studio) refreshes without a reload.
     const b = await person(browser, baseURL, `친구${run}`, "alert-b", size, { socket: true });
     const e = await person(browser, baseURL, `안에${run}`, "alert-e");
+    onFailure("perform alert notification state", "node", async () => ({ rest: await notifications(b.page), pushes: b.wire.filter(f => f.body.case === "notificationsChanged") }));
     await befriend(b, a);
     await befriend(e, a);
     const ePanel = await friendsPanel(e.page, false);

@@ -45,6 +45,7 @@ import org.springframework.test.context.TestPropertySource;
  * 144). Studio map: spawn (208,112), within reach of its exit door.
  */
 @IntegrationTest
+@org.junit.jupiter.api.extension.ExtendWith(com.jeeklee.loft.support.NotificationOutboxTestDelivery.class)
 @ActiveProfiles("e2e")
 @TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
 @ExtendWith(OutputCaptureExtension.class)

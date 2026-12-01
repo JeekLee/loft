@@ -160,6 +160,10 @@ class DoorApiIT {
         jdbc.update("update loft.users set role = 'USER' where google_subject = 'dev:owner@example.com'");
         assertThat(http.send("DELETE", "/api/admin/studios/" + id + "/door-photo", admin, null, true)
                         .statusCode())
+                .isEqualTo(204);
+        admin = http.refresh(admin);
+        assertThat(http.send("DELETE", "/api/admin/studios/" + id + "/door-photo", admin, null, true)
+                        .statusCode())
                 .isEqualTo(403);
     }
 

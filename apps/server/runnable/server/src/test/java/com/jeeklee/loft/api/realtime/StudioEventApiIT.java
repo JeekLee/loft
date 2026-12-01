@@ -340,9 +340,11 @@ class StudioEventApiIT {
         String id = created.path("gathering").path("id").asText();
         var conversation =
                 tree(api.conversations(other)).path("items").get(0).path("id").asText();
+        com.jeeklee.loft.support.NotificationOutboxTestDelivery.awaitSettled(jdbc);
         var tab = socket(other, false);
         var response =
                 http.send("POST", "/api/admin/gatherings/" + id + "/takedown", admin.cookie(), "{\"version\":0}", true);
+        com.jeeklee.loft.support.NotificationOutboxTestDelivery.awaitSettled(jdbc);
         assertThat(jdbc.queryForObject(
                         "select payload->>'preview' from loft.notification where recipient_id=? and actor_id=? and kind='MESSAGE_RECEIVED'",
                         String.class,
@@ -783,7 +785,7 @@ class StudioEventApiIT {
                 "/api/admin/gatherings?venue=public-2",
                 "/api/admin/gatherings/past?venue=public-2",
                 "/api/admin/gatherings/counts",
-                "/api/admin/studios/" + studio + "/gatherings")) code(http.get(path, other.cookie()), 403, "COM-403");
+                "/api/admin/studios/" + studio + "/gatherings")) code(http.get(path, other.cookie()), 403, "SEC-001");
         code(
                 http.send(
                         "POST",
@@ -792,7 +794,7 @@ class StudioEventApiIT {
                         payload(1, "21:00", "22:00"),
                         true),
                 403,
-                "COM-403");
+                "SEC-001");
         for (String op : List.of("cancel", "end", "takedown"))
             code(
                     http.send(
@@ -802,7 +804,7 @@ class StudioEventApiIT {
                             "{\"version\":0}",
                             true),
                     403,
-                    "COM-403");
+                    "SEC-001");
         jdbc.update("update loft.users set role='USER' where id=?", admin.id().toString());
         code(http.get("/api/admin/gatherings/venues", admin.cookie()), 403, "COM-403");
     }

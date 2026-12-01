@@ -44,7 +44,8 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
 @Import(RealtimeWebSocketIT.FixedClockConfig.class)
 class RealtimeWebSocketIT {
 
-    private static final Instant FIXED_NOW = Instant.parse("2026-01-01T00:00:00Z");
+    // Redis enforces refresh-family absolute expiry using its own real clock.
+    private static final Instant FIXED_NOW = Instant.now();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClockConfig {
@@ -95,7 +96,7 @@ class RealtimeWebSocketIT {
         assertThat(reply.getSeq()).isZero();
         assertThat(reply.getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
         assertThat(reply.getPong().getClientSentAtMs()).isEqualTo(1234L);
-        assertThat(reply.getPong().getServerNowMs()).isEqualTo(1767225600000L);
+        assertThat(reply.getPong().getServerNowMs()).isEqualTo(FIXED_NOW.toEpochMilli());
     }
 
     @Test

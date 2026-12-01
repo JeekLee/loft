@@ -1,5 +1,5 @@
 import { NotificationKind } from "@loft/protocol";
-import { expect, test } from "./support/diagnostics";
+import { expect, onFailure, test } from "./support/diagnostics";
 import { fetchViewer } from "./dev-login";
 import { ApiSession, revokeAllNamed } from "./live-client";
 import { allocate, bell, captureSocket, dropSocket, inbox, ko, notificationPrefix, notifications, openFriends, receivedText, resultCard, sendRequest, t } from "./notifications-page";
@@ -158,6 +158,8 @@ test("resume refetches without duplicate events or resurrecting a read studio ca
 test("412px phone inbox is a bottom sheet with touch targets and no horizontal overflow", async ({ browser, baseURL }) => {
   const run = runId(), a = track(await newPage(browser, baseURL)), b = track(await newPage(browser, baseURL));
   await a.setViewportSize({ width: 412, height: 915 });
+  const frames = recordWire(a);
+  onFailure("phone inbox notification state", "node", async () => ({ rest: await notifications(a), pushes: frames.filter(f => f.body.case === "notificationsChanged") }));
   await onboardThroughScreens(a, `휴대${run}`, "notification-phone");
   await onboardThroughScreens(b, `터치${run}`, "notification-phone-sender");
   await sendRequest(b, a);
