@@ -138,13 +138,13 @@
 - 원인: 확인하지 않았다. 홈에서 맵이 뜨자마자 설정으로 이동하는 시나리오(identity 라이브 e2e)에서 Phaser 가 텍스처 준비 중에 파괴되거나 크기 0 인 캔버스로 부팅하는 경우로 보인다.
 - 피하는 법: 재현되면 `startMapEngine` 이 부팅 완료 전 `destroy` 를 받는 경로와 컨테이너 크기 0 을 먼저 본다. 사용자 화면에서 맵이 비면 `world_map_load_failed` 와 콘솔을 확인한다.
 
-### KI-014: prod-app-01 의 호스트 방화벽은 rules.v4 를 손으로 고친다 (`netfilter-persistent save` 금지) (M7)
+### KI-014: example-host 의 호스트 방화벽은 rules.v4 를 손으로 고친다 (`netfilter-persistent save` 금지) (M7)
 
 - 상태: Open
 - 영역: infra
 - 근거 파일: `infra/oci/host-firewall.sh`, `infra/oci/README.md`
-- 증상: NSG 를 열어도 `prod-app-01` 에 닿지 않는다(`No route to host` = `icmp-host-prohibited`). OCI 클라우드 이미지의 `INPUT` 이 마지막에 REJECT 한다.
-- 원인: `/etc/iptables/rules.v4`(iptables-persistent)가 22 만 허용한다. `netfilter-persistent save` 로 저장하면 그 순간의 Docker(pfplay 포함) 동적 규칙까지 파일에 얼어붙는다.
+- 증상: NSG 를 열어도 `example-host` 에 닿지 않는다(`No route to host` = `icmp-host-prohibited`). OCI 클라우드 이미지의 `INPUT` 이 마지막에 REJECT 한다.
+- 원인: `/etc/iptables/rules.v4`(iptables-persistent)가 22 만 허용한다. `netfilter-persistent save` 로 저장하면 그 순간의 Docker(이전 프로젝트 포함) 동적 규칙까지 파일에 얼어붙는다.
 - 피하는 법: 포트를 바꿀 때는 `host-firewall.sh` 의 `RULES` 를 고쳐 다시 돌린다(실행 중 `iptables -I` + 파일의 REJECT 앞 줄 삽입, 백업, 일치 확인). LiveKit·Caddy 는 host 네트워크라 `INPUT` 만 본다. Docker 로 포트를 게시하는 컨테이너는 `FORWARD` 를 거치므로 이 규칙과 상관없다.
 
 ### KI-015: OCI 권한 거절은 `404 BucketNotFound` 로 보인다 (M7)
@@ -152,7 +152,7 @@
 - 상태: Open
 - 영역: infra
 - 근거 파일: `infra/oci/verify-instance-principal.sh`, `infra/oci/identity.sh`
-- 증상: VM 의 인스턴스 주체로 `loft-backups-prod` 에 같은 이름을 두 번 put 하거나 delete 하면 `BucketNotFound` 가 난다. OCI CLI 의 multipart 업로드(`--file -` stdin 은 늘 multipart, 큰 파일도 기본은 multipart)도 `create_multipart_upload` 에서 같은 404 로 거절된다(M7 O2 에서 확인). 버킷은 있다.
+- 증상: VM 의 인스턴스 주체로 `example-backups` 에 같은 이름을 두 번 put 하거나 delete 하면 `BucketNotFound` 가 난다. OCI CLI 의 multipart 업로드(`--file -` stdin 은 늘 multipart, 큰 파일도 기본은 multipart)도 `create_multipart_upload` 에서 같은 404 로 거절된다(M7 O2 에서 확인). 버킷은 있다.
 - 원인: 정책이 `OBJECT_CREATE`·`OBJECT_INSPECT`·`OBJECT_READ` 만 준다(R7). 덮어쓰기(`OBJECT_OVERWRITE`)와 삭제는 없다. OCI 는 권한 없음을 404 로 숨긴다.
 - 피하는 법: 백업 객체 이름은 매번 새로(타임스탬프) 짓고, 지우는 것은 14일 수명 주기에 맡긴다. 업로드는 파일 하나를 `--no-multipart` 로 한 번에 PUT 한다(`infra/scripts/backup-db.sh`, 단일 PUT 한도 50 GiB). 진짜로 버킷이 없는지는 사용자 자격 증명(`oci os bucket get`)으로 확인한다.
 
@@ -213,8 +213,8 @@
 - 영역: infra
 - 근거 파일: `infra/livekit/livekit.yaml`(`rtc.interfaces.includes`), `infra/livekit/README.md`
 - 증상: VM 을 다시 만들거나 shape 를 바꿔 NIC 이름이 달라지면 LiveKit 이 후보를 하나도 못 모아, 시그널링(`https://lk.loft.jeeklee.com/` = `OK`)은 되는데 미디어가 붙지 않는다.
-- 원인: `network_mode: host` 라 LiveKit 이 Docker 브리지(pfplay 네트워크 포함)까지 보므로, 후보를 실제 NIC 하나로 좁혔다. TURN 릴레이 포트(기본 30000–40000)도 일부러 열지 않았다: 릴레이 상대가 같은 호스트의 SFU 라서다. LiveKit 을 다른 호스트로 떼어 내면 이 전제가 깨진다.
-- 같은 전제: `turn.deny_peer_cidrs` 는 고정 IP `140.245.68.250` 하나만 릴레이 상대로 남긴다. 고정 IP 가 바뀌면 릴레이가 모두 거절된다(UDP 가 막힌 사용자만 음성이 안 된다).
+- 원인: `network_mode: host` 라 LiveKit 이 Docker 브리지(이전 프로젝트 네트워크 포함)까지 보므로, 후보를 실제 NIC 하나로 좁혔다. TURN 릴레이 포트(기본 30000–40000)도 일부러 열지 않았다: 릴레이 상대가 같은 호스트의 SFU 라서다. LiveKit 을 다른 호스트로 떼어 내면 이 전제가 깨진다.
+- 같은 전제: `turn.deny_peer_cidrs` 는 고정 IP `203.0.113.10` 하나만 릴레이 상대로 남긴다. 고정 IP 가 바뀌면 릴레이가 모두 거절된다(UDP 가 막힌 사용자만 음성이 안 된다).
 - 피하는 법: 고정 IP 가 바뀌면 `livekit.yaml` 주석의 명령으로 목록을 다시 만든다. VM 이 바뀌면 `ip -br link` 로 NIC 이름을 확인해 `includes` 를 고치고 `bash infra/scripts/livekit-smoke.sh` 로 UDP·TURN 을 다시 확인한다. SFU 와 TURN 을 다른 호스트로 나누면 릴레이 범위를 NSG 에 연다.
 
 ### KI-022: 이 호스트에서 `cloudflared tunnel info loft` 는 다른 터널을 보여 준다 (M7)
@@ -264,9 +264,9 @@
 - 상태: Resolved (2026-11-05, 음성을 켠 첫 운영 배포 `dc095cd3`: 서버 컨테이너에서 `https://lk.loft.jeeklee.com/` 이 200, OCI 가 헤어핀을 넘긴다. 대안 경로는 필요 없다)
 - 영역: infra
 - 근거 파일: `infra/compose.prod.yml`(`server` 의 `LOFT_VOICE_LIVEKIT_API_URL`), `infra/livekit/livekit.yaml`(`bind_addresses: 127.0.0.1`), `apps/server/contexts/voice/voice-infra/.../LiveKitProperties.java`(`serverApiUrl()`)
-- 증상: 없음(확인 결과 헤어핀이 된다). 확인 전 걱정: 서버는 LiveKit API 를 `LOFT_VOICE_LIVEKIT_API_URL` 이 비어 있으면 `https://lk.loft.jeeklee.com` 으로 부른다. 서버 컨테이너(브리지 네트워크)에서 이 이름은 VM 자신의 고정 공인 IP `140.245.68.250` 이다. OCI 가 그 주소로 나갔다 돌아오는 연결(헤어핀)을 넘겨주는지 확인하지 않았다. 안 되면 계정 삭제 때의 `RemoveParticipant` 만 실패한다(토큰 발급은 서버 안에서 서명할 뿐이라 LiveKit 을 부르지 않는다, 판정 R18).
+- 증상: 없음(확인 결과 헤어핀이 된다). 확인 전 걱정: 서버는 LiveKit API 를 `LOFT_VOICE_LIVEKIT_API_URL` 이 비어 있으면 `https://lk.loft.jeeklee.com` 으로 부른다. 서버 컨테이너(브리지 네트워크)에서 이 이름은 VM 자신의 고정 공인 IP `203.0.113.10` 이다. OCI 가 그 주소로 나갔다 돌아오는 연결(헤어핀)을 넘겨주는지 확인하지 않았다. 안 되면 계정 삭제 때의 `RemoveParticipant` 만 실패한다(토큰 발급은 서버 안에서 서명할 뿐이라 LiveKit 을 부르지 않는다, 판정 R18).
 - 원인: LiveKit 시그널링(7880)은 VM 루프백에만 있고(호스트 네트워크) Caddy 만 `:443` 에서 받는다. 브리지 컨테이너에서 루프백은 보이지 않는다.
-- 피하는 법: 플래그를 켠 첫 배포의 확인 목록(`infra/livekit/README.md` "음성 플래그를 처음 켤 때" 3번)대로 `ssh prod-app-01 'docker exec loft-server-1 curl -sS -o /dev/null -w "%{http_code}\n" https://lk.loft.jeeklee.com/'` 이 200 인지 본다. 안 되면 `.env.prod` 에 `LOFT_VOICE_LIVEKIT_API_URL` 을 두고 `server` 에 `extra_hosts: ["lk.loft.jeeklee.com:host-gateway"]` 를 더해 Caddy 의 `:443`(모든 주소)으로 보내거나(인증서 이름이 맞는다), 다른 경로를 고른다. 7880 을 루프백 밖으로 열지 않는다.
+- 피하는 법: 플래그를 켠 첫 배포의 확인 목록(`infra/livekit/README.md` "음성 플래그를 처음 켤 때" 3번)대로 `ssh example-host 'docker exec loft-server-1 curl -sS -o /dev/null -w "%{http_code}\n" https://lk.loft.jeeklee.com/'` 이 200 인지 본다. 안 되면 `.env.prod` 에 `LOFT_VOICE_LIVEKIT_API_URL` 을 두고 `server` 에 `extra_hosts: ["lk.loft.jeeklee.com:host-gateway"]` 를 더해 Caddy 의 `:443`(모든 주소)으로 보내거나(인증서 이름이 맞는다), 다른 경로를 고른다. 7880 을 루프백 밖으로 열지 않는다.
 
 ### KI-027: 작업실 비밀번호 실패 횟수는 메모리에만 있다 (재시작하면 초기화) (M4)
 
@@ -479,7 +479,7 @@
 - 근거 파일: `apps/web/playwright.config.ts`, `docs/adr/0021-capability-based-browser-support.md`
 - 증상: 이 호스트에서 WebKit을 바로 실행하면 시스템 라이브러리가 없어 실패할 수 있다. WPE에서는 공연 정렬 대신 일반 재생 안내가 나온다.
 - 원인: webkit-2370의 시스템 의존성을 sudo 없이 추출해 설치했으며 Linux WPE WebKit 27.2는 RTCRtpScriptTransform을 제공하지 않는다. iOS 18.7 Safari의 API 표면과 다르다.
-- 피하는 법: WebKit 실행 전에 `source /home/jeek_lee/work/personal/loft/.superpowers/sdd/2026-11-06-m13-ios/webkit-env.sh` 후 `CHOKIDAR_USEPOLLING=true corepack pnpm e2e:webkit`를 실행한다. 일반 호스트에서는 프로젝트가 기본 비활성(`LOFT_E2E_WEBKIT=1`로 활성)이다. iPhone 에뮬레이션으로 실제 iPhone의 표준 변환·백그라운드 동작을 증명했다고 주장하지 않는다.
+- 피하는 법: WebKit 실행 전에 추출한 시스템 라이브러리 경로(`LD_LIBRARY_PATH` 등)를 설정한 뒤 `CHOKIDAR_USEPOLLING=true corepack pnpm e2e:webkit`를 실행한다. 일반 호스트에서는 프로젝트가 기본 비활성(`LOFT_E2E_WEBKIT=1`로 활성)이다. iPhone 에뮬레이션으로 실제 iPhone의 표준 변환·백그라운드 동작을 증명했다고 주장하지 않는다.
 
 ### KI-052: 작업실 소파는 카메라 쪽 등받이 뒤에서 위를 향해 앉는다
 
@@ -513,7 +513,7 @@
 
 - 상태: Resolved (2026-11-16, PR #560) — [#548](https://github.com/JeekLee/loft/issues/548)
 - 영역: backend / test
-- 근거: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/playback/application/service/StudioPlaylistPersistenceIT.java`, M18 진행 레저 `.superpowers/sdd/2026-11-11-m18-studio-designs/progress.md`의 R1 merge gate·Deadlock classification 기록.
+- 근거: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/playback/application/service/StudioPlaylistPersistenceIT.java`, M18 검증 당시의 R1 merge gate·deadlock 분류 기록.
 - 증상: R1 merge gate에서 IT 340개 중 1개가 `playback_channel` 삭제 중 PostgreSQL deadlock으로 실패했다. R1은 playback 코드를 변경하지 않았다. `97c74ef8`의 깨끗한 detached 체크아웃에서 해당 IT만 순차·격리 실행한 유효 재검증은 3/3 통과했다(`main-playlistIT-{1,2,3}.log`). 그 전 두 실행 루프가 겹친 재시도는 유효한 격리 근거에서 제외한다.
 - 원인: `PlaybackChannelRepositoryImpl.delete`(`PlaybackEngine.close`, 작업실 반납·회수)가 `playback_item` 행을 먼저 지우고 `playback_channel` 행을 나중에 지워, 채널 행을 먼저 잠그는(`lock` 의 `FOR UPDATE`) 뒤 아이템을 쓰는 변경(`lock` → `save`)과 잠금 순서가 거꾸로였다. 한 엔진 안에서는 채널별 slot 잠금이 둘을 직렬화하지만, 엔진이 둘이면 겹친다: IT 에서는 캐시된 Spring 컨텍스트마다 1초 스윕 엔진이 모든 업로드 참조를 재확인(`reconcileUploads`)하고, 이 IT 는 따로 엔진을 만든다. R1 당시 픽스처에는 `loft.uploads` 행이 없어 스윕이 아이템을 삭제된 업로드로 보고 같은 채널을 변경했고, 테스트 엔진의 `close` 와 교착했다(7ae71dd4 가 업로드 행을 넣어 트리거만 가렸다). 원래 실패 로그는 m18-r1 worktree 와 함께 사라졌다.
 - 수정: `delete` 가 채널 행을 먼저 `FOR UPDATE` 로 잠근다(모든 쓰기: channel → item 한 순서). 삭제를 기다리던 `lock` 은 행이 사라졌으면 다시 만들지 않고 `PLY-010` 으로 실패한다. `PlaybackChannelLockOrderIT` 가 수정 전 같은 교착(`delete from loft.playback_channel` 중 `deadlock detected`)과 NPE 를 결정적으로 재현했다(TD1 U548).
@@ -523,7 +523,7 @@
 
 - 상태: Resolved (2026-11-14, M21 G #509)
 - 영역: frontend / test
-- 근거: `apps/web/src/app/settings-window.test.tsx`(legacy studio arrival), [S1 전체 root 실패 로그](../.superpowers/sdd/2026-11-11-m19-studio-notices/S1-gate-root-run1.log), [G 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/G-report.md).
+- 근거: `apps/web/src/app/settings-window.test.tsx`(legacy studio arrival), S1 전체 root 실패 로그, G 보고서.
 - 관측(M19): `settings-window.test.tsx`의 `legacy studio arrival replaces history, shows the hint once, and contains only calibration`이 전체 suite 부하가 있는 실행에서 `waitFor` 중 실패했다. 같은 S1 코드의 격리 실행은 3/3 통과했고, 같은 SHA의 root 재실행도 통과했다. untouched base에서 같은 실패를 재현한 증거는 없다.
 - 원인: 테스트의 동기 조회다. `waitFor` 는 `router.state.location.search` 만 기다렸고, react-router 는 그 값을 React 가 새 `location.state`(`studioMoved`)로 다시 그리기 전에 바꾼다. 실패한 줄은 바로 뒤의 동기 `getByText(안내)` 였다(로그의 DOM 에 Perform 탭은 있고 안내는 아직 없다). 4 느린 코어(`taskset -c 10-13`)에서 파일 4개를 동시에 돌리면 router 대기 직후 안내가 아직 없는 경우가 20회 중 3회 재현됐다. 제품 문제는 아니다.
 - 수정: 안내 표시는 `findByText`(M20 1420b961), 탭을 다시 고른 뒤의 안내 사라짐도 DOM 상태 대기로 바꿨다(M21 G). 같은 조건 20/20 통과.
@@ -533,17 +533,17 @@
 
 - 상태: Resolved (2026-11-14, M21 X #491·H #490·A1–A5 #498–#502, 종료 기준 #517)
 - 영역: frontend / hermetic e2e
-- 근거: [T1 보고서](../.superpowers/sdd/2026-11-11-m19-studio-notices/T1-report.md), [M21 flake 표](../.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md) N1·F13·F14, [X 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/X-report.md), [H 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/H-report.md).
+- 근거: T1 보고서, M21 flake 표 N1·F13·F14, X 보고서, H 보고서.
 - 관측(M19): 전체 실행 두 번에서 서로 다른 한 건씩 실패했다. 휴대폰 regulars는 reload 뒤 컴퓨터를 열기 전 지도 프롬프트 대기 시간이 끝났고, desktop board approved는 창을 열기 전 지도 로드 오류를 보였다. 각 격리 재실행은 1/1 통과했다. 이후 T1의 필수 merge gate는 전체 hermetic을 포함해 통과했다. untouched base의 아래 KI-059 실패는 다른 시나리오이며 이 지도 실패의 base 재현 증거가 아니다.
 - 원인: 둘이다. (1) N1: 호스트 veth 가 IPv6 link-local 주소를 얻고 거두면(다른 컨테이너·`e2e:live` 의 Postgres/LiveKit) Chromium 이 `ERR_NETWORK_CHANGED` 로 진행 중 요청을 끊어 지도 로드 오류(desktop board approved)가 난다. (2) 준비 대기: reload 뒤 첫 지도 대기 없이 기본 5초로 프롬프트를 기다렸다(휴대폰 regulars). M19 실행의 trace 는 남지 않아 두 건의 판정은 PLAUSIBLE(F14·F13)이고, 같은 증상을 M21 기준선에서 N1·준비 대기로 trace 했다(F15·F16·F19).
 - 수정: 전체 hermetic 은 `--network none` 컨테이너 러너 `corepack pnpm e2e:hermetic` 로 돈다(X). 준비는 `e2e/support` 헬퍼(`gotoWorld`·`reloadWorld`·`waitForPrompt` 등)의 관찰 가능한 상태로 기다리고(H), 모든 spec 에 적용했다(A1–A5).
-- 종료 기준(M21 #517, main `650dda30`): 기본 workers `e2e:hermetic` 3회 연속 325 passed / 0 failed / 5 skipped, 4 느린 코어(`--cpus 0-3`) 1회 325/0/5 로 지도 시작·프롬프트 실패가 없었다([runs.tsv](../.superpowers/sdd/2026-11-13-m21-test-stability/runs.tsv) `exit-h1`–`exit-h4`).
+- 종료 기준(M21 #517, main `650dda30`): 기본 workers `e2e:hermetic` 3회 연속 325 passed / 0 failed / 5 skipped, 4 느린 코어(`--cpus 0-3`) 1회 325/0/5 로 지도 시작·프롬프트 실패가 없었다(runs.tsv `exit-h1`–`exit-h4`).
 
 ### KI-058: precise-mp3 정밀 측정이 병렬 hermetic 실행에서 한 번 한도를 넘었다 (M19 W2)
 
 - 상태: Resolved (2026-11-14, M21 P1 #492)
 - 영역: frontend / hermetic e2e / audio
-- 근거: [W2 보고서](../.superpowers/sdd/2026-11-11-m19-studio-notices/W2-report.md), [P1 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/P1-report.md), M21 flake 표 F20.
+- 근거: W2 보고서, P1 보고서, M21 flake 표 F20.
 - 관측(M19): 2-worker 전체 실행의 `precise-mp3.spec.ts:157`에서 절대 클릭 오차가 약 2.667ms로 ≤1ms 기준을 넘었다(257 passed / 13 skipped / 1 failed). 1-worker 격리 실행은 2/2 통과하고 측정 오차는 0ms였으며, 1-worker 전체 재실행도 258 passed / 13 skipped로 통과했다. untouched base에서 이 실패를 재현한 증거는 없다.
 - 원인: 테스트 측정 artefact 다. CPU 경합에서 Chromium AudioWorklet 의 `currentFrame` 라벨이 k 블록 동안 멈췄다가 128(k+1) 프레임 뛴다. 스트림은 이어져 있는데 라벨로 잰 클릭 위치가 한 render quantum(128 프레임, 2.667ms @48kHz) 어긋나 보였다. 제품 정밀 경로는 맞다.
 - 수정: 이어진 프레임 수로 재고(라벨은 단조·이어진 수 아래로 내려가지 않음을 검사, 실제로 떨어진 render quantum 은 따로 센다), sleep 은 오디오 시계·캡처 대기로 바꿨다. 기준(≤1ms)은 그대로다. 테스트만 바뀌었다.
@@ -552,7 +552,7 @@
 
 - 상태: Resolved (2026-11-14, M21 A4 #501)
 - 영역: frontend / hermetic e2e / playback
-- 근거: [untouched a5059eac 전체 실행](../.superpowers/sdd/2026-11-11-m19-studio-notices/base-hermetic-1.log), [A4 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/A4-report.md), M21 flake 표 F21.
+- 근거: untouched a5059eac 전체 실행, A4 보고서, M21 flake 표 F21.
 - 관측(M19): 변경하지 않은 `a5059eac`에서 `playback-panel.spec.ts:150`의 `natural SoundCloud next: 2000 ms, D 400→400, preserves actual adapter output/container (R39)`가 `toHaveCount` 검증에서 한 번 실패했다. 전체 결과는 252 passed / 13 skipped / 1 failed다. 이 로그에는 해당 기준선 시나리오의 격리 재실행 결과가 없다.
 - 원인: 테스트 준비 대기다. `goto` 뒤 첫 검증이 앱 부팅·스냅샷·재생 상태·SoundCloud 위젯 준비를 기본 5초로 기다렸고, 위젯이 재생을 시작하기 전에 시계를 넘겨 경계 위치가 어긋났다(4 느린 코어 3/40 재현).
 - 수정: `gotoWorld` 뒤 위젯의 `playing` 상태(관찰 가능한 상태)를 기다린 다음 고정 시계를 `pauseFixedClock` 으로 넘긴다. 테스트만 바뀌었다.
@@ -570,20 +570,20 @@
 - 상태: Resolved (2026-11-14, M21 #509·#517, TD-039)
 - 영역: frontend / hermetic e2e
 - 증상(M20): 약 8분 직렬 전체 실행 후반부에 첫 지도·초기 프롬프트의 기본 5초 대기가 실패했다. M20 은 R25 flake 경로(≤2 실패 → 격리 `--repeat-each=3`)와 `--workers=1` 로 게이트를 막았다.
-- 원인(M21): (1) N1 호스트 네트워크 변경(`ERR_NETWORK_CHANGED`, 위 KI-057) → 컨테이너 러너(X). (2) 준비 전에 동작하는 spec → `e2e/support` 공용 헬퍼(H, A1–A5). (3) 첫 부팅 예산: 4 느린 코어에서 n=160 부팅을 재서(max 9.4초) `FIRST_BOOT_MS` = 15초 하나로 정했다(H). 나머지 원인은 [M21 flake 표](../.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md)의 행마다 적었다.
-- 종료 기준(M21 #517, main `650dda30`): 아래 게이트대로 기본 workers `e2e:hermetic` 3회 연속 325/0/5(7.7–9.7분)와 4 느린 코어 1회 325/0/5(24.1분), 전체 `e2e:live` 2회 연속 62/0/2(skip 둘은 opt-in `perform-load.spec.ts`)가 green 이었다([runs.tsv](../.superpowers/sdd/2026-11-13-m21-test-stability/runs.tsv) `exit-*`, TD-039).
+- 원인(M21): (1) N1 호스트 네트워크 변경(`ERR_NETWORK_CHANGED`, 위 KI-057) → 컨테이너 러너(X). (2) 준비 전에 동작하는 spec → `e2e/support` 공용 헬퍼(H, A1–A5). (3) 첫 부팅 예산: 4 느린 코어에서 n=160 부팅을 재서(max 9.4초) `FIRST_BOOT_MS` = 15초 하나로 정했다(H). 나머지 원인은 M21 flake 표의 행마다 적었다.
+- 종료 기준(M21 #517, main `650dda30`): 아래 게이트대로 기본 workers `e2e:hermetic` 3회 연속 325/0/5(7.7–9.7분)와 4 느린 코어 1회 325/0/5(24.1분), 전체 `e2e:live` 2회 연속 62/0/2(skip 둘은 opt-in `perform-load.spec.ts`)가 green 이었다(runs.tsv `exit-*`, TD-039).
 - 게이트(M21, R25 경로 폐지):
   - 단위마다 root(`lint`·`typecheck`·`test`·`build`)와 전체 hermetic 을 **기본 workers**(`playwright.config.ts` 의 2)로 `corepack pnpm e2e:hermetic`(컨테이너 러너, `--network none`)에서 돌린다. 라이브에 영향이 있는 단위는 전체 `corepack pnpm e2e:live` 도, 서버를 바꾸면 `./gradlew build integrationTest` 도 돈다.
   - 빨간 실행은 진단한다. 실패한 spec 만 격리해 다시 돌려 통과시키는 것은 근거가 아니다.
   - 새 실패는 그 마일스톤 원장의 flake 표(M21 은 `INV-report.md`)에 행과 근본 원인을 남긴다. 이미 표에 있고 아직 merge 하지 않은 다른 단위 몫의 실패만 그 행을 가리켜 기록하고 그 단위의 실패로 따지지 않는다(M21 T2).
   - retries, timeout 증가, flake 경로는 없다(`playwright.config.ts` `retries: 0`).
-- 피하는 법: `.claude/skills/loft-frontend/SKILL.md` "flaky 하지 않은 spec 쓰는 법".
+- 피하는 법: [프런트엔드 작업 지침](../.claude/skills/loft-frontend/SKILL.md)의 "flaky 하지 않은 spec 쓰는 법".
 
 ### KI-062: Tomcat 10.1.55 은 keep-alive 연결의 100번째 요청으로 온 WebSocket upgrade 에 `Connection` 헤더를 둘 보낸다 (M21 R)
 
 - 상태: Resolved (2026-11-14, M21 R #495, a5df7df5)
 - 영역: backend / realtime
-- 근거: `apps/server/runnable/server/src/main/resources/application.yml`(`server.tomcat.max-keep-alive-requests: -1`), `WebSocketUpgradeKeepAliveIT`, [R 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/R-report.md), 라이브 flake L8(`studio.spec.ts` 정원: 유예 안 재입장 봇이 15초 안에 Snapshot 을 못 받음).
+- 근거: `apps/server/runnable/server/src/main/resources/application.yml`(`server.tomcat.max-keep-alive-requests: -1`), `WebSocketUpgradeKeepAliveIT`, R 보고서, 라이브 flake L8(`studio.spec.ts` 정원: 유예 안 재입장 봇이 15초 안에 Snapshot 을 못 받음).
 - 증상: 연결을 재사용하는 클라이언트(Node undici WebSocket, 라이브 e2e 봇)가 keep-alive 연결의 100번째 요청으로 upgrade 를 보내면 Tomcat 이 `101` 에 `Connection: upgrade` 와 `Connection: close` 를 함께 보낸다. undici 는 이 핸드셰이크를 거절해(1006) 소켓이 열리지 않는다.
 - 원인: Tomcat 의 연결당 요청 상한(기본 100)에 걸린 마지막 요청에 `Connection: close` 를 붙이는 처리가 upgrade 응답에도 적용된다.
 - 수정: 연결당 요청 상한을 없앴다(`-1`). keep-alive·연결 timeout 과 `maxConnections` 는 그대로 연결을 묶는다. 운영은 영향이 없었다: nginx 가 요청마다 새 upstream 연결을 열고(upstream keepalive 없음) Tomcat 은 공개되지 않는다.
@@ -593,7 +593,7 @@
 
 - 상태: Resolved (2026-11-14, M21 P3 #511)
 - 영역: frontend / perform 오디오
-- 근거: ADR-0017 "보정: 연속 디코더는 워커에서", `apps/web/src/shared/lib/webcodecs/audio-decoder.ts`, `e2e/perform-decoder-load.spec.ts`, [P3 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/P3-report.md), 라이브 flake L9(`perform.spec.ts:35` encoded-streams 를 느린 4코어에서 돌리면 `receiver: null`).
+- 근거: ADR-0017 "보정: 연속 디코더는 워커에서", `apps/web/src/shared/lib/webcodecs/audio-decoder.ts`, `e2e/perform-decoder-load.spec.ts`, P3 보고서, 라이브 flake L9(`perform.spec.ts:35` encoded-streams 를 느린 4코어에서 돌리면 `receiver: null`).
 - 증상: 메인 스레드가 바쁘면(작업 큐 한 바퀴가 패킷 길이 Opus 20ms·mp3 26ms 를 넘음) 메인 스레드 `AudioDecoder` 의 `decodeQueueSize` 가 계속 늘어난다. 청중 링은 늦은 목소리를 버리다가 `PRF-decode: backlog` 로 꺼지고, 정밀 mp3 반주는 예약 여유가 0 이 되어 몇 초씩 조용해진다.
 - 원인: Chromium 의 오디오 디코더는 디코드 요청을 하나씩만 진행하고, 패킷마다 소유 스레드의 이벤트 루프 한 바퀴가 필요하다. CPU 사용량 문제가 아니라 큐 깊이 문제다. 긴 작업 사이에 쉬는 틈이 있으면 재현되지 않는다.
 - 수정: 연속 디코더(링 Opus, 정밀 mp3)를 전용 워커에서 돌린다. 워커에 `AudioDecoder` 가 없으면 메인 스레드로 대체하되 `audio_decoder_main_thread`(이유 포함)로 기록하고, 디코더 스레드를 진단(`decoderThread`)에 보인다. 라이브 perform 측정이 `worker` 를 확인한다.
@@ -603,7 +603,7 @@
 
 - 상태: Open (L1 은 해결, F2 는 원인을 찾아 해결(2026-11-17, M22 FX4 #577, KI-066), L11 은 계측해 두고 재발 때 판단한다. M21 T16·T18·T24·T25)
 - 영역: frontend / 라이브 e2e(`apps/web/e2e/live/perform.spec.ts:35` script-transform 두 경우)
-- 근거: `apps/web/e2e/live/README.md`("Defaults", "When a test fails"), `apps/web/e2e/live/support/{live-env,diagnostics}.ts`, [L 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/L-report.md), [L2 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/L2-report.md), 원장 flake 표 L1·L11.
+- 근거: `apps/web/e2e/live/README.md`("Defaults", "When a test fails"), `apps/web/e2e/live/support/{live-env,diagnostics}.ts`, L 보고서, L2 보고서, 원장 flake 표 L1·L11.
 - L1 (해결, T16): 이 호스트(GB10, 다른 작업과 나눠 쓰는 통합 메모리)에서 GPU 메모리가 모자라면 GPU 를 쓰는 Firefox 가 테스트 도중 죽었다(두 실패 모두 `journalctl` 에 NVRM `NV_ERR_NO_MEMORY`). 그래서 perform.spec 이 직접 띄우는 Firefox 는 Mesa llvmpipe(`SOFTWARE_GL_ENV`, GPU 컨텍스트 없음, Chromium 의 SwiftShader 와 같은 소프트웨어 GL)로 돈다. llvmpipe 는 GPU 보다 CPU 를 약 2.6배 써서 테스트 환경에서만 `LP_NUM_THREADS=2` 와 `layout.frame_rate=30` 으로 줄였다(평균/p95 253/401 % → 144/220 %, GPU 96/183 %). perform 오디오 경로(AudioWorklet, script transform, WebCodecs)는 rAF 에 묶이지 않아 판정 대상은 그대로다. 운영 사용자 브라우저와는 상관없다.
 - F2 (해결, T18 → M22 FX4): Firefox 청중 페이지의 메인 스레드가 영영 응답하지 않아 "plays <id>" 대기가 끝났다(M18 LAUNCH-2, M21 L 게이트 한 번, M22 FX3 게이트 F5). 원인: 첫 perform 곡 시작 때 SongAnchor 가 처음 부른 `getOutputTimestamp()` 가 Firefox 오디오 교착(KI-066)을 일으켰다. 수정: Firefox 는 출력 지연을 읽지 않는다(ADR-0017 2026-11-17 보정). `watchResponsiveness` 의 표본은 이제 스레드별 `wchan`·syscall 과 프로세스별 메인 스레드도 남기고, `LOFT_E2E_FIREFOX_PTRACER` 를 주면 6초 무응답 때 모든 Firefox 프로세스의 네이티브 스택(`gdb`)을 남긴다(`apps/web/e2e/live/README.md`).
 - L11 (열림, T24·T25): Firefox 청중이 `WebRTC: ICE failed, add a TURN server` 를 두 번 남기고 LiveKit 이 전체 재연결(`leave-reconnect`, ICE restart, "Received leave request while trying to (re)connect")을 해서 목소리 박자 몇 개(약 1.5초)를 잃었다. 빈도는 Firefox 청중 실행 약 59번에 1번이다(P3 8번 중 1번, L2 51번 중 0번: 부하 없음·20개 바쁜 루프·STUN 차단 모두 재현 안 됨). CPU 부족, STUN 도달성, mDNS, docker 포트 매핑, N1, 정지 표본기는 실험이나 기록으로 배제했다. Firefox 는 LAN 주소(`192.168.21.62`)에서 LiveKit 의 유일한 후보 `127.0.0.1:<udp>` 로 가는 쌍 하나만 쓴다.
@@ -622,7 +622,7 @@
 
 - 상태: Resolved (2026-11-17, M22 FX4 #577) — [#582](https://github.com/JeekLee/loft/issues/582). 앱은 Firefox 에서 출력 지연을 읽지 않는다. Firefox 쪽 교착은 남아 있으니 아래 "피하는 법"을 지킨다.
 - 영역: frontend / perform 오디오
-- 근거 파일: `apps/web/src/shared/lib/audio/output-clock.ts`(`canReadOutputLatency`, `outputClock`), `apps/web/src/features/playback-player/lib/precise-mp3-player.ts`(SongAnchor 를 `outputClock` 으로 만듦), `apps/web/src/features/perform-calibration/model/storage.ts`(`estimateLatency`), ADR-0017 "보정: Firefox 는 출력 지연을 읽지 않는다", 라이브 단언 `apps/web/e2e/live/perform.spec.ts`(`outputLatencyReads`), [FX4 보고서](../.superpowers/sdd/2026-11-16-m22-messages/FX4-report.md).
+- 근거 파일: `apps/web/src/shared/lib/audio/output-clock.ts`(`canReadOutputLatency`, `outputClock`), `apps/web/src/features/playback-player/lib/precise-mp3-player.ts`(SongAnchor 를 `outputClock` 으로 만듦), `apps/web/src/features/perform-calibration/model/storage.ts`(`estimateLatency`), ADR-0017 "보정: Firefox 는 출력 지연을 읽지 않는다", 라이브 단언 `apps/web/e2e/live/perform.spec.ts`(`outputLatencyReads`), FX4 보고서.
 - 증상: perform 곡이 시작되는 순간 Firefox 탭의 메인 스레드가 돌아오지 않는다. 페이지는 아무것도 그리지 않고 응답하지 않으며 브라우저 닫기도 시간을 넘긴다. 서버 프레임은 제때 왔다. 라이브 e2e 의 "plays <id>" 대기 실패(KI-064 F2, M22 F5)가 이것이었다. 실제 Linux Firefox 사용자(PulseAudio·PipeWire-pulse)도 같은 방식으로 멈출 수 있었다.
 - 원인: Firefox 의 교착이다. 콘텐츠 메인 스레드의 `getOutputTimestamp()`/`outputLatency` 는 `MediaTrackGraphImpl::AudioOutputLatency` 에서 그래프 모니터를 쥔 채 AudioIPC 로 `cubeb_stream_get_latency` 를 동기로 묻는다. 부모 프로세스의 AudioIPC 서버 스레드는 PulseAudio 메인루프 잠금을 기다리는데, 메인루프 스레드는 이 그래프의 쓰기 콜백 안에서 콘텐츠의 데이터 콜백을 기다린다. 데이터 콜백은 GraphRunner 를, GraphRunner 는 그래프 모니터를 기다린다. 네이티브 스택(gdb, 5개 스레드)과 중단점으로 확인했다. Firefox 는 그래프(창 + 샘플레이트)마다 0 이 아닌 첫 값을 캐시하므로 위험한 읽기는 그래프마다 한 번이다. 앱에서는 첫 perform 곡 시작의 SongAnchor 생성이었고, 같은 순간 keep-alive `<audio>` 가 출력 스트림을 열어 창이 넓어졌다. 부하가 높을수록 잦다(재현: perform.spec 반복 80번 중 1번, 단독 페이지 새 그래프 600번 중 1번). 오디오 드라이버가 돌기 전에는 0 을 돌려주고 캐시하지 않으므로 JS 에서 안전한 때는 없다.
 - 피하는 법: Firefox(`canReadOutputLatency()` 가 false)에서 `AudioContext.outputLatency` 와 `getOutputTimestamp()` 를 읽지 않는다. 출력 시계가 필요하면 `outputClock(context, performanceNow)` 를 쓴다. 읽는 때를 옮기는 것(미리 읽기)은 고침이 아니다. 라이브 perform.spec 이 Firefox 페이지의 읽기 수 0 을 단언한다. 다시 멈춤이 보이면 `LOFT_E2E_FIREFOX_PTRACER` 로 네이티브 스택을 받는다(`apps/web/e2e/live/README.md`). Firefox 가 지연 조회를 그래프 모니터 밖이나 비동기로 바꾸면 ADR-0017 보정을 되돌릴지 본다.
@@ -631,7 +631,7 @@
 
 - 상태: Open — [#584](https://github.com/JeekLee/loft/issues/584)
 - 영역: frontend / perform 오디오
-- 근거 파일: `apps/web/src/features/perform-voice/lib/receiver.ts`, `apps/web/src/features/perform-voice/lib/ring-worklet.js`, 라이브 `apps/web/e2e/live/perform.spec.ts:35`, [FX5 보고서](../.superpowers/sdd/2026-11-16-m22-messages/FX5-report.md)와 `FX5-evidence/fixed-vs-base.md`.
+- 근거 파일: `apps/web/src/features/perform-voice/lib/receiver.ts`, `apps/web/src/features/perform-voice/lib/ring-worklet.js`, 라이브 `apps/web/e2e/live/perform.spec.ts:35`, FX5 보고서와 `FX5-evidence/fixed-vs-base.md`.
 - 증상: 4 느린 코어(`taskset -c 10-13`, heavy → slow4)에서 perform.spec ×20 을 돌리면 손대지 않은 `aef21a0f` 에서 160건 중 12건, Chromium 청중이 곡 시작 무렵 목소리 박자 여러 개를 잃는다. 청중은 `perform_align_starved` 를 남기고 몇 초(예: 6.72 s, 3.98 s) 뒤에 돌아오거나 끝까지 돌아오지 않는다. 같은 실행에서 반주 클릭이 하나 사라지는 경우도 160건 중 1–2건 있다. 기본 CPU 의 전체 `e2e:live` 게이트는 통과한다.
 - 원인: 확정되지 않았다. 청크는 제때 왔고(늦거나 버린 청크 0, 여유 약 375 ms) 디코더 워커도 건강했으므로 청중 쪽 소유권·정렬 단계(100 ms 연속성, 500 ms 복구 정책)를 의심한다.
 - 피하는 법: perform 청중의 소유권·복구 정책을 바꿀 때 이 조건의 ×20 비교(고친 쪽 대 손대지 않은 기준)를 증거로 남긴다. 이 실패를 다른 단위의 회귀로 판단하기 전에 같은 조건의 기준 실행과 비교한다.
@@ -650,7 +650,7 @@
 
 - 상태: Resolved (2026-11-19, M23 FIX round 3) — [#622](https://github.com/JeekLee/loft/issues/622). 테스트만 바뀌었으며 재생 제품 코드는 그대로다.
 - 영역: backend / integration tests
-- 근거 파일: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/support/PlaybackAudienceTestConfig.java`, `PlaybackApiIT`, `StudioPlaylistApiIT`, `SoundCloudResolveIT`, `LibraryApiIT`, [FIX 보고서](../.superpowers/sdd/2026-11-19-m23-events/FIX-report.md) "Fix round 3".
+- 근거 파일: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/support/PlaybackAudienceTestConfig.java`, `PlaybackApiIT`, `StudioPlaylistApiIT`, `SoundCloudResolveIT`, `LibraryApiIT`, FIX 보고서 "Fix round 3".
 - 증상: 드물게 `PlaybackApiIT.soundCloudQueueAndHallContract` 의 큐 POST 가 201 대신 403 PLY-005 를 받는다. 같은 mock 을 다시 스텁하던 나머지 세 IT 에도 같은 위험이 있었다.
 - 원인: Mockito 는 mock 마다 스텁 대기 중인 호출을 저장한다. `when(audience.isInside(...))` 과 `thenReturn(true)` 사이에 기존 `PlaybackEngine.sweep()` 스케줄러가 같은 mock 의 `isOccupied` 를 읽으면 true 가 `isOccupied` 에 붙고 `isInside` 는 false 로 남는다. 두 메서드가 모두 boolean 이라 타입 오류 없이 진행된다. 손대지 않은 d7c3941f 의 원래 HTTP 테스트에 이 순서를 강제해 같은 403 과 `ACTUAL AUDIENCE STUBS: [isOccupied]` 를 재현했다.
 - 수정: 네 IT 에 공통 `@TestConfiguration` 의 `@Primary` audience fake 를 주입한다. 컨텍스트 시작부터 fake 의 독립된 volatile inside/occupied 값을 읽으며, 테스트는 Mockito 스텁 대신 그 값을 직접 바꾸고 `BeforeEach` / `AfterEach` 에 초기화한다. 실제 재생 스케줄러는 계속 돈다. 권한 변경 사이에 occupancy 읽기를 강제하는 영구 HTTP 회귀 테스트와 외부 제어 진단이 기존 큐 201 단언을 그대로 지킨다.

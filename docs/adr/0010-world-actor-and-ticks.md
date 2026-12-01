@@ -1,7 +1,7 @@
 # ADR-0010: 월드 액터와 20Hz 틱
 
 - Status: Accepted (2026-11-04, M2)
-- 근거: 설계 문서 §4.1, §7, §14.4, ADR-0002(단일 인스턴스·메모리 권위), ADR-0004(프로토콜), M2 계획(`docs/superpowers/plans/2026-11-04-m2-world.md`)과 오케스트레이터 판정 R1·R9·R13·R16·R19·R20·R22·R25·R27·R28·R32·R33
+- 근거: [ADR-0002](0002-single-instance-in-memory-authority.md)(단일 인스턴스·메모리 권위), [ADR-0004](0004-protobuf-websocket-protocol.md)(프로토콜).
 
 ## Context
 

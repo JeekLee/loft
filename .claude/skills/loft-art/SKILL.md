@@ -16,7 +16,7 @@ description: Use when creating or changing pixel art, tilesets or maps
   - `maps/conformance/<map>.walk.json` — 맵별 걷기 적합성 벡터
 - 원본(사람이 편집): `maps/hall-1f.tmj`, `maps/floor-template.tmj`, `maps/studio.tmj`
 - 팔레트 견본 `palette.png` 는 웹 자산이 아니다. `preview` 출력에만 있다.
-- 설계 문서용 맵 합성: `docs/superpowers/specs/assets/map-{hall-1f,floor-template,studio}.png` (`preview --docs` 생성물)
+- 설계 문서용 맵 합성: `docs/art/map-*.png` (`preview --docs` 생성물)
 - 승인된 참고 이미지: `character-sheet.png`(캐릭터), `layout-options.png`(화면 배치), `studio-scene.png`(작업실 시제품)
 
 ## 명령

@@ -458,7 +458,7 @@ Compact JSON, deterministic, build-owned (never edit them; edit the `.tmj`).
 
 ```sh
 uv run loft-art preview          # writes packages/art/preview/out/ (git-ignored)
-uv run loft-art preview --docs   # also docs/superpowers/specs/assets/map-<map>.png (3x)
+uv run loft-art preview --docs   # also docs/art/map-<map>.png (3x)
 ```
 
 Open `packages/art/preview/out/index.html` from disk (`file://`; no server, no

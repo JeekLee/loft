@@ -1,6 +1,6 @@
 # 런북: DB 백업과 복원
 
-운영 DB(OCI VM `prod-app-01` 의 compose 프로젝트 `loft`, `postgres:17`, 볼륨 `loft_postgres-data`)를 매일 Object Storage 에 백업하고, 필요할 때 되살린다. 근거: M7 O2, Ruling R7(인스턴스 주체, 키 없음).
+운영 DB(OCI VM `example-host` 의 compose 프로젝트 `loft`, `postgres:17`, 볼륨 `loft_postgres-data`)를 매일 Object Storage 에 백업하고, 필요할 때 되살린다. 근거: M7 O2, Ruling R7(인스턴스 주체, 키 없음).
 
 ## 구성
 
@@ -9,11 +9,11 @@
 | 백업 스크립트 | `infra/scripts/backup-db.sh` → VM `/opt/loft/scripts/backup-db.sh` |
 | 복원 스크립트 | `infra/scripts/restore-db.sh` → VM `/opt/loft/scripts/restore-db.sh` |
 | systemd | `infra/systemd/loft-db-backup.{service,timer}` → VM `/etc/systemd/system/` |
-| 버킷 | `loft-backups-prod`(compartment `prod`, 비공개, 14일 뒤 삭제 수명 규칙), 네임스페이스 `ax4yxkqaarae`, 리전 `ap-chuncheon-1` |
+| 버킷 | `example-backups`(compartment `prod`, 비공개, 14일 뒤 삭제 수명 규칙), 네임스페이스 `example-namespace`, 리전 `ap-chuncheon-1` |
 | 객체 이름 | `postgres/loft-<UTC 시각 YYYYMMDDTHHMMSSZ>.dump.zst` (`pg_dump -Fc` 를 zstd 로 압축) |
 | 빼는 것 | `loft.spring_session*` 의 **행**(테이블 구조는 남는다). 세션 id 가 곧 쿠키라서 |
 | 로컬 사본 | VM `/opt/loft/backups/`(0700)에 최신 덤프 하나만(0600) |
-| 인증 | 인스턴스 주체. 동적 그룹 `loft-prod-app`(이 VM 의 OCID), 정책 `loft-prod-app-backups`(그 버킷의 객체 CREATE·INSPECT·READ 만) |
+| 인증 | 인스턴스 주체. 동적 그룹 `example-instance-group`(이 VM 의 OCID), 정책 `example-instance-group-backups`(그 버킷의 객체 CREATE·INSPECT·READ 만) |
 | OCI CLI | `ghcr.io/oracle/oci-cli:20261021@sha256:36e5…074c`(태그 + digest 고정, arm64 포함) |
 
 `deploy.sh` 가 배포할 때마다 스크립트와 유닛을 VM 에 보내고, 유닛이 바뀌었으면 설치하고 타이머를 켠다(`enable --now`). 따로 설치할 것은 없다.
@@ -35,12 +35,12 @@
 확인:
 
 ```sh
-ssh prod-app-01 'systemctl list-timers loft-db-backup.timer --no-pager'
-ssh prod-app-01 'systemctl status loft-db-backup.service --no-pager; journalctl -u loft-db-backup -n 20 --no-pager -o cat'
-oci os object list -ns ax4yxkqaarae -bn loft-backups-prod --prefix postgres/ --query 'data[].{n:name,s:size}' --output table
+ssh example-host 'systemctl list-timers loft-db-backup.timer --no-pager'
+ssh example-host 'systemctl status loft-db-backup.service --no-pager; journalctl -u loft-db-backup -n 20 --no-pager -o cat'
+oci os object list -ns example-namespace -bn example-backups --prefix postgres/ --query 'data[].{n:name,s:size}' --output table
 ```
 
-지금 바로 백업: `ssh prod-app-01 'sudo systemctl start loft-db-backup.service'`. 올리지 않고 로컬 덤프만: `ssh prod-app-01 'LOFT_BACKUP_SKIP_UPLOAD=1 bash /opt/loft/scripts/backup-db.sh'`.
+지금 바로 백업: `ssh example-host 'sudo systemctl start loft-db-backup.service'`. 올리지 않고 로컬 덤프만: `ssh example-host 'LOFT_BACKUP_SKIP_UPLOAD=1 bash /opt/loft/scripts/backup-db.sh'`.
 
 ## 복원
 
@@ -60,7 +60,7 @@ oci os object list -ns ax4yxkqaarae -bn loft-backups-prod --prefix postgres/ --q
 이 블록은 백업과 서버가 동일 버전일 때만 사용한다. V25 경계를 되돌릴 때는 아래 전용 롤백 절차를 사용한다.
 
 ```sh
-ssh prod-app-01
+ssh example-host
 dc="docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod"
 $dc stop server                                  # 쓰기를 멈춘다(복원 스크립트가 확인한다)
 bash /opt/loft/scripts/restore-db.sh --target loft [--object postgres/loft-….dump.zst]
@@ -80,7 +80,7 @@ $dc ps                                           # 서버 healthy 확인
 2. 백업: `sudo systemctl start loft-db-backup.service` →
    ```
    backup-db: /opt/loft/backups/loft-20261104T142704Z.dump.zst (5563 bytes, 27 TOC entries)
-   backup-db: uploaded oci://loft-backups-prod@ax4yxkqaarae/postgres/loft-20261104T142704Z.dump.zst
+   backup-db: uploaded oci://example-backups@example-namespace/postgres/loft-20261104T142704Z.dump.zst
    ```
 3. 복원 + 비교: `bash /opt/loft/scripts/restore-db.sh --compare` →
    ```
@@ -112,17 +112,17 @@ $dc ps                                           # 서버 healthy 확인
 백업만 끄기:
 
 ```sh
-ssh prod-app-01 'sudo systemctl disable --now loft-db-backup.timer \
+ssh example-host 'sudo systemctl disable --now loft-db-backup.timer \
   && sudo rm -f /etc/systemd/system/loft-db-backup.service /etc/systemd/system/loft-db-backup.timer \
   && sudo systemctl daemon-reload && sudo systemctl reset-failed loft-db-backup.service 2>/dev/null; true'
 ```
 
 다음 `deploy.sh` 는 유닛을 다시 설치하고 켠다. 영구히 끄려면 `deploy.sh` 의 타이머 단계도 지운다.
 
-Loft 를 VM 에서 통째로 지우기(pfplay 는 건드리지 않는다, **DB 볼륨이 사라진다** — 먼저 백업이 버킷에 있는지 확인):
+Loft 를 VM 에서 통째로 지우기(이전 프로젝트 는 건드리지 않는다, **DB 볼륨이 사라진다** — 먼저 백업이 버킷에 있는지 확인):
 
 ```sh
-ssh prod-app-01 'set -e
+ssh example-host 'set -e
   env -u COMPOSE_PROFILES docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod \
     --profile tunnel --profile livekit down -v --remove-orphans
   docker image ls --format "{{.Repository}}:{{.Tag}}" | grep -E "^loft-(server|web):" | xargs -r docker image rm
@@ -134,7 +134,7 @@ ssh prod-app-01 'set -e
 ## 참고
 
 - 버킷에서 객체를 지울 권한은 VM 에 없다(수명 규칙이 14일 뒤 지운다). 2026-11-04 훈련 중 넣은 시험 객체 `postgres/o2-probe-loft-20261104T142639Z.dump.zst` 도 그렇게 사라진다. `restore-db.sh` 는 `postgres/loft-` 접두사만 보므로 영향이 없다.
-- 같은 VM 의 다른 프로세스(pfplay)도 같은 인스턴스 주체를 쓴다(R7 의 알려진 대가).
+- 같은 VM 의 다른 프로세스(이전 프로젝트)도 같은 인스턴스 주체를 쓴다(R7 의 알려진 대가).
 
 ## M20b V25 파괴적 마이그레이션 복구 (ADR-0029)
 
@@ -151,8 +151,8 @@ V25 이전으로 롤백할 때는 **배포 호스트의 메인 체크아웃**에
   read -r -p 'Previous deployed SHA: ' previous_sha
   [[ "$pre_deploy_object" =~ ^postgres/loft-[A-Za-z0-9._-]+[.]dump[.]zst$ ]]
   [[ "$previous_sha" =~ ^[0-9a-f]{7,40}$ ]]
-  ssh prod-app-01 'env -u COMPOSE_PROFILES docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod stop server'
-  ssh prod-app-01 "bash /opt/loft/scripts/restore-db.sh --target loft --object '$pre_deploy_object'"
+  ssh example-host 'env -u COMPOSE_PROFILES docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod stop server'
+  ssh example-host "bash /opt/loft/scripts/restore-db.sh --target loft --object '$pre_deploy_object'"
   bash infra/scripts/deploy.sh --rollback "$previous_sha"
 )
 ```
@@ -179,8 +179,8 @@ pre-M22 이미지(M21 이하)는 V26–V29 가 만든 새 표·열·인덱스(`n
   read -r -p 'Pre-M22 SHA to roll back to: ' previous_sha
   [[ "$previous_sha" =~ ^[0-9a-f]{7,40}$ ]]
   pdc='env -u COMPOSE_PROFILES docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod'
-  ssh prod-app-01 "$pdc stop server"
-  ssh prod-app-01 "$pdc exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"'" <<'SQL'
+  ssh example-host "$pdc stop server"
+  ssh example-host "$pdc exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"'" <<'SQL'
 begin;
 create table if not exists loft.m22_rollback_message_reports as select * from loft.reports where false;
 insert into loft.m22_rollback_message_reports select * from loft.reports where subject_kind = 'MESSAGE';
@@ -195,7 +195,7 @@ SQL
 ```
 
 - 확인: 출력의 `kind` 가 `STUDIO_APPROVED`·`STUDIO_REJECTED`·`STUDIO_REVOKED`·`FRIEND_REQUEST_RECEIVED`·`FRIEND_REQUEST_ACCEPTED` 뿐이고 `message_reports_left` 가 0, `deploy.sh` 가 스모크를 통과한다.
-- 실패하면: SQL 이 실패하면 트랜잭션이 통째로 되돌려지고 `set -e` 가 롤백 전에 멈춘다. 서버는 멈춘 채다. 원인을 고친 뒤 블록을 다시 실행한다(`create table if not exists` 라 멱등, 이미 옮긴 신고는 원래 표에 없으므로 두 번 옮기지 않는다). 지금 이미지로 다시 켜려면 `ssh prod-app-01 "$pdc start server"`.
+- 실패하면: SQL 이 실패하면 트랜잭션이 통째로 되돌려지고 `set -e` 가 롤백 전에 멈춘다. 서버는 멈춘 채다. 원인을 고친 뒤 블록을 다시 실행한다(`create table if not exists` 라 멱등, 이미 옮긴 신고는 원래 표에 없으므로 두 번 옮기지 않는다). 지금 이미지로 다시 켜려면 `ssh example-host "$pdc start server"`.
 
 다시 M22 이상으로 배포할 때(Flyway 는 할 일이 없다) 서버가 뜬 뒤 옮겨 둔 쪽지 신고를 되돌린다.
 

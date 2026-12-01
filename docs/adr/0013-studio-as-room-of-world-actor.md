@@ -1,7 +1,7 @@
 # ADR-0013: 작업실 = 월드 액터의 방
 
 - Status: Accepted (2026-11-05, M4)
-- 근거: 설계 문서 §4.1, §4.2, §4.2.1, §8, ADR-0002(단일 인스턴스·메모리 권위), ADR-0003(아웃박스 없음), ADR-0010(월드 액터와 틱), ADR-0011(BC 별 모듈), M4 계획(`docs/superpowers/plans/2026-11-05-m4-studios.md`)과 오케스트레이터 판정 R1·R2·R4·R6·R10·R12·R17·R25·R26
+- 근거: [ADR-0002](0002-single-instance-in-memory-authority.md)(단일 인스턴스·메모리 권위), [ADR-0003](0003-no-outbox-in-v1.md)(당시 아웃박스 없음 결정), [ADR-0010](0010-world-actor-and-ticks.md)(월드 액터와 틱), [ADR-0011](0011-per-bc-modules-connectors-pattern.md)(BC 별 모듈).
 
 ## Context
 

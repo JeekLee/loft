@@ -84,16 +84,16 @@
 - 이유: 소켓 예산만으로 한 소켓이 액터를 무한히 채우는 길(I1)은 막혔고, 50명 규모에서 나머지는 Google 로그인 + Cloudflare 로 충분하다고 판단했다.
 - 갚는 시점: 더 넓게 열기 전(M7) 또는 남용이 관측되면. 사용자당 열린 소켓 수 상한(`RealtimeConnections` 에서 세어 핸드셰이크에서 거절). HTTP 속도 제한은 M3 V3 에서 넣었다((3)).
 
-### TD-008: prod-app-01 은 pfplay 와 한 신뢰 경계다 (인스턴스 주체·docker 그룹 공유) (M7)
+### TD-008: example-host 은 이전 프로젝트 와 한 신뢰 경계다 (인스턴스 주체·docker 그룹 공유) (M7)
 
 - 상태: Open
 - 영역: infra
-- 위치: `infra/oci/identity.sh`(동적 그룹 `loft-prod-app`, 정책 `loft-prod-app-backups`), `infra/oci/imds.sh`, VM `/opt/loft/.env.prod`·`/opt/loft/secrets/`
-- 내용: `prod-app-01` 의 인스턴스 주체는 `loft-backups-prod` 에 객체를 만들고·나열하고·읽을 수 있다(R7). 같은 VM 의 pfplay 프로세스·컨테이너도 인스턴스 메타데이터로 같은 자격을 얻으므로 loft DB 덤프를 읽거나 새 객체를 쓸 수 있다(덮어쓰기·삭제는 정책이 막는다). 하지만 읽기 권한을 빼도 경계는 좁아지지 않는다: pfplay 러너 사용자가 `docker` 그룹에 있어 root 와 같고, `docker exec` 로 loft 의 PostgreSQL 을 바로 읽을 수 있다. 그래서 VM 전체가 하나의 신뢰 경계이고, 정책은 그대로 둔다(R8). VM 위에서의 복구(O2 `restore-db.sh`)에는 `OBJECT_READ` 가 필요하다.
+- 위치: `infra/oci/identity.sh`(동적 그룹 `example-instance-group`, 정책 `example-instance-group-backups`), `infra/oci/imds.sh`, VM `/opt/loft/.env.prod`·`/opt/loft/secrets/`
+- 내용: `example-host` 의 인스턴스 주체는 `example-backups` 에 객체를 만들고·나열하고·읽을 수 있다(R7). 같은 VM 의 이전 프로젝트 프로세스·컨테이너도 인스턴스 메타데이터로 같은 자격을 얻으므로 loft DB 덤프를 읽거나 새 객체를 쓸 수 있다(덮어쓰기·삭제는 정책이 막는다). 하지만 읽기 권한을 빼도 경계는 좁아지지 않는다: 이전 프로젝트 러너 사용자가 `docker` 그룹에 있어 root 와 같고, `docker exec` 로 loft 의 PostgreSQL 을 바로 읽을 수 있다. 그래서 VM 전체가 하나의 신뢰 경계이고, 정책은 그대로 둔다(R8). VM 위에서의 복구(O2 `restore-db.sh`)에는 `OBJECT_READ` 가 필요하다.
   - 범위는 덤프와 라이브 DB 보다 넓다(M7 최종 리뷰 m8): `docker` 그룹은 `docker inspect`·`exec`·볼륨으로 `/opt/loft/.env.prod`(DB 비밀번호, Google 클라이언트 시크릿, LiveKit API 키·시크릿)와 터널 자격 증명 `/opt/loft/secrets/cloudflared-loft.json` 까지 읽는다. 터널 자격 증명이 있으면 어디서든 `loft.jeeklee.com` 커넥터를 띄워 사이트를 대신 내보낼 수 있다.
   - 덜어 낸 것: 매일 백업에서 Spring Session 행을 뺀다(`backup-db.sh`, 최종 리뷰 m1). 세션 id 가 곧 쿠키라 덤프가 로그인 수단이 되지 않게. VM 에는 M7 뒤 첫 일반 배포 때 들어간다(TD-013).
   - IMDSv1(최종 리뷰 I1): `/opc/v1/` 은 헤더 없이 인스턴스 주체 인증서를 내주므로, VM 의 웹 프로세스에 GET 하나만 보내게 하는 SSRF 로도 이 자격을 얻는다(코드 실행이 없어도). 막는 스크립트는 `infra/oci/imds.sh`(`areLegacyImdsEndpointsDisabled=true`; `--yes` 가 있어야 바꾸고, `apply.sh` 는 `--with-imds --yes` 일 때만 넘긴다). 상태: **닫힘(2026-11-05), v1 404·v2 200 확인**(사용자 승인 뒤 `infra/oci/imds.sh --yes`, 08:55 KST). 인스턴스 주체를 쓰는 OCI Java SDK 3.97.2(업로드 저장소, M5 P3)는 IMDSv2 만 부른다(`oci-java-sdk-common` 의 `/opc/v2/` + `Authorization: Bearer Oracle`, `/opc/v1` 문자열 없음 — M5 P10 에서 jar 로 확인).
-  - pfplay(또는 VM)가 뚫렸다고 보면 돌릴 것: 터널 자격 증명(Cloudflare 에서 터널 토큰 재발급 → `~/work/personal/secrets/loft/cloudflared-loft.json` 교체 → 배포), Google OAuth 클라이언트 시크릿(Google 콘솔에서 재발급 → `infra/.env.prod`), LiveKit API 키·시크릿(새 값 → `infra/.env.prod`), DB 비밀번호(`ALTER ROLE … PASSWORD` 와 `infra/.env.prod` 를 함께), 그리고 모든 세션 무효화(`DELETE FROM loft.spring_session`). 바꾼 값은 다음 배포가 VM 에 쓴다. 버킷의 덤프는 지울 수 없으니(정책) 14일 수명이 지나기를 기다린다.
+  - 이전 프로젝트(또는 VM)가 뚫렸다고 보면 돌릴 것: 터널 자격 증명(Cloudflare 에서 터널 토큰 재발급 → `<secrets-dir>/cloudflared-loft.json` 교체 → 배포), Google OAuth 클라이언트 시크릿(Google 콘솔에서 재발급 → `infra/.env.prod`), LiveKit API 키·시크릿(새 값 → `infra/.env.prod`), DB 비밀번호(`ALTER ROLE … PASSWORD` 와 `infra/.env.prod` 를 함께), 그리고 모든 세션 무효화(`DELETE FROM loft.spring_session`). 바꾼 값은 다음 배포가 VM 에 쓴다. 버킷의 덤프는 지울 수 없으니(정책) 14일 수명이 지나기를 기다린다.
 - 이유: 디스크에 오래 사는 키를 두지 않는 쪽을 골랐고, 한 VM 을 두 서비스가 같이 쓰는 동안은 인스턴스 단위보다 좁게 나눌 수 없다.
 - 갚는 시점: loft 를 자기 VM 으로 옮기거나, 덤프를 VM 밖에 둔 키로 암호화할 때(예: `age` 공개 키로 암호화, 개인 키는 VM 밖). 라이브 DB 까지 떼어 내는 것은 VM 분리뿐이다(암호화는 버킷 속 덤프만 지킨다).
 
@@ -111,7 +111,7 @@
 - 상태: Open
 - 영역: infra
 - 위치: `infra/scripts/deploy.sh`, ADR-0012
-- 내용: `corepack pnpm run deploy` 는 메인 체크아웃이 있는 집 서버(aarch64)에서 이미지를 만들고 ssh 로 `prod-app-01` 에 보낸다. 집 서버가 꺼지거나 회선이 끊기거나, 집 IP 가 바뀌어 NSG 의 SSH 규칙(집 IP 만 22)에 막히면 새 배포를 할 수 없다. VM 에서는 `deploy.sh --rollback` 이 쓰는 최근 3 SHA 만 다시 띄울 수 있다. 배포에 필요한 시크릿(`infra/.env.prod`, 터널 자격 증명, Google 값)도 집 서버에만 있다.
+- 내용: `corepack pnpm run deploy` 는 메인 체크아웃이 있는 집 서버(aarch64)에서 이미지를 만들고 ssh 로 `example-host` 에 보낸다. 집 서버가 꺼지거나 회선이 끊기거나, 집 IP 가 바뀌어 NSG 의 SSH 규칙(집 IP 만 22)에 막히면 새 배포를 할 수 없다. VM 에서는 `deploy.sh --rollback` 이 쓰는 최근 3 SHA 만 다시 띄울 수 있다. 배포에 필요한 시크릿(`infra/.env.prod`, 터널 자격 증명, Google 값)도 집 서버에만 있다.
 - 이유: 레지스트리 자격 증명도 소스도 VM 에 두지 않고, CI 는 꺼져 있다(TD-002). 지금 규모에서는 가장 단순한 길이다(R6).
 - 갚는 시점: CI 를 다시 켤 때(TD-002). GitHub Actions arm64 빌드 → 레지스트리 → VM pull 로 옮기거나, 적어도 시크릿 사본과 빌드할 수 있는 두 번째 aarch64 머신을 둔다. 집 IP 가 바뀌면 그 전에 `infra/oci/nsg.sh` 의 SSH 출처를 고친다.
 
@@ -120,7 +120,7 @@
 - 상태: Open
 - 영역: infra
 - 위치: Cloudflare 대시보드(`jeeklee.com` 영역), `infra/livekit/README.md`, `infra/oci/README.md`
-- 내용: `lk.loft.jeeklee.com`·`turn.loft.jeeklee.com`(A → `140.245.68.250`, DNS only)은 사람이 대시보드에서 넣었다. 레포에 레코드가 없으니 고정 IP 를 바꾸거나 이름을 늘릴 때 코드로 확인하거나 되돌릴 수 없다. 웹 `loft.jeeklee.com` 은 터널 CNAME 이라 VM 이전과 상관없다.
+- 내용: `lk.loft.jeeklee.com`·`turn.loft.jeeklee.com`(A → `203.0.113.10`, DNS only)은 사람이 대시보드에서 넣었다. 레포에 레코드가 없으니 고정 IP 를 바꾸거나 이름을 늘릴 때 코드로 확인하거나 되돌릴 수 없다. 웹 `loft.jeeklee.com` 은 터널 CNAME 이라 VM 이전과 상관없다.
 - 이유: 레포·시크릿에 Cloudflare API 토큰이 없다(터널 로그인 인증서 `~/.cloudflared/cert.pem` 만 있다).
 - 갚는 시점: DNS 를 한 번 더 바꿔야 할 때. 영역 하나에 한정된 `DNS:Edit` 토큰을 시크릿 폴더에 두고, 레코드를 확인·적용하는 멱등 스크립트(`infra/oci/` 의 방식)를 만든다.
 
@@ -145,7 +145,7 @@
   - `deployed-tags` 를 최근 3개로 줄이는 이력 정리.
 - 확인된 범위: M21은 2026-11-16에 `6f532c64`를 일반 배포했고 공개·로컬 스모크와 배포 전 백업 복원 비교(25개 테이블 일치), 롤백 태그 3개를 확인했다(M21 실행 레저 `M21-final-report.md`). 다만 배포 뒤 VM 백업 스크립트 교체·수동 백업 및 Spring Session 제외 확인 기록은 이 자료에 없어, 일반 배포 성공만으로 전체 상환을 단정하지 않는다. 위 목록은 컷오버 당시의 기록이다.
 - 이유: 컷오버 동안 제품을 바꾸지 않기로 했다(플래너). 장착 뒤에는 worktree 시험 모드가 거절하므로, 일반 배포는 `main` 의 HEAD 를 내보낸다.
-- 갚는 시점: M7 뒤 첫 일반 배포(보통 M3). 그 배포는 `main` 의 HEAD 를 내보내므로 플래너의 배포 잠금 아래에서 한다. 끝나면 `bash infra/scripts/deploy.sh --status`(`configured tag` = `running:` = 그 SHA, `marker tunnel-armed: SET`, `rollback tags` 3개 이하)와 수동 백업 한 번(`ssh prod-app-01 'sudo systemctl start loft-db-backup.service; journalctl -u loft-db-backup -n 5 --no-pager -o cat'` → `uploaded …`)을 확인하고 이 항목을 Paid 로 바꾼다. 확인하고 싶으면 그 덤프를 `restore-db.sh --compare` 로 되살려 `loft.spring_session` 이 0 인지 본다.
+- 갚는 시점: M7 뒤 첫 일반 배포(보통 M3). 그 배포는 `main` 의 HEAD 를 내보내므로 플래너의 배포 잠금 아래에서 한다. 끝나면 `bash infra/scripts/deploy.sh --status`(`configured tag` = `running:` = 그 SHA, `marker tunnel-armed: SET`, `rollback tags` 3개 이하)와 수동 백업 한 번(`ssh example-host 'sudo systemctl start loft-db-backup.service; journalctl -u loft-db-backup -n 5 --no-pager -o cat'` → `uploaded …`)을 확인하고 이 항목을 Paid 로 바꾼다. 확인하고 싶으면 그 덤프를 `restore-db.sh --compare` 로 되살려 `loft.spring_session` 이 0 인지 본다.
 
 ### TD-014: LiveKit 부하를 운영 VM(A1)에서 재지 않았다 (M3)
 
@@ -153,8 +153,8 @@
 - 영역: infra
 - 위치: `infra/scripts/voice-smoke.sh`, `docs/load-smoke.md` "음성", `infra/compose.prod.yml`(`livekit` 상한 1코어·1g)
 - 내용: 20명이 모두 서로 듣는 최악(400 스트림)에서 LiveKit 은 개발 기계(Cortex-X925)로 평균 0.56코어를 썼다. 운영 VM 의 Ampere A1 은 코어당 더 느려서 같은 부하가 컨테이너 상한 1코어에 걸릴 수 있다(추정, 잰 값 아님). 50명 최악은 상한을 넘는다. 상한에 걸리면 그 SFU 의 모든 통화가 끊기거나 소리가 깨진다.
-- 이유: VM 에는 pfplay 운영이 같이 돌고, 음성 플래그를 켜기 전 M3 범위에서는 집 기계의 상대 비교로 충분하다고 봤다. 실제 사용자 대부분은 무리로 나뉘고 일부만 말한다.
-- 갚는 시점: 음성 플래그를 켠 첫 배포 뒤 사람이 적은 시간에 `voice-smoke.sh` 를 VM 에서 20명으로 돌려(스크립트와 Docker 만 필요) `docs/load-smoke.md` 에 A1 수치를 적는다. 상한에 가까우면 LiveKit 상한을 1.5코어로 올리거나(pfplay 여유 확인), 건물 정원·듣기 반경을 줄인다.
+- 이유: VM 에는 이전 프로젝트 운영이 같이 돌고, 음성 플래그를 켜기 전 M3 범위에서는 집 기계의 상대 비교로 충분하다고 봤다. 실제 사용자 대부분은 무리로 나뉘고 일부만 말한다.
+- 갚는 시점: 음성 플래그를 켠 첫 배포 뒤 사람이 적은 시간에 `voice-smoke.sh` 를 VM 에서 20명으로 돌려(스크립트와 Docker 만 필요) `docs/load-smoke.md` 에 A1 수치를 적는다. 상한에 가까우면 LiveKit 상한을 1.5코어로 올리거나(이전 프로젝트 여유 확인), 건물 정원·듣기 반경을 줄인다.
 
 ### TD-015: 계정 삭제가 작업실과 대기 중인 신청을 정리하지 않는다 (M4)
 
@@ -314,7 +314,7 @@
 
 - 상태: Open
 - 영역: test / audio
-- 내용: 물리 Android 기기 확인은 아직 남아 있다. [사용자의 실기기 확인(user's real-device check)](../.superpowers/sdd/2026-11-05-m9-soundcloud-mobile/android-checklist.md)에서 화면 꺼짐·앱 전환·복귀와 내장·유선·Bluetooth를 확인한다. TD-031의 휴대폰 공연 제한은 유지한다.
+- 내용: 물리 Android 기기 확인은 아직 남아 있다. 사용자의 실기기 확인(user's real-device check)에서 화면 꺼짐·앱 전환·복귀와 내장·유선·Bluetooth를 확인한다. TD-031의 휴대폰 공연 제한은 유지한다.
 - 내용: M21 `af812cf2`에서 실제 SoundCloud live 경로를 `LOFT_E2E_SOUNDCLOUD_REAL=1` 명시 실행으로 분리했다(`apps/web/e2e/live/README.md`, `support/live-env.ts`). 기본 live는 가짜 제공자를 쓰며 실서비스 통과를 뜻하지 않는다. 실제 제공자 검증 경로의 부재는 해소됐고 Android 실기기 확인만 남는다.
 - 갚는 시점: 사용자 Android 실기기 체크리스트 완료. 실제 SoundCloud 경로는 릴리스 시 명시 실행으로 별도 확인한다.
 
@@ -370,15 +370,15 @@
 - 기록된 flake(M20): `hermetic-flakes.log`의 `studio-announcement-management.spec.ts:15`, `interaction-prompt.spec.ts:184`. M21 flake 표의 F15·F06 이다.
 - 진단·반영(M20): phone-mini-player/shell-final/notices/studio-designs의 null camera 접근을 준비될 때까지 기다리도록 고쳤다. `waitForFirstMap`(기대 mapId, 15초)을 S2-fix1의 9개 spec과 studio-management·shell-final 2개 spec에 추가했다. 5초 기본 대기는 약 8분 직렬 실행 후반의 호스트 부하에 취약했다.
 - 남은 한계(M20): W2-fix1의 합성 12배 CPU 스트레스에서 15초 초과 실행 1건은 원인 추적을 마치지 못했다. M21 은 합성 스트레스 대신 4 느린 코어에서 첫 부팅을 재서(n=160, max 9.4초) 예산을 정했다(flake 표 F18).
-- 상환(M21 테스트 안정화): 실패마다 근본 원인을 [flake 표](../.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md)에 적고 고쳤다. 전체 hermetic 은 `--network none` 컨테이너 러너 `corepack pnpm e2e:hermetic` 로 돌려 N1(`ERR_NETWORK_CHANGED`)을 없앴다(X). 준비 대기는 `apps/web/e2e/support` 공용 헬퍼로 suite 전체에 적용했다(H, A1–A5). 첫 부팅 예산은 측정한 `FIRST_BOOT_MS` = 15초 하나다. 실제 제품 race 는 P 단위에서 RED 테스트와 함께 고쳤다. 전역 timeout 증가, retries, skip, assertion 완화는 없다.
+- 상환(M21 테스트 안정화): 실패마다 근본 원인을 flake 표에 적고 고쳤다. 전체 hermetic 은 `--network none` 컨테이너 러너 `corepack pnpm e2e:hermetic` 로 돌려 N1(`ERR_NETWORK_CHANGED`)을 없앴다(X). 준비 대기는 `apps/web/e2e/support` 공용 헬퍼로 suite 전체에 적용했다(H, A1–A5). 첫 부팅 예산은 측정한 `FIRST_BOOT_MS` = 15초 하나다. 실제 제품 race 는 P 단위에서 RED 테스트와 함께 고쳤다. 전역 timeout 증가, retries, skip, assertion 완화는 없다.
 - 게이트: R25 경로와 `--workers=1` 은 없앴다. 규칙은 KI-061 에 있다.
-- 종료 기준 결과(M21 #517, main `650dda30`, 2026-11-14, [runs.tsv](../.superpowers/sdd/2026-11-13-m21-test-stability/runs.tsv) `exit-*`): root `lint`·`typecheck`·`test`·`build` 통과(web 2289, protocol 70). 기본 workers(2) `corepack pnpm e2e:hermetic` 3회 연속 325 passed / 0 failed / 5 skipped(7.7·8.2·9.7분), 4 느린 코어(`--cpus 0-3`) 1회 325/0/5(24.1분). 전체 `corepack pnpm e2e:live` 2회 연속 62/0/2(17.0·16.3분). skip 둘은 opt-in(`LOFT_PERFORM_LOAD=true`) `perform-load.spec.ts` 의 `load metrics profile exposes real loopback Tick measurements` 와 `perform under M5 playback load: 42 bots + two actual browsers for three minutes` 다. 시작 시 호스트 load average 는 다른 프로젝트 부하로 6–15 였다. M21 전 기준선(INV)은 272/0/11(6.8–7.4분) 3회, 4 느린 코어에서 15 실패였다.
+- 종료 기준 결과(M21 #517, main `650dda30`, 2026-11-14, runs.tsv `exit-*`): root `lint`·`typecheck`·`test`·`build` 통과(web 2289, protocol 70). 기본 workers(2) `corepack pnpm e2e:hermetic` 3회 연속 325 passed / 0 failed / 5 skipped(7.7·8.2·9.7분), 4 느린 코어(`--cpus 0-3`) 1회 325/0/5(24.1분). 전체 `corepack pnpm e2e:live` 2회 연속 62/0/2(17.0·16.3분). skip 둘은 opt-in(`LOFT_PERFORM_LOAD=true`) `perform-load.spec.ts` 의 `load metrics profile exposes real loopback Tick measurements` 와 `perform under M5 playback load: 42 bots + two actual browsers for three minutes` 다. 시작 시 호스트 load average 는 다른 프로젝트 부하로 6–15 였다. M21 전 기준선(INV)은 272/0/11(6.8–7.4분) 3회, 4 느린 코어에서 15 실패였다.
 
 ### TD-040: Chromium 시계 오프셋 추정이 재고정 문턱 근처에서 흔들린다 (M21 L10)
 
 - 상태: Open
 - 영역: realtime / frontend
-- 위치: `apps/web/src/shared/api/realtime/socket-client.ts`(`estimateClockOffset`, 최근 8개 Pong 중 최소 RTT), `apps/web/src/shared/lib/audio/song-anchor.ts`(20ms 재고정), [P2 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/P2-report.md) C2, M21 원장 T22.
+- 위치: `apps/web/src/shared/api/realtime/socket-client.ts`(`estimateClockOffset`, 최근 8개 Pong 중 최소 RTT), `apps/web/src/shared/lib/audio/song-anchor.ts`(20ms 재고정), P2 보고서 C2, M21 원장 T22.
 - 내용: Chromium 에서 오프셋 추정이 ±13–20ms 씩 계단으로 바뀐다. 이 값이 20ms 재고정 문턱 근처에 있으면 song anchor 가 몇 초 간격으로 반대 방향 ±20ms 이동 한 쌍을 만든다(live 측정: +20.5ms 뒤 3.9초 만에 −20.1ms, 합 0.4ms). 지금까지 잃은 박자는 없고 라이브 판정은 기록된 이동으로 정당하게 면제한다.
 - 이유: 추정기나 서버 쪽 이동의 문턱을 바꾸면 드리프트 보정과 SoundCloud 정렬(KI-037)이 함께 바뀐다. M21 은 테스트 안정화 범위라 하지 않았다(P2 는 Firefox 출력 타임스탬프 쌍만 고쳤다).
 - 갚는 시점: perform 동기를 다시 만질 때. 오프셋 추정에 평활화를 넣거나 서버 쪽 이동에 히스테리시스를 둔다. 드리프트 보정(지속 드리프트는 여전히 재고정)과 SoundCloud 정렬(KI-037)을 함께 검증하고, 바뀌는 의미는 ADR-0017 에 적는다.
@@ -387,7 +387,7 @@
 
 - 상태: Open
 - 영역: frontend / test
-- 위치: `apps/web/e2e/support/fake-world.ts`, `apps/web/e2e/playback-panel.spec.ts`·`library-save.spec.ts`(spec 안 `/ws` 라우팅), `soundcloud-hidden.spec.ts` 작업실 경우, [review-A4](../.superpowers/sdd/2026-11-13-m21-test-stability/review-A4.md) M4.
+- 위치: `apps/web/e2e/support/fake-world.ts`, `apps/web/e2e/playback-panel.spec.ts`·`library-save.spec.ts`(spec 안 `/ws` 라우팅), `soundcloud-hidden.spec.ts` 작업실 경우, review-A4 M4.
 - 내용: `fakeWorld` 는 층 스냅샷과 실제 `Date.now()` Pong 만 준다. 작업실 입장 응답(`studioEntered`)과 가짜 시계에 맞춘 Pong(`clientSentAtMs` 메아리 또는 `now(clientSentAtMs)`)이 없어 위 spec 은 `/ws` 를 직접 라우팅한다.
 - 이유: 옵션 두 개(`join?: (snapshot) => ServerBody`, Pong 시계)를 더하고 세 spec 을 옮기면 공용 hot file 과 재생 spec 을 크게 바꾼다. 지금 spec 은 결정적으로 통과한다(A4).
 - 갚는 시점: 다음에 이 spec 들의 `/ws` 시나리오를 바꿀 때. 옵션을 더하고 `support-helpers.spec.ts` 에 자체 검사를 넣은 뒤 옮긴다. 홀 전용 가짜(`playback-panel` 의 둘)는 지금 `onClient` 로도 옮길 수 있다.

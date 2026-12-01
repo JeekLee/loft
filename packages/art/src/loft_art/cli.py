@@ -11,7 +11,7 @@ loft-art render-map MAP OUT [--scale N] [--debug]
 loft-art preview [--out DIR] [--docs]
                           static review page (default packages/art/preview/out/,
                           git-ignored); --docs also writes the map composites in
-                          docs/superpowers/specs/assets/
+                          docs/art/
 """
 
 from __future__ import annotations
